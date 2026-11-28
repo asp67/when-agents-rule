@@ -852,8 +852,23 @@ class Game {
     gameLoop(frameTime) {
         if (!this.gameStarted) return;
         this.initBackgroundDriver(); // idempotent; first call spins up the worker
-        this.tick(frameTime);
+        // The renderer's own frame moves the world, before it draws (frameStep below).
+        // A stand-in without one -- the bench realm -- is driven from here. Asked for
+        // `true` itself: a stand-in answers any property with a function.
+        if (!(this.renderer && this.renderer.movesWorld === true)) this.tick(frameTime);
         requestAnimationFrame(t => this.gameLoop(t));
+    }
+
+    // The world's share of a drawn frame, called by the renderer BEFORE it draws (b1315).
+    // As two separate loops the draw came first, so units were shown where they stood a
+    // frame ago while the camera had already moved for this one. Even frames hid it; with
+    // frames 3 to 38 ms apart (a model on the same card) a rider in close-up was thrown
+    // 110 pixels back and forth (measured on a recording, 29 Nov 2026).
+    frameStep(frameTime) {
+        if (!this.gameStarted) return;
+        // A rule that throws is still reported, and the frame is still drawn.
+        try { this.tick(frameTime); }
+        catch (e) { setTimeout(() => { throw e; }, 0); }
     }
 
     // The clock the simulation is paced by: the browser's monotonic clock, the one the

@@ -107,7 +107,7 @@ test('a frame: scratch in the draw lists, a unit\'s own matrix on the unit', () 
 
 test('what outlives the frame is not made of scratch', () => {
     const s = src('gamerenderer');
-    const body = s.slice(s.indexOf('        _assembleFrame(tSec, dt, bb) {'), s.indexOf('        renderFrame() {'));
+    const body = s.slice(s.indexOf('        _assembleFrame(tSec, dt, bb) {'), s.indexOf('        renderFrame(frameTime) {'));
     assert.match(body, /const fm = this\._fm \|\| \(this\._fm = m3\.scratch\(\)\);/);
     // A flag, a rising shell and the damage rings are held past the frame (a ghost, a list).
     assert.match(body, /const flag=m3\.multiply\(eb\.flagAnchor,m3\.rotationY\(angle\)\);/);
@@ -122,7 +122,7 @@ test('what outlives the frame is not made of scratch', () => {
         assert.doesNotMatch(line, /this\._[A-Za-z]+\.push\(/, line.trim());
     }
     // One row for the frame: the second picture and the main one both take from it.
-    assert.match(s, /renderFrame\(\) \{\s+const now = performance\.now\(\);\s+if \(this\._fm\) this\._fm\.reset\(\);/);
+    assert.match(s, /renderFrame\(frameTime\) \{\s+const now = performance\.now\(\);\s+if \(this\._fm\) this\._fm\.reset\(\);/);
     assert.equal((s.match(/_fm\.reset\(\)/g) || []).length, 1);
     // Anyone who keeps a pose gets matrices of its own.
     assert.match(src('units'), /const m3 = opts\.m3 \|\| M\(\);/);

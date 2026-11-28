@@ -977,8 +977,10 @@ class Director {
         // Track the subject — but only after the frame has been held long enough to
         // read. Moving the instant we cut is how a cut turns into a lurch.
         const settle = (spec.settle != null ? spec.settle : DIR_SETTLE_MS) * this.lapse;
+        let follows = null;
         if (spec.track && held > settle) {
             const p = this.shot.subject ? g._resolveCamSubject(this.shot.subject) : null;
+            if (p) follows = this.shot.subject;
             if (p) { this.shot.pose.x = p.x; this.shot.pose.z = p.z; }
             else if (this.shot.subject && this.shot.subject.combat) {
                 // Follow the NEAREST fight, not the mean of every fight on the map.
@@ -1018,6 +1020,7 @@ class Director {
             lookY: this.shot.pose.lookY || 0, closeup: !!this.shot.pose.closeup,
             eye: this.shot.pose.eye || null,
             focus: spec.focus ? this.focusOf(spec, held) : null,
+            follows,        // the subject the frame moves with, for the renderer to aim at
             cut
         };
     }

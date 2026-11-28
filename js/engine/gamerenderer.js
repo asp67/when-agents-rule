@@ -225,6 +225,7 @@
             document.addEventListener('keyup', (e) => this.onKeyUp(e));
 
             this._buildTextures('summer');
+            this.movesWorld = true;   // animate() advances the game before it draws
             this.animate();
         }
 
@@ -504,7 +505,12 @@
                 if (shot.eye) this.aimFromEye(shot.eye);
                 return;
             }
-            const k = Math.min(1, deltaTime * 1.6), kt = shot.closeup ? Math.min(1, deltaTime * 8) : k;
+            // The close-up's grip is written as r*dt / (1 + r*dt): a unit walking steadily is
+            // then held at the same distance from the centre whatever the frame's length.
+            // As dt * 8 that distance changed with every uneven frame. 9.2 keeps the
+            // distance it had at 60 frames a second.
+            const k = Math.min(1, deltaTime * 1.6);
+            const kt = shot.closeup ? 9.2 * deltaTime / (1 + 9.2 * deltaTime) : k;
             this.cameraTarget.x += (shot.x - this.cameraTarget.x) * kt;
             this.cameraTarget.z += (shot.z - this.cameraTarget.z) * kt;
             if (shot.eye) { this._lookY = lookY; this.aimFromEye(shot.eye); return; }
@@ -2330,6 +2336,25 @@
             for (let i = 0; i < shown.length; i += 3) { shown[i].x = shown[i + 1]; shown[i].z = shown[i + 2]; }
         }
 
+        // A shot that follows units aims where they will be DRAWN, not where the last step
+        // left them (b1315): the camera chased positions that move in jumps while the
+        // picture glides between them. The shot itself is not changed.
+        _aimAtDrawn(shot, alpha) {
+            const prev = this._stepFrom, s = shot.follows;
+            if (!prev) return shot;
+            let x = 0, z = 0, n = 0;
+            for (const u of (s.kind === 'ent' ? [s.ent] : s.units || [])) {
+                if (!u || !(u.health > 0)) continue;
+                n++;
+                const p = prev.get(u);
+                if (!p) continue;
+                const dx = u.x - p.x, dz = u.z - p.z;
+                if (dx * dx + dz * dz > 25) continue;                 // a jump, as in _smoothUnits
+                x -= dx * (1 - alpha); z -= dz * (1 - alpha);
+            }
+            return n ? Object.assign({}, shot, { x: shot.x + x / n, z: shot.z + z / n }) : shot;
+        }
+
         onBuildingCompleted(building) {
             if (!building) return;
             this._composeBuilding(building);
@@ -3947,15 +3972,17 @@
             }
         }
 
-        animate() {
-            requestAnimationFrame(() => this.animate());
+        animate(frameTime) {
+            requestAnimationFrame(t => this.animate(t));
+            // The world first, then its picture, on one time stamp (Game.frameStep).
+            if (this.game && this.game.frameStep) this.game.frameStep(frameTime);
             // The frame benchmark draws its own frames, one after another (js/perf-bench.js).
             if (this.holdFrames) return;
             // No screen is showing the map: the start screen, the setup pages and the
             // results kept the graphics card drawing a picture nobody could see (b1152).
             // Sound keeps its tick, which is how it notices a match has gone quiet.
             if (this._offScreen()) { if (this.game && this.game.sound) this.game.sound.update(); return; }
-            this.renderFrame();
+            this.renderFrame(frameTime);
         }
 
         // True while the canvas is in the page but not displayed: it, or a screen it sits
@@ -3966,13 +3993,16 @@
         }
 
         // One frame, drawn now. animate() calls it once per display refresh.
-        renderFrame() {
+        renderFrame(frameTime) {
             const now = performance.now();
             if (this._fm) this._fm.reset();   // last frame's scratch matrices are free again
             if (this._postFailed) { this._postFailed = false; this._sizeCanvas(); }
             if (this.perf) this.perf.frameBegin(now);
-            const deltaTime = Math.min(0.1, (now - this._lastTime) / 1000);
-            this._lastTime = now;
+            // Motion is paced by the frame's own stamp, the clock the world was just moved
+            // by; `now` (when this ran) is late by however long the frame was held up.
+            const stamp = Number.isFinite(frameTime) ? frameTime : now;
+            const deltaTime = Math.max(0, Math.min(0.1, (stamp - this._lastTime) / 1000));
+            this._lastTime = stamp;
 
             this.updateCamera(deltaTime * 1000);
 
@@ -3981,7 +4011,12 @@
             // Who sets the camera: the live director, or a pose source someone else
             // installed (the analyzer's director over a re-simulated replay, b1010).
             const live = typeof game !== 'undefined' && game && game._actionCam && game.spectatorMode && game.gameStarted && game.directorPose;
-            const shot = this.poseSource ? this.poseSource() : (live ? game.directorPose() : null);
+            let shot = this.poseSource ? this.poseSource() : (live ? game.directorPose() : null);
+            // How far this frame stands between the last two simulation steps. The camera
+            // and the picture use the same figure (see beginSimStep).
+            const alpha = (!this.replayMode && this.game && this.game.gameStarted && this.game.simAlpha)
+                ? this.game.simAlpha() : 1;
+            if (shot && shot.follows && alpha < 1) shot = this._aimAtDrawn(shot, alpha);
             if (shot) this.applyPose(shot, deltaTime);
             else this._shotFocus = null;
             if (!shot && ((this._lookY || 0) > 0.001 || this._halfH < MIN_HALF)) {
@@ -4027,8 +4062,6 @@
             // geometry is built from unit positions in _assembleFrame and nowhere after,
             // so the smoothed positions exist only for that call, and the true ones are
             // back before anything else can read them -- even if building the frame throws.
-            const alpha = (!this.replayMode && this.game && this.game.gameStarted && this.game.simAlpha)
-                ? this.game.simAlpha() : 1;
             const shown = alpha < 1 ? this._smoothUnits(alpha) : null;
             try {
                 // The second picture goes first: into a corner of this same frame, and from
