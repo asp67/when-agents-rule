@@ -11,7 +11,7 @@ function ui(saved, win = { innerWidth: 1920, innerHeight: 1080 }) {
     const window = Object.assign({ addEventListener: (k, fn) => { (listeners[k] = listeners[k] || []).push(fn); } }, win);
     const context = vm.createContext({ console, JSON, Math, window, setTimeout: fn => { fn(); return 1; }, clearTimeout() {},
         localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } },
-        document: { body: { dataset: {} }, documentElement: { style: { setProperty: (k, v) => set.push([k, v]) } }, getElementById: () => null, querySelectorAll: () => [] } });
+        document: { body: { dataset: {} }, documentElement: { style: { setProperty: (k, v) => set.push([k, v]) } }, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] } });
     vm.runInContext(fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
     const u = Object.create(context.UI.prototype);
     return { u, U: context.UI, set, store, window, listeners };

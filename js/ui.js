@@ -278,7 +278,7 @@ class UIManager {
         this.viewPreferences().uiScalePicked = true;
         this.saveViewPreferences();
         this.applyViewPreferences();
-        const sel = document.querySelectorAll('#cameraControls .camera-popover select')[2];
+        const sel = document.querySelector('#cameraControls select[data-ui-scale]');
         if (sel) sel.value = value;
     }
 
@@ -455,13 +455,14 @@ class UIManager {
             document.addEventListener('pointerdown', this._cameraCardsDismiss, true);
         }
         const analyzer = document.getElementById('analyzeScreen');
-        const dock = document.getElementById(analyzer && analyzer.classList.contains('active') ? 'anCameraDock' : 'mapToolsDock');
+        const inAnalyzer = !!(analyzer && analyzer.classList.contains('active'));
+        const dock = document.getElementById(inAnalyzer ? 'anCameraDock' : 'mapToolsDock');
         if (dock && box.parentElement !== dock) dock.appendChild(box);
-        const watching=!!(this.game.spectatorMode || (analyzer && analyzer.classList.contains('active')));
+        const watching=!!(this.game.spectatorMode || inAnalyzer);
         // Auto names the tier it settled on, so the menu follows the renderer's choice.
         const r0=this.game.renderer;
         if(!r0.onQualityChange) r0.onQualityChange=()=>this.renderCameraControls();
-        const state=[getUiLang(),watching,!!r0.panMode,r0.qualityChoice,r0.graphicsQuality].join(':');
+        const state=[getUiLang(),watching,inAnalyzer,!!r0.panMode,r0.qualityChoice,r0.graphicsQuality].join(':');
         if(this._cameraControlsLanguage===state) return;
         this._cameraControlsLanguage=state;
         const wasOpen=!!box.querySelector('details[open]');
@@ -484,16 +485,21 @@ class UIManager {
                 <div class="camera-popover"><div class="camera-secondary">${(watching?['reset','turnLeft','turnRight']:['pan','reset','turnLeft','turnRight']).map(button).join('')}</div>
                 <label title="${esc(t('art.qualityTip'))}">${esc(t('art.quality'))}<select onchange="game.ui.setGraphicsQuality(this.value)">${['auto','cinematic','balanced','low'].map(k=>`<option value="${k}">${esc(k==='auto'&&r0.qualityChoice==='auto'?t('art.autoNow',{tier:t('art.'+r0.graphicsQuality)}):t('art.'+k))}</option>`).join('')}</select></label>
                 <label title="${esc(t('art.lightTip'))}">${esc(t('art.light'))}<select onchange="game.renderer.setVisualStyle ? game.renderer.setVisualStyle(this.value) : (game.renderer.visualStyle=this.value)"><option value="film">${esc(t('art.film'))}</option><option value="cinematic">${esc(t('art.atmospheric'))}</option><option value="classic">${esc(t('art.simple'))}</option></select></label>
-                <label title="${esc(t('art.uiSizeTip'))}">${esc(t('art.uiSize'))}<select onchange="game.ui.setUiScale(this.value)">${['auto','regular','medium','small'].map(k=>`<option value="${k}">${esc(t('art.ui_'+k))}</option>`).join('')}</select></label>
+                ${inAnalyzer ? '' : `<label title="${esc(t('art.uiSizeTip'))}">${esc(t('art.uiSize'))}<select data-ui-scale onchange="game.ui.setUiScale(this.value)">${['auto','regular','medium','small'].map(k=>`<option value="${k}">${esc(t('art.ui_'+k))}</option>`).join('')}</select></label>`}
                 <label class="cam-chk">${esc(t('art.cloudShadows'))}<input type="checkbox" ${r0.cloudShadows!==false?'checked':''} onchange="game.renderer.cloudShadows=this.checked"></label>
                 <label class="cam-chk">${esc(t('art.weatherMotes'))}<input type="checkbox" ${r0.weatherMotes!==false?'checked':''} onchange="game.renderer.weatherMotes=this.checked"></label>
-                ${watching ? `<label class="cam-chk">${esc(t('art.thinkingPulse'))}<input type="checkbox" ${r0.tcThinkingPulse!==false?'checked':''} onchange="game.renderer.tcThinkingPulse=this.checked"></label>` : ''}</div></details>`;
+                ${watching && !inAnalyzer ? `<label class="cam-chk">${esc(t('art.thinkingPulse'))}<input type="checkbox" ${r0.tcThinkingPulse!==false?'checked':''} onchange="game.renderer.tcThinkingPulse=this.checked"></label>` : ''}</div></details>`;
+        // The analyzer leaves out what does nothing there: UI size scales the live game's
+        // panels, none of which it shows, and the thinking pulse follows live requests, which
+        // a recording has none of.
         if(wasOpen) box.querySelector('details').open=true;
         box.querySelector('select').value = r0.qualityChoice || r0.graphicsQuality || 'balanced';
         box.querySelectorAll('select')[1].value = this.game.renderer.visualStyle || 'cinematic';
-        box.querySelectorAll('select')[2].value = this.viewPreferences().uiScale;
+        const scaleSel = box.querySelector('select[data-ui-scale]');
+        if (scaleSel) scaleSel.value = this.viewPreferences().uiScale;
         if (this.game.sound) {
             this.wireMuteKey();
+            this.game.sound.onChange = () => this.refreshSoundIcon();
             const levels = this.game.sound.levels;
             box.insertAdjacentHTML('beforeend', `<details class="camera-more audio-controls">
                 <summary class="audio-summary" title="${esc(t('audio.title') + ' (M)')}" aria-label="${esc(t('audio.title'))}">${svg(this.soundIconPath())}</summary>

@@ -187,7 +187,9 @@ button,input,select,textarea { font-family:inherit; }
 .showcase-sound-buttons { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
 .showcase-sound [data-sound-status]:empty { display:none; }
 .visual-showcase-label { max-height:calc(100dvh - 240px); overflow-y:auto; }
-.an-camera-dock { position:absolute; right:10px; bottom:10px; width:200px; padding:4px 6px;
+/* As wide as its buttons: a fixed 200px held five, and the speaker added beside them hung
+   off the stage's edge, its card clipped with it. */
+.an-camera-dock { position:absolute; right:10px; bottom:10px; width:max-content; padding:4px 6px;
     background:rgba(24,30,24,.96); border:1px solid var(--line); border-radius:4px; z-index:8; }
 .an-stage .camera-controls { top:auto; left:auto; transform:none; }
 /* Divided by the UI size: the minimap it stops above is scaled too (styles.css, UI size). */
@@ -201,12 +203,13 @@ body.spectator-mode .mm-fog { bottom:calc(var(--mm-bottom) + 42px); }
     body { --mm-canvas:180px; --mm-gut:12px; --mm-edge:12px; }
     .start-content { padding:32px; }
     .start-inscription { display:none; }
-    .an-stage-hud { max-width:calc(100% - 225px); }
+    .an-stage-hud { max-width:calc(100% - 265px); }
     .visual-showcase-label { max-width:260px; font-size:.9rem; }
 }
 @media(max-width:600px) {
     .game-title { font-size:3.6rem; }
-    .an-camera-dock { width:182px; right:6px; bottom:6px; }
+    .an-camera-dock { right:6px; bottom:6px; }
+    .an-camera-dock .camera-controls button,.an-camera-dock .camera-more > summary { width:30px; height:30px; min-width:30px; padding:5px; }
     .an-stage-hud { left:6px; bottom:51px; max-width:calc(100% - 12px); }
     .visual-showcase-label { top:100px; left:12px; max-width:210px; }
 }

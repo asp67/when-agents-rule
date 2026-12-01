@@ -86,7 +86,13 @@ class WarAudio {
 
     // `chosen`: the viewer's own switch. The default start on the first gesture is not
     // one, so it never overrides a mute the viewer set before it.
+    // `onChange` (set by the page) hears every switch, the first click's unmute too: the
+    // speaker and the Mute box showed "muted" while it played, until someone touched them.
     async setEnabled(value, chosen = true) {
+        try { await this.switchTo(value, chosen); }
+        finally { try { this.onChange?.(); } catch (_) {} }
+    }
+    async switchTo(value, chosen) {
         if (chosen) this.chosen = true;
         this.enabled = !!value;
         if (!this.enabled) { if (this.ctx) { this.silence(); await this.ctx.suspend(); } return; }
