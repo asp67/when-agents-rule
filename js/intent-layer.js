@@ -161,8 +161,26 @@ class IntentLayer {
     static errorText(turn, i) {
         const line = IntentLayer.outcomeLine(turn, i);
         if (!line || !line.startsWith('[ERROR]')) return '';
-        const s = line.replace(/^\[ERROR\]\s*/i, '').replace(/\s+/g, ' ').trim();
-        return s.length > 96 ? s.slice(0, 95).trimEnd() + '…' : s;
+        return IntentLayer.shortError(line.replace(/^\[ERROR\]\s*/i, '').replace(/\s+/g, ' ').trim());
+    }
+    // 96 characters for the card. An error that ends with what the model sent ('expected
+    // food|wood|... . Got "x".') lost exactly that part to a plain cut, and it is the part a
+    // viewer reads the refusal for: the middle goes instead, at a list bar where one is near.
+    static shortError(s, max = 96) {
+        if (s.length <= max) return s;
+        const at = s.lastIndexOf(' Got ');
+        if (at > 0) {
+            let tail = s.slice(at + 1);
+            if (tail.length > 40) tail = tail.slice(0, 39).trimEnd() + '…';
+            const room = max - tail.length - 2;   // "… " between the two halves
+            if (room >= 24) {
+                let head = s.slice(0, room);
+                const bar = head.lastIndexOf('|');
+                if (bar >= room - 16) head = head.slice(0, bar + 1);
+                return head.trimEnd() + '… ' + tail;
+            }
+        }
+        return s.slice(0, max - 1).trimEnd() + '…';
     }
     // Tactics & Errors filter (U2): keeps strategic moves, combat, scouting, tech/age,
     // military/wonder builds, and EVERY refused/failed command; mutes routine economy churn.
