@@ -8524,7 +8524,9 @@ class UIManager {
         worker.postMessage(Object.assign(checkpoint
             ? { type: 'init', urls: {}, base: 'https://raw.githubusercontent.com/' + checkpoint.repo + '/' + checkpoint.commit + '/',
                 sha256: urls['js/sha256.js'], recs: [a.header, a.contract].concat(a.inputs) }
-            : { type: 'init', urls, recs: [a.header, a.contract].concat(a.inputs) }, { indexAhead: true }));
+            : { type: 'init', urls, recs: [a.header, a.contract].concat(a.inputs) },
+            // The page's own sound code, whichever rules run: the worker's recorder is built on it.
+            { indexAhead: true, audio: urls['js/audio.js'] || null }));
         if (this.game.renderer) {
             this.game.renderer.resimPlaying = true;   // units move here: let them animate
             // The analyzer's auto camera is the live director over this replay (b1010).
@@ -8533,15 +8535,24 @@ class UIManager {
             this.game.renderer._ageSeen = null;
             this.game.renderer.ageSource = () => { const x = this._anResim; return x && x.seekTo == null && x.world ? x.world.aiManager.aiPlayers : null; };
         }
+        if (this.game.sound) this.game.sound.replayPace = () => this.anResimSoundPace();
         if (!keep) this.anResimStage();
         this.anResimOverlays(rs);
         this.anResimHud(true);
+    }
+    // The replay sounds as the live match did (b1320): while it plays, at its speed, with
+    // the viewer's own levels and mute. Not while paused or jumping, and not past 4x,
+    // where the rules' sounds come too fast to be anything but noise. 0 is silence.
+    anResimSoundPace() {
+        const x = this._anResim;
+        return x && x.playing && x.status === 'running' && x.seekTo == null && x.speed <= 4 ? x.speed : 0;
     }
     anResimStop(render = true) {
         const rs = this._anResim;
         if (!rs) return;
         this._anResim = null;
         if (this.game.renderer) { this.game.renderer.resimPlaying = false; this.game.renderer.poseSource = null; this.game.renderer.ageSource = null; }
+        if (this.game.sound) this.game.sound.replayPace = null;
         this.anResimOverlaysOff(rs);
         try { rs.worker.terminate(); } catch (e) {}
         if (render) this.anRender();
@@ -8770,7 +8781,8 @@ class UIManager {
                 Object.assign(ent, { x: u.x, z: u.z, health: u.health, isMoving: u.isMoving, isAttacking: u.isAttacking, attackTimer: u.attackTimer || 0,
                     isHarvesting: u.isHarvesting, isBuilding: u.isBuilding, carryingResource: u.carryingResource,
                     carryingResourceType: u.carryingResourceType, attackTarget: null,
-                    targetX: u.targetX == null ? undefined : u.targetX, targetZ: u.targetZ == null ? undefined : u.targetZ, task: u.task || null });
+                    targetX: u.targetX == null ? undefined : u.targetX, targetZ: u.targetZ == null ? undefined : u.targetZ, task: u.task || null,
+                    workSound: u.workSound || null });
                 if (!jump && before > u.health) hurt.push([ent, before - u.health]);
                 if (u.attackTarget) aims.push([ent, u.attackTarget]);
                 seat.units.push(ent);
@@ -8863,6 +8875,25 @@ class UIManager {
             else if (f.k === 'hit') { const e = ent(f.e); if (e && r.flashHit) r.flashHit(e); else if (f.e && r.spawnBattleRing) r.spawnBattleRing(f.e.x, f.e.z); }
             else if (f.k === 'dust') { if (r.spawnDust) r.spawnDust(f.x, f.y, f.z, f.count, f.color); }
             else if (f.k === 'ring') { if (r.spawnBattleRing) r.spawnBattleRing(f.x, f.z); }
+            else if (f.k === 'snd') this.anResimSound(rs, f);
+        }
+    }
+    // A sound the replayed rules made (b1320; js/resim-worker.js, soundRecorder), played on
+    // the page's own sound at the stage's camera: on the stage's entity when it is there,
+    // so it follows it and is heard only while it lives, else where it happened.
+    anResimSound(rs, f) {
+        const sound = this.game.sound;
+        if (!sound || !sound.active()) return;
+        const ent = e => e && e.id != null
+            ? rs.ents.get((e.b ? 'b' : 'u') + e.id) || (e.b ? rs.ents.get('b' + e.id + ':site') : null) || null : null;
+        const at = e => e ? ent(e) || { x: e.x, z: e.z } : null;
+        if (f.m === 'emit') sound.emit(f.kind, at(f.at), f.volume);
+        else if (f.m === 'notify') sound.notify(f.kind, f.persist, f.caption);
+        else if (f.m === 'completed') {
+            // The seat as the stage has it, so a research is heard at its nearest building.
+            const seat = f.owner != null ? ((this.anDirectorWorld(rs).aiManager.aiPlayers || []).find(s => s.id === f.owner) || null) : null;
+            const owner = seat ? { civilization: f.civ, buildings: seat.buildings } : null;
+            sound.completed(f.kind, f.e ? at(f.e) : null, owner, Object.assign({ civilization: f.civ, name: f.name }, f.detail));
         }
     }
     // The live overlays over the replay (b1032): the strategic layer -- army and base

@@ -166,3 +166,48 @@ test('a jump is sent at once, either way, and ends only with the frame at its st
     assert.equal(posted[posted.length - 1].step, 0);
     assert.equal(rs.playing, true);
 });
+
+// The replay's sound (b1320): it sounds while it plays, at up to 4x, and the rules' sounds
+// are played on the stage's own entities, or where they happened when those are gone.
+test('the replay sounds while it plays, at speeds a listener can follow', () => {
+    const u = ui();
+    assert.equal(u.anResimSoundPace(), 0, 'no replay: silence');
+    const rs = u._anResim = { playing: true, status: 'running', seekTo: null, speed: 4 };
+    assert.equal(u.anResimSoundPace(), 4);
+    rs.speed = 1; assert.equal(u.anResimSoundPace(), 1);
+    for (const [k, v] of [['speed', 16], ['playing', false], ['seekTo', 1200], ['status', 'certified']]) {
+        const was = rs[k]; rs[k] = v;
+        assert.equal(u.anResimSoundPace(), 0, k + ' ' + v);
+        rs[k] = was;
+    }
+});
+
+test("the rules' sounds are played on the stage's entities, at the stage's camera", () => {
+    const u = ui(), calls = [];
+    let on = true;
+    u.game = { sound: {
+        active: () => on,
+        emit: (kind, at, volume) => calls.push(['emit', kind, at, volume]),
+        notify: (kind, persist, caption) => calls.push(['notify', kind, persist, caption]),
+        completed: (kind, e, owner, detail) => calls.push(['completed', kind, e, owner, detail]),
+    } };
+    const soldier = { id: 5, x: 1, z: 1 }, site = { id: 7, x: 9, z: 9 }, home = { id: 8, x: 20, z: 0 };
+    const rs = { ents: new Map([['u5', soldier], ['b7:site', site], ['b8', home]]),
+        world: { aiManager: { aiPlayers: [{ id: 'p1', buildings: [home] }] } } };
+    u.anDirectorWorld = () => rs.world;
+    u.anResimSound(rs, { m: 'emit', kind: 'heal', at: { id: 5, b: false, x: 0, z: 0 }, volume: .18 });
+    u.anResimSound(rs, { m: 'emit', kind: 'impact', at: { x: 3, z: 4 }, volume: .28 });
+    u.anResimSound(rs, { m: 'emit', kind: 'bow', at: { id: 7, b: true, x: 9, z: 9 }, volume: .21 });
+    u.anResimSound(rs, { m: 'notify', kind: 'ageUp', persist: false, caption: { age: 'bronze' } });
+    u.anResimSound(rs, { m: 'completed', kind: 'research', e: null, owner: 'p1', civ: 'greek', name: null, detail: { name: 'Wheel' } });
+    assert.equal(calls[0][2], soldier, 'on the stage entity, so it follows it');
+    assert.equal(JSON.stringify(calls[1][2]), '{"x":3,"z":4}', 'a hit with no entity sounds where it happened');
+    assert.equal(calls[2][2], site, 'a building still under construction is its site');
+    assert.deepEqual(calls[3].slice(1), ['ageUp', false, { age: 'bronze' }]);
+    assert.equal(calls[4][3].buildings[0], home, 'a research is heard at its seat\'s buildings on stage');
+    assert.equal(calls[4][4].name, 'Wheel');
+    assert.equal(calls[4][4].civilization, 'greek');
+    on = false; calls.length = 0;
+    u.anResimSound(rs, { m: 'emit', kind: 'impact', at: { x: 3, z: 4 }, volume: .28 });
+    assert.deepEqual(calls, [], 'nothing while the sound is not active');
+});

@@ -337,3 +337,28 @@ test('wind uses half the prior gain in every biome and keeps zoom attenuation',a
   }
  }
 });
+// The analyzer's re-simulated replay sounds (b1320): it is no live match and no game
+// screen, yet it plays while the replay plays, at the replay's speed, and stops with it.
+test('a playing replay sounds at its own speed, and a paused one is silent',async()=>{
+    const h=harness();await h.sound.setEnabled(true);
+    h.game.gameStarted=false;h.setScreen(false);h.game.renderer.replayMode=true;
+    let pace=4;h.sound.replayPace=()=>pace;
+    assert.equal(h.sound.active(),true);
+    assert.equal(h.sound.movementCadence(),2,'the replay\'s speed, not the live game\'s');
+    assert.equal(h.sound.emit('impact',{x:0,z:0}),true);
+    h.sound.ctx.currentTime=2;assert.equal(h.sound.notify('trained'),true);
+    pace=0;h.sound.update();
+    assert.equal(h.sound.active(),false);assert.equal(h.sound.master.gain.value,0);
+    assert.equal([...h.sound.voices].filter(v=>!v.persist).length,0,'a pause stops what was sounding');
+    h.sound.ctx.currentTime=4;assert.notEqual(h.sound.notify('built'),true);
+    // A replay without a pace (the still analyzer) stays silent, as before.
+    h.sound.replayPace=null;assert.equal(h.sound.active(),false);
+    // Leaving the replay hands back to the live game's own conditions.
+    h.sound.replayPace=()=>4;h.game.renderer.replayMode=false;assert.equal(h.sound.active(),false);
+});
+test('a replay worker sounds the work its scene names, which a live unit works out itself',()=>{
+    const {sound:s}=harness();
+    assert.equal(s.workerSound({type:'worker',workSound:'chop'}),'chop');
+    assert.equal(s.workerSound({type:'worker',workSound:null,task:'harvesting',isHarvesting:true,harvestTarget:{type:'wood',amount:9}}),null);
+    assert.equal(s.workerSound({type:'worker',task:'harvesting',isHarvesting:true,harvestTarget:{type:'gold',amount:9}}),'mine');
+});

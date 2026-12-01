@@ -445,9 +445,17 @@ class WarAudio {
         return {source,filter,gain,pan};
     }
 
+    // The analyzer's re-simulated replay sounds as the live match did (b1320). It sets
+    // `replayPace` to a function giving the replay's speed while it plays, and 0 while it
+    // is paused, jumping or too fast to listen to; the still analyzer stays silent. The
+    // live game's own conditions (a started match, the game screen) do not hold there.
+    replaySpeed() {
+        return this.game.renderer?.replayMode ? (Number(this.replayPace?.()) || 0) : 0;
+    }
     active() {
-        return this.enabled && !document.hidden && !!this.game.gameStarted
-            && this.game.pauseState !== 'paused' && !this.game.renderer?.replayMode
+        if (!this.enabled || document.hidden) return false;
+        if (this.game.renderer?.replayMode) return this.replaySpeed() > 0;
+        return !!this.game.gameStarted && this.game.pauseState !== 'paused'
             && !!document.getElementById('gameScreen')?.classList.contains('active');
     }
     visible(entity) {
@@ -470,7 +478,8 @@ class WarAudio {
         return Number.isFinite(gain)&&Number.isFinite(pan)?{gain,pan}:{gain:0,pan:0,invalid:true};
     }
     movementCadence() {
-        const speed=this.game.effectiveSimSpeed?.() ?? this.game.simSpeed ?? 1;
+        // A replay's speed is in the same unit: simulated ms per real ms.
+        const speed=this.replaySpeed() || (this.game.effectiveSimSpeed?.() ?? this.game.simSpeed ?? 1);
         return speed>=4?2:speed>=2?1.5:speed>=1.5?1.25:1;
     }
     allow(kind,entity,now) {
@@ -560,7 +569,7 @@ class WarAudio {
             ['step','snow','gravel','hoof','hoofSnow','hoofGravel'].includes(kind)?.13:['chop','harvest','mine','build'].includes(kind)?.32:kind==='heal'?.18:kind==='collapse'?.4:kind==='crackle'?.06:['bow','crossbow'].includes(kind)?.21:kind==='steel'?.264:['impact','stone'].includes(kind)?.28:.20);
     }
     notify(kind, persist=false, caption=null) {
-        if(!this.enabled||!this.ctx||this.ctx.state!=='running'||document.hidden||this.game.renderer?.replayMode||(!persist&&!this.active()))return this.suppressed('inactiveNotice');
+        if(!this.enabled||!this.ctx||this.ctx.state!=='running'||document.hidden||(this.game.renderer?.replayMode&&!this.replaySpeed())||(!persist&&!this.active()))return this.suppressed('inactiveNotice');
         const now=this.ctx.currentTime;
         if(now-(this.notices.get(kind)??-Infinity)<((kind==='command'||kind==='commandAction')?.18:1.5))return this.suppressed('noticeCooldown');
         const existing=[...this.voices].filter(v=>v.notice);
@@ -628,6 +637,9 @@ class WarAudio {
         }
     }
     workerSound(unit) {
+        // A replay's stage unit carries what its worker does, worked out by the replay's
+        // own rules (js/resim-worker.js): the stage has no nodes or sites to point at.
+        if(unit.workSound!==undefined)return unit.workSound;
         if(unit.type!=='worker' || unit.isMoving || unit.isAttacking || unit.carryingResource) return null;
         if(unit.isBuilding) {
             const site=unit.task==='building'?unit.buildTarget:unit.task==='repairing'?unit.repairTarget:null;

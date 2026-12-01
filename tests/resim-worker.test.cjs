@@ -36,7 +36,7 @@ function workerRealm() {
     // The reply is the last message a call posts; loading and progress notes come before it.
     const send = async data => { const n = out.length; await ctx.onmessage({ data }); return out[out.length - 1]; };
     send.notes = () => out;
-    return { send, spawned };
+    return { send, spawned, ctx };
 }
 
 const warSha256 = (() => { const c = vm.createContext({}); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/sha256.js'), 'utf8') + ';globalThis.h = warSha256;', c); return c.h; })();
@@ -132,4 +132,51 @@ test('the analyzer regenerates the arena\'s own map, spawns and nodes alike', as
         assert.deepEqual(Array.from(missing, key), [], 'every node the match has is on the analyzer map');
         assert.ok(m.game.terrain.resources.length > 100);
     }
+});
+
+// The replay's sound (b1320): the rules' sound calls ride with the fx, and the recorder
+// that takes them changes nothing -- the replay still certifies with it in place.
+test('the worker records the sounds the rules make, and they change no hash', async () => {
+    const { recs } = await recording();
+    const w = workerRealm();
+    const ready = await w.send({ type: 'init', urls: {}, recs });
+    assert.equal(ready.type, 'ready', ready.problem);
+    const sounds = [], work = new Set();
+    let last;
+    for (let step = 20; step <= ready.lastInputStep + 20; step += 20) {
+        last = await w.send({ type: 'to', step: Math.min(step, ready.lastInputStep) });
+        sounds.push(...last.fx.filter(f => f.k === 'snd'));
+        for (const s of last.scene.seats) for (const u of s.units) if (u.workSound) work.add(u.workSound);
+        assert.doesNotThrow(() => JSON.stringify(last.fx), 'posted as a message: plain data');
+    }
+    assert.equal(last.ok, true, last.problem);
+    assert.equal(last.complete, true, 'certified with the recorder in place');
+    // A seat trained a worker: a completion, with its seat and civilization.
+    const trained = sounds.find(f => f.m === 'completed' && f.kind === 'trained');
+    assert.ok(trained, JSON.stringify(sounds.slice(0, 5)));
+    assert.ok(trained.owner && trained.civ, JSON.stringify(trained));
+    // Its woodcutters chop: the scene says so, though it carries no nodes to tell it.
+    assert.ok(work.has('chop'), [...work].join());
+});
+
+test('after a jump the recorder learns ages and eliminations again in silence', async () => {
+    const { recs } = await recording();
+    const w = workerRealm();
+    const ready = await w.send({ type: 'init', urls: {}, recs });
+    assert.equal(ready.type, 'ready', ready.problem);
+    await w.send({ type: 'to', step: 40 });
+    const g = vm.runInContext('game', w.ctx), rec = g.sound, ai = g.aiManager.aiPlayers[0];
+    const notes = () => { const out = []; const f = rec.notify; rec.notify = (kind, ...a) => { if (!rec.muted) out.push(kind); return f.call(rec, kind, ...a); }; return out; };
+    const heard = notes();
+    // A restored world: another age, a seat already out. Learned, not announced.
+    const age = ai.age, wasOut = g.isPlayerEliminated;
+    ai.age = 'bronze';
+    g.isPlayerEliminated = o => o === ai;
+    rec.relearn(); rec.matchEvents();
+    assert.deepEqual(heard, []);
+    // Then the world moves on: an age-up is news again.
+    g.isPlayerEliminated = wasOut;
+    ai.age = 'iron'; rec.matchEvents();
+    assert.deepEqual(heard, ['ageUp']);
+    ai.age = age;
 });

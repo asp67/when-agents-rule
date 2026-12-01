@@ -11,7 +11,7 @@
 // transcript's rules are the rules running cannot be fooled by a cache serving one copy
 // to the hash and another to the engine.
 //
-// Messages in:  {type:'init', urls:{file:url}, recs:[header, contract, ...inputs], base?, sha256?, indexAhead?}
+// Messages in:  {type:'init', urls:{file:url}, recs:[header, contract, ...inputs], base?, sha256?, indexAhead?, audio?}
 //               {type:'to', step}            go to the step (the newest request wins), verifying, and send the scene
 // Messages out: {type:'loading', read, files}  a rule file fetched (for the page's progress)
 //               {type:'progress', step, target, from}  a long walk under way
@@ -22,6 +22,7 @@
 // `fx`: what the rules asked the renderer to show since the last frame -- arrows and
 // stones, hit flashes, dust, battle rings -- for the page to show on its stage. They are
 // presentation the rules call, not state, so the scene alone could not bring them back.
+// The sounds the rules make travel with them, as k:'snd' (see soundRecorder).
 //               {type:'error', problem}
 // ---------------------------------------------------------------------------
 'use strict';
@@ -68,7 +69,7 @@ const lf = s => String(s).replace(/\r\n/g, '\n');
 // (a rule checkpoint, b1144: GitHub at the commit that holds them); otherwise they are the
 // page's own. `sha256` is the page's own hash function, run before anything fetched: the
 // texts are checked against the recording BEFORE any of them runs.
-async function init({ urls, recs, base = null, sha256 = null, indexAhead = false }) {
+async function init({ urls, recs, base = null, sha256 = null, indexAhead = false, audio = null }) {
     const fetchText = async url => { const r = await fetch(url, { cache: base ? 'force-cache' : 'no-store' }); if (!r.ok) throw new Error('cannot read ' + url); return r.text(); };
     const urlOf = f => urls[f] || (base ? base + f : '../' + f);
     const run = text => importScripts(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })));
@@ -139,6 +140,10 @@ async function init({ urls, recs, base = null, sha256 = null, indexAhead = false
     replay = new WarResim.Replay(game, header, inputs, ms => game.advanceSim(ms));
     fixed.add(inputs); fixed.add(header);
     if (!replay.ok) return { type: 'error', problem: replay.problem };
+    // The page's own sound code, never a checkpoint's: it is presentation, not rules, and
+    // goes unhashed. Without it the replay is silent and nothing else changes.
+    try { run(await fetchText(audio || '../js/audio.js')); } catch (e) { quiet('[resim] no sound', e); }
+    game.sound = soundRecorder(note, ref);   // before the first keyframe, which keeps it by identity
     ahead = !!indexAhead;
     keepKeyframe();   // the start: a jump back to it is a restore, not a rebuild
     return { type: 'ready', coreHash, harnessHash, lastInputStep: replay.lastInputStep, inputs: inputs.length };
@@ -328,6 +333,47 @@ function restoreKeyframe(kf) {
     });
     OpenAIAIManager._formationSeq = kf.formationSeq;
     fx.length = 0;
+    // A world from another step: what the sound remembers (ages, eliminations, Wonder
+    // clocks) is learned again, silently, or a jump would announce them all again.
+    if (game.sound && game.sound.relearn) game.sound.relearn();
+}
+
+// ---- Sound (b1320) ---------------------------------------------------------------------
+// The rules call the sound as they call the renderer: combat hits, collapses, heals,
+// arrows from towers, completions, ages, eliminations, Wonder clocks, the match's end.
+// Here a recorder takes those calls and notes them with the fx; the page plays them on
+// its own sound, at its own camera. It is the real WarAudio's logic (which hit sounds
+// like steel, when an age-up is news), told it watches as a spectator, with the methods
+// that make a noise -- emit, notify, completed -- noting instead. It reads the world and
+// never writes it: a sound must not change a hash.
+function soundRecorder(note, ref) {
+    if (typeof WarAudio !== 'function') return null;
+    const proto = WarAudio.prototype;
+    const at = e => e ? Object.assign({ x: e.x, z: e.z }, e.id != null ? { id: e.id, b: !!ref(e).b } : {}) : null;
+    const rec = Object.create(proto);
+    Object.assign(rec, {
+        // The spectator's view of this world: every seat, no "your people".
+        game: new Proxy(game, { get: (t, k) => k === 'spectatorMode' ? true : k === '_showcaseCivilization' ? null : t[k] }),
+        enabled: true, learning: true, muted: false,
+        emit(kind, e, volume) { if (e) note('snd', { m: 'emit', kind, at: at(e), volume }); return true; },
+        notify(kind, persist = false, caption = null) { if (!this.muted) note('snd', { m: 'notify', kind, persist: !!persist, caption }); return true; },
+        // Whether it is heard depends on the page's camera, so the page decides.
+        completed(kind, e, owner, detail = {}) {
+            owner = owner || (e ? game.getOwnerByBuilding(e) : null);
+            note('snd', { m: 'completed', kind, e: at(e), owner: owner ? owner.id : null,
+                civ: (owner && owner.civilization) || (e && e.civilization) || null, name: (e && e.name) || null, detail });
+        },
+        matchStart() {}, update() {}, silence() {},
+        // The first look after a (re)start only learns how things stand.
+        matchEvents() {
+            this.muted = this.learning; this.learning = false;
+            try { proto.matchEvents.call(this); } finally { this.muted = false; }
+        },
+        relearn() { this.ages = new WeakMap(); this.eliminations = new WeakSet(); this.wonderStages = new WeakMap(); this.learning = true; },
+    });
+    rec.relearn();
+    standIns.add(rec);
+    return rec;
 }
 
 // Each unit's and building's maximum health as the rules have it now. The stage used to
@@ -343,7 +389,14 @@ function withMaxHealth(scene) {
         const ai = players.find(p => p.id === s.id);
         if (!ai) return;
         const units = new Map(ai.units.map(u => [u.id, u])), buildings = new Map(ai.buildings.map(b => [b.id, b]));
-        s.units.forEach(u => { const e = units.get(u.id); if (e && e.maxHealth > 0) u.maxHealth = e.maxHealth; });
+        // And the sound a worker's work makes (b1320), decided by WarAudio from what it
+        // works on -- a node, a site, a farm -- which the scene does not carry.
+        const work = typeof WarAudio === 'function' ? WarAudio.prototype.workerSound : null;
+        s.units.forEach(u => {
+            const e = units.get(u.id);
+            if (e && e.maxHealth > 0) u.maxHealth = e.maxHealth;
+            if (e && work) u.workSound = work.call(null, e);
+        });
         s.buildings.forEach(b => { const e = buildings.get(b.id); if (e && e.maxHealth > 0) b.maxHealth = e.maxHealth; });
     });
     return scene;
