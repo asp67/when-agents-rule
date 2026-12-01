@@ -534,6 +534,13 @@
             if (c.state === 'checking') return { cls: 'pending', text: t('seat.checking') };
             return c.ok ? { cls: 'ok', text: t('seat.ready') } : { cls: 'err', text: c.word || t('seat.failed'), title: c.text };
         },
+        // The few words a seat's dot shows when its check failed: what stands in the way,
+        // not one "no tool call" over a refused key or a server that is off.
+        checkFailWhy(r) {
+            const known = ['noCall', 'noAction', 'shape', 'parser', 'truncated', 'template', 'auth', 'notFound', 'http', 'timeout', 'network'];
+            return (r && known.includes(r.code)) ? t('seat.why_' + r.code, { status: r.status || '' }) : t('seat.why_other');
+        },
+        checkFailWord(r) { return t('seat.failedWhy', { why: this.checkFailWhy(r) }); },
         // A check belongs to the connection it ran against: change the model or address,
         // and the seat is unchecked again.
         seatCheckKey(m) { return [m.id, m.endpoint, m.model, m.provider].join('|'); },
@@ -579,8 +586,8 @@
                 }
                 this._seatChecks.set(key, { state: 'checking' });
                 OpenAIAIManager.checkToolCalling(entry.connection).then(r => {
-                    const text = t('ar.check_' + r.code, { s: ((r.latencyMs || 0) / 1000).toFixed(1), tool: r.tool || '', status: r.status || '', detail: r.detail || '' });
-                    this._seatChecks.set(key, { state: 'done', ok: !!r.ok, text });
+                    const text = t('ar.check_' + r.code, { s: ((r.latencyMs || 0) / 1000).toFixed(1), tool: r.tool || '', status: r.status || '', detail: r.detail || '', keys: r.keys || '' });
+                    this._seatChecks.set(key, { state: 'done', ok: !!r.ok, text, word: r.ok ? null : this.checkFailWord(r) });
                     m._check = { ok: r.ok, code: r.code, via: r.via || null, latencyMs: r.latencyMs, at: Date.now() };
                     this.refreshSeatDots();
                 });

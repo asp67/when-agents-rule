@@ -92,8 +92,30 @@ test('a fallback seat whose server refuses tools is asked again without them', a
 });
 
 test('a fallback seat with neither a call nor JSON still fails, and names why', async () => {
-    assert.equal((await softHarness([msg({ role: 'assistant', content: 'I will wait.' })]).run()).code, 'noCall');
+    assert.equal((await softHarness([msg({ role: 'assistant', content: 'I will wait.' })]).run()).code, 'noAction');
     assert.equal((await softHarness([msg({ role: 'assistant', content: '<tool_call>{"name":"wait"}</tool_call>' })]).run()).code, 'parser');
+});
+
+test('JSON in another shape fails a fallback seat, and its keys are named', async () => {
+    // Marco Mini's real reply to this check (1 Dec): its trained shape, never read.
+    const r = await softHarness([msg({ role: 'assistant', content: 'appDelegate\n{"name": "wait", "arguments": {"reason": "tool check"}}\n.SizeF' })]).run();
+    assert.equal(r.ok, false); assert.equal(r.code, 'shape');
+    assert.equal(r.keys, '"name", "arguments"');
+    assert.match(r.detail, /"arguments"/);
+});
+
+test('every check code has a text and a dot word in all four languages', () => {
+    const scope = {};
+    vm.createContext(scope);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/i18n.js'), 'utf8') + '\n;this.I18N = I18N;', scope);
+    const codes = ['ok', 'okInline', 'okNoTools', 'noCall', 'noAction', 'shape', 'parser', 'truncated', 'template', 'auth', 'notFound', 'http', 'timeout', 'network'];
+    for (const lang of ['en', 'de', 'es', 'zh']) {
+        const d = scope.I18N[lang];
+        for (const c of codes) assert.ok(d['ar.check_' + c], lang + ' ar.check_' + c);
+        for (const c of codes.filter(c => !c.startsWith('ok')).concat('other')) assert.ok(d['seat.why_' + c], lang + ' seat.why_' + c);
+        assert.ok(d['seat.failedWhy'].includes('{why}'), lang + ' seat.failedWhy');
+        assert.ok(d['ar.check_shape'].includes('{keys}'), lang + ' {keys}');
+    }
 });
 
 test('without the flag a refused tools array is not retried', async () => {

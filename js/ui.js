@@ -2615,7 +2615,7 @@ class UIManager {
         if (statusEl()) { statusEl().className = 'test-status pending'; statusEl().textContent = t('ar.checking'); }
         const r = await OpenAIAIManager.checkToolCalling(entry.connection);
         m._check = { ok: r.ok, code: r.code, via: r.via || null, latencyMs: r.latencyMs, at: Date.now() };
-        const text = t('ar.check_' + r.code, { s: (r.latencyMs / 1000).toFixed(1), tool: r.tool || '', status: r.status || '', detail: r.detail || '' });
+        const text = t('ar.check_' + r.code, { s: (r.latencyMs / 1000).toFixed(1), tool: r.tool || '', status: r.status || '', detail: r.detail || '', keys: r.keys || '' });
         m._status = { cls: r.ok ? 'ok' : 'err', text };
         const el = statusEl();
         if (el) { el.className = 'test-status ' + (r.ok ? 'ok' : 'err'); el.textContent = text; el.title = r.detail || ''; }
@@ -2918,7 +2918,7 @@ class UIManager {
                 if (r.servedBy === undefined) tag(t('lu.asking'), 'quiet');
                 else if (r.servedBy) tag(t('lu.served', { s: r.servedBy }));
                 if (r.preflight && r.preflight.ok) tag(t('lu.checked'), 'ok');
-                else if (r.preflight) tag(t('lu.checkFailed', { code: r.preflight.code }), 'warn');
+                else if (r.preflight) tag(t('lu.checkFailed', { code: this.checkFailWhy(r.preflight) }), 'warn');
                 else tag(t('lu.unchecked'), 'quiet', t('lu.uncheckedTip'));
                 if (r.context) tag(t('lu.ctx', { n: r.context >= 1024 ? Math.round(r.context / 1024) + 'k' : r.context }));
                 if (r.reasoning) tag(t('lu.reasoning', { v: r.reasoning }));

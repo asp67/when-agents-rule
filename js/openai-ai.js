@@ -2743,6 +2743,23 @@ class OpenAIAIManager {
         const syntax = OpenAIAIManager.toolSyntaxInText(said);
         if (syntax) return { ok: false, code: 'parser', detail: syntax, latencyMs };
         if (/length|max_tokens|MAX_TOKENS/.test(String(a.finish_reason || ''))) return { ok: false, code: 'truncated', latencyMs };
+        if (soft) {
+            // Say what stood in the way, for the seat that already has the switch on:
+            // "may need Accept inline JSON" would send its operator to a setting that is
+            // set. JSON that is there but not an action is named with its own keys (a
+            // model's trained {"name", "arguments"} is the common case) -- named, never
+            // read: the reader takes the one shape the prompt asks for (asp67, 1 Dec).
+            const reader = Object.create(OpenAIAIManager.prototype);
+            for (const raw of reader.findJsonObjects(said)) {
+                let o = null;
+                try { o = JSON.parse(raw); } catch (e) { try { o = JSON.parse(reader.fixJsonString(raw)); } catch (e2) { o = null; } }
+                if (o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length) {
+                    return { ok: false, code: 'shape', keys: Object.keys(o).slice(0, 4).map(k => '"' + k + '"').join(', '),
+                             detail: raw.slice(0, 200), latencyMs };
+                }
+            }
+            return { ok: false, code: 'noAction', detail: String(a.content || '').slice(0, 200), latencyMs };
+        }
         return { ok: false, code: 'noCall', detail: String(a.content || '').slice(0, 200), latencyMs };
     }
 
