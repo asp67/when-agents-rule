@@ -3337,8 +3337,11 @@ class UIManager {
             const key = v === 'invalid' ? 'intent.hallucination' : v === 'contended' ? 'intent.contended' : 'intent.constraint';
             vBadge = ' <span class="intent-verdict is-' + this.escapeHtml(v) + '" title="' + this.escapeHtml(t('spec.intentRefused')) + '">' + this.escapeHtml(t(key)) + '</span>';
         }
+        // A list of allowed values comes joined by "|" with no space ("expected
+        // food|wood|stone|..."): one unbroken word wider than the card, which ran out
+        // past its edge. A break opportunity after each bar wraps it at the values.
         const errLine = b.refused && b.errorText
-            ? '<span class="intent-err-line">' + this.escapeHtml(b.errorText) + '</span>'
+            ? '<span class="intent-err-line">' + this.escapeHtml(b.errorText).replace(/\|/g, '|<wbr>') + '</span>'
             : '';
         return this.intentCallHtml(b) + vBadge
             + (b.summary && this.intentCallHtml(b) ? '' : ' <span class="intent-reason">' + this.escapeHtml(b.summary ? this.intentSummaryText(b) : b.text) + '</span>')
