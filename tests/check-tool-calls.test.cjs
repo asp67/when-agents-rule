@@ -45,3 +45,58 @@ test('each failure is named', async () => {
         assert.equal(r.ok, false, code); assert.equal(r.code, code);
     }
 });
+
+// "Accept inline JSON" (toolFallback): the check holds the seat to the contract a match
+// holds it to, not to the stricter one of a tool-only seat.
+function softHarness(replies) {
+    const sent = [];
+    const scope = { console: { log() {}, warn() {}, error() {} }, AbortController, setTimeout, clearTimeout, URL,
+        fetch: async (url, init) => {
+            sent.push(JSON.parse(init.body));
+            const reply = replies[Math.min(sent.length - 1, replies.length - 1)];
+            return { ok: reply.status === 200, status: reply.status, text: async () => typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body) };
+        } };
+    vm.createContext(scope);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/openai-ai.js'), 'utf8'), scope);
+    const M = vm.runInContext('OpenAIAIManager', scope);
+    const conn = { endpoint: 'http://127.0.0.1:9/v1', model: 'm', provider: 'openai', auth: { type: 'none' }, maxTokens: 1024, toolFallback: true };
+    return { run: () => M.checkToolCalling(conn, 5000), sent };
+}
+
+test('a fallback seat passes on a JSON action written in the reply', async () => {
+    const h = softHarness([msg({ role: 'assistant', content: 'Sure. {"action":"wait","params":{"reason":"tool check"}}' })]);
+    const r = await h.run();
+    assert.equal(r.ok, true); assert.equal(r.code, 'okInline'); assert.equal(r.via, 'content'); assert.equal(r.tool, 'wait');
+    assert.ok(Array.isArray(h.sent[0].tools), 'tools are still offered first');
+    assert.match(h.sent[0].messages.at(-1).content, /raw JSON object/);
+});
+
+test('a fallback seat may answer in its reasoning, as in a match', async () => {
+    const r = await softHarness([msg({ role: 'assistant', content: '', reasoning: '{"action":"wait","params":{"reason":"x"}}' })]).run();
+    assert.equal(r.ok, true); assert.equal(r.code, 'okInline');
+});
+
+test('a fallback seat still passes on a real tool call', async () => {
+    const r = await softHarness([msg({ role: 'assistant', content: null, tool_calls: [{ id: 'x', type: 'function', function: { name: 'wait', arguments: '{}' } }] })]).run();
+    assert.equal(r.ok, true); assert.equal(r.code, 'ok'); assert.equal(r.via, 'tool_call');
+});
+
+test('a fallback seat whose server refuses tools is asked again without them', async () => {
+    const h = softHarness([{ status: 400, body: '{"error":"m does not support tools"}' },
+        msg({ role: 'assistant', content: '{"action":"wait","params":{"reason":"tool check"}}' })]);
+    const r = await h.run();
+    assert.equal(r.ok, true); assert.equal(r.code, 'okNoTools');
+    assert.equal(h.sent.length, 2);
+    assert.equal(h.sent[1].tools, undefined, 'no tools on the second ask');
+    assert.ok(!h.sent[1].messages.some(m => m.role === 'tool' || m.tool_calls), 'no tool history either');
+});
+
+test('a fallback seat with neither a call nor JSON still fails, and names why', async () => {
+    assert.equal((await softHarness([msg({ role: 'assistant', content: 'I will wait.' })]).run()).code, 'noCall');
+    assert.equal((await softHarness([msg({ role: 'assistant', content: '<tool_call>{"name":"wait"}</tool_call>' })]).run()).code, 'parser');
+});
+
+test('without the flag a refused tools array is not retried', async () => {
+    const r = await harness({ status: 400, body: 'm does not support tools' }).run();
+    assert.equal(r.ok, false); assert.equal(r.code, 'template');
+});

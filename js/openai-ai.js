@@ -2664,8 +2664,16 @@ class OpenAIAIManager {
     // template accepts tool history, whether the server failed to parse a call the model
     // wrote. It uses the seat's own request settings and changes nothing: the result is
     // shown, and recorded in the transcript header as preflight.
+    //
+    // A seat with "Accept inline JSON" (toolFallback) is checked against ITS contract,
+    // the same one a match holds it to (parseResponse): a tool call still passes, and
+    // so does a JSON action written in the reply when no call came back; an endpoint
+    // that refuses the tools array outright is asked once more without it, exactly as
+    // adaptToApiError does on the seat's first turn. Without the flag nothing changes.
     static async checkToolCalling(conn, timeoutMs = 90000) {
         const provider = OpenAIAIManager.resolveProvider(conn);
+        const soft = !!conn.toolFallback;
+        const json = '{"action":"wait","params":{"reason":"tool check"}}';
         const plan = { id: 'check_plan_1', name: 'plan', args: JSON.stringify({ objective: 'Tool check', plan: ['Wait once'] }) };
         const wait = { id: 'check_wait_1', name: 'wait', args: JSON.stringify({ reason: 'Tool check' }) };
         const turns = [
@@ -2675,21 +2683,36 @@ class OpenAIAIManager {
             { role: 'user', content: 'Call wait once.' },
             { role: 'assistant', content: null, toolCalls: [wait] },
             { role: 'tool', results: [{ id: wait.id, name: 'wait', content: 'OK - Waited this turn.' }] },
-            { role: 'user', content: 'Call the wait tool once more, with reason "tool check". Do not answer in text.' }
+            // The fallback seat's own rule, as its system prompt words it (howToAnswer).
+            { role: 'user', content: soft
+                ? 'Call the wait tool once more, with reason "tool check". If a call will not go through, one raw JSON object also works: ' + json
+                : 'Call the wait tool once more, with reason "tool check". Do not answer in text.' }
         ];
         const system = 'This is a check of tool calling, not a game. Use the provided tools.';
+        // No tools sent: no tool history either, and the only channel named.
+        const bareTurns = [{ role: 'user', content: 'Tool check, not a game. This endpoint takes no tool calls: reply with one raw JSON object, ' + json }];
+        const bareSystem = 'This is a check, not a game. Answer with one raw JSON object.';
         const started = Date.now();
-        let res, text;
-        try {
+        const send = async (sys, tns, omitTools) => {
             const headers = await OpenAIAIManager.buildAuthHeaders(conn.auth, provider);
-            const req = OpenAIAIManager.buildChatRequest(provider, conn.endpoint, conn.model || 'default', system, turns,
+            const req = OpenAIAIManager.buildChatRequest(provider, conn.endpoint, conn.model || 'default', sys, tns,
                 { temperature: conn.temperature, topP: conn.topP, topK: conn.topK, minP: conn.minP,
-                  reasoning: conn.reasoning, thinkingSend: conn.thinkingSend, extraBody: conn.extraBody, maxTokens: conn.maxTokens, numCtx: conn.contextSize });
+                  reasoning: conn.reasoning, thinkingSend: conn.thinkingSend, extraBody: conn.extraBody, maxTokens: conn.maxTokens, numCtx: conn.contextSize,
+                  omitTools });
             const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeoutMs);
             try {
-                res = await fetch(req.url, { method: 'POST', headers, mode: 'cors', body: JSON.stringify(req.body), signal: ctrl.signal });
-                text = await res.text();
+                const r = await fetch(req.url, { method: 'POST', headers, mode: 'cors', body: JSON.stringify(req.body), signal: ctrl.signal });
+                return { res: r, text: await r.text() };
             } finally { clearTimeout(timer); }
+        };
+        let res, text, noTools = false;
+        try {
+            ({ res, text } = await send(system, turns, false));
+            const fix = !res.ok && soft ? OpenAIAIManager.adaptToApiError({}, text, conn) : null;
+            if (fix && fix.omitTools) {
+                noTools = true;
+                ({ res, text } = await send(bareSystem, bareTurns, true));
+            }
         } catch (e) {
             return { ok: false, code: e && e.name === 'AbortError' ? 'timeout' : 'network',
                      detail: String((e && e.message) || e).slice(0, 200), latencyMs: Date.now() - started };
@@ -2705,6 +2728,17 @@ class OpenAIAIManager {
         const a = OpenAIAIManager.normalizeResponse(provider, data);
         const calls = a.tool_calls || [];
         if (calls.length) return { ok: true, code: 'ok', via: 'tool_call', tool: ((calls[0].function || {}).name) || calls[0].name || null, latencyMs };
+        if (soft) {
+            // The match's own reader, in the match's order: content, then reasoning.
+            const reader = Object.create(OpenAIAIManager.prototype);
+            let p = reader.extractActionFromText(a.content);
+            if (!p) p = reader.extractActionFromText(a.reasoning);
+            if (OpenAIAIManager.ordersSomething(p)) {
+                const first = Array.isArray(p.commands) ? p.commands[0] : p;
+                return { ok: true, code: noTools ? 'okNoTools' : 'okInline', via: 'content',
+                         tool: (first && first.action) || null, latencyMs };
+            }
+        }
         const said = String(a.content || '') + '\n' + String(a.reasoning || '');
         const syntax = OpenAIAIManager.toolSyntaxInText(said);
         if (syntax) return { ok: false, code: 'parser', detail: syntax, latencyMs };
