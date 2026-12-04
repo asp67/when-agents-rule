@@ -1,5 +1,5 @@
 {
   "_note": "The default system prompt's sha256 and the ARENA_PROMPT_VERSION it ships under (tests/prompt-version.test.cjs). Change one, change both.",
-  "version": "agents-rule-v113",
-  "sha256": "6baf29668cc012f965e38531b290c351c582aacec69532e9bcfec0a43abae93e"
+  "version": "agents-rule-v114",
+  "sha256": "4043785a3aac7337f793aae69d9ff3f050da233d7b06d8cfb13706227617d29b"
 }

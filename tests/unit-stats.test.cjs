@@ -18,7 +18,9 @@ test('the catalog carries the stats; ranged units, towers and trebuchet sites ca
     const all = [].concat(...Object.values(st.units.trainable).map(a => [].concat(...Object.values(a))),
         ...Object.values(st.units.blocked).map(a => [].concat(...Object.values(a))));
     const of = id => all.find(e => e.id === id);
-    assert.deepEqual([of('archer').hp, of('archer').attack, of('archer').reach, of('archer').sight, of('archer').speed], [40, 6, 12, 15, 1]);
+    // Speed in map units per second (b1322): the stat x 3 x the normal pace, 1 in this realm.
+    const ups = v => Math.round(v * 3 * m.exec('Game.NORMAL_SIM_SPEED') * 100) / 100;
+    assert.deepEqual([of('archer').hp, of('archer').attack, of('archer').reach, of('archer').sight, of('archer').speed], [40, 6, 12, 15, ups(1)]);
     assert.equal(of('militia').reach, undefined, 'melee carries no reach');
     assert.ok(of('militia').hp > 0 && of('militia').attack > 0 && of('militia').sight === 15);
     assert.equal(of('scout_cavalry').sight, 22.5, 'cavalry sees farther');
@@ -29,8 +31,8 @@ test('the catalog carries the stats; ranged units, towers and trebuchet sites ca
     assert.equal(st.friendlyBuildings.find(b => b.type === 'tower').reach, 18);
     assert.equal(st.friendlyBuildings.find(b => b.type === 'town_center').reach, undefined);
     const site = t => st.buildings.buildable.concat(st.buildings.blocked).find(b => b.type === t);
-    assert.deepEqual([site('trebuchet').reach, site('trebuchet').speed], [50, 0.25]);
-    assert.deepEqual([site('trebuchet_advanced').reach, site('trebuchet_advanced').speed], [60, 0.5]);
+    assert.deepEqual([site('trebuchet').reach, site('trebuchet').speed], [50, ups(0.25)]);
+    assert.deepEqual([site('trebuchet_advanced').reach, site('trebuchet_advanced').speed], [60, ups(0.5)]);
     assert.equal(site('tower').reach, 18);
     // A rival's unit carries its type's reach for its civilization; its tower its reach.
     const theirs = st.enemyUnits.find(u => u.type === 'archer');

@@ -551,7 +551,7 @@
               },
               "speed": {
                 "type": "number",
-                "description": "Trebuchet sites only: how fast that unit moves."
+                "description": "Trebuchet sites only: how fast that unit moves, in map units per second."
               }
             }
           }
@@ -610,7 +610,7 @@
               },
               "speed": {
                 "type": "number",
-                "description": "Trebuchet sites only: how fast that unit moves."
+                "description": "Trebuchet sites only: how fast that unit moves, in map units per second."
               }
             }
           }
@@ -1057,7 +1057,7 @@
                   },
                   "speed": {
                     "type": "number",
-                    "description": "How fast it moves; a worker is 1.0."
+                    "description": "How fast it moves, in map units per second."
                   },
                   "id": {
                     "type": "string"
@@ -1113,7 +1113,7 @@
                   },
                   "speed": {
                     "type": "number",
-                    "description": "How fast it moves; a worker is 1.0."
+                    "description": "How fast it moves, in map units per second."
                   },
                   "id": {
                     "type": "string"

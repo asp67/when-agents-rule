@@ -523,7 +523,8 @@ test('an attack to a point paces its formation to the trebuchet it names, and sa
     const { unit } = mobile(b, -100, 0);
     const w = [0, 1, 2].map(i => m.addUnit(a, 'warrior', -100, 4 + i * 2));
     const r = String(m.command(ca, 'attack_target', { unitIds: [unit.handle, ...w.map(u => u.handle)], targetX: 100, targetZ: 0, matchSpeed: 'slowestUnit', reason: 'march' }));
-    assert.match(r, /all marching at 0\.5 \(advanced_trebuchet pace\)/, r);
+    // In map units per second (b1322): the stat 0.5 x 3 at the realm's pace 1.
+    assert.match(r, /all marching at 1\.5 \(advanced_trebuchet pace\)/, r);
     assert.match(r, new RegExp('advanced_trebuchet #' + unit.handle + ' goes with them'), r);
     assert.ok(w.every(u => u.marchSpeed === 0.5), 'the fighters held to its pace');
     m.run(30000);

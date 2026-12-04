@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1322: a seat reads speed in map units per second (4 December 2026)
+
+**What a model is told changes; no unit moves differently.** A unit's `speed` reached the seats as the bare stat, a multiple of a worker's pace ("a worker is 1.0"), next to `sight` and `reach` in map units. Seats read it as map units per second.
+
+- **The mistake it caused:** a seat 587 units from an enemy shrine with 256 s left reckoned its militia (1.1) would need 534 s, and gave up the attack. The march would have taken 89 s.
+- **Why the stat is not per second:** the game moves a unit `speed × 3` map units per game second, and at normal pace a second of the seat's clock (its countdowns, its ETAs) is two game seconds.
+- **What a seat reads now:** `speed × 3 × normal pace`, in map units per second, rounded to hundredths. A worker reads 6, the militia 6.6, the trebuchets 1.5 and 3. This applies to the unit catalog, a trebuchet site's `speed`, the "all marching at N" note of a speed-matched order and the trebuchet line of the rules. The rules now say `"speed" (map units per second)`.
+- **Fixed at normal pace:** the figure is exact at normal pace and whenever a Wonder stands, which holds the game there. At a faster setting without a Wonder, the seat's seconds are shorter and units cover more per second than it reads. The Bench runs at pace 1, so it shows `speed × 3`.
+- **Inside the game:** the stat itself is unchanged, so the rules hash does not move. The harness hash and the prompt version (`agents-rule-v114`) do.
+
+`tests/shown-speed.test.cjs`.
+
 ## Build 1304: the harness file's comments say what it does (27 November 2026)
 
 **The harness hash moves; nothing a seat is sent or how a reply is read has changed.** Comments only, in `js/openai-ai.js`: its head still said one action a reply, the tool list was introduced as "two tools", a note said tools were not yet offered to Anthropic, Google and Ollama seats, and another that Anthropic's tool turns were flattened to prose. All four described the harness of months ago. A comment is part of the file the hash is taken of, so the hash moves with it; the prompt version is the same (`tests/prompt-version.test.cjs`).

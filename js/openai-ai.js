@@ -1213,8 +1213,8 @@ class OpenAIAIManager {
     // What a unit of this type would be if trained now, for the catalog (asp67, 28 Oct: "the
     // model should know what it has at its disposal"): its civilization's definition with
     // the seat's researched bonuses, as applyResearchedBonusesToUnit gives them at spawn,
-    // and the sight the game gives it (unitVision). Speed on the scale the trebuchet sites
-    // already use (a worker is 1.0); a seat can time it against its own orders' ETAs.
+    // and the sight the game gives it (unitVision). Speed in map units per second
+    // (shownSpeed), so a seat can time a march against a countdown.
     catalogStats(ai, id, def) {
         if (!def) return {};
         const probe = { type: id, unitType: def.unitType || def.type, range: def.range, attack: def.attack || 0,
@@ -1224,7 +1224,21 @@ class OpenAIAIManager {
         const r1 = v => Math.round(v * 10) / 10;
         const sight = g && typeof g.unitVision === 'function' ? g.unitVision(probe) : null;
         return { hp: Math.round(probe.maxHealth), attack: r1(probe.attack), ...OpenAIAIManager.withReach(probe.range),
-            ...(sight != null ? { sight: r1(sight) } : {}), speed: Math.round(probe.speed * 100) / 100 };
+            ...(sight != null ? { sight: r1(sight) } : {}), speed: OpenAIAIManager.shownSpeed(probe.speed) };
+    }
+
+    // A unit's speed as a seat reads it: map units per second of the countdowns and ETAs it
+    // is given, at normal pace (asp67, 4 Dec 2026). The stat itself is a multiple of a
+    // worker's pace: the game loop moves a unit speed * 3 map units per game second, and at
+    // normal pace a second of the seat's clock is NORMAL_SIM_SPEED game seconds (realSecs).
+    // Shown as the bare stat, a militia's 1.1 read as map units per second: a seat 587 units
+    // from a shrine with 256 s left reckoned 534 s and gave up a march of 89 s. Fixed at
+    // normal pace, not the current one, so the figure does not change with the speed
+    // setting; it is exact at normal pace and whenever a Wonder stands, which holds the game
+    // there. The stat inside the game is unchanged.
+    static shownSpeed(speed) {
+        const pace = (typeof Game !== 'undefined' && Game.NORMAL_SIM_SPEED) || 2;
+        return Math.round((speed || 0) * 3 * pace * 100) / 100;
     }
 
     static splitByBlock(src, openName) {
@@ -1505,7 +1519,7 @@ class OpenAIAIManager {
         // tell a held march from an ignored parameter, and unable to see that one
         // crossbowman is what its cavalry is waiting for.
         return { applied: true, speed: slow, setter,
-                 note: ` Matched to the slowest: all marching at ${slow} (${(setter && setter.type) || 'unit'} pace) so they arrive together.` };
+                 note: ` Matched to the slowest: all marching at ${OpenAIAIManager.shownSpeed(slow)} (${(setter && setter.type) || 'unit'} pace) so they arrive together.` };
     }
 
     travelEtaSec(unit, tx, tz) {
@@ -4195,7 +4209,7 @@ class OpenAIAIManager {
             // standing engine for a unit and waited for it to move.
             const treb = typeof isTrebuchetBuilding === 'function' && isTrebuchetBuilding(t) ? trebuchetTierOf(t) : null;
             return { type: t, requiredAge: reqAge, requiresTech: reqTech, cost: costOf(price), blockedBy,
-                ...(treb ? { becomesUnit: treb.unit, speed: treb.speed } : {}), ...OpenAIAIManager.withReach(treb ? treb.range : def.range) };
+                ...(treb ? { becomesUnit: treb.unit, speed: OpenAIAIManager.shownSpeed(treb.speed) } : {}), ...OpenAIAIManager.withReach(treb ? treb.range : def.range) };
         }).filter(Boolean);
 
         // The Wonder belongs in this list. It was in no vocabulary at all: a model's
@@ -4649,7 +4663,7 @@ The LAST message carries your CURRENT state as JSON; decide from it and issue on
 - Cavalry and scouts see further than other units (22.5 against 15); scouts and cavalry are also the fastest units.
 - Idle military auto-defend your home between turns, so you need not micro every raid. Auto-defense only repels; it never wins the game.
 - "enemyUnits" is your memory of rival units: "visible": true is in sight now; "visible": false is how and where you LAST SAW it, "secondsAgo". It may have moved, been hurt or died since — you were not watching. "sightedAt" is where it came into your sight, so from there to x,z is the way it was going. A remembered unit leaves this list when its spot has been out of your sight and is then seen again without it; it is forgotten only when you see it die or your units kill it. Workers carry "carrying": empty, food, wood, stone, gold, or unknown, as last seen. The list holds the 50 most recent.
-- "reach", wherever a unit, tower or trebuchet carries it, is how far it shoots (a priest: heals), in map units. A rival's unit carries its type's reach. Entries in "units" also carry what a unit of that type trained now would have: "hp", "attack", "sight" (map units) and "speed" (a worker is 1.0).
+- "reach", wherever a unit, tower or trebuchet carries it, is how far it shoots (a priest: heals), in map units. A rival's unit carries its type's reach. Entries in "units" also carry what a unit of that type trained now would have: "hp", "attack", "sight" (map units) and "speed" (map units per second).
 - "enemyBuildings" lists every rival building you have found. "visible": true is in sight now; "visible": false is remembered as you last saw it, and its health, or whether it still stands, may have changed since. A building still being built carries "state": "under_construction" and "buildPct".
 - Resource nodes hold a finite amount and disappear when emptied.
 - "nearestNodes" lists the 10 nearest food/wood per Town Center and every stone/gold node — of the ones you have DISCOVERED. A type missing from it is one you have not scouted, not one the map lacks.
@@ -4663,7 +4677,7 @@ The LAST message carries your CURRENT state as JSON; decide from it and issue on
 - "gameStats.opponents[].defeated" is a public true/false match status, even when "discovered" is false. Defeated rivals remain listed for history but are no longer competitors; do not search for or attack them to win. This status reveals no locations or terrain.
 - "gameStats.opponents[].population" counts EVERYTHING a discovered rival owns, villagers included — the same measure as your own "population.used", and NOT an army size. Everywhere else in these tools "units" means fighters and "workers" means villagers; this one number does not follow that rule, which is why it is not called units. "seenAlive" counts by type the units of theirs you have seen and not seen die, including ones whose whereabouts you lost; "seenSecondsAgo" says how old those sightings are.
 - "unlockedContent" lists the BUILDINGS you may now place; "research.researched" lists the TECHS you hold. They are not the same list and neither follows from the other by name: longbow unlocks the archery range, horseback unlocks the stable.
-- siege_engineering (academy) allows training engineers: light foot soldiers who march in a formation's rear and can build and repair trebuchets on site; only an engineer builds a trebuchet. A finished trebuchet is a weak UNIT on wheels: build trebuchet for a simple_trebuchet (speed 0.25, reach 50, sight 120), or from the iron age trebuchet_advanced for an advanced_trebuchet (speed 0.5, reach 60, sight 144). It throws stone only at enemy towers and tower sites, outranging a tower's 18, and only while it stands; it sees nothing but enemy towers, moves when you name it or as part of a formation and takes no population. Damaged trebuchets are repaired by engineers and villagers. build_structure sends your nearest free engineer from any distance; if a site's engineer falls, a free engineer within 40 of it takes over unasked. An engineer finishes its trebuchet before following orders, unless a unit hits it.
+- siege_engineering (academy) allows training engineers: light foot soldiers who march in a formation's rear and can build and repair trebuchets on site; only an engineer builds a trebuchet. A finished trebuchet is a weak UNIT on wheels: build trebuchet for a simple_trebuchet (speed ${OpenAIAIManager.shownSpeed(0.25)}, reach 50, sight 120), or from the iron age trebuchet_advanced for an advanced_trebuchet (speed ${OpenAIAIManager.shownSpeed(0.5)}, reach 60, sight 144). It throws stone only at enemy towers and tower sites, outranging a tower's 18, and only while it stands; it sees nothing but enemy towers, moves when you name it or as part of a formation and takes no population. Damaged trebuchets are repaired by engineers and villagers. build_structure sends your nearest free engineer from any distance; if a site's engineer falls, a free engineer within 40 of it takes over unasked. An engineer finishes its trebuchet before following orders, unless a unit hits it.
 
 ${OpenAIAIManager.TOOLS_ONLY_LINE}
 
