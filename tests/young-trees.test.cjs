@@ -43,15 +43,27 @@ test('young trees stand close round their tree, clear of every other node, more 
         if (near === 0) { lone++; loneYoung += list.length; assert.ok(list.length <= 1, 'a lone tree: one at most'); }
         if (near >= 3) { inWood++; inWoodYoung += list.length; }
         assert.ok(list.length <= 3);
+        // b1331, asp67: "some are too close to each other, some are way too far apart, which
+        // should turn into confusion when they vanish together". The crowns overlap by about a
+        // fifth, whatever the kind; and a young tree is plainly nearer its own tree than any other.
+        const s = 0.85 + ((i * 37) % 100) / 200, look = R.TREE_LOOK[r._treeSpecies(res, i)];
         for (const y of list) {
-            const d = Math.hypot(y.x - res.x, y.z - res.z);
-            assert.ok(d >= 1.6 && d <= 4.3, 'beside its tree: ' + d.toFixed(2));
+            const d = Math.hypot(y.x - res.x, y.z - res.z), crowns = look.crown * s + y.crown;
+            assert.ok(d >= Math.max(1.2, 0.75 * crowns) - 1e-9 && d <= Math.max(1.2, 0.9 * crowns) + 1e-9, 'crowns overlapping a little: ' + d.toFixed(2) + ' of ' + crowns.toFixed(2));
+            assert.ok(y.crown < look.crown * s * 0.85 + 0.01, 'smaller than its tree');
             assert.ok(y.size >= 0.4 && y.size <= 1.0, 'smaller than a tree: ' + y.size);
-            rs.forEach((o, j) => { if (j !== i) assert.ok(Math.hypot(o.x - y.x, o.z - y.z) >= (o.type === 'wood' ? 1.8 : 3), 'clear of node ' + j); });
+            rs.forEach((o, j) => {
+                if (j === i) return;
+                const od = Math.hypot(o.x - y.x, o.z - y.z);
+                assert.ok(o.type === 'wood' ? od >= d + 1.5 : od >= 3, 'nearer its own tree than node ' + j + ': ' + od.toFixed(2) + ' vs ' + d.toFixed(2));
+            });
             all.push(y);
         }
     });
-    for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) assert.ok(Math.hypot(all[a].x - all[b].x, all[a].z - all[b].z) >= 1.8, 'apart');
+    for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) assert.ok(Math.hypot(all[a].x - all[b].x, all[a].z - all[b].z) >= 0.7 * (all[a].crown + all[b].crown) - 1e-9, 'not in one another');
+    // Every kind says how far its crown reaches; the young oak's coarse crown has its own.
+    for (const k of Object.keys(R.TREE_LOOK)) assert.ok(R.TREE_LOOK[k].crown > 0.5 && R.TREE_LOOK[k].crown < 3.5, k);
+    assert.equal(R.YOUNG_OVERLAP, 0.8);
     assert.ok(lone > 3 && inWood > 20, lone + ' lone trees, ' + inWood + ' in woods');
     assert.ok(inWoodYoung / inWood > 1.4 && loneYoung / lone < 0.6, (inWoodYoung / inWood).toFixed(2) + ' young a tree in a wood, ' + (loneYoung / lone).toFixed(2) + ' alone');
     // The first young tree of a tree with a neighbour grows on its side: woods close up.
@@ -61,7 +73,7 @@ test('young trees stand close round their tree, clear of every other node, more 
         const others = rs.filter((o, j) => j !== i && o.type === 'wood').map(o => [o, Math.hypot(o.x - res.x, o.z - res.z)]).sort((a, b) => a[1] - b[1]);
         if (!others.length || others[0][1] >= R.YOUNG_REACH) return;
         const o = others[0][0], dot = ((o.x - res.x) * (y.x - res.x) + (o.z - res.z) * (y.z - res.z)) / (others[0][1] * Math.hypot(y.x - res.x, y.z - res.z));
-        counted++; if (dot > 0.9) towards++;
+        counted++; if (dot > 0.4) towards++;
     });
     assert.ok(counted > 20 && towards === counted, towards + ' of ' + counted + ' towards the nearest tree');
 });

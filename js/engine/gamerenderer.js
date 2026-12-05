@@ -1381,18 +1381,34 @@
                 const lot = (i * 41 + 17) % 100;
                 const count = n === 0 ? (lot < 35 ? 1 : 0) : n === 1 ? (lot < 30 ? 2 : 1) : n === 2 ? 2 : (lot < 50 ? 3 : 2);
                 const s = 0.85 + ((i * 37) % 100) / 200, rot = (i * 2.399) % 6.283, list = [];
+                // How far out: so far that the two crowns overlap by a fifth (b1331). It was a
+                // distance in units for every kind, so a young tree stood in an olive's crown, on
+                // its trunk, and out beside a cypress as a tree of its own (asp67: "some are too
+                // close to each other, some are way too far apart, which should turn into
+                // confusion when they vanish together").
+                const look = EngineRenderer.TREE_LOOK[this._treeSpecies(res, i)], crown = look.crown * s;
                 for (let k = 0; k < count; k++) {
-                    let a, d;
-                    if (k === 0 && near) { a = Math.atan2(near.x - res.x, near.z - res.z) + (((i * 7) % 10) - 4.5) * 0.06; d = Math.max(1.9, Math.min(0.42 * nd, 4.2)); }
-                    else { a = rot + 1.3 + k * 2.2 + (((i * 11 + k * 3) % 10) - 4.5) * 0.08; d = (1.9 + ((i * 13 + k * 7) % 10) * 0.13) * s; }
-                    const x = res.x + Math.sin(a) * d, z = res.z + Math.cos(a) * d;
-                    if (Math.abs(x) > half - 2 || Math.abs(z) > half - 2) continue;
-                    let clear = true;
-                    around(grid, x, z, 3, j => { if (j !== i && Math.hypot(rs[j].x - x, rs[j].z - z) < (rs[j].type === 'wood' ? 1.8 : 3)) clear = false; });
-                    if (clear) around(placed, x, z, 1.8, q => { if (Math.hypot(q.x - x, q.z - z) < 1.8) clear = false; });
-                    if (!clear) continue;
-                    const y = { x, z, k, size: (0.5 + ((i * 19 + k * 11) % 10) * 0.025) * s, rot: (rot + 2.1 * (k + 1)) % 6.283 };
-                    put(placed, x, z, y); list.push(y);
+                    const size = (0.5 + ((i * 19 + k * 11) % 10) * 0.025) * s, young = (look.style ? look.crown : EngineRenderer.YOUNG_OAK_CROWN) * size;
+                    const d = Math.max(1.2, EngineRenderer.YOUNG_OVERLAP * (crown + young) * (0.96 + ((i * 13 + k * 7) % 10) * 0.01));
+                    const first = k === 0 && near ? Math.atan2(near.x - res.x, near.z - res.z) : rot + 1.3 + k * 2.2;
+                    // Where it would stand nearer another tree than its own, or in a crown not its
+                    // own, it is tried a little further round, and left out if it fits there neither.
+                    for (const turn of [0, 0.9, -0.9]) {
+                        const a = first + turn + (((i * 11 + k * 3) % 10) - 4.5) * 0.04;
+                        const x = res.x + Math.sin(a) * d, z = res.z + Math.cos(a) * d;
+                        if (Math.abs(x) > half - 2 || Math.abs(z) > half - 2) continue;
+                        let clear = true;
+                        around(grid, x, z, d + 6, j => {
+                            if (j === i || !clear) return;
+                            const o = rs[j], od = Math.hypot(o.x - x, o.z - z);
+                            if (o.type === 'wood' ? od < Math.max(d + 1.5, EngineRenderer.YOUNG_OVERLAP * (crown + young)) : od < 3) clear = false;
+                        });
+                        if (clear) around(placed, x, z, 8, q => { if (Math.hypot(q.x - x, q.z - z) < 0.7 * (q.crown + young)) clear = false; });
+                        if (!clear) continue;
+                        const y = { x, z, k, size, crown: young, rot: (rot + 2.1 * (k + 1)) % 6.283 };
+                        put(placed, x, z, y); list.push(y);
+                        break;
+                    }
                 }
                 if (list.length) out.set(i, list);
             });
@@ -4435,7 +4451,9 @@
     // The trees of each land (overhaul step A5), most common first, and how each is
     // drawn: the style EngineMesh.seasonalTree builds it in (none: the oak, built in
     // _resourceEntries), the tint of its foliage (true: leaves, untinted), whether snow
-    // lies on it, and how wide the soft shadow at its foot is against an oak's.
+    // lies on it, and how wide the soft shadow at its foot is against an oak's; and how far its
+    // crown reaches from the trunk at size 1 (b1331, measured from the meshes), which sets
+    // where its young trees stand.
     // A chunk of forest is a draw per texture and tint, so the kinds of a land share
     // tints where a tint of their own would hardly be seen: the olive has the oak's, the
     // tall pine the pine's, the thorn the acacia's. Only the cypress and the palm, whose colour
@@ -4443,17 +4461,21 @@
     // none in the third.
     // How near another tree stands for a tree to count as one of a wood (_youngTrees).
     EngineRenderer.YOUNG_REACH = 16;
+    // A young tree stands this share of the two crowns' radii from its tree: they overlap by a
+    // fifth (b1331). The young oak's coarse crown, at size 1, reaches YOUNG_OAK_CROWN.
+    EngineRenderer.YOUNG_OVERLAP = 0.8;
+    EngineRenderer.YOUNG_OAK_CROWN = 2.4;
     EngineRenderer.TREES = { summer: ['oak', 'olive', 'cypress'], winter: ['pine', 'tallPine', 'bare'], desert: ['acacia', 'palm', 'thorn'] };
     EngineRenderer.TREE_LOOK = {
-        oak: { shade: 1 },
-        olive: { style: 'olive', foliage: true, shade: 0.85 },
-        cypress: { style: 'cypress', foliage: [0.6, 0.76, 0.62], shade: 0.55 },
-        pine: { style: 'pine', foliage: [0.82, 0.94, 1], snow: true, shade: 1 },
-        tallPine: { style: 'tallpine', foliage: [0.82, 0.94, 1], snow: true, shade: 0.85 },
-        bare: { style: 'bare', shade: 0.8 },
-        acacia: { style: 'desert', foliage: [0.78, 0.78, 0.66], shade: 1 },
-        palm: { style: 'palm', foliage: [0.74, 0.92, 0.62], shade: 0.7 },
-        thorn: { style: 'thorn', foliage: [0.78, 0.78, 0.66], shade: 0.75 }
+        oak: { shade: 1, crown: 2.65 },
+        olive: { style: 'olive', foliage: true, shade: 0.85, crown: 2.7 },
+        cypress: { style: 'cypress', foliage: [0.6, 0.76, 0.62], shade: 0.55, crown: 0.8 },
+        pine: { style: 'pine', foliage: [0.82, 0.94, 1], snow: true, shade: 1, crown: 1.9 },
+        tallPine: { style: 'tallpine', foliage: [0.82, 0.94, 1], snow: true, shade: 0.85, crown: 1.5 },
+        bare: { style: 'bare', shade: 0.8, crown: 1.95 },
+        acacia: { style: 'desert', foliage: [0.78, 0.78, 0.66], shade: 1, crown: 2.75 },
+        palm: { style: 'palm', foliage: [0.74, 0.92, 0.62], shade: 0.7, crown: 3.05 },
+        thorn: { style: 'thorn', foliage: [0.78, 0.78, 0.66], shade: 0.75, crown: 1.8 }
     };
     // Undergrowth: the share of trees with a shrub or two at their foot, and its tint.
     // The tint is one a tree of the land already has (the oak's none, the pine's, the
