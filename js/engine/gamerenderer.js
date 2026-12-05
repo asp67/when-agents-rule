@@ -397,6 +397,8 @@
                 [6, ['wood', 'bark', 'worldBark', 'thatch', 'turf']],
                 [7, ['foliage', 'worldFoliage', 'berries']]
             ]) for (const k of names) if (this.tex[k]) this.tex[k]._mat = mat;
+            // The woods' leaves are foliage that the shader varies over the world (b1330).
+            if (this.tex.worldFoliage) this.tex.worldFoliage._mat = 7.25;
             // Project the terrain colour onto its soil -> cover palette axis.
             // Keeping this in a uniform leaves the colour texture fully opaque.
             const palette=TexGen.TERRAIN_PALETTES[theme] || TexGen.TERRAIN_PALETTES.summer;
@@ -1350,6 +1352,77 @@
             return e;
         }
 
+        // Young trees (b1330, look step 3): a tree is drawn with up to three smaller ones of
+        // its kind around it, so trees that stand near one another read as a wood and not as
+        // a park. They are the tree's: one wood node, one place to fell it, one amount; they
+        // are shown when it is shown and go when it is felled. Where it has a neighbour within
+        // YOUNG_REACH, the first of them grows on the side towards it, a little under halfway,
+        // and closes the gap; a tree on its own mostly stays alone. None stands on another
+        // node, close to another trunk or off the map. By where the trees stand and their
+        // numbers only, like everything else about a tree: the same map, the same woods.
+        _youngTrees(rs) {
+            const G = 16, grid = new Map(), cell = (x, z) => Math.floor(x / G) + ',' + Math.floor(z / G);
+            const put = (map, x, z, v) => { const k = cell(x, z); if (!map.has(k)) map.set(k, []); map.get(k).push(v); };
+            const around = (map, x, z, R, f) => {
+                for (let gx = Math.floor((x - R) / G); gx <= Math.floor((x + R) / G); gx++)
+                    for (let gz = Math.floor((z - R) / G); gz <= Math.floor((z + R) / G); gz++) for (const v of map.get(gx + ',' + gz) || []) f(v);
+            };
+            rs.forEach((r, i) => put(grid, r.x, r.z, i));
+            const placed = new Map(), out = new Map(), REACH = EngineRenderer.YOUNG_REACH;
+            const half = (typeof WarIsland !== 'undefined' && WarIsland.MAP_SIZE ? WarIsland.MAP_SIZE : 800) / 2;
+            rs.forEach((res, i) => {
+                if (res.type !== 'wood') return;
+                let n = 0, near = null, nd = Infinity;
+                around(grid, res.x, res.z, REACH, j => {
+                    const o = rs[j]; if (j === i || o.type !== 'wood') return;
+                    const d = Math.hypot(o.x - res.x, o.z - res.z);
+                    if (d < REACH) { n++; if (d < nd) { nd = d; near = o; } }
+                });
+                const lot = (i * 41 + 17) % 100;
+                const count = n === 0 ? (lot < 35 ? 1 : 0) : n === 1 ? (lot < 30 ? 2 : 1) : n === 2 ? 2 : (lot < 50 ? 3 : 2);
+                const s = 0.85 + ((i * 37) % 100) / 200, rot = (i * 2.399) % 6.283, list = [];
+                for (let k = 0; k < count; k++) {
+                    let a, d;
+                    if (k === 0 && near) { a = Math.atan2(near.x - res.x, near.z - res.z) + (((i * 7) % 10) - 4.5) * 0.06; d = Math.max(1.9, Math.min(0.42 * nd, 4.2)); }
+                    else { a = rot + 1.3 + k * 2.2 + (((i * 11 + k * 3) % 10) - 4.5) * 0.08; d = (1.9 + ((i * 13 + k * 7) % 10) * 0.13) * s; }
+                    const x = res.x + Math.sin(a) * d, z = res.z + Math.cos(a) * d;
+                    if (Math.abs(x) > half - 2 || Math.abs(z) > half - 2) continue;
+                    let clear = true;
+                    around(grid, x, z, 3, j => { if (j !== i && Math.hypot(rs[j].x - x, rs[j].z - z) < (rs[j].type === 'wood' ? 1.8 : 3)) clear = false; });
+                    if (clear) around(placed, x, z, 1.8, q => { if (Math.hypot(q.x - x, q.z - z) < 1.8) clear = false; });
+                    if (!clear) continue;
+                    const y = { x, z, k, size: (0.5 + ((i * 19 + k * 11) % 10) * 0.025) * s, rot: (rot + 2.1 * (k + 1)) % 6.283 };
+                    put(placed, x, z, y); list.push(y);
+                }
+                if (list.length) out.set(i, list);
+            });
+            return out;
+        }
+
+        // A young tree's parts: its tree's kind, tint and snow, smaller, with a soft shadow of
+        // its own. The oak's is built lighter (a coarse crown, no forks): there are more of them.
+        _youngTreeEntries(res, i, y) {
+            const m3 = M(), look = EngineRenderer.TREE_LOOK[this._treeSpecies(res, i)], cs = y.size, v = (i + y.k + 1) % 4;
+            const TRS = (px, py, pz, sx, sy, sz, ry) => m3.multiply(m3.multiply(m3.translation(px, py, pz), m3.rotationY(ry || 0)), m3.scaling(sx, sy, sz));
+            const e = { opaque: [], blended: [] };
+            const add = (kind, args, tex, model, blend, tint) => {
+                const en = { buf: this._buf(kind, args), tex: this.tex[tex], model, kind, args, texName: tex };
+                if (tint) en.tint = tint;
+                (blend ? e.blended : e.opaque).push(en);
+            };
+            add('disc', [2.2, 14], 'shadow', TRS(y.x, 0.05, y.z, cs * look.shade, 1, cs * look.shade), true);
+            if (look.style) {
+                const model = TRS(y.x, 0, y.z, cs, cs, cs, y.rot);
+                add('seasonalTree', [look.style, v, 'bark', true], 'worldBark', model);
+                if (look.foliage) add('seasonalTree', [look.style, v, 'foliage', true], 'worldFoliage', model, false, Array.isArray(look.foliage) ? look.foliage : null);
+                if (look.snow) add('seasonalTree', [look.style, v, 'snow', true], 'white', model, false, [.87, .92, .96]);
+            } else {
+                add('cylinder', [0.2, 0.32, 2.0, 6], 'worldBark', TRS(y.x, 1.0 * cs, y.z, cs, cs, cs, y.rot));
+                add('canopy', [v, false], 'worldFoliage', TRS(y.x, 2.75 * cs, y.z, 2.0 * cs, 1.35 * cs, 1.8 * cs, y.rot));
+            }
+            return e;
+        }
+
         // Which kind of tree a wood node is drawn as: one of its land's three
         // (EngineRenderer.TREES). Trees of a kind stand together: a slow field over the map
         // (standField) picks the kind, so a forest has stands of oak and groves of olive
@@ -1382,6 +1455,7 @@
             if (cur && cur.rs === rs && cur.n === rs.length && cur.gen === this._resEntries) return cur;
             if (cur) this._freeResourceChunks();
             const CH = EngineRenderer.RES_CHUNK, byKey = new Map(), list = [];
+            const young = this._youngTrees(rs);
             for (let i = 0; i < rs.length; i++) {
                 const res = rs[i];
                 // An emptied node is kept (build 1311). It was left out, since it never returns;
@@ -1391,7 +1465,10 @@
                 const cx = Math.floor(res.x / CH), cz = Math.floor(res.z / CH), key = cx + ',' + cz;
                 let c = byKey.get(key);
                 if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, members: [], groups: null, shown: 0 }; byKey.set(key, c); list.push(c); }
-                c.members.push({ i, x: res.x, z: res.z, shown: false, scale: 1, ranges: [] });
+                const mb = { i, x: res.x, z: res.z, shown: false, scale: 1, ranges: [] };
+                c.members.push(mb);
+                // Its young trees right after it: they are shown when it is (see _pushResourceChunks).
+                for (const y of young.get(i) || []) { c.members.push({ i, x: y.x, z: y.z, shown: false, scale: 1, ranges: [], of: mb, young: y }); c.young = true; }
             }
             this._resChunks = { rs, n: rs.length, gen: this._resEntries, list };
             return this._resChunks;
@@ -1442,7 +1519,8 @@
                 g.nv += nv;
             };
             for (const mb of c.members) {
-                const e = mb.entries || this._resourceEntries(rs[mb.i], mb.i);   // a prop brings its own
+                const e = mb.entries || (mb.of ? this._youngTreeEntries(rs[mb.i], mb.i, mb.young)   // a prop brings its own
+                    : this._resourceEntries(rs[mb.i], mb.i));
                 for (const [en, blend] of [...e.opaque.map(x => [x, false]), ...e.blended.map(x => [x, true])]) {
                     const m = mesh(en.kind, en.args, en.flat);
                     place(en.texName + '|' + (en.tint ? en.tint.join(',') : '') + '|' + blend,
@@ -1546,9 +1624,26 @@
             //   - a node out of its sight is a ghost of what it last saw there (build 1311):
             //     that amount's size, also where a rival has emptied the node since.
             const hidden = this.nodeHidden, memory = hidden ? this.nodeMemory : null;
+            // A young tree is not shown where a building stands on it (it is no obstacle in
+            // the rules: a house may be raised beside its tree). Looked at when the town changes.
+            let town = 17;
+            for (const b of this.buildings || []) if (b.health > 0) town = (town * 31 + b.x * 7 + b.z * 13 + (b._grassFootprint ? b._grassFootprint.ex + b._grassFootprint.ez * 3 : 1)) % 2147483647;
             for (const c of list) {
                 let want = 0, wantGhosts = 0;
+                if (c.young && c.town !== town) {
+                    c.town = town;
+                    for (const mb of c.members) if (mb.of) mb.built = (this.buildings || []).some(b => b.health > 0 && b._grassFootprint
+                        && Math.abs(b.x - mb.x) < b._grassFootprint.ex + 2.2 && Math.abs(b.z - mb.z) < b._grassFootprint.ez + 2.2);
+                }
                 for (const mb of c.members) {
+                    if (mb.of) {   // a young tree: as its tree is, ghost and all
+                        mb.want = mb.of.want && !mb.built;
+                        mb.wantGhost = mb.want && mb.of.wantGhost;
+                        mb.wantScale = 1;
+                        if (mb.want) want++;
+                        if (mb.wantGhost) wantGhosts++;
+                        continue;
+                    }
                     const res = rs[mb.i];
                     let amount = res.amount, ghost = false, vis;
                     if (hidden) {
@@ -4346,6 +4441,8 @@
     // tall pine the pine's, the thorn the acacia's. Only the cypress and the palm, whose colour
     // is half of what they are, have their own: one draw more per chunk in two lands,
     // none in the third.
+    // How near another tree stands for a tree to count as one of a wood (_youngTrees).
+    EngineRenderer.YOUNG_REACH = 16;
     EngineRenderer.TREES = { summer: ['oak', 'olive', 'cypress'], winter: ['pine', 'tallPine', 'bare'], desert: ['acacia', 'palm', 'thorn'] };
     EngineRenderer.TREE_LOOK = {
         oak: { shade: 1 },

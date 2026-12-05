@@ -438,8 +438,8 @@
     };
 
     // Scalloped branch skirts give conifers an uneven silhouette.
-    EngineMesh.pineBough = (variant = 0) => {
-        const out=EngineMesh.cylinder(0,1,1,18);
+    EngineMesh.pineBough = (variant = 0, segments = 18) => {
+        const out=EngineMesh.cylinder(0,1,1,segments);
         for(let i=0;i<out.positions.length;i+=3){
             const x=out.positions[i],z=out.positions[i+2],radius=Math.hypot(x,z);
             if(radius<.01)continue;
@@ -454,7 +454,9 @@
     // Styles: pine, tallpine and bare (winter); desert (an acacia), palm and thorn (desert);
     // cypress and olive (summer, beside the oak the renderer builds from a trunk, two
     // forks and one fine crown). Overhaul step A5: three kinds a land.
-    EngineMesh.seasonalTree = (style, variant = 0, material = 'bark') => {
+    // young (b1330): the young trees drawn round a tree, half its size or less, built lighter:
+    // no twigs or a pine's side branches (under its boughs), coarse crowns, coarser boughs.
+    EngineMesh.seasonalTree = (style, variant = 0, material = 'bark', young = false) => {
         const m=window.M3D,parts=[];
         const add=(kind,args,texture,position,scale=[1,1,1])=>{
             if(texture===material)parts.push({kind,args,m:m.multiply(m.translation(...position),m.scaling(...scale))});
@@ -462,7 +464,7 @@
         // A part with a matrix of its own (a palm's fronds lean and droop).
         const put=(kind,args,texture,matrix)=>{ if(texture===material)parts.push({kind,args,m:matrix}); };
         const branch=(a,b,r0,r1)=>{
-            if(material!=='bark')return;
+            if(material!=='bark'||(young&&r0<.06))return;
             const delta=b.map((v,i)=>v-a[i]),length=Math.hypot(...delta),up=delta.map(v=>v/length);
             const right=m.normalize(m.cross(Math.abs(up[1])>.99?[1,0,0]:[0,1,0],up));
             const forward=m.cross(right,up),mid=a.map((v,i)=>(v+b[i])/2);
@@ -479,10 +481,10 @@
             for(let tier=0;tier<tiers;tier++) {
                 const y=1.65+tier*(height-2)/tiers,r=width*(1-tier*(tall?.17:.21)),h=1.9-tier*(tall?.15:.18);
                 const shift=tall?.25:1,ox=Math.sin(tier*2+variant)*.15*shift,oz=Math.cos(tier*2.7+variant)*.12*shift;
-                add('pineBough',[tier+variant],'foliage',[ox,y,oz],[r,h,r*.87]);
+                add('pineBough',[tier+variant,young?10:18],'foliage',[ox,y,oz],[r,h,r*.87]);
                 // Snow rests on upper boughs, leaving dark needles visible below.
-                add('pineBough',[tier+variant],'snow',[ox+.03,y+h*.19+.035,oz],[r*.64,h*.64,r*.87*.64]);
-                for(let j=0;j<3;j++){
+                add('pineBough',[tier+variant,young?10:18],'snow',[ox+.03,y+h*.19+.035,oz],[r*.64,h*.64,r*.87*.64]);
+                if(!young)for(let j=0;j<3;j++){
                     const a=j*2.094+tier+variant,tip=[ox+Math.cos(a)*r*.9,y-h*.3,oz+Math.sin(a)*r*.78];
                     branch([0,y-.38,0],tip,.07,.015);
                 }
@@ -535,7 +537,7 @@
                 const split=[joint[0]+Math.cos(a+.8)*.65,joint[1]+.75,joint[2]+Math.sin(a+.8)*.65];
                 branch(joint,split,.045,.009);
                 branch(tip,[tip[0]+Math.cos(a-.7)*.38,tip[1]+.4,tip[2]+Math.sin(a-.7)*.38],.018,.004);
-                if(desert && (j+variant)%3!==0)add('canopy',[(j+variant)%4],'foliage',tip,[.64,.27,.55]);
+                if(desert && (j+variant)%3!==0)add('canopy',young?[(j+variant)%4,false]:[(j+variant)%4],'foliage',tip,[.64,.27,.55]);
             }
         }
         return EngineMesh.mergeParts(parts);

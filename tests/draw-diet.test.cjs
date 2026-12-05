@@ -154,7 +154,10 @@ test('a forest chunk casts as one shape, and a felled tree leaves it too', () =>
     log.length = 0;
     rs[3].amount = 0; rs[3].mesh = null;
     frame();
-    assert.equal(log.length, mb.ranges.length);
+    // (With it its young trees, b1330: they are the tree's, and go when it is felled.)
+    const kin = chunk.members.filter(m => m === mb || m.of === mb);
+    assert.equal(log.length, kin.reduce((n, m) => n + m.ranges.length, 0));
+    assert.ok(kin.every(m => !m.shown));
     for (const x of inCaster) assert.ok(caster.buf.position.data.subarray(x.start * 3, (x.start + x.count) * 3).every(v => v === 0), 'gone from the shadow');
     const other = chunk.members.find(m => m.i === 4).ranges.find(x => x.g === caster);
     assert.ok(caster.buf.position.data.subarray(other.start * 3, (other.start + other.count) * 3).some(v => v !== 0), 'its neighbour still casts');
@@ -276,7 +279,8 @@ test('the scatter is kept as recipes and drawn through its chunks only', () => {
     assert.match(s, /if \(this\._props && this\._halfH < 90\) this\._pushPropChunks\(dl\);/);
     assert.doesNotMatch(s, /dl\.opaque\.push\(pr\)/);
     // The forests' builder is the one that merges them; a prop brings its own parts to it.
-    assert.match(s, /const e = mb\.entries \|\| this\._resourceEntries\(rs\[mb\.i\], mb\.i\);/);
+    // (A tree's young trees, b1330, bring theirs from _youngTreeEntries.)
+    assert.match(s, /const e = mb\.entries \|\| \(mb\.of \? this\._youngTreeEntries\(rs\[mb\.i\], mb\.i, mb\.young\)\s+\/\/ a prop brings its own\s+: this\._resourceEntries\(rs\[mb\.i\], mb\.i\)\);/);
 });
 
 // ---- overhaul step A5, first slice (build 1195): a site that is used up gets smaller --------

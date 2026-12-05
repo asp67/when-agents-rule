@@ -69,8 +69,10 @@ test('a forest is a few draws, and a felled or fogged tree collapses in place', 
     assert.ok(dl.opaque.length <= 4, `${dl.opaque.length} opaque draws for 30 trees`);
     assert.ok(dl.blended.length <= 1, 'their shadows in one');
     const chunk = r._resChunks.list[0];
-    const shown = chunk.members.filter(m => m.shown).length;
+    // (Trees only: a tree's young trees, b1330, are shown as it is.)
+    const shown = chunk.members.filter(m => m.shown && !m.of).length;
     assert.equal(shown, 30, 'the ten still fogged are collapsed');
+    assert.ok(chunk.members.filter(m => m.of).every(m => m.shown === m.of.shown));
     const zeroWrites = log.length;
     assert.ok(zeroWrites > 0);
 
@@ -80,9 +82,9 @@ test('a forest is a few draws, and a felled or fogged tree collapses in place', 
     rs[3].amount = 0; rs[3].mesh = null;
     dl = frame();
     assert.equal(chunk.groups, groups, 'not rebuilt');
-    const mb = chunk.members.find(m => m.i === 3);
-    assert.equal(log.length, mb.ranges.length, 'one write per material it had');
-    for (const rg of mb.ranges) {
+    const mb = chunk.members.find(m => m.i === 3), kin = chunk.members.filter(m => m === mb || m.of === mb);
+    assert.equal(log.length, kin.reduce((n, m) => n + m.ranges.length, 0), 'one write per material it and its young trees had');
+    for (const rg of kin.flatMap(m => m.ranges)) {
         const d = rg.g.buf.position.data.subarray(rg.start * 3, (rg.start + rg.count) * 3);
         assert.ok(d.every(v => v === 0), 'collapsed to a point');
     }
@@ -141,7 +143,9 @@ test('in the model\'s view a node out of the seat\'s sight is a ghost: transluce
     let dl = frame();
     // The five in sight are solid, the six known but out of sight are ghosts, the ten never found are not there.
     assert.deepEqual([0, 4, 5, 9, GOLD, 10, 19].map(where), ['solid', 'solid', 'ghost', 'ghost', 'ghost', 'none', 'none']);
-    assert.deepEqual([chunk().shown, chunk().members.filter(m => m.ghost).length], [11, 6]);
+    const trees = () => chunk().members.filter(m => !m.of);   // (a tree's young trees, b1330, are as it is)
+    assert.deepEqual([trees().filter(m => m.shown).length, trees().filter(m => m.ghost).length], [11, 6]);
+    assert.ok(chunk().members.filter(m => m.of).every(m => m.shown === m.of.shown && m.ghost === m.of.ghost), 'young trees as their tree');
     // A ghost is drawn in the blended pass at NODE_GHOST, from a second set of corners that shares
     // the rest of the mesh; the solid ones stay where they were, and only they cast a shadow.
     assert.equal(R.NODE_GHOST, 0.8);

@@ -344,6 +344,14 @@
                 t.a = min(1.0, t.a*(1.0 + 0.16*bank));
             }
             vec3 base = t.rgb * uTint * vInst.rgb;
+            // The woods' leaves (b1330, look step 3): no two stands quite the same green. A field
+            // over the world, about a tree across and a grove across, warms or deepens them. In
+            // the shader, so a chunk of forest stays one draw a tint (worldFoliage is 7.25).
+            if (uMaterial > 7.1 && uMaterial < 7.5 && uAtmosphere > 0.5) {
+                float leaf = waveField(vWorld.xz / 9.0).x * 0.55 + waveField(vWorld.xz / 47.0 + 31.7).x * 0.45;
+                leaf = clamp((leaf - 0.5) * 1.7 + 0.5, 0.0, 1.0);
+                base *= leaf < 0.5 ? mix(vec3(0.84, 0.93, 0.90), vec3(1.0), leaf * 2.0) : mix(vec3(1.0), vec3(1.10, 1.05, 0.82), leaf * 2.0 - 1.0);
+            }
             // Bent over in a gust, the blades show their paler side: the wave one sees cross a field.
             if (uVegetation > 0.5) base *= mix(0.90,1.06,vGrassTip) * (1.0 + 0.15*vGust*vGrassTip);
             if (uVegetation > 0.5 && vPebble > 0.5) base = mix(
