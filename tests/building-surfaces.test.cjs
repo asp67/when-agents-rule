@@ -16,7 +16,7 @@ function engine() {
 const civs = ['greek', 'egyptian', 'persian', 'yamato', 'roman', 'maya', 'viking'];
 const ages = ['stone', 'neolithic', 'bronze', 'iron'];
 const looks = B => { const out = []; for (const type of B.TYPES) for (const civ of civs) for (const age of ages) out.push([type, age, civ, B.parts(type, { age, civ })]); return out; };
-const ROOFS = ['rooftile', 'neutralRoof', 'thatch'];
+const ROOFS = ['rooftile', 'neutralRoof', 'thatch', 'turf'];
 
 // The triangles of a part in the building's space, each with its normal.
 function triangles(E, p, uvs) {

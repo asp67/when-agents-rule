@@ -358,6 +358,7 @@
                 thatch: T(TexGen.thatch(111)),
                 rooftile: T(TexGen.rooftile(122)),
                 neutralRoof: T(TexGen.neutralRoof()),
+                turf: T(TexGen.turf(212)),   // the Vikings' sod roofs (b1328)
                 awning: T(TexGen.awning(133)),
                 field: T(TexGen.field(144, 128, 'rows')),
                 field_dirt: T(TexGen.field(144, 128, 'dirt')),
@@ -393,7 +394,7 @@
                 [3, ['gold', 'iron', 'bronze']],
                 [4, ['masonry', 'limestone', 'rock', 'worldStone', 'worldOre']],
                 [5, ['rooftile', 'neutralRoof', 'plaster']],
-                [6, ['wood', 'bark', 'worldBark', 'thatch']],
+                [6, ['wood', 'bark', 'worldBark', 'thatch', 'turf']],
                 [7, ['foliage', 'worldFoliage', 'berries']]
             ]) for (const k of names) if (this.tex[k]) this.tex[k]._mat = mat;
             // Project the terrain colour onto its soil -> cover palette axis.

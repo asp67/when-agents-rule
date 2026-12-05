@@ -295,6 +295,39 @@
         return c;
     };
 
+    // Turf (b1328): the sod roof of the North, laid in strips on birch bark. Dark earthy
+    // green with paler and yellower tufts, brown where the sod shows through, and the
+    // faint seam between one strip and the next. The Vikings' roofs were thatch tinted
+    // green; asp67 asked for "reeds or peat lawn".
+    TexGen.turf = (seed = 9, size = 128) => {
+        const rand = TexGen.rng(seed);
+        const c = canvas(size), ctx = c.getContext('2d');
+        noisyFill(ctx, size, [86, 100, 54], [
+            { noise: TexGen.valueNoise(size, 6, rand), amp: 26 },
+            { noise: TexGen.valueNoise(size, 24, rand), amp: 14 }
+        ]);
+        // Drawn three times across each edge, so the texture tiles.
+        const wrap = draw => { for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) draw(ox, oy); };
+        for (let i = 0; i < 14; i++) {
+            const x = rand() * size, y = rand() * size, rx = 5 + rand() * 9, ry = 2 + rand() * 4, a = 0.18 + rand() * 0.2;
+            ctx.fillStyle = `rgba(98,76,46,${a.toFixed(2)})`;
+            wrap((ox, oy) => { ctx.beginPath(); ctx.ellipse(x + ox, y + oy, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); });
+        }
+        const strips = 4, sh = size / strips;
+        for (let r = 0; r < strips; r++) {
+            ctx.fillStyle = 'rgba(46,40,22,0.22)';
+            ctx.fillRect(0, r * sh + sh - 1.6, size, 1.6);
+        }
+        for (let i = 0; i < 520; i++) {
+            const x = rand() * size, y = rand() * size, len = 2.5 + rand() * 4, lean = (rand() - 0.5) * 3;
+            const g = 110 + rand() * 70, yellow = rand() < 0.25;
+            ctx.strokeStyle = `rgba(${(yellow ? g * 1.02 : g * 0.72) | 0},${g | 0},${(g * 0.42) | 0},0.55)`;
+            ctx.lineWidth = 1;
+            wrap((ox, oy) => { ctx.beginPath(); ctx.moveTo(x + ox, y + oy); ctx.lineTo(x + ox + lean, y + oy - len); ctx.stroke(); });
+        }
+        return c;
+    };
+
     // Roof tiles: scalloped terracotta rows with per-tile tint and row shade.
     // Fired clay tiles in courses (b1326): each tile a half-round, lit along its crown and
     // shaded where it turns away, the course above throwing a shadow across its head, a

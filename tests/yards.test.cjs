@@ -69,7 +69,7 @@ test('a yard keeps to few materials: each is one more draw for every building in
 test('the yards are different: no two civilizations share one, but for the watch\'s wood and stones', () => {
     const foot = FEET[1];
     for (const type of YARD) {
-        if (type === 'tower') continue;   // firewood and a heap of stones, with an addition in some
+        if (type === 'tower') continue;   // firewood and a store of arrows, with an addition in some
         const seen = new Map();
         for (const civ of CIVS) { const s = sign(yardOf(type, civ, foot)); assert.ok(!seen.has(s), type + ': ' + civ + ' and ' + seen.get(s) + ' have the same yard'); seen.set(s, civ); }
     }
@@ -77,7 +77,8 @@ test('the yards are different: no two civilizations share one, but for the watch
 
 test('the Greek yard is the one of build 1199', () => {
     const counts = Object.fromEntries(YARD.map(type => [type, B.settlement(type, 'greek', FEET[0]).parts.length]));
-    assert.deepEqual(counts, { house: 16, town_center: 31, barracks: 19, archery_range: 12, academy: 8, temple: 10, tower: 11, farm: 2 });
+    // The tower's five stones became a barrel of arrows and a quiver in build 1328: 11 -> 16.
+    assert.deepEqual(counts, { house: 16, town_center: 31, barracks: 19, archery_range: 12, academy: 8, temple: 10, tower: 16, farm: 2 });
 });
 
 test('the Persian temple has its fire, on the altar, and no other yard has one', () => {

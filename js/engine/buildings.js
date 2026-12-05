@@ -122,7 +122,9 @@
                 // tiled pyramid roofs; inside, the principia across the back and a barrack block
                 // down each side, under gabled tiles, around an open yard before the gate. It
                 // had low walls and a domed rotunda, which read as a bath more than a fort.
-                const base = 0.7, wallH = 2.6, top = base + wallH, E = 4.7, t = 0.6;
+                // E: the towers' middles. At 4.7 they stood out over the plinth's sloped edge (its
+                // top reaches 5.4): asp67, "the building has outgrown its base" (b1328).
+                const base = 0.7, wallH = 2.6, top = base + wallH, E = 4.4, t = 0.6;
                 part(p, 'frustum', [11.4, 11.4, 10.8, 10.8, base], 'masonry');
                 const wall = (x, z, len, along) => {   // along: 'x' runs left-right, 'z' front-back
                     part(p, 'box', along === 'x' ? [len, wallH, t] : [t, wallH, len], 'plaster', { x, y: base + wallH / 2, z });
@@ -132,7 +134,7 @@
                 wall(0, -E, 2 * E - 1.8, 'x');                    // the back, tower to tower
                 for (const s of [-1, 1]) {
                     wall(s * E, 0, 2 * E - 1.8, 'z');             // the sides
-                    wall(s * 3.05, E, 1.5, 'x');                  // the front, from a corner tower to the gate
+                    wall(s * (E + 1.4) / 2, E, E - 3.2, 'x');      // the front, from a corner tower to the gate
                 }
                 // The corner towers, a storey above the walls.
                 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -141,18 +143,18 @@
                 }
                 // The gate: two towers, a lintel between them carrying the owner's colour.
                 for (const s of [-1, 1]) {
-                    part(p, 'box', [1.5, 3.9, 1.5], 'plaster', { x: s * 1.55, y: base + 1.95, z: E + 0.1 });
-                    part(p, 'pyramid', [2.1, 2.1, 0.9], 'rooftile', { x: s * 1.55, y: base + 3.9, z: E + 0.1 });
+                    part(p, 'box', [1.5, 3.9, 1.5], 'plaster', { x: s * 1.55, y: base + 1.95, z: E });
+                    part(p, 'pyramid', [2.1, 2.1, 0.9], 'rooftile', { x: s * 1.55, y: base + 3.9, z: E });
                 }
                 part(p, 'box', [1.7, 0.7, t + 0.1], 'plaster', { y: top - 0.3, z: E });
                 part(p, 'box', [1.5, 0.34, 0.06], 'cloth', { y: top - 0.3, z: E + 0.39, team: true });
-                part(p, 'box', [1.5, 2.2, 0.3], 'bark', { y: base + 1.1, z: E + 0.1 });
+                part(p, 'box', [1.5, 2.2, 0.3], 'bark', { y: base + 1.1, z: E + 0.2 });
                 // Inside: the principia across the back, a barrack block down each side.
-                part(p, 'box', [4.4, 2.4, 2.6], 'plaster', { y: base + 1.2, z: -2.75 });
-                part(p, 'prism', [4.8, 3.1, 1.1], 'rooftile', { y: base + 2.4, z: -2.75 });
+                part(p, 'box', [4.4, 2.4, 2.6], 'plaster', { y: base + 1.2, z: -2.55 });
+                part(p, 'prism', [4.8, 3.1, 1.1], 'rooftile', { y: base + 2.4, z: -2.55 });
                 for (const s of [-1, 1]) {
-                    part(p, 'box', [1.7, 2.0, 4.2], 'plaster', { x: s * 2.95, y: base + 1.0, z: 1.05 });
-                    part(p, 'prism', [4.6, 2.2, 0.9], 'rooftile', { x: s * 2.95, y: base + 2.0, z: 1.05, ry: Math.PI / 2 });
+                    part(p, 'box', [1.7, 2.0, 4.0], 'plaster', { x: s * 2.75, y: base + 1.0, z: 1.25 });
+                    part(p, 'prism', [4.4, 2.2, 0.9], 'rooftile', { x: s * 2.75, y: base + 2.0, z: 1.25, ry: Math.PI / 2 });
                 }
                 // The vexillum over the back left tower.
                 part(p, 'cylinder', [0.07, 0.07, 2.6, 5], 'wood', { x: -E, y: base + 5.4, z: -E });
@@ -166,7 +168,7 @@
                 part(p, 'frustum', [11.2, 7.4, 10.6, 6.8, 0.5], 'rock');
                 part(p, 'box', [9.4, 2.6, 5.0], 'wood', { y: 1.8 });
                 for (const side of [-1, 1]) part(p, 'box', [7.6, 2.2, 0.45], 'bark', { y: 1.6, z: side * 2.62 });
-                part(p, 'prism', [10.6, 6.4, 3.0], 'thatch', { y: 3.1, tint: [.70, .86, .60] });
+                part(p, 'prism', [10.6, 6.4, 3.0], 'turf', { y: 3.1 });
                 for (const x of [-5.3, 5.3]) {
                     part(p, 'box', [0.2, 2.2, 0.2], 'wood', { x, y: 5.6, z: 0.5, rx: 0.5 });
                     part(p, 'box', [0.2, 2.2, 0.2], 'wood', { x, y: 5.6, z: -0.5, rx: -0.5 });
@@ -182,7 +184,7 @@
                     part(p, 'cylinder', [0.24, 0.28, 2.6, 6], 'bark', { x: Math.sin(a) * 5.2, y: 2.0, z: Math.cos(a) * 5.2 });
                 }
                 part(p, 'box', [7.0, 2.4, 3.6], 'wood', { y: 2.2 });
-                part(p, 'prism', [8.0, 4.8, 2.6], 'thatch', { y: 3.4, tint: [.70, .86, .60] });
+                part(p, 'prism', [8.0, 4.8, 2.6], 'turf', { y: 3.4 });
                 for (const x of [-4.0, 4.0]) {   // astride the gable end: their faces were in its plane (b1327)
                     part(p, 'box', [0.2, 2.0, 0.2], 'wood', { x, y: 5.7, z: 0.45, rx: 0.5 });
                     part(p, 'box', [0.2, 2.0, 0.2], 'wood', { x, y: 5.7, z: -0.45, rx: -0.5 });
@@ -337,7 +339,7 @@
         viking: (p, age, tier) => {
             // A turf house: low timber walls, the roof down to the ground at the back.
             part(p, 'box', [4.6, age === 'bronze' ? 1.6 : 2.0, 3.6], 'wood', { y: age === 'bronze' ? 0.8 : 1.0 });
-            part(p, 'prism', [5.2, 4.6, age === 'bronze' ? 1.9 : 2.3], 'thatch', { y: age === 'bronze' ? 1.6 : 2.0, tint: [.70, .86, .60] });
+            part(p, 'prism', [5.2, 4.6, age === 'bronze' ? 1.9 : 2.3], 'turf', { y: age === 'bronze' ? 1.6 : 2.0 });
             if (age !== 'bronze') for (const x of [-2.6, 2.6]) {
                 part(p, 'box', [0.12, 1.3, 0.12], 'wood', { x, y: 4.4, z: 0.3, rx: 0.5 });
                 part(p, 'box', [0.12, 1.3, 0.12], 'wood', { x, y: 4.4, z: -0.3, rx: -0.5 });
@@ -1298,7 +1300,7 @@
             part(p, 'box', [10.8, 3.0, 5.2], 'wood', { y: 2.1 });                         // the hall
             // Bowed long walls: a slimmer box laid along each side reads as the curve.
             for (const side of [-1, 1]) part(p, 'box', [8.6, 2.6, 0.5], 'bark', { y: 1.9, z: side * 2.75 });
-            part(p, 'prism', [11.6, 6.4, 3.4], 'thatch', { y: 3.6, tint: [.70, .86, .60] }); // turf roof
+            part(p, 'prism', [11.6, 6.4, 3.4], 'turf', { y: 3.6 }); // turf roof
             // Crossed gable boards ending in dragon heads at both ends.
             for (const x of [-5.9, 5.9]) {
                 part(p, 'box', [0.22, 2.6, 0.22], 'wood', { x, y: 6.6, z: 0.55, rx: 0.5 });
@@ -1404,7 +1406,14 @@
         if(palette)for(const p of parts){
             if(!p.team && !p.tint){
                 if(['plaster','masonry','limestone'].includes(p.tex))p.tint=palette.wall;
-                if(p.tex==='rooftile'){p.tint=palette.roof;if(options.civ==='yamato'||options.civ==='persian')p.tex='neutralRoof';}
+                // What a roof is laid with, by its people (b1328, asp67: "Weren't Yamato era roofs
+                // made of reeds? Same for Viking roofs, reeds or peat lawn"). The Yamato thatched
+                // with reed, weathered grey (clay tiles came with the Buddhist temples, late in
+                // the age); the Vikings laid sod. Persia keeps its grey tiles.
+                if(p.tex==='rooftile'){p.tint=palette.roof;
+                    if(options.civ==='yamato'){p.tex='thatch';p.tint=EngineBuildings.REED;}
+                    else if(options.civ==='viking'){p.tex='turf';p.tint=null;}
+                    else if(options.civ==='persian')p.tex='neutralRoof';}
                 if(p.tex==='leather')p.tint=palette.hide;
             }
             if(tier===0 && p.kind==='prism' && p.tex==='leather' && p.args[0]>3){
@@ -1530,7 +1539,7 @@
         };
         const add = (p, args, tex, tint, x, y, z, rot, yaw) =>
             details.push({ kind: 'box', args, tex, tint, m: at(p, x, y, z, rot, yaw), visualOnly: true, trim: true, key: 'box:' + args.join(',') });
-        const roofs = ['rooftile', 'neutralRoof', 'thatch'];
+        const roofs = ['rooftile', 'neutralRoof', 'thatch', 'turf'];
         const board = [0.62, 0.52, 0.42];
         // The Greek pass tiles a plaster or limestone gable roof (b1327).
         const greekTiled = p => civ === 'greek' && p.kind === 'prism' && (p.tex === 'plaster' || p.tex === 'limestone');
@@ -1538,7 +1547,7 @@
         for (const p of parts) {
             // A hipped roof: eave boards all round, and a cap up each hip to the apex.
             if (p.kind === 'pyramid' && roofs.includes(p.tex) && p.args[0] > 2 && p.args[2] > 0.5) {
-                const [w, d, h] = p.args, tiled = p.tex !== 'thatch';
+                const [w, d, h] = p.args, tiled = p.tex !== 'thatch' && p.tex !== 'turf';
                 const tone = (p.tint || [1, 1, 1]).map(v => v * (tiled ? 0.72 : 0.82));
                 for (const s of [-1, 1]) {
                     add(p, [w + 0.04, 0.14, 0.1], 'wood', board, 0, 0.02, s * (d / 2 - 0.02));
@@ -1563,7 +1572,7 @@
             }
             if (p.kind === 'prism' && (roofs.includes(p.tex) || greekTiled(p)) && p.args[0] > 2 && p.args[2] > 0.8) {
                 const [w, d, h] = p.args, half = d / 2, slope = Math.hypot(h, half);
-                const tiled = p.tex !== 'thatch', greek = greekTiled(p), tex = greek ? 'rooftile' : p.tex;
+                const tiled = p.tex !== 'thatch' && p.tex !== 'turf', greek = greekTiled(p), tex = greek ? 'rooftile' : p.tex;
                 const tone = (greek ? palette.roof : (p.tint || [1, 1, 1])).map(v => v * (tiled ? 0.72 : 0.82));
                 // The ridge: tiles laid over the top, or a bound roll of straw.
                 add(p, [w + (tiled ? 0.12 : 0.08), tiled ? 0.2 : 0.26, tiled ? 0.3 : 0.42], tex, tone, 0, h + (tiled ? 0.02 : 0.04), 0);
@@ -1601,6 +1610,9 @@
             }
         }
     };
+
+    // Weathered reed thatch, the Yamato's Iron Age roofs (b1328): greyer than new straw.
+    EngineBuildings.REED = [.72, .71, .64];
 
     // Windows in a wall (build 1214). A wall at least twoFloors high has a row of windows to
     // each floor, their middles lower and upper of its height below and above its own
@@ -1677,9 +1689,10 @@
         // Six logs, three, two and one, their ends to the viewer: firewood, or rice bales.
         k.logs = (x, z, r = .14, len = 1.15, tex = 'bark') => { for (let i = 0; i < 6; i++) { const up = i > 4 ? 2 : i > 2 ? 1 : 0, c = i - [0, 3, 5][up];
             P('cylinder', [r, r, len, 7], tex, { x: x + (c - (2 - up) / 2) * r * (29 / 14), y: r + up * r * (25 / 14), z, rx: half }); } };
-        // A heap of five stones to throw, running away from the building from x.
-        k.heap = (x, z) => { for (let i = 0; i < 5; i++) { const up = i > 2 ? 1 : 0, c = up ? i - 3 : i;
-            P('sphere', [.2, 6, 4], 'rock', { x: x + k.out * (c * .37 + up * .18), y: .17 + up * .3, z: z + up * .1 + (c % 2) * .08 }); } };
+        // A tower's store of arrows, running away from the building from x (b1328): a barrel
+        // of them and a quiver. It was a heap of five stones to throw, which read as cannon
+        // balls and was stacked as no balls can be (asp67).
+        k.arrowStore = (x, z) => { k.barrel(x, z, .6); k.arrows(x, z, .45); k.quiver(x + k.out * .55, z + .18); };
         k.jar = (x, z, h, tint) => { P('cylinder', [.3 * h, .21 * h, h * .65, 8], 'white', { x, y: h * .325, z, tint });
             P('cylinder', [.15 * h, .3 * h, h * .35, 8], 'white', { x, y: h * .825, z, tint }); };
         // Three small pots on a stall's table.
@@ -1826,7 +1839,7 @@
                 const [x, z] = at(1.3, .6);
                 P('box', [1.0, .6, .7], 'plaster', { x, y: .3, z }); P('box', [1.15, .1, .85], 'plaster', { x, y: .65, z });
                 k.tripod(...at(.7, -.4)); k.tripod(...at(2.6, .1));
-            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.heap(...at(1.6, -.2)); }
+            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.arrowStore(...at(1.6, -.2)); }
             else if (type === 'farm') k.haystack(k.fx, k.fz);
         },
 
@@ -1871,7 +1884,7 @@
                 P('box', [1.1, .1, .6], 'limestone', { x, y: .55, z });
                 for (const dx of [-.3, .05]) P('sphere', [.11, 7, 4], 'white', { x: x + dx, y: .66, z, sy: .6, tint: ochre });
                 for (const [px, pz] of [at(2.8, .2), at(2.2, 2.0)]) { P('cylinder', [.03, .035, 2.0, 6], 'bark', { x: px, y: 1.0, z: pz }); P('cylinder', [.3, .3, .04, 14], 'white', { x: px, y: 2.15, z: pz, rx: half, tint: [.95, .74, .20] }); }
-            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.heap(...at(1.6, -.2)); k.jar(...at(2.5, 1.3), .7, ochre); k.jar(...at(3.0, 1.1), .55, ochre); }
+            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.arrowStore(...at(1.6, -.2)); k.jar(...at(2.5, 1.3), .7, ochre); k.jar(...at(3.0, 1.1), .55, ochre); }
             else if (type === 'farm') {
                 // A water lift: a long pole on a frame, a bucket on a rope at its long end over
                 // the field, a ball of mud at its short one.
@@ -1926,7 +1939,7 @@
                 P('cylinder', [.26, .16, .12, 10], 'iron', { x, y: .99, z });
                 k.pot(...at(.6, .3), turq); k.pot(...at(3.4, 1.3), turq);
                 return [x, .9, z];
-            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.heap(...at(1.6, -.2)); k.jar(...at(2.5, 1.3), .7, turq); }
+            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.arrowStore(...at(1.6, -.2)); k.jar(...at(2.5, 1.3), .7, turq); }
             else if (type === 'farm') {
                 // A haystack, and three sacks of grain.
                 k.haystack(k.fx, k.fz);
@@ -2025,7 +2038,7 @@
                 const [sx, sz] = at(2.9, .1);
                 P('box', [.6, .5, .6], 'limestone', { x: sx, y: .25, z: sz }); P('cylinder', [.13, .21, .95, 8], 'limestone', { x: sx, y: .975, z: sz }); P('sphere', [.13, 8, 6], 'limestone', { x: sx, y: 1.57, z: sz });
                 k.tripod(...at(2.3, 1.9));
-            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.heap(...at(1.6, -.2)); }
+            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.arrowStore(...at(1.6, -.2)); }
             else if (type === 'farm') { k.haystack(k.fx, k.fz); k.amphorae(k.fx - .1, k.fz + 1.3, 2, CLAY); }
         },
 
@@ -2070,7 +2083,7 @@
                 // Two incense burners on stone drums, and a small stela.
                 for (const [x, z] of [at(.9, .7), at(2.8, .2)]) { P('cylinder', [.3, .34, .4, 8], 'rock', { x, y: .2, z }); P('cylinder', [.22, .14, .36, 8], 'white', { x, y: .58, z, tint: CLAY }); P('sphere', [.1, 6, 4], 'white', { x, y: .8, z, tint: CLAY }); }
                 k.slab(...at(2.2, 1.9), 'limestone', .45, 1.0, 'cap');
-            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.heap(...at(1.6, -.2)); }
+            } else if (type === 'tower') { k.logs(...at(.8, .7)); k.arrowStore(...at(1.6, -.2)); }
             else if (type === 'farm') {
                 // The maize crib: a thatched store on four posts, and a basket of cobs.
                 const x = k.fx + k.out * .15, z = k.fz;
@@ -2133,7 +2146,7 @@
                 // The beacon: an iron basket on a pole. Firewood for it, and stones to throw.
                 const [x, z] = at(2.0, 1.0);
                 P('cylinder', [.05, .07, 2.1, 6], 'bark', { x, y: 1.05, z }); P('cylinder', [.28, .16, .32, 8], 'iron', { x, y: 2.2, z });
-                k.logs(...at(.8, .7)); k.heap(...at(1.6, -.2));
+                k.logs(...at(.8, .7)); k.arrowStore(...at(1.6, -.2));
             } else if (type === 'farm') {
                 // Hay hung to dry on a fence of three posts and two rails.
                 const x = k.fx, z = k.fz;
@@ -2178,7 +2191,7 @@
 
     // Locate a facade surface beside the doorway, ignoring ground and roof slopes.
     EngineBuildings.lampMount = (parts,side=-1) => {
-        const obstacles=parts.filter(p=>['rooftile','neutralRoof','thatch','leather'].includes(p.tex)
+        const obstacles=parts.filter(p=>['rooftile','neutralRoof','thatch','turf','leather'].includes(p.tex)
             || (p.visualOnly&&p.tint&&Math.max(...p.tint)<.35)).map(p=>{
             const mesh=window.EngineMesh[p.kind](...p.args),m=p.m,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
             for(let i=0;i<mesh.positions.length;i+=3)for(let k=0;k<3;k++){

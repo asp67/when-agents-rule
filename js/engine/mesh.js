@@ -307,7 +307,7 @@
     // stone courses, tiles, planks and thatch keep one size now. Plaster, rock, leather and
     // cloth have no rows to count, and plaster's grime sits at the foot of each wall: they
     // keep the texture once a face.
-    EngineMesh.TEX_METRES = { masonry: 3.0, limestone: 3.0, rooftile: 2.8, neutralRoof: 2.8, wood: 2.7, thatch: 3.2 };
+    EngineMesh.TEX_METRES = { masonry: 3.0, limestone: 3.0, rooftile: 2.8, neutralRoof: 2.8, wood: 2.7, thatch: 3.2, turf: 3.0 };
     EngineMesh.FLAT_KINDS = ['box', 'prism', 'pyramid', 'frustum', 'quoins', 'merlons'];
     // A part's texture coordinates at S metres a repeat, in the space it is placed in (m).
     // A flat face is mapped across itself: u along it level, v up its slope, its rows
