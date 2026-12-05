@@ -710,7 +710,17 @@ class StandingOrders {
                     const bounded=own?target.type!=='tower':target!==g.target;
                     const defendingInRange=own&&distance<=this.game.attackRangeAgainst(u,target);
                     const leftHold=holding&&!holds(u,target);
-                    if(!valid(target)||leftHold||(bounded&&!defendingInRange&&(escaped||tooFar||stalled))){this.releaseTarget(g,u,target);target=null;}
+                    // A building being shot at stays the target while it stands within the
+                    // shooter's reach, seen or not (b1324). A crossbowman strikes a building
+                    // from 17 (13.5 and the walls' 3.5) and sees 15: in asp67's hard match of
+                    // 5 December two crossbowmen stood 16.4 from a house, which the group saw
+                    // only while its priest stood nearer. Each time the priest stepped back to
+                    // its place the house went out of sight, the target was dropped and blocked
+                    // for 5 s, and one arrow flew every 15-20 s. A building does not move:
+                    // what it is and where it stands are known while it is being hit.
+                    const struck=!target.unitType&&!Game.hiddenSite(target)&&target.health>0
+                        &&distance<=this.game.attackRangeAgainst(u,target)+.5;
+                    if((!valid(target)&&!struck)||leftHold||(bounded&&!defendingInRange&&(escaped||tooFar||stalled))){this.releaseTarget(g,u,target);target=null;}
                 }
                 if(!target){
                     // Joining the group's fight reaches as far as a chase may run, not across

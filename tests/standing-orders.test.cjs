@@ -196,6 +196,25 @@ test('siege attackers keep damaging buildings and wonders without a false stalle
  }
 });
 
+test('a building under fire stays the target out of sight while it stands in reach (b1324)',()=>{
+ // asp67's hard match, 5 Dec: crossbowmen 16.4 from a house, reach 17, sight 15. The house
+ // was seen only while their priest stood nearer; it stepped back, the target was dropped
+ // and blocked for 5 s, and one arrow flew every 15-20 s.
+ const h=setup(),u=h.unit('crossbowman');Object.assign(u,{unitType:'ranged',range:13.5});h.owner.units.push(u);
+ const house={id:'house',owner:'b',type:'town_center',x:16.4,z:0,health:10000};
+ h.g.getAllBuildings=()=>[house];h.issue('march',{x:0,z:0},{attack:true});
+ let seen=true;h.g.aiManager.isVisibleTo=()=>seen;
+ h.g._standingOrders.update(150);assert.equal(u.attackTarget,house);
+ seen=false;
+ for(let i=0;i<70;i++){
+  h.g._standingOrders.update(150);h.g.updateCombat(150);
+  assert.equal(u.attackTarget,house,`dropped the house out of sight at ${i*150}ms`);
+ }
+ assert.equal(house.health,10000-10*10,'one arrow a second for 10.5 s');
+ // Out of reach and out of sight it is let go, as before.
+ u.x=-10;h.g._standingOrders.update(150);assert.equal(u.attackTarget,null);
+});
+
 test('one stalled pursuer does not make squadmates abandon their reachable target',()=>{
  const h=setup(),stuck=h.unit(),fighter=h.unit('warrior',11);h.owner.units.push(stuck,fighter);
  const e=h.rival(12);h.issue();
