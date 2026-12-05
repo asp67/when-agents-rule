@@ -332,7 +332,7 @@
                 : (theme === 'desert' ? [110, 116, 62] : [83, 108, 61]);
             // Each small texture remembers its average colour: from far away a unit is
             // drawn in those (b1082, _unitPalette).
-            const T = (c, o) => { const t = GLCore.createTextureFromCanvas(gl, c, o); t._avg = EngineRenderer._averageColor(c); return t; };
+            const T = (c, o) => { const t = GLCore.createTextureFromCanvas(gl, c, o); t._avg = EngineRenderer._averageColor(c); t._texel = 1 / c.width; return t; };
             // The set it replaces goes back to the graphics card: another theme or map size
             // built some forty textures more and kept the old ones, match after match.
             const old = this.tex;
@@ -2151,6 +2151,8 @@
                     // noShadow: the batches are drawn for their materials; the shadow is the caster's.
                     const entry = { buf: g.buf, tex: this.tex[g.texName], tint: g.team ? tint : (g.tint || this.WHITE),
                         model: world, base: m3.identity(), noShadow: true };
+                    // Relief on the patterned materials, laid at their size in the world (b1329).
+                    if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
                     (g.blend ? eb.blended : eb.opaque).push(entry);
                 }
                 eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world }));
@@ -4202,7 +4204,7 @@
             // once it is gone it is not drawn at all (EngineRenderer.DISC_UNDER_SHADOW).
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
             const draw = (list, unlit) => {
-                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced;
+                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump;
                 for (const obj of list) {
                     if (discShow <= 0 && obj.tex === disc) continue;
                     // An instanced mesh (the grass): the shader places each drawing by its list.
@@ -4230,6 +4232,8 @@
                     const metal = obj.tex === this.tex.gold || obj.tex === this.tex.iron || obj.tex === this.tex.bronze;
                     const m = obj.material || (obj.tex && obj.tex._mat) || (metal ? 3 : 0);
                     if (m !== mat) { gl.uniform1f(U.uMaterial, m); mat = m; }
+                    const bp = obj.bump || 0;
+                    if (bp !== bump) { gl.uniform1f(U.uBump, bp); bump = bp; }
                     const t = obj.tint || this.WHITE;
                     if (t !== tint) { gl.uniform3fv(U.uTint, t); tint = t; }
                     const a = (obj.alpha == null ? 1 : obj.alpha) * (obj.tex === disc ? discShow : 1);

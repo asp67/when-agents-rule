@@ -304,10 +304,10 @@
     // face had the whole texture once, whatever its size, so a tower's little roof had as
     // many rows of tiles as a hall's and a gate's bricks were twice a wall's (asp67: "the
     // roof tile change sizes significantly from roof section to roof section"). Bricks,
-    // stone courses, tiles, planks and thatch keep one size now. Plaster, rock, leather and
-    // cloth have no rows to count, and plaster's grime sits at the foot of each wall: they
-    // keep the texture once a face.
-    EngineMesh.TEX_METRES = { masonry: 3.0, limestone: 3.0, rooftile: 2.8, neutralRoof: 2.8, wood: 2.7, thatch: 3.2, turf: 3.0 };
+    // stone courses, tiles, planks and thatch keep one size now. Plaster joined them in b1329:
+    // stretched once over a face, its cracks grew with the wall. Rock, leather and cloth have
+    // no rows to count: they keep the texture once a face.
+    EngineMesh.TEX_METRES = { masonry: 3.0, limestone: 3.0, plaster: 4.0, rooftile: 2.8, neutralRoof: 2.8, wood: 2.7, thatch: 3.2, turf: 3.0 };
     EngineMesh.FLAT_KINDS = ['box', 'prism', 'pyramid', 'frustum', 'quoins', 'merlons'];
     // A part's texture coordinates at S metres a repeat, in the space it is placed in (m).
     // A flat face is mapped across itself: u along it level, v up its slope, its rows
@@ -351,7 +351,9 @@
             for (let i = 0; i < n; i++) {
                 const u = U[i * 2], v = U[i * 2 + 1];
                 if (Math.abs(N[i * 3 + 1]) > 0.99999) { uvs[i * 2] = 0.5 + (u - 0.5) * cap; uvs[i * 2 + 1] = 0.5 + (v - 0.5) * cap; }
-                else { uvs[i * 2] = u * round; uvs[i * 2 + 1] = 1 - (1 - v) * len / S; }
+                // u runs against the cylinder's own angle (b1329): the way a flat face's u runs,
+                // level and to the right seen from outside, which the shader's relief assumes.
+                else { uvs[i * 2] = -u * round; uvs[i * 2 + 1] = 1 - (1 - v) * len / S; }
             }
             return uvs;
         }

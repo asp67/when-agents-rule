@@ -256,6 +256,7 @@
         uniform vec2 uGroundVary;
         uniform vec4 uSoil;
         uniform float uCloudShadow, uReliefStrength;
+        uniform float uBump;   // a building's patterned material: its texel, for relief (b1329); 0 none
         varying vec3 vNormal, vWorld;
         varying vec2 vUv;
         varying float vDepth;
@@ -349,6 +350,25 @@
                 mix(vec3(.19,.175,.15),vec3(.32,.30,.265),vUv.y),
                 vec3(mix(.40,.50,vUv.y)),uGrayGravel);
             vec3 n = normalize(vNormal);
+            // Relief from the texture (b1329, look step 3): mortar, the edges of tiles, the
+            // seams of planks are lower than what they part, so they turn from the sun. The
+            // height is the texel's brightness; its slope comes from two more taps, along the
+            // face level (u) and up it (v runs down), as the building's patterned textures are
+            // laid since b1327. The taps sit three texels apart, one mip level softer: a mortar
+            // line is 2 cm, under a pixel, but the bevel of a stone it blurs into is not.
+            // Faded out with distance, before the taps would shimmer.
+            if (uBump > 0.0 && uAtmosphere > 0.5) {
+                float far = 1.0 - smoothstep(80.0, 150.0, length(uEye - vWorld));
+                if (far > 0.0) {
+                    vec3 L = vec3(0.299, 0.587, 0.114);
+                    float h0 = dot(texture2D(uTex, vUv, 1.0).rgb, L);
+                    float hu = dot(texture2D(uTex, vUv + vec2(uBump * 3.0, 0.0), 1.0).rgb, L) - h0;
+                    float hv = dot(texture2D(uTex, vUv - vec2(0.0, uBump * 3.0), 1.0).rgb, L) - h0;
+                    vec3 tu = abs(n.y) > 0.999 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(n.z, 0.0, -n.x));
+                    vec3 tv = cross(n, tu);
+                    n = normalize(n - (hu * tu + hv * tv) * 5.0 * far * uReliefStrength);
+                }
+            }
             vec3 eye = normalize(uEye-vWorld);
             float groundCover = 1.0, relief = 1.0;
             // The coast's map: how much of the point is water, how far out it lies, and how

@@ -55,9 +55,11 @@ test('a patterned material keeps its size in the world, however large the part i
     const roof = E.worldUVs(E.prism(6, 4, 2), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], 2.8, 'prism');
     assert.equal(roof[1], 1, 'the front eave');
     assert.ok(Math.abs(roof[7] - (1 - Math.hypot(2, 2) / 2.8)) < 1e-9, 'the ridge, the slope away');
-    // The builders' batches are made at those sizes; plaster and the rest keep a texture a face.
+    // The builders' batches are made at those sizes; plaster too since b1329 (its cracks grew
+    // with the wall), while rock, leather and cloth keep a texture a face.
     assert.match(read('js/engine/gamerenderer.js'), /EngineMesh\.mergeParts\(g\.parts, EngineMesh\.TEX_METRES\[g\.texName\]\)/);
-    assert.equal(E.TEX_METRES.plaster, undefined);
+    assert.equal(E.TEX_METRES.plaster, 4.0);
+    for (const tex of ['rock', 'leather', 'cloth']) assert.equal(E.TEX_METRES[tex], undefined, tex);
 });
 
 test('no roof shares a plane with another part: nothing flickers along a hip, an eave or a gable', () => {
@@ -127,4 +129,17 @@ test('the Roman castrum: walls with merlons, towers at the corners and the gate,
     assert.equal(parts.filter(p => p.kind === 'prism' && p.tex === 'rooftile' && !p.trim).length, 3, 'the principia and two barrack blocks');
     assert.equal(parts.some(p => p.kind === 'dome'), false, 'no rotunda');
     assert.ok(parts.some(p => p.team && p.tex === 'cloth'), "the owner's colour");
+});
+
+// Build 1329, look step 3: relief from the patterned textures, near the camera only.
+test('the patterned materials carry relief: the building batches hand the shader their texel', () => {
+    const shader = read('js/engine/atmosphere.js'), renderer = read('js/engine/gamerenderer.js');
+    assert.match(shader, /uniform float uBump;/);
+    // Three taps a few texels apart, one mip level softer, faded out with distance.
+    assert.match(shader, /if \(uBump > 0\.0 && uAtmosphere > 0\.5\) \{\s+float far = 1\.0 - smoothstep\(80\.0, 150\.0, length\(uEye - vWorld\)\);/);
+    assert.equal((shader.match(/texture2D\(uTex, vUv[^;]*, 1\.0\)/g) || []).length, 3);
+    // Only a material laid at its size in the world: its level and upward directions are known.
+    assert.match(renderer, /if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;/);
+    assert.match(renderer, /t\._texel = 1 \/ c\.width;/);
+    assert.match(renderer, /const bp = obj\.bump \|\| 0;\s+if \(bp !== bump\) \{ gl\.uniform1f\(U\.uBump, bp\); bump = bp; \}/);
 });

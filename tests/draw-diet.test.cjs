@@ -64,7 +64,8 @@ test('the shadow pass draws what casts for itself, and each building once', () =
 test('a finished building: batches for the picture, a caster for the shadow, its dressing merged with the model', () => {
     const s = src('gamerenderer');
     // The batches say they cast nothing; the caster carries the building's own matrix.
-    assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true \};\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, model: world \}\)\);/);
+    // (Between them, since b1329, the relief of a patterned material: entry.bump.)
+    assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true \};\s+\/\/[^\n]*\n\s+if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, model: world \}\)\);/);
     // A building under construction has no model key: its parts cast one by one, as before.
     assert.match(s, /\} else parts\.forEach\(\(p, i\) => \{\s+const entry = \{\s+buf: this\._buf\(p\.kind, p\.args\), tex: this\.tex\[p\.tex\],/);
     // In the frame: a caster goes with the building when it is drawn solid, not when it is a remembered, faded one.

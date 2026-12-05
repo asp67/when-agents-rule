@@ -384,29 +384,31 @@
 
     // Plaster: warm whitewash with hairline cracks and a strong vertical baked-AO
     // gradient (lit near the eaves, grounded at the footing).
-    TexGen.plaster = (seed = 10, size = 128) => {
+    // Plaster (b1329): laid at one size in the world, 4 m a repeat (EngineMesh.TEX_METRES), so it
+    // tiles: the mottling, the trowel patches and the hairline cracks wrap at the edges. It once
+    // covered each face whole, 128 px stretched over the face, with a light wash at the top and
+    // earth at the foot; the foot now comes from the contact shade by the ground.
+    TexGen.plaster = (seed = 10, size = 256) => {
         const rand = TexGen.rng(seed);
         const c = canvas(size), ctx = c.getContext('2d');
-        noisyFill(ctx, size, [226, 214, 192], [
-            { noise: TexGen.valueNoise(size, 9, rand), amp: 12 },
-            { noise: TexGen.valueNoise(size, 30, rand), amp: 7 }
+        noisyFill(ctx, size, [222, 210, 188], [
+            { noise: TexGen.valueNoise(size, 6, rand), amp: 12 },
+            { noise: TexGen.valueNoise(size, 24, rand), amp: 7 },
+            { noise: TexGen.valueNoise(size, 64, rand), amp: 5 }
         ]);
-        for (let i = 0; i < 6; i++) {
-            let x = rand() * size, y = rand() * size * 0.6;
-            ctx.strokeStyle = 'rgba(120,104,84,0.35)';
-            ctx.lineWidth = 0.7;
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            for (let s = 0; s < 3; s++) { x += (rand() - 0.5) * 18; y += 8 + rand() * 14; ctx.lineTo(x, y); }
-            ctx.stroke();
+        const wrap = draw => { for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) { ctx.save(); ctx.translate(ox, oy); draw(); ctx.restore(); } };
+        // Trowel patches: a little lighter or darker where a coat was laid again.
+        for (let i = 0; i < 9; i++) {
+            const x = rand() * size, y = rand() * size, rx = 14 + rand() * 30, ry = 8 + rand() * 18, rot = rand() * 0.6 - 0.3, light = rand() < 0.5;
+            const fill = light ? 'rgba(255,250,236,0.10)' : 'rgba(120,100,76,0.08)';
+            wrap(() => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ctx.fill(); });
         }
-        // baked AO: light wash at the top, earthy grounding at the bottom
-        let g = ctx.createLinearGradient(0, 0, 0, size);
-        g.addColorStop(0, 'rgba(255,248,230,0.16)');
-        g.addColorStop(0.75, 'rgba(0,0,0,0)');
-        g.addColorStop(1, 'rgba(88,70,50,0.38)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, size, size);
+        // Hairline cracks, running down from a corner of an opening or a settling course.
+        for (let i = 0; i < 5; i++) {
+            const pts = [[rand() * size, rand() * size]];
+            for (let s = 0; s < 4; s++) { const [x, y] = pts[pts.length - 1]; pts.push([x + (rand() - 0.5) * 14, y + 6 + rand() * 10]); }
+            wrap(() => { ctx.strokeStyle = 'rgba(112,96,76,0.38)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(...pts[0]); for (const q of pts.slice(1)) ctx.lineTo(...q); ctx.stroke(); });
+        }
         return c;
     };
 
