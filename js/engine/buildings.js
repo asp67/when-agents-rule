@@ -533,10 +533,11 @@
                         wall(s * E, 0, 2 * E - 1.6, 'z');
                         wall(s * (E - 0.8 + 1.25) / 2, E, E - 0.8 - 1.25, 'x');   // the front, a corner tower to the gateway
                     }
-                    // The corner towers, a storey over the wall, gabled across the front.
+                    // The corner towers, a storey over the wall, their ridges front to back as the temple's
+                    // (b1334, asp67: the towers' roofs must run as the temple's, for the symmetry).
                     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
                         part(p, 'box', [1.75, 3.2, 1.75], 'masonry', { x: sx * E, y: base + 1.6, z: sz * E });
-                        part(p, 'prism', [2.15, 2.15, 0.85], 'rooftile', { x: sx * E, y: base + 3.2, z: sz * E });
+                        part(p, 'prism', [2.15, 2.15, 0.85], 'rooftile', { x: sx * E, y: base + 3.2, z: sz * E, ry: Math.PI / 2 });
                     }
                     // The propylon: two columns before the gate, a beam, a pediment of stone over it.
                     [-0.62, 0.62].forEach(x => part(p, 'cylinder', [0.15, 0.18, 1.95, 8], 'plaster', { x, y: base + 0.975, z: E + 0.35 }));
