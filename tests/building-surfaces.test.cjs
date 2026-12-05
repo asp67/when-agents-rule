@@ -158,5 +158,5 @@ test('a Greek house has blue shutters and no squares of the owner\'s colour over
         assert.equal(parts.filter(p => p.visualOnly && p.tex === 'wood' && (Math.abs(p.args[1] - .82) < 1e-9)).length, 0, age + ': no brown shutter left');
     }
     // The other Greek buildings keep their wooden shutters.
-    assert.ok(B.parts('town_center', { age: 'iron', civ: 'greek' }).some(p => p.visualOnly && p.tex === 'wood' && Math.abs(p.args[1] - .82) < 1e-9));
+    assert.ok(B.parts('barracks', { age: 'iron', civ: 'greek' }).some(p => p.visualOnly && p.tex === 'wood' && Math.abs(p.args[1] - .82) < 1e-9));
 });

@@ -513,20 +513,51 @@
             } else {
                 // Iron: four castle archetypes, each unmistakably its culture's.
                 if (civ === 'greek') {
-                    // KASTRO: white fortress walls, corner towers, a temple-keep
-                    // with colonnade and pediment on top.
-                    part(p, 'frustum', [11, 11, 9.8, 9.8, 1.0], 'masonry');
-                    part(p, 'box', [8.6, 3.2, 8.6], 'plaster', { y: 2.6 });
-                    [[-4.2, -4.2], [4.2, -4.2], [4.2, 4.2], [-4.2, 4.2]].forEach(([x, z]) => {
-                        part(p, 'box', [1.8, 4.4, 1.8], 'plaster', { x, y: 2.4, z });
-                        part(p, 'pyramid', [2.2, 2.2, 0.9], 'rooftile', { x, y: 4.6, z });
-                    });
-                    part(p, 'box', [5.0, 0.6, 4.0], 'masonry', { y: 4.5 });
-                    [[-1.8, -1.3], [-1.8, 1.3], [0, -1.3], [0, 1.3], [1.8, -1.3], [1.8, 1.3]].forEach(([x, z]) =>
-                        part(p, 'cylinder', [0.2, 0.24, 2.2, 8], 'plaster', { x, y: 5.9, z }));
-                    part(p, 'prism', [5.6, 4.4, 1.7], 'plaster', { y: 7.0 });
-                    part(p, 'box', [1.8, 2.2, 0.3], 'wood', { y: 1.9, z: 4.32 });
-                    doorTrim(p, 'greek', 3, 4.45, 1.8, 2.3);
+                    // KASTRO (rebuilt b1333, the brush-up asp67 asked for: it "could use a brushup
+                    // as well"). An acropolis: a limestone ring wall with merlons on a rocky
+                    // plinth, a square tower at each corner under a gabled tile roof, a gateway of
+                    // two columns under a stone pediment (a propylon) in the front wall, and inside,
+                    // on a terrace of its own, a temple with columns all round under a tiled roof
+                    // whose gable ends are stone pediments. An altar stands before it. It was a
+                    // white block with the temple on its roof. Not the Roman castrum: no gate
+                    // towers, no pyramid roofs, no barracks; the temple rules the hill.
+                    // The towers stay on the plinth's flat top (its edge is at 5.1).
+                    const base = 0.8, wallH = 1.9, top = base + wallH, E = 3.9, t = 0.55;
+                    part(p, 'frustum', [11, 11, 10.2, 10.2, base], 'masonry');
+                    const wall = (x, z, len, along) => {
+                        part(p, 'box', along === 'x' ? [len, wallH, t] : [t, wallH, len], 'masonry', { x, y: base + wallH / 2, z });
+                        part(p, 'merlons', [len, Math.max(2, Math.round(len / 0.75)), 0.3, 0.38, t], 'masonry', { x, y: top, z, ry: along === 'x' ? 0 : Math.PI / 2 });
+                    };
+                    wall(0, -E, 2 * E - 1.6, 'x');
+                    for (const s of [-1, 1]) {
+                        wall(s * E, 0, 2 * E - 1.6, 'z');
+                        wall(s * (E - 0.8 + 1.25) / 2, E, E - 0.8 - 1.25, 'x');   // the front, a corner tower to the gateway
+                    }
+                    // The corner towers, a storey over the wall, gabled across the front.
+                    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+                        part(p, 'box', [1.75, 3.2, 1.75], 'masonry', { x: sx * E, y: base + 1.6, z: sz * E });
+                        part(p, 'prism', [2.15, 2.15, 0.85], 'rooftile', { x: sx * E, y: base + 3.2, z: sz * E });
+                    }
+                    // The propylon: two columns before the gate, a beam, a pediment of stone over it.
+                    [-0.62, 0.62].forEach(x => part(p, 'cylinder', [0.15, 0.18, 1.95, 8], 'plaster', { x, y: base + 0.975, z: E + 0.35 }));
+                    part(p, 'box', [2.7, 0.3, 0.9], 'plaster', { y: top + 0.1, z: E + 0.15 });
+                    part(p, 'box', [2.2, 0.2, 0.04], 'cloth', { y: top + 0.1, z: E + 0.62, team: true });
+                    part(p, 'prism', [0.3, 2.8, 0.55], 'plaster', { y: top + 0.25, z: E + 0.45, ry: Math.PI / 2 });
+                    p[p.length - 1].trim = true;   // a stone pediment, not a roof: the Greek pass leaves it stone
+                    part(p, 'box', [1.25, 1.7, 0.2], 'wood', { y: base + 0.85, z: E });
+                    // The terrace, the temple's three steps, its cella and its columns.
+                    const tz = -0.45, step = 0.22, sty = base + 0.6 + 3 * step, colH = 2.0;
+                    part(p, 'box', [6.0, 0.6, 6.2], 'masonry', { y: base + 0.3, z: tz });
+                    [[4.6, 5.6], [4.2, 5.2], [3.8, 4.8]].forEach(([w, d], k) => part(p, 'box', [w, step, d], 'plaster', { y: base + 0.6 + step * (k + 0.5), z: tz }));
+                    part(p, 'box', [2.3, colH, 3.4], 'plaster', { y: sty + colH / 2, z: tz });
+                    const cols = [];
+                    for (const x of [-1.5, -0.5, 0.5, 1.5]) cols.push([x, tz - 2.05], [x, tz + 2.05]);
+                    for (const z of [tz - 0.7, tz + 0.7]) cols.push([-1.5, z], [1.5, z]);
+                    cols.forEach(([x, z]) => part(p, 'cylinder', [0.16, 0.19, colH, 8], 'plaster', { x, y: sty + colH / 2, z }));
+                    part(p, 'box', [3.8, 0.32, 4.8], 'plaster', { y: sty + colH + 0.16, z: tz });
+                    part(p, 'prism', [5.2, 4.2, 1.0], 'plaster', { y: sty + colH + 0.32, z: tz, ry: Math.PI / 2 });
+                    // The altar in the court before it.
+                    part(p, 'box', [0.9, 0.55, 0.5], 'plaster', { y: base + 0.275, z: 3.15 });
                 } else if (civ === 'yamato') {
                     // SHIRO: sloped stone base, stacked white floors, each under a
                     // wider dark-tiled eave, gold shachi on the crest.
