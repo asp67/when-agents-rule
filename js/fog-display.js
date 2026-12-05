@@ -48,6 +48,19 @@
         return t * t * (3 - 2 * t);
     };
 
+    // The fog's two tiers, [r, g, b, alpha]: land nobody has scouted, and land seen once
+    // and out of sight now. A player needs the unscouted land dark: it is what they do
+    // not know. A spectator watches every seat at once, and the land none of them has
+    // scouted is most of the map for the first half hour: at 46,49,56 and 212 of 255 it
+    // laid a near-black sheet over the frame (b1325, asp67's comparison with a rendered
+    // town). For a spectator it is a lighter mist, still plainly not land in view. What
+    // the fog HIDES is the same in both.
+    FogOfWarManager.FOG_TONES = {
+        player: { unexplored: [46, 49, 56, 212], explored: [64, 68, 76, 110] },
+        spectator: { unexplored: [92, 101, 116, 150], explored: [96, 104, 118, 72] }
+    };
+    FogOfWarManager.fogTones = game => FogOfWarManager.FOG_TONES[game && game.spectatorMode ? 'spectator' : 'player'];
+
     const P = FogOfWarManager.prototype;
 
     P.initDisplay = function () {
@@ -100,6 +113,7 @@
     };
 
     P.paintFog = function () {
+        const T = FogOfWarManager.fogTones(this.game);
         const imageData = this.fogCtx.createImageData(this.numTiles, this.numTiles);
         const data = imageData.data;
 
@@ -114,22 +128,14 @@
             // of it. Off by default, so the live game's three tiers are untouched.
             if (this.gradedFog && fogValue > 0 && fogValue < 2) {
                 const f = Math.max(0, Math.min(1, fogValue));
-                data[idx] = Math.round(46 + (64 - 46) * f);
-                data[idx + 1] = Math.round(49 + (68 - 49) * f);
-                data[idx + 2] = Math.round(56 + (76 - 56) * f);
-                data[idx + 3] = Math.round(212 * (1 - f));
+                for (let c = 0; c < 3; c++) data[idx + c] = Math.round(T.unexplored[c] + (T.explored[c] - T.unexplored[c]) * f);
+                data[idx + 3] = Math.round(T.unexplored[3] * (1 - f));
             } else if (fogValue === 0) {
-                // Unexplored - misty dark gray (conceals the area until scouted)
-                data[idx] = 46;     // R
-                data[idx + 1] = 49; // G
-                data[idx + 2] = 56; // B
-                data[idx + 3] = 212; // Alpha (mostly opaque, but slightly misty)
+                // Unexplored - misty gray (conceals the area until scouted)
+                for (let c = 0; c < 4; c++) data[idx + c] = T.unexplored[c];
             } else if (fogValue === 1) {
                 // Explored but not currently visible - lighter gray haze
-                data[idx] = 64;     // R
-                data[idx + 1] = 68; // G
-                data[idx + 2] = 76; // B
-                data[idx + 3] = 110; // Alpha
+                for (let c = 0; c < 4; c++) data[idx + c] = T.explored[c];
             } else {
                 // Visible - transparent
                 data[idx] = 0;     // R

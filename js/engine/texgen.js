@@ -685,9 +685,11 @@
     // noise SAMPLERS (no full-res temporaries).
     TexGen.TERRAIN_PALETTES = {
         summer: {
-            waterDeep: [16, 47, 62], water: [44, 111, 112], wetSand: [166, 148, 108],
-            sand: [214, 196, 148], soil: [151, 133, 99],
-            grass: [130, 145, 91], grassDark: [79, 109, 66]
+            // A greener meadow and a bluer sea (b1325): the grass was olive, the soil
+            // between it the colour of the beach, the shallows grey-green.
+            waterDeep: [18, 64, 98], water: [40, 138, 150], wetSand: [166, 148, 108],
+            sand: [218, 200, 150], soil: [142, 124, 88],
+            grass: [112, 152, 72], grassDark: [64, 114, 54]
         },
         winter: {
             waterDeep: [26, 52, 74], water: [44, 84, 108], wetSand: [148, 158, 166],
@@ -887,13 +889,23 @@
         const broken=TexGen.noiseSampler(cells(67),rand), grain=TexGen.noiseSampler(cells(191),rand);
         return { nCoast, broad, patch, broken, grain };
     };
+    // How much of the land is meadow: the moisture field mapped onto cover, 0 bare soil
+    // to 1 full grass. The painted ground and the grass tufts read the one mapping, or
+    // the tufts would stand on bare earth. A summer island is mostly meadow (b1325): it
+    // ran from .30 to .58 and left half the land bare tan soil, which read as sand
+    // beside the beach.
+    TexGen.COVER = { summer: [.22, .50], other: [.24, .66] };
+    TexGen.coverOf = (theme, field) => {
+        const [lo, hi] = TexGen.COVER[theme] || TexGen.COVER.other;
+        return smooth(lo, hi, field);
+    };
     TexGen.grassCoverSampler = (theme, seed, worldSize = 1000) => {
         const { broad, patch, broken } = TexGen.terrainFields(seed);
         return (x,z) => {
             const u=x/worldSize+.5,v=z/worldSize+.5,macro=broad(u,v);
             const p=patch(u+(macro-.5)*.07,v+(macro-.5)*.045);
             const field=macro*.50+p*.36+broken(u,v)*.14;
-            const cover=smooth(theme==='summer'?.30:.24,theme==='summer'?.58:.66,field);
+            const cover=TexGen.coverOf(theme,field);
             return smooth(.45,.9,cover);
         };
     };
@@ -917,7 +929,7 @@
                 const p=patch(u+(macro-.5)*.07,v+(macro-.5)*.045);
                 const m=broken(u,v),f=grain(u,v);
                 const field=macro*.50+p*.36+m*.14;
-                cover=smooth(theme==='summer'?.30:.24,theme==='summer'?.58:.66,field);
+                cover=TexGen.coverOf(theme,field);
                 const lush=smooth(.28,.74,p*.6+macro*.4);
                 let variation=(m-.5)*5+(f-.5)*3;
                 if(theme==='desert' || theme==='winter') {
