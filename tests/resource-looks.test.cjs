@@ -1,7 +1,9 @@
 // Build 1335: berry bushes, stone and gold redrawn (asp67: the bushes' "washed out texture
 // ... and the blob appearance could use an overhaul", stone and gold to "look more like
 // rocks", then "more surfaces to make them look like rocky outcrops", the gold "as a vein";
-// the bush then at half its size, in the greens of the trees and the meadow). Presentation only: a node's
+// the bush then at half its size, in the greens of the trees and the meadow). b1342: the
+// rocks as the outcrop picture he showed ("stone and gold does not work at all"), the bush
+// at 0.7 ("I overdid it with the resize") and lighter. Presentation only: a node's
 // place, kind and amount are the rules', and nothing here reads or writes them.
 const test = require('node:test'), assert = require('node:assert/strict');
 const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
@@ -39,11 +41,11 @@ test('a berry bush is four clumps of leaves with clusters of red berries on them
             assert.ok(skins.some(k => Math.abs(k - 1) < 0.15), theme + ' bush ' + i + ': a berry at ' + skins.map(k => k.toFixed(2)) + ' of the clumps');
             assert.ok(by > 0.05, 'above the ground');
         }
-        // Half the size it was first drawn at (asp67): under a unit's height, under a metre across.
+        // 0.7 of the size it was first drawn at (asp67).
         const reach = Math.max(...leaves.flatMap(l => corners(W, l).map(c => Math.hypot(c[0] - 30, c[2] + 20))));
         const top = Math.max(...leaves.flatMap(l => corners(W, l).map(c => c[1])));
-        assert.ok(reach > 0.6 && reach < 0.9 && top < 0.75, 'reach ' + reach.toFixed(2) + ', top ' + top.toFixed(2));
-        assert.equal(R.BERRY_BUSH_SIZE, 0.5);
+        assert.ok(reach > 0.85 && reach < 1.25 && top < 1.05, 'reach ' + reach.toFixed(2) + ', top ' + top.toFixed(2));
+        assert.equal(R.BERRY_BUSH_SIZE, 0.7);
         if (i === 0) assert.ok(leaves.concat(berries).reduce((n, en) => n + tris(W, en), 0) <= 720, 'a bush is at most 720 triangles');
     }
     // Glossy fruit (the terracotta class's sheen), leaves as foliage.
@@ -52,31 +54,36 @@ test('a berry bush is four clumps of leaves with clusters of red berries on them
     assert.match(src, /\[7, \['foliage', 'worldFoliage', 'berries'\]\]/);
 });
 
-test('stone and gold are rocky outcrops: a boulder and four smaller rocks of many faces, leaning, sat in the ground', () => {
+test('stone and gold are rocky outcrops: tall sharp blades leaning together, the highest in the middle, sat in the ground', () => {
     const { W, R } = load();
     for (const type of ['stone', 'gold']) for (let i = 0; i < 40; i++) {
         const res = { type, x: -40, z: 12, amount: 400, health: 400 }, e = renderer(R)._resourceEntries(res, i);
         assert.equal(e.blended.length, 1, 'its shadow');
-        assert.deepEqual(Array.from(e.opaque, en => en.kind), ['crag', 'crag', 'crag', 'crag', 'crag']);
-        assert.ok(e.opaque.every(en => en.texName === (type === 'gold' ? 'worldOre' : 'nodeStone')));
-        assert.ok(e.opaque.every(en => en.args[3] > 0), 'the outcrop form, jagged');
-        assert.ok(new Set(e.opaque.map(en => en.args.join())).size === 5, 'five shapes');
-        assert.ok(e.opaque.every(en => en.model.every(Number.isFinite)));
-        for (const en of e.opaque) {
-            const ys = corners(W, en).map(c => c[1]), low = Math.min(...ys), top = Math.max(...ys);
-            assert.ok(low < 0.001 && low > -0.4, type + ' ' + i + ': its foot just in the ground: ' + low.toFixed(3));
-            assert.ok(top > 0.3, 'standing out of it');
-        }
-        // Many more faces than the sphere it was (asp67 asked for them), within a budget.
-        const t = e.opaque.reduce((n, en) => n + tris(W, en), 0);
-        assert.ok(t >= 4 * tris(W, { kind: 'sphere', args: [1, 9, 6] }) && t <= 600, t + ' triangles');
-        // The same footprint as before (asp67: "the size is ok").
-        const reach = Math.max(...e.opaque.flatMap(en => corners(W, en).map(c => Math.hypot(c[0] + 40, c[2] - 12))));
-        assert.ok(reach > 1.5 && reach < 2.9, 'reach ' + reach.toFixed(2));
+        assert.deepEqual(Array.from(e.opaque, en => en.kind + ':' + en.args.join()), ['outcrop:' + (i % 4)]);
+        const en = e.opaque[0], c = corners(W, en), ys = c.map(p => p[1]);
+        assert.equal(en.texName, type === 'gold' ? 'worldOre' : 'nodeStone');
+        assert.ok(en.model.every(Number.isFinite));
+        const low = Math.min(...ys), top = Math.max(...ys);
+        assert.ok(low < -0.2 && low > -0.8, type + ' ' + i + ': its foot in the ground: ' + low.toFixed(2));
+        assert.ok(top > 1.4 && top < 2.8, 'its peak: ' + top.toFixed(2));
+        // About the old footprint (asp67: "the size is ok").
+        const reach = Math.max(...c.map(p => Math.hypot(p[0] + 40, p[2] - 12)));
+        assert.ok(reach > 1.6 && reach < 2.6, 'reach ' + reach.toFixed(2));
     }
-    // The shore's rocks keep the plain crag: the defaults are the shape they always were.
-    assert.deepEqual(Array.from(W.EngineMesh.crag(2).positions), Array.from(W.EngineMesh.crag(2, 7, 4, 0).positions));
+    for (let v = 0; v < 4; v++) {
+        const m = W.EngineMesh.outcrop(v), t = m.indices.length / 3, P = m.positions;
+        assert.ok(t >= 200 && t <= 400, v + ': ' + t + ' triangles');
+        assert.equal(W.EngineMesh.auditWinding(m), 0, 'faces outward');
+        // Blades, the highest in the middle: the peak of the middle third over those of the ends.
+        const peak = (lo, hi) => { let y = -1; for (let i = 0; i < P.length; i += 3) if (P[i] >= lo && P[i] < hi) y = Math.max(y, P[i + 1]); return y; };
+        assert.ok(peak(-0.33, 0.33) > peak(-2, -0.5) + 0.15 && peak(-0.33, 0.33) > peak(0.5, 2) + 0.15, v + ': highest in the middle');
+        // Flat-lit faces: every triangle's three corners share its normal.
+        for (let i = 0; i < m.normals.length; i += 9) assert.ok(m.normals[i] === m.normals[i + 3] && m.normals[i + 1] === m.normals[i + 7]);
+    }
+    assert.deepEqual(Array.from(R.OUTCROP_SIZE), [1.9, 2.3, 1.9]);
+    // The shore's rocks keep the plain crag.
     assert.equal(W.EngineMesh.crag(1).indices.length / 3, 42);
+    assert.equal(W.EngineMesh.crag.length, 0, 'the crag takes its variant only, as it always did');
 });
 
 test('gold runs in veins through dark rock, and stone has fissures; the shore keeps its own rock', () => {

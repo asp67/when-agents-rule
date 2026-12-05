@@ -1345,35 +1345,19 @@
                     }
                 }
             } else if (res.type === 'stone' || res.type === 'gold') {
-                // A rocky outcrop (b1335): a boulder and four smaller rocks round it, leaning
-                // every way, each a crag of ledges and jagged faces (EngineMesh.crag's outcrop
-                // form), sunk into the ground to its foot. It was one smooth sphere (asp67:
-                // "make them look more like rocks", then "more surfaces ... rocky outcrops").
-                // Stone and gold have a rock of their own (TexGen.nodeRock), the gold in veins.
-                const gold = res.type === 'gold', k = gold ? 0.9 : 1, v = i % 4;
-                add('disc', [gold ? 1.8 : 2.0, 14], 'shadow', TRS(res.x, 0.05, res.z, 1, 1, 1), true);
-                for (const [a, d, sx, sy, sz, n, tilt, seg, rings] of EngineRenderer.ROCK_PILE) {
-                    const x = res.x + Math.sin(rot + a) * d * k, z = res.z + Math.cos(rot + a) * d * k, args = [(v + n) % 4, seg, rings, 0.32];
-                    let m = m3.multiply(m3.rotationY(rot + n * 1.9), m3.rotationX(tilt));
-                    m = m3.multiply(m, m3.scaling(sx * k, sy * k, sz * k));
-                    // Its lowest corner, leaning as it does, a little under the ground.
-                    const mesh = this._cragMesh(args), p = mesh.positions;
-                    let low = Infinity;
-                    for (let j = 0; j < p.length; j += 3) low = Math.min(low, m[1] * p[j] + m[5] * p[j + 1] + m[9] * p[j + 2]);
-                    add('crag', args, gold ? 'worldOre' : 'nodeStone', m3.multiply(m3.translation(x, -low - sink(sy * k) * 0.5, z), m));
-                }
+                // A rocky outcrop (b1342): tall sharp blades of rock leaning together, the
+                // highest in the middle (EngineMesh.outcrop, from the picture asp67 showed).
+                // It was one smooth sphere; rounded crags in a pile did not read as rock
+                // ("does not work at all"). Stone is pale and fissured, gold the same rock
+                // with gold in veins (TexGen.nodeRock). Four shapes, each node turned its way.
+                const gold = res.type === 'gold', [w, h, d] = EngineRenderer.OUTCROP_SIZE.map(v => v * (gold ? 0.88 : 1));
+                add('disc', [gold ? 1.8 : 2.0, 14], 'shadow', TRS(res.x, 0.05, res.z, 1.1, 1, 1.1), true);
+                add('outcrop', [i % 4], gold ? 'worldOre' : 'nodeStone', TRS(res.x, -sink(h) * 0.3, res.z, w, h, d, rot));
             } else { // food
                 this._berryBush(res, i, rot, sink, add, TRS);
             }
             this._resEntries.set(res, e);
             return e;
-        }
-
-        // An outcrop crag's corners, made once a shape (for where its foot is).
-        _cragMesh(args) {
-            const c = this._crags || (this._crags = new Map()), key = args.join(',');
-            if (!c.has(key)) c.set(key, EngineMesh.crag(...args));
-            return c.get(key);
         }
 
         // A berry bush (b1335): four clumps of glossy leaves, a big one in the middle, with
@@ -1382,7 +1366,7 @@
         // texture we currently use and the blob appearance could use an overhaul"; his
         // thumbnail's bushes are the look). By the node's index only: the same bush each time.
         _berryBush(res, i, rot, sink, add, TRS) {
-            // S: its size. Half of what it was first drawn at (asp67), berries and all.
+            // S: its size, 0.7 of what it was first drawn at (asp67), berries and all.
             const S = EngineRenderer.BERRY_BUSH_SIZE, q = k => ((i * 61 + k * 37) % 100) / 100, winter = this._theme === 'winter', sk = sink(1.4) * 0.5 * S;
             add('disc', [1.7, 14], 'shadow', TRS(res.x, 0.05, res.z, S, 1, S), true);
             const clumps = [[0, 0, 0.98 * S, 0.76 * S]];   // [dx, dz, radius, height]
@@ -4541,17 +4525,11 @@
     // Undergrowth: the share of trees with a shrub or two at their foot, and its tint.
     // The tint is one a tree of the land already has (the oak's none, the pine's, the
     // acacia's), for the same reason the kinds share theirs.
-    // A berry bush's size (b1335): half of what it was first drawn at (asp67).
-    EngineRenderer.BERRY_BUSH_SIZE = 0.5;
-    // A stone or gold node's rocks (b1335): [angle from the node's turn, distance, size x/y/z,
-    // which crag after the node's own, lean, segments, rings]. A boulder at the node, four
-    // smaller ones round it; the small ones are coarser.
-    EngineRenderer.ROCK_PILE = [
-        [0, 0, 1.45, 1.2, 1.3, 0, 0.1, 12, 8],
-        [2.2, 1.35, 0.8, 0.95, 0.7, 1, 0.35, 10, 6],
-        [-2.0, 1.25, 0.7, 0.55, 0.7, 2, -0.22, 10, 6],
-        [0.9, 1.45, 0.45, 0.6, 0.42, 3, 0.42, 8, 5],
-        [-0.9, 1.4, 0.42, 0.32, 0.46, 1, -0.12, 8, 5]];
+    // A berry bush's size (b1342): 0.7 of what it was first drawn at (asp67: half was too small).
+    EngineRenderer.BERRY_BUSH_SIZE = 0.7;
+    // A stone or gold node's outcrop (b1342): half its width, its height, half its depth
+    // scale of EngineMesh.outcrop (which is 2 across, 1 high). Gold's is 0.88 of it.
+    EngineRenderer.OUTCROP_SIZE = [1.9, 2.3, 1.9];
     EngineRenderer.UNDERGROWTH = { summer: { share: 0.45, tint: null }, winter: { share: 0.25, tint: EngineRenderer.TREE_LOOK.pine.foliage, snow: true },
         desert: { share: 0.3, tint: EngineRenderer.TREE_LOOK.acacia.foliage } };
     // A slow field over the map, 0 to 1, the same for the same place: value noise on a

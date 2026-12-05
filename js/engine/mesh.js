@@ -277,22 +277,12 @@
     // corner, its underside cut off so that it sits, and every face lit as one plane --
     // three corners of its own per face, which is what makes it read as broken stone and
     // not as a pebble. Its size is the caller's scale; four variants are four shapes.
-    // An outcrop (b1335, a stone or gold node; asp67: "more surfaces to make them look like
-    // rocky outcrops"): a finer ball, seg x rings, in bands that stand out or step back as
-    // ledges, every corner jagged by `rough`, and its top broken off flat. The shore's
-    // rocks are the plain crag, the defaults.
-    EngineMesh.crag = (variant = 0, seg = 7, rings = 4, rough = 0) => {
-        const src=EngineMesh.sphere(1,seg,rings), P=src.positions, U=src.uvs;
-        const hash=(x,y,z,k)=>{ const h=Math.sin(x*12.9898+y*78.233+z*37.719+variant*4.137+k*1.731)*43758.5453; return h-Math.floor(h); };
-        const push=(x,y,z)=>{
-            if(!rough) return 0.74+0.5*hash(x,y,z,0);
-            const band=Math.floor((y+1)*2.6), ledge=0.84+0.26*hash(band,variant,band*.37,2);
-            return ledge*(1+rough*(hash(x,y,z,1)-0.5));
-        };
-        const top=rough?0.62+0.22*hash(variant,0,0,3):Infinity;
+    EngineMesh.crag = (variant = 0) => {
+        const src=EngineMesh.sphere(1,7,4), P=src.positions, U=src.uvs;
+        const push=(x,y,z)=>{ const h=Math.sin(x*12.9898+y*78.233+z*37.719+variant*4.137)*43758.5453; return 0.74+0.5*(h-Math.floor(h)); };
         // Rounded first, so that the two copies of a corner along the ball's seam move alike.
         const at=i=>{ const x=Math.round(P[i*3]*1e4)/1e4, y=Math.round(P[i*3+1]*1e4)/1e4, z=Math.round(P[i*3+2]*1e4)/1e4, r=push(x,y,z);
-            return [x*r, Math.min(top,Math.max(-0.42,y*r)), z*r]; };
+            return [x*r, Math.max(-0.42,y*r), z*r]; };
         const out={positions:[],normals:[],uvs:[],indices:[]};
         for(let i=0;i<src.indices.length;i+=3) {
             const ids=[src.indices[i],src.indices[i+1],src.indices[i+2]], pts=ids.map(at);
@@ -306,6 +296,83 @@
             const base=out.positions.length/3;
             for(const k of (flip?[0,2,1]:[0,1,2])) { out.positions.push(...pts[k]); out.normals.push(...n); out.uvs.push(U[ids[k]*2],U[ids[k]*2+1]); }
             out.indices.push(base,base+1,base+2);
+        }
+        return out;
+    };
+
+    // A rocky outcrop (b1342, a stone or gold node; asp67 showed one: a heap of tall, sharp
+    // blades of rock leaning together, the highest in the middle). Shards in a row, wider
+    // than deep: each a jagged ring at its foot (under the ground), two narrowing rings up
+    // it, each pushed off the last, and a peak or a short ridge on top, leaning outward the
+    // further out it stands; low blocks at its foot. Every face flat-lit with corners of its own, its texture laid
+    // across it in the mesh's units (u along the face level, v up it), so the rock's grain
+    // and fissures run over the faces as on stone and do not stretch. From -1 to 1 across,
+    // about -0.6 to 0.6 deep, the ground at y 0, the highest peak at 1. Four variants.
+    EngineMesh.outcrop = (variant = 0) => {
+        let seed = 9301 + variant * 4973;
+        const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+        const out = { positions: [], normals: [], uvs: [], indices: [] };
+        const tri = (a, b, c, inside) => {
+            let n = window.M3D.cross(window.M3D.sub(b, a), window.M3D.sub(c, a));
+            const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-9) return;
+            n = n.map(v => v / l);
+            const mid = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3);
+            if ((mid[0] - inside[0]) * n[0] + (mid[1] - inside[1]) * n[1] + (mid[2] - inside[2]) * n[2] < 0) { n = n.map(v => -v); [b, c] = [c, b]; }
+            const hl = Math.hypot(n[0], n[2]), tu = hl > 1e-4 ? [n[2] / hl, 0, -n[0] / hl] : [1, 0, 0];
+            const base = out.positions.length / 3;
+            for (const p of [a, b, c]) {
+                out.positions.push(p[0], p[1], p[2]); out.normals.push(n[0], n[1], n[2]);
+                out.uvs.push((p[0] * tu[0] + p[2] * tu[2]) * 0.55, (hl > 1e-4 ? p[1] : p[2]) * 0.55);
+            }
+            out.indices.push(base, base + 1, base + 2);
+        };
+        // The row of blades, broad and overlapping into one mass; then low blocks before and
+        // behind its foot, the rubble a heap of rock has.
+        const count = 6 + (variant % 2), shards = [];
+        for (let k = 0; k < count; k++) {
+            const t = (k + 0.5) / count * 2 - 1 + (rnd() - 0.5) * 0.12, edge = Math.abs(t);   // across, -1..1
+            shards.push({ t, edge, cz: (rnd() - 0.5) * 0.36 * (1 - edge * 0.5),
+                h: (1 - edge * 0.6) * (0.74 + rnd() * 0.26) * (k === (count >> 1) ? 1 / 0.87 : 1),
+                r: 0.3 + rnd() * 0.12 + (1 - edge) * 0.12, lz: (rnd() - 0.5) * 0.18 });
+        }
+        for (let k = 0; k < 4; k++) {
+            const t = (rnd() - 0.5) * 1.3, side = k % 2 ? 1 : -1;
+            shards.push({ t, edge: Math.abs(t), cz: side * (0.32 + rnd() * 0.12), h: 0.26 + rnd() * 0.2, r: 0.24 + rnd() * 0.1, lz: side * 0.35 });
+        }
+        for (const { t, edge, cz: z0, h, r, lz } of shards) {
+            const cx = t * 0.74, cz = z0;
+            const lean = [Math.sign(t) * edge * 0.3 + (rnd() - 0.5) * 0.12, lz];
+            const sides = 5 + (rnd() < 0.5 ? 1 : 0), a0 = rnd() * 6.283;
+            const ring = (y, scale, shift) => {
+                const pts = [];
+                for (let j = 0; j < sides; j++) {
+                    const a = a0 + j / sides * 6.283 + (rnd() - 0.5) * 0.5, rr = r * scale * (0.78 + rnd() * 0.44);
+                    pts.push([cx + shift[0] + Math.cos(a) * rr, y + (rnd() - 0.5) * 0.08 * h, cz + shift[1] + Math.sin(a) * rr]);
+                }
+                return pts;
+            };
+            const rings = [ring(-0.18, 1.12, [0, 0]), ring(h * 0.4, 0.9, [lean[0] * h * 0.4, lean[1] * h * 0.4]), ring(h * 0.72, 0.58, [lean[0] * h * 0.72, lean[1] * h * 0.72])];
+            const tx = cx + lean[0] * h, tz = cz + lean[1] * h;
+            // A peak, or a short ridge along the row: blades, not cones.
+            const ridge = rnd() < 0.5, rl = r * 0.35;
+            const peaks = ridge ? [[tx - rl, h * 0.97, tz + (rnd() - 0.5) * 0.06], [tx + rl, h, tz]] : [[tx, h, tz]];
+            for (let q = 0; q < 2; q++) {
+                const lo = rings[q], hi = rings[q + 1], inside = [cx + lean[0] * h * (q * 0.35 + 0.15), h * (q * 0.4 + 0.2), cz + lean[1] * h * (q * 0.35 + 0.15)];
+                for (let j = 0; j < sides; j++) {
+                    const j2 = (j + 1) % sides;
+                    tri(lo[j], lo[j2], hi[j2], inside); tri(lo[j], hi[j2], hi[j], inside);
+                }
+            }
+            const top = rings[2], inside = [cx + lean[0] * h * 0.8, h * 0.8, cz + lean[1] * h * 0.8];
+            for (let j = 0; j < sides; j++) {
+                const j2 = (j + 1) % sides, p = peaks.length === 1 ? peaks[0] : peaks[(top[j][0] + top[j2][0]) / 2 < tx ? 0 : 1];
+                tri(top[j], top[j2], p, inside);
+            }
+            if (peaks.length === 2) {   // the ridge's two ends, closed across it
+                const near = j => Math.abs(top[j][0] - tx);
+                const order = [...top.keys()].sort((p1, p2) => near(p1) - near(p2)).slice(0, 2);
+                for (const j of order) tri(top[j], peaks[0], peaks[1], inside);
+            }
         }
         return out;
     };

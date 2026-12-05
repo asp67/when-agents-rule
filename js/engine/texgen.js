@@ -924,9 +924,10 @@
         const rand=TexGen.rng(seed), c=canvas(size), ctx=c.getContext('2d');
         // The greens of the trees and the meadow (b1335, asp67): summer from the oak's leaves
         // to the meadow's grass, winter and desert as their trees' tinted foliage.
-        const pal=theme==='winter'?{gap:'#1a2822',dark:[42,64,54],light:[84,114,96]}
-            :theme==='desert'?{gap:'#2a2c18',dark:[66,70,38],light:[118,124,70]}
-            :{gap:'#24341c',dark:[58,84,44],light:[114,142,76]};
+        // Lighter again (b1342, asp67: "still too dark green"): about the meadow's own.
+        const pal=theme==='winter'?{gap:'#2c4038',dark:[60,88,74],light:[104,136,116]}
+            :theme==='desert'?{gap:'#3e4224',dark:[94,98,56],light:[144,150,88]}
+            :{gap:'#3a5230',dark:[86,114,60],light:[140,168,92]};
         ctx.fillStyle=pal.gap; ctx.fillRect(0,0,size,size);
         const rgb=t=>'rgb('+pal.dark.map((d,k)=>Math.round(d+(pal.light[k]-d)*t)).join(',')+')';
         for(let i=0;i<240;i++) {
