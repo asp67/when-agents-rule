@@ -145,9 +145,17 @@ test('the seat cards can be ordered by the Index, and the choice is kept', () =>
     const before = els.lbSort.innerHTML; els.lbSort.innerHTML = 'kept'; u.renderLbSort(true); assert.equal(els.lbSort.innerHTML, 'kept'); els.lbSort.innerHTML = before;
     u.renderLbSort(false); assert.equal(els.lbSort.style.display, 'none');
     u.setLbSort('nonsense'); assert.equal(u.lbSort(), 'power');
-    // The order itself: alive first, then the Index where asked, a seat without one after those with one.
+    // The order itself: alive first, the fallen by how long they lasted, then the Index where
+    // asked, a seat without one after those with one.
     const src = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
-    assert.match(src, /rows\.sort\(\(a, b\) => \(b\.alive - a\.alive\) \|\| \(byIndex \? indexOf\(b\) - indexOf\(a\) : 0\) \|\| \(b\.score - a\.score\)\);/);
+    assert.match(src, /rows\.sort\(\(a, b\) => this\.rankOrder\(a, b\) \|\| \(byIndex \? indexOf\(b\) - indexOf\(a\) : 0\) \|\| \(b\.score - a\.score\)\);/);
+    // The last one out places above the first one out, whatever each left behind; a seat out
+    // before the chronicle began counts as the first out; two living seats are left to power.
+    u.chronicle = { entries: [{ kind: 'elimination', t: 600, seats: ['early'] }, { kind: 'elimination', t: 1200, seats: ['late'] }] };
+    const row = (id, alive, score) => ({ ai: { id }, alive, score });
+    const rows = [row('early', false, 300), row('late', false, 40), row('none', false, 900), row('b', true, 10), row('a', true, 50)];
+    rows.sort((a, b) => u.rankOrder(a, b) || (b.score - a.score));
+    assert.deepEqual(rows.map(r => r.ai.id), ['a', 'b', 'late', 'early', 'none']);
     assert.match(src, /const indexOf = r => \(r\.profile && r\.profile\.index && r\.profile\.index\.value != null \? r\.profile\.index\.value : -1\);/);
     assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /<span id="lbSort" class="lb-sort" style="display:none;"><\/span><span id="lbCount">/);
     // Every string exists in all four languages.

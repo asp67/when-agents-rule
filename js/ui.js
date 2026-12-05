@@ -5202,11 +5202,23 @@ class UIManager {
     // One pill per seat, in seat order: badge, name, age, army, workers, buildings, and
     // how often a spectator's advice reached that model -- a broadcast must not hide that
     // a model was coached.
-    // Each seat's place as the leaderboard sorts it: the living first, then by power score.
+    // When a seat went out, in match seconds, as the chronicle told it; -1 for a seat that
+    // was out before the chronicle began. Losers rank by this, the last one out first:
+    // what an eliminated seat has left on the map is scrap, not a placing.
+    eliminatedAt(ai) {
+        const e = this.chronicle && this.chronicle.entries.find(x => x.kind === 'elimination' && x.seats && x.seats[0] === ai.id);
+        return e ? e.t : -1;
+    }
+    // The order of the standings: the living first and among them by power; the fallen by
+    // how long they lasted, then by what they left.
+    rankOrder(a, b) {
+        return (b.alive - a.alive) || (a.alive ? 0 : this.eliminatedAt(b.ai) - this.eliminatedAt(a.ai));
+    }
+    // Each seat's place as the leaderboard sorts it.
     seatRanks() {
         const ais = (this.game.aiManager && this.game.aiManager.aiPlayers) || [];
-        const rows = ais.map(ai => ({ id: ai.id, alive: !this.game.isPlayerEliminated(ai), score: this.spectatorPowerScore(ai) }));
-        rows.sort((a, b) => (b.alive - a.alive) || (b.score - a.score));
+        const rows = ais.map(ai => ({ ai, id: ai.id, alive: !this.game.isPlayerEliminated(ai), score: this.spectatorPowerScore(ai) }));
+        rows.sort((a, b) => this.rankOrder(a, b) || (b.score - a.score));
         return new Map(rows.map((r, i) => [r.id, i + 1]));
     }
     renderBroadcast() {
@@ -5872,12 +5884,12 @@ class UIManager {
                 profile: isLLM && profiles ? profiles[ai.id] : null, score: this.spectatorPowerScore(ai) };
         });
 
-        // Sort: alive first, then by power, or by the Index where the viewer asked for that
+        // Sort: alive first, the fallen by how long they lasted; then by power, or by the Index where the viewer asked for that
         // (overhaul step D1). A seat without an Index, a rule-based one or one that has not
         // decided yet, comes after those that have one, in the order of its power.
         const byIndex = this.lbSort() === 'index';
         const indexOf = r => (r.profile && r.profile.index && r.profile.index.value != null ? r.profile.index.value : -1);
-        rows.sort((a, b) => (b.alive - a.alive) || (byIndex ? indexOf(b) - indexOf(a) : 0) || (b.score - a.score));
+        rows.sort((a, b) => this.rankOrder(a, b) || (byIndex ? indexOf(b) - indexOf(a) : 0) || (b.score - a.score));
         this.renderLbSort(rows.some(r => indexOf(r) >= 0));
         const maxScore = Math.max(1, ...rows.filter(r => r.alive).map(r => r.score));
 
@@ -6631,7 +6643,7 @@ class UIManager {
             return rep;
         });
 
-        reports.sort((a, b) => (b.isWinner - a.isWinner) || (b.alive - a.alive) || (b.power - a.power));
+        reports.sort((a, b) => (b.isWinner - a.isWinner) || this.rankOrder(a, b) || (b.power - a.power));
 
         // Winner banner — or, in snapshot mode, the CURRENT leader (no crown).
         const wEl = document.getElementById('summaryWinner');
