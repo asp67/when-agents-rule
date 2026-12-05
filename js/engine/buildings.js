@@ -1427,6 +1427,7 @@
                 p.team=false;p.tint=palette.accent;
             }
         }
+        if(palette&&tier>=2)EngineBuildings.carpentry(type,parts,details,palette);
         parts.push(...details);
         if (options.civ !== 'greek' || tier < 2) return parts;
         // Refine existing architecture. Decorative parts are excluded from the
@@ -1473,6 +1474,80 @@
             }
         }
         return parts.concat(ornaments);
+    };
+
+    // The carpentry and the masonry a roof and a wall are made of (b1326, the procedural
+    // look: asp67 set our towns beside a rendered island town, whose houses have ridges,
+    // eaves, chimneys and dressed corners where ours had a box under a prism). Bronze Age
+    // on, every civilization, added to what the builders made, never in its place:
+    //   a pitched roof (prism, tiles or thatch) gets a ridge cap along its top, a board
+    //     along each eave, so the roof has a thickness, and a bargeboard up each gable;
+    //   a stone or plastered wall of a full storey gets quoins, dressed stones laid up
+    //     its corners, long and short by turns;
+    //   a house under a pitched roof gets a chimney through the back slope.
+    // All of it is visualOnly: the footprint, the clearance and the rules do not see it.
+    EngineBuildings.carpentry = (type, parts, details, palette) => {
+        const m3 = M(), at = (p, x, y, z, rot, yaw) => {
+            let m = m3.multiply(p.m, m3.translation(x, y, z));
+            if (yaw) m = m3.multiply(m, m3.rotationY(yaw));
+            if (rot) m = m3.multiply(m, m3.rotationX(rot));
+            return m;
+        };
+        const add = (p, args, tex, tint, x, y, z, rot, yaw) =>
+            details.push({ kind: 'box', args, tex, tint, m: at(p, x, y, z, rot, yaw), visualOnly: true, key: 'box:' + args.join(',') });
+        const roofs = ['rooftile', 'neutralRoof', 'thatch'];
+        const board = [0.62, 0.52, 0.42];
+        let chimney = type === 'house' || type === 'town_center';
+        for (const p of parts) {
+            // A hipped roof: eave boards all round, and a cap up each hip to the apex.
+            if (p.kind === 'pyramid' && roofs.includes(p.tex) && p.args[0] > 2 && p.args[2] > 0.5) {
+                const [w, d, h] = p.args, tiled = p.tex !== 'thatch';
+                const tone = (p.tint || [1, 1, 1]).map(v => v * (tiled ? 0.72 : 0.82));
+                for (const s of [-1, 1]) {
+                    add(p, [w + 0.04, 0.14, 0.1], 'wood', board, 0, 0.02, s * (d / 2 - 0.02));
+                    add(p, [0.1, 0.14, d + 0.04], 'wood', board, s * (w / 2 - 0.02), 0.02, 0);
+                }
+                for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+                    const dx = -sx * w / 2, dz = -sz * d / 2, run = Math.hypot(dx, dz);
+                    add(p, [tiled ? 0.2 : 0.26, 0.14, Math.hypot(run, h) + 0.08], p.tex, tone,
+                        sx * w / 4, h / 2 + 0.04, sz * d / 4, -Math.atan2(h, run), Math.atan2(dx, dz));
+                }
+                if (chimney && tiled) {
+                    chimney = false;
+                    add(p, [0.6, 1.3, 0.6], 'masonry', palette.wall.map(v => v * 0.9), w * 0.24, h * 0.45 + 0.35, -d * 0.2);
+                    add(p, [0.78, 0.14, 0.78], 'masonry', palette.wall.map(v => v * 0.8), w * 0.24, h * 0.45 + 1.05, -d * 0.2);
+                }
+            }
+            if (p.kind === 'prism' && roofs.includes(p.tex) && p.args[0] > 2 && p.args[2] > 0.8) {
+                const [w, d, h] = p.args, half = d / 2, slope = Math.hypot(h, half);
+                const tiled = p.tex !== 'thatch';
+                const tone = (p.tint || [1, 1, 1]).map(v => v * (tiled ? 0.72 : 0.82));
+                // The ridge: tiles laid over the top, or a bound roll of straw.
+                add(p, [w + 0.12, tiled ? 0.2 : 0.26, tiled ? 0.3 : 0.42], p.tex, tone, 0, h + (tiled ? 0.02 : 0.04), 0);
+                // Eave boards: the roof's edge has a thickness, where it was a knife's edge.
+                for (const s of [-1, 1]) add(p, [w + 0.04, 0.16, 0.12], 'wood', board, 0, 0.02, s * (half - 0.02));
+                // Bargeboards up both gables, at both ends.
+                for (const x of [-1, 1]) for (const s of [-1, 1])
+                    add(p, [0.1, 0.16, slope + 0.1], 'wood', board, x * (w / 2 + 0.03), h / 2 + 0.03, s * half / 2, s * Math.atan2(h, half));
+                if (chimney && tiled) {
+                    chimney = false;
+                    // Through the back slope, off to one side: its foot is under the roof.
+                    const z = -half * 0.42, y = h * (1 - 0.42);
+                    add(p, [0.62, 1.5, 0.62], 'masonry', palette.wall.map(v => v * 0.9), w * 0.28, y + 0.45, z);
+                    add(p, [0.8, 0.14, 0.8], 'masonry', palette.wall.map(v => v * 0.8), w * 0.28, y + 1.25, z);
+                }
+            }
+            if (p.kind === 'box' && ['plaster', 'masonry', 'limestone'].includes(p.tex) && !p.visualOnly
+                && p.args[0] > 2.6 && p.args[1] > 1.8 && p.args[2] > 2.2) {
+                const [w, h, d] = p.args, tint = (p.tint || palette.wall).map(v => v * 0.88);
+                const course = 0.34, n = Math.floor((h - 0.2) / course);
+                for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+                    const args = [n, course, sx, sz];
+                    details.push({ kind: 'quoins', args, tex: 'masonry', tint, m: at(p, sx * w / 2, -h / 2, sz * d / 2),
+                        visualOnly: true, key: 'quoins:' + args.join(',') });
+                }
+            }
+        }
     };
 
     // Windows in a wall (build 1214). A wall at least twoFloors high has a row of windows to

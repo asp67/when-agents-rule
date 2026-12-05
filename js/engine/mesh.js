@@ -53,6 +53,26 @@
         return { positions, normals, uvs, indices };
     };
 
+    // The quoins up one corner of a wall (b1326): n courses of dressed stones, long on
+    // the front and short on the side, then the other way round. The corner stands at the
+    // origin, the wall's foot at y = 0; sx, sz say which way its two faces look. One
+    // mesh for the whole stack, so a corner is one part and not two dozen.
+    EngineMesh.quoins = (n, course, sx, sz) => {
+        const out = { positions: [], normals: [], uvs: [], indices: [] };
+        const put = (w, h, d, x, y, z) => {
+            const b = EngineMesh.box(w, h, d), o = out.positions.length / 3;
+            for (let i = 0; i < b.positions.length; i += 3) out.positions.push(b.positions[i] + x, b.positions[i + 1] + y, b.positions[i + 2] + z);
+            out.normals.push(...b.normals); out.uvs.push(...b.uvs);
+            out.indices.push(...b.indices.map(i => i + o));
+        };
+        for (let i = 0; i < n; i++) {
+            const y = 0.1 + course * (i + 0.5), long = i % 2 === 0, a = long ? 0.5 : 0.3, b = long ? 0.3 : 0.5;
+            put(a, course - 0.05, 0.05, sx * (0.03 - a / 2), y, sz * 0.02);
+            put(0.05, course - 0.05, b, sx * 0.02, y, sz * (0.03 - b / 2));
+        }
+        return out;
+    };
+
     // Y-axis cylinder (or cone when rTop = 0) with side + caps; side UVs wrap
     // around the circumference, caps get a radial square mapping. Emits explicit
     // per-segment triangles — the earlier shared-ring version produced a

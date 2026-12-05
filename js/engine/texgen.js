@@ -296,29 +296,45 @@
     };
 
     // Roof tiles: scalloped terracotta rows with per-tile tint and row shade.
-    TexGen.rooftile = (seed = 9, size = 128) => {
+    // Fired clay tiles in courses (b1326): each tile a half-round, lit along its crown and
+    // shaded where it turns away, the course above throwing a shadow across its head, a
+    // dark joint between neighbours. At 128 pixels with flat arcs the roof read as one
+    // orange sheet from any distance. The rows and columns per repeat are as they were,
+    // so a roof's tiles keep their size.
+    TexGen.rooftile = (seed = 9, size = 256) => {
         const rand = TexGen.rng(seed);
         const c = canvas(size), ctx = c.getContext('2d');
-        noisyFill(ctx, size, [172, 96, 66], [
-            { noise: TexGen.valueNoise(size, 14, rand), amp: 14 }
+        noisyFill(ctx, size, [150, 80, 54], [
+            { noise: TexGen.valueNoise(size, 14, rand), amp: 12 }
         ]);
         const rows = 6, rh = size / rows, tiles = 8, tw = size / tiles;
         for (let r = 0; r < rows; r++) {
-            const y = r * rh;
-            const off = (r % 2) * (tw / 2);
+            const y = r * rh, off = (r % 2) * (tw / 2);
             for (let i = -1; i <= tiles; i++) {
-                const x = i * tw + off;
-                const tint = (rand() - 0.5) * 28;
-                ctx.fillStyle = `rgba(${clamp255(176 + tint)},${clamp255(98 + tint * 0.7)},${clamp255(64 + tint * 0.5)},0.75)`;
+                const x = i * tw + off, tint = (rand() - 0.5) * 30, burn = rand() < 0.12 ? -26 : 0;
+                // Across the tile: dark at the flanks, light along the crown.
+                const g = ctx.createLinearGradient(x, 0, x + tw, 0);
+                const col = (k) => `rgb(${clamp255(176 + tint + burn + k)},${clamp255(98 + tint * 0.7 + burn * 0.8 + k * 0.62)},${clamp255(64 + tint * 0.5 + burn * 0.6 + k * 0.42)})`;
+                g.addColorStop(0, col(-30)); g.addColorStop(0.3, col(0)); g.addColorStop(0.5, col(10));
+                g.addColorStop(0.7, col(0)); g.addColorStop(1, col(-28));
+                ctx.fillStyle = g;
                 ctx.beginPath();
-                ctx.arc(x + tw / 2, y + rh, tw / 2 - 0.6, Math.PI, 0);
+                ctx.moveTo(x + 1, y);
+                ctx.lineTo(x + 1, y + rh * 0.8);
+                ctx.quadraticCurveTo(x + tw / 2, y + rh * 1.12, x + tw - 1, y + rh * 0.8);
+                ctx.lineTo(x + tw - 1, y);
+                ctx.closePath();
                 ctx.fill();
-                ctx.strokeStyle = 'rgba(84,40,26,0.55)';
-                ctx.lineWidth = 1.1;
+                ctx.strokeStyle = 'rgba(64,28,18,0.6)';
+                ctx.lineWidth = 1.4;
                 ctx.stroke();
             }
-            ctx.fillStyle = 'rgba(70,32,20,0.35)';
-            ctx.fillRect(0, y + rh - 1.6, size, 1.6);
+            // The course above lies over this one's head: a soft shadow under its edge.
+            const sh = ctx.createLinearGradient(0, y, 0, y + rh * 0.3);
+            sh.addColorStop(0, 'rgba(36,14,8,0.78)');
+            sh.addColorStop(1, 'rgba(40,16,10,0)');
+            ctx.fillStyle = sh;
+            ctx.fillRect(0, y, size, rh * 0.3);
         }
         return c;
     };
