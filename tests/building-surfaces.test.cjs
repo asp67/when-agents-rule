@@ -143,3 +143,20 @@ test('the patterned materials carry relief: the building batches hand the shader
     assert.match(renderer, /t\._texel = 1 \/ c\.width;/);
     assert.match(renderer, /const bp = obj\.bump \|\| 0;\s+if \(bp !== bump\) \{ gl\.uniform1f\(U\.uBump, bp\); bump = bp; \}/);
 });
+
+// Build 1332, asp67 on the Greek house: "The houses sport some blue squares at the windows ...
+// this is not working, either we tint the window blinds blue and remove the square or move the
+// square on top of the brown window blinds."
+test('a Greek house has blue shutters and no squares of the owner\'s colour over them', () => {
+    const { B } = engine();
+    for (const age of ['bronze', 'iron']) {
+        const parts = B.parts('house', { age, civ: 'greek' });
+        const team = parts.filter(p => p.team);
+        assert.ok(team.every(p => p.args[1] >= 1.4), age + ': only the door is the owner\'s colour: ' + team.map(p => p.args.join('x')));
+        const shutters = parts.filter(p => p.tint === B.GREEK_BLUE);
+        assert.ok(shutters.length >= 3 && shutters.every(p => p.tex === 'white'), age + ': ' + shutters.length + ' blue shutters');
+        assert.equal(parts.filter(p => p.visualOnly && p.tex === 'wood' && (Math.abs(p.args[1] - .82) < 1e-9)).length, 0, age + ': no brown shutter left');
+    }
+    // The other Greek buildings keep their wooden shutters.
+    assert.ok(B.parts('town_center', { age: 'iron', civ: 'greek' }).some(p => p.visualOnly && p.tex === 'wood' && Math.abs(p.args[1] - .82) < 1e-9));
+});

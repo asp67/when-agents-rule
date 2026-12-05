@@ -232,14 +232,17 @@
                 part(p, 'cylinder', [0.12, 0.2, 0.55, 8], 'masonry', { x: 1.6, y: 0.68, z: 2.2 });   // an amphora
             } else {
                 // A Cycladic house: a white cube with a flat roof, a smaller cube on top
-                // reached by an outside stair, door and shutters in the owner's colour.
+                // reached by an outside stair, the door in the owner's colour. Its shutters are
+                // the islands' blue (b1332): squares of the owner's colour stood half over the
+                // Greek pass's brown shutters (asp67: "this is not working"); the pass now
+                // paints those blue, and the upper room has one of its own.
                 part(p, 'box', [4.4, 2.6, 4.0], 'plaster', { y: 1.3 });
                 part(p, 'box', [4.55, 0.16, 4.15], 'plaster', { y: 2.66 });
                 part(p, 'box', [2.3, 1.5, 2.1], 'plaster', { x: -0.9, y: 3.4, z: -0.8 });
                 part(p, 'box', [2.45, 0.14, 2.25], 'plaster', { x: -0.9, y: 4.2, z: -0.8 });
                 part(p, 'box', [1.0, 1.7, 0.12], 'cloth', { y: 0.85, z: 2.02, team: true });
-                [-1.5, 1.5].forEach(x => part(p, 'box', [0.6, 0.6, 0.1], 'cloth', { x, y: 1.75, z: 2.02, team: true }));
-                part(p, 'box', [0.5, 0.5, 0.1], 'cloth', { x: -0.9, y: 3.5, z: 0.27, team: true });
+                part(p, 'box', [0.46, 0.66, 0.06], 'white', { x: -0.9, y: 3.45, z: 0.28, tint: EngineBuildings.GREEK_BLUE });
+                part(p, 'box', [0.62, 0.1, 0.14], 'plaster', { x: -0.9, y: 3.07, z: 0.3 });
                 for (let i = 0; i < 4; i++) part(p, 'box', [0.7, 0.32, 0.5], 'plaster', { x: 2.55, y: 0.3 + i * 0.62, z: -1.2 + i * 0.5 });
             }
         },
@@ -1481,8 +1484,10 @@
                 }
             }
             if (p.kind === 'box' && p.tex === 'limestone' && p.args[0]>3 && p.args[1]>1.8 && p.args[2]>2) {
+                // A house's shutters are painted the islands' blue (b1332); the rest keep the wood.
+                const shutter = type === 'house' ? { tex: 'white', tint: EngineBuildings.GREEK_BLUE } : { tex: 'wood' };
                 for (const side of [-1,1]) {
-                    ornaments.push({kind:'box',args:[.60,.82,.06],tex:'wood',
+                    ornaments.push({kind:'box',args:[.60,.82,.06],...shutter,
                         m:M().multiply(p.m,M().translation(side*p.args[0]*.30,.12,p.args[2]/2+.015)),visualOnly:true});
                     ornaments.push({kind:'box',args:[.78,.12,.16],tex:'limestone',
                         m:M().multiply(p.m,M().translation(side*p.args[0]*.30,-.34,p.args[2]/2+.04)),visualOnly:true});
@@ -1490,7 +1495,7 @@
                     // nothing stands against them: an outside stair, a lean-to.
                     const x=side*(p.args[0]/2);
                     if (!EngineBuildings.MONUMENTS.includes(type) && free(p,[x+side*.25,.07,0],[.22,.50,.42])) {
-                        ornaments.push({kind:'box',args:[.06,.82,.60],tex:'wood',
+                        ornaments.push({kind:'box',args:[.06,.82,.60],...shutter,
                             m:M().multiply(p.m,M().translation(x+side*.015,.12,0)),visualOnly:true});
                         ornaments.push({kind:'box',args:[.16,.12,.78],tex:'limestone',
                             m:M().multiply(p.m,M().translation(x+side*.04,-.34,0)),visualOnly:true});
@@ -1613,6 +1618,8 @@
 
     // Weathered reed thatch, the Yamato's Iron Age roofs (b1328): greyer than new straw.
     EngineBuildings.REED = [.72, .71, .64];
+    // The blue of a Cycladic house's shutters (b1332).
+    EngineBuildings.GREEK_BLUE = [.16, .37, .70];
 
     // Windows in a wall (build 1214). A wall at least twoFloors high has a row of windows to
     // each floor, their middles lower and upper of its height below and above its own

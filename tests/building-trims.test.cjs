@@ -73,7 +73,8 @@ test('no window is set where something already sits, and what goes round the wal
     assert.ok(panes(B.parts('barracks', { age: 'neolithic', civ: 'roman' })).length >= 6);
     // The Greek house has an outside stair against one side wall: a shutter on the other side only.
     const greek = B.parts('house', { age: 'iron', civ: 'greek' });
-    const side = greek.filter(p => p.visualOnly && p.tex === 'wood' && near(p.args[0], .06) && near(p.args[2], .60));
+    // (Its shutters are painted the islands' blue since b1332.)
+    const side = greek.filter(p => p.visualOnly && p.tint === B.GREEK_BLUE && near(p.args[0], .06) && near(p.args[2], .60));
     assert.equal(side.length, 1); assert.ok(side[0].m[12] < 0, 'on the side without the stair');
     // Nothing a building had is gone: every part of every look that was there before is still there.
     // (Pinned by count for a few; the rule only ever adds, or leaves a window out.)
