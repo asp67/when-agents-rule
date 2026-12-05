@@ -2065,7 +2065,8 @@
                 groups.get(key).parts.push(p);
             }
             const batches = [...groups.values()].map(g => ({
-                buf: GLCore.createMeshBuffers(this.gl, EngineMesh.mergeParts(g.parts)),
+                // Patterned materials at their size in the world (b1327, EngineMesh.TEX_METRES).
+                buf: GLCore.createMeshBuffers(this.gl, EngineMesh.mergeParts(g.parts, EngineMesh.TEX_METRES[g.texName])),
                 texName: g.texName, team: g.team, tint: g.tint, blend: g.blend, count: g.parts.length
             }));
             this._buildingModels.set(modelKey, batches);
@@ -2419,7 +2420,9 @@
             // The model it was drawn with (_composeBuilding): its own, or the stand-in for a kind unknown here.
             const type = EngineBuildings.TYPES.indexOf(building.type) >= 0 ? building.type : (building.isWonder ? 'wonder' : 'house');
             const parts = EngineBuildings.parts(type, { age: building.age, civ: building.civilization });
-            if (!parts.length || parts.length > EngineFx.BREAK_MAX_PARTS) return false;
+            // The carpentry's trim does not fall (EngineFx.collapse), so it does not count (b1327).
+            const structural = parts.filter(p => !p.trim).length;
+            if (!structural || structural > EngineFx.BREAK_MAX_PARTS) return false;
             // Its parts cut into chunks (EngineFx.collapse), each a small mesh of its own in the
             // building's space, made now and thrown away when the heap has faded.
             const pieces = EngineFx.collapse(parts, EngineFx.seedOf(building.id || (building.x + ',' + building.z)), (kind, args) => EngineMesh[kind](...args));

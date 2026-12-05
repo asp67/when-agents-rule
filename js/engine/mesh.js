@@ -73,6 +73,20 @@
         return out;
     };
 
+    // The merlons along a wall's top (b1327): n blocks w×h×d spread evenly over len, along
+    // x, their feet at y = 0. One mesh for the row, as the quoins are one for a corner.
+    EngineMesh.merlons = (len, n, w, h, d) => {
+        const out = { positions: [], normals: [], uvs: [], indices: [] };
+        const step = n > 1 ? (len - w) / (n - 1) : 0;
+        for (let i = 0; i < n; i++) {
+            const b = EngineMesh.box(w, h, d), o = out.positions.length / 3, x = -len / 2 + w / 2 + i * step;
+            for (let k = 0; k < b.positions.length; k += 3) out.positions.push(b.positions[k] + x, b.positions[k + 1] + h / 2, b.positions[k + 2]);
+            out.normals.push(...b.normals); out.uvs.push(...b.uvs);
+            out.indices.push(...b.indices.map(j => j + o));
+        }
+        return out;
+    };
+
     // Y-axis cylinder (or cone when rTop = 0) with side + caps; side UVs wrap
     // around the circumference, caps get a radial square mapping. Emits explicit
     // per-segment triangles — the earlier shared-ring version produced a
@@ -286,12 +300,79 @@
         return out;
     };
 
+    // How many metres one repeat of a building's patterned texture covers (b1327). Every
+    // face had the whole texture once, whatever its size, so a tower's little roof had as
+    // many rows of tiles as a hall's and a gate's bricks were twice a wall's (asp67: "the
+    // roof tile change sizes significantly from roof section to roof section"). Bricks,
+    // stone courses, tiles, planks and thatch keep one size now. Plaster, rock, leather and
+    // cloth have no rows to count, and plaster's grime sits at the foot of each wall: they
+    // keep the texture once a face.
+    EngineMesh.TEX_METRES = { masonry: 3.0, limestone: 3.0, rooftile: 2.8, neutralRoof: 2.8, wood: 2.7, thatch: 3.2 };
+    EngineMesh.FLAT_KINDS = ['box', 'prism', 'pyramid', 'frustum', 'quoins', 'merlons'];
+    // A part's texture coordinates at S metres a repeat, in the space it is placed in (m).
+    // A flat face is mapped across itself: u along it level, v up its slope, its rows
+    // starting at its lowest edge (the eave of a roof, the foot of a wall) and its left
+    // end. A round part keeps its own layout, its rows counted round it (a whole number of
+    // repeats, or a seam shows) and up it; its caps are mapped across.
+    EngineMesh.worldUVs = (src, m, S, kind) => {
+        const P = src.positions, N = src.normals, U = src.uvs, n = P.length / 3, uvs = new Array(n * 2);
+        const col = c => Math.hypot(m[c * 4], m[c * 4 + 1], m[c * 4 + 2]) || 1;
+        if (EngineMesh.FLAT_KINDS.includes(kind)) {
+            const s2 = [0, 1, 2].map(c => col(c) ** 2), at = new Array(n * 2), keys = new Array(n), low = new Map();
+            for (let i = 0; i < n; i++) {
+                const px = P[i * 3], py = P[i * 3 + 1], pz = P[i * 3 + 2];
+                const nx0 = N[i * 3] / s2[0], ny0 = N[i * 3 + 1] / s2[1], nz0 = N[i * 3 + 2] / s2[2];
+                const p = [0, 1, 2].map(r => m[r] * px + m[4 + r] * py + m[8 + r] * pz + m[12 + r]);
+                let q = [0, 1, 2].map(r => m[r] * nx0 + m[4 + r] * ny0 + m[8 + r] * nz0);
+                const ql = Math.hypot(...q) || 1; q = q.map(v => v / ql);
+                let tu, tv;
+                if (Math.abs(q[1]) > 0.999) { tu = [1, 0, 0]; tv = [0, 0, -1]; }
+                else {
+                    const l = Math.hypot(q[2], q[0]); tu = [q[2] / l, 0, -q[0] / l];
+                    tv = [q[1] * tu[2] - q[2] * tu[1], q[2] * tu[0] - q[0] * tu[2], q[0] * tu[1] - q[1] * tu[0]];
+                }
+                const a = p[0] * tu[0] + p[1] * tu[1] + p[2] * tu[2], b = p[0] * tv[0] + p[1] * tv[1] + p[2] * tv[2];
+                const key = q.map(v => Math.round(v * 100)).join(',');
+                at[i * 2] = a; at[i * 2 + 1] = b; keys[i] = key;
+                const lo = low.get(key);
+                if (!lo) low.set(key, [a, b]); else { if (a < lo[0]) lo[0] = a; if (b < lo[1]) lo[1] = b; }
+            }
+            for (let i = 0; i < n; i++) {
+                const lo = low.get(keys[i]);
+                uvs[i * 2] = (at[i * 2] - lo[0]) / S;
+                uvs[i * 2 + 1] = 1 - (at[i * 2 + 1] - lo[1]) / S;
+            }
+            return uvs;
+        }
+        const sx = col(0), sy = col(1), a = src._args || [];
+        if (kind === 'cylinder') {
+            const [rT, rB, h] = a, r = (rT + rB) / 2 * sx, len = Math.hypot(h * sy, (rB - rT) * sx);
+            const round = Math.max(1, Math.round(2 * Math.PI * r / S)), cap = 2 * Math.max(rT, rB) * sx / S;
+            for (let i = 0; i < n; i++) {
+                const u = U[i * 2], v = U[i * 2 + 1];
+                if (Math.abs(N[i * 3 + 1]) > 0.99999) { uvs[i * 2] = 0.5 + (u - 0.5) * cap; uvs[i * 2 + 1] = 0.5 + (v - 0.5) * cap; }
+                else { uvs[i * 2] = u * round; uvs[i * 2 + 1] = 1 - (1 - v) * len / S; }
+            }
+            return uvs;
+        }
+        if (kind === 'sphere' || kind === 'dome') {
+            const r = (a[0] || 1) * sx, round = Math.max(1, Math.round(2 * Math.PI * r / S)), arc = Math.PI * r / S;
+            for (let i = 0; i < n; i++) { uvs[i * 2] = U[i * 2] * round; uvs[i * 2 + 1] = U[i * 2 + 1] * arc; }
+            return uvs;
+        }
+        for (let i = 0; i < n * 2; i++) uvs[i] = U[i];
+        return uvs;
+    };
+
     // Bake TRS into vertices before batching. Bones are applied afterwards, so
-    // weapons, hands and armor keep their original animation pivots.
-    EngineMesh.mergeParts = (parts) => {
+    // weapons, hands and armor keep their original animation pivots. metres: the
+    // texture's size in the world, for a building's patterned materials (worldUVs).
+    EngineMesh.mergeParts = (parts, metres) => {
         const out={positions:[],normals:[],uvs:[],indices:[]};
         for(const part of parts) {
-            const src=EngineMesh[part.kind](...part.args), m=part.m, offset=out.positions.length/3;
+            let src=EngineMesh[part.kind](...part.args);
+            const m=part.m, offset=out.positions.length/3;
+            if(metres){src=Object.assign({},src,{_args:part.args});src.uvs=EngineMesh.worldUVs(src,m,metres,part.kind);}
             const scale2=[0,1,2].map(c=>m[c*4]**2+m[c*4+1]**2+m[c*4+2]**2);
             for(let i=0;i<src.positions.length;i+=3) {
                 const p=src.positions.slice(i,i+3), n=src.normals.slice(i,i+3).map((v,c)=>v/scale2[c]);

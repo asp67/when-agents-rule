@@ -77,7 +77,7 @@ test('a building comes down on itself: the walls tip inward, the roof drops onto
     for (const [type, age, civ] of looks) {
         const name = [type, age, civ].join(' '), parts = B.parts(type, { age, civ });
         const pieces = F.collapse(parts, 4711, meshOf);
-        const solid = parts.filter(p => !p.blend && p.tex !== 'shadow').length;
+        const solid = parts.filter(p => !p.blend && p.tex !== 'shadow' && !p.trim).length;
         assert.ok(pieces.length > solid && pieces.length <= F.BREAK_MAX_PIECES, name + ': ' + pieces.length + ' pieces of ' + solid + ' parts');
         const out = new Float32Array(16);
         for (const piece of pieces) {
@@ -175,7 +175,7 @@ test('the renderer cuts a falling building into chunks of their own and gives th
     assert.equal(make('cinematic')._breakApart(building('j', 'farm')), false, 'a field does not come down');
     const src = read('js/engine/gamerenderer.js');
     assert.match(src, /if \(!this\._breakApart\(building\)\) this\._ghostFrom\(building, 'building'\);/);
-    assert.match(src, /if \(!parts\.length \|\| parts\.length > EngineFx\.BREAK_MAX_PARTS\) return false;/);
+    assert.match(src, /const structural = parts\.filter\(p => !p\.trim\)\.length;\s+if \(!structural \|\| structural > EngineFx\.BREAK_MAX_PARTS\) return false;/);
     assert.match(src, /b\.t \+= once\(b\);\s+if \(b\.t >= EngineFx\.BREAK_SECONDS\) \{ this\._dropBreak\(b\); this\._breaks\.splice\(i, 1\); continue; \}/);
     assert.match(src, /while \(fxP && b\.dust < EngineFx\.BREAK_DUST\.length && b\.t >= EngineFx\.BREAK_DUST\[b\.dust\]\) \{/);
     assert.match(src, /const model = fm\.multiply\(b\.world, EngineFx\.collapseMatrix\(piece, b\.t, piece\.m\)\);/);

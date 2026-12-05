@@ -702,10 +702,12 @@
     TexGen.TERRAIN_PALETTES = {
         summer: {
             // A greener meadow and a bluer sea (b1325): the grass was olive, the soil
-            // between it the colour of the beach, the shallows grey-green.
+            // between it the colour of the beach, the shallows grey-green. The grass went
+            // halfway back (b1327, asp67: "the lush meadow color without the lush"): a
+            // spring green wants the trees and the undergrowth to go with it.
             waterDeep: [18, 64, 98], water: [40, 138, 150], wetSand: [166, 148, 108],
             sand: [218, 200, 150], soil: [142, 124, 88],
-            grass: [112, 152, 72], grassDark: [64, 114, 54]
+            grass: [121, 148, 82], grassDark: [72, 112, 60]
         },
         winter: {
             waterDeep: [26, 52, 74], water: [44, 84, 108], wetSand: [148, 158, 166],
@@ -909,8 +911,8 @@
     // to 1 full grass. The painted ground and the grass tufts read the one mapping, or
     // the tufts would stand on bare earth. A summer island is mostly meadow (b1325): it
     // ran from .30 to .58 and left half the land bare tan soil, which read as sand
-    // beside the beach.
-    TexGen.COVER = { summer: [.22, .50], other: [.24, .66] };
+    // beside the beach. Halfway back since b1327, with the grass colour.
+    TexGen.COVER = { summer: [.26, .54], other: [.24, .66] };
     TexGen.coverOf = (theme, field) => {
         const [lo, hi] = TexGen.COVER[theme] || TexGen.COVER.other;
         return smooth(lo, hi, field);

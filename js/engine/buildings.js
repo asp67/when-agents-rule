@@ -107,28 +107,56 @@
                 part(p, 'frustum', [10.4, 10.4, 9.8, 9.8, 0.6], 'masonry');
                 for (const [x, z, w, d] of [[0, 3.6, 8.6, 1.6], [0, -3.6, 8.6, 1.6], [3.6, 0, 1.6, 5.6], [-3.6, 0, 1.6, 5.6]]) {
                     part(p, 'box', [w, 2.8, d], 'plaster', { x, y: 2.0, z });
-                    part(p, 'prism', w < d ? [d + 0.4, w + 0.6, 0.9] : [w + 0.4, d + 0.6, 0.9], 'rooftile', { x, y: 3.4, z, ry: w < d ? Math.PI / 2 : 0 });   // ridge along the wing
+                    // Ridge along the wing; the side wings a touch lower, so the eaves of two wings
+                    // do not lie in one plane where they meet (b1327).
+                    part(p, 'prism', w < d ? [d + 0.4, w + 0.6, 0.9] : [w + 0.4, d + 0.6, 0.9], 'rooftile', { x, y: w < d ? 3.37 : 3.4, z, ry: w < d ? Math.PI / 2 : 0 });
                 }
                 part(p, 'box', [2.6, 0.12, 2.6], 'cloth', { y: 0.65, team: true });            // the impluvium's pool
                 [-1.3, 1.3].forEach(x => part(p, 'cylinder', [0.2, 0.24, 3.0, 8], 'plaster', { x, y: 2.1, z: 4.75 }));
                 part(p, 'box', [3.4, 0.4, 0.9], 'plaster', { y: 3.75, z: 4.6 });
                 part(p, 'box', [1.5, 2.2, 0.3], 'bark', { y: 1.7, z: 4.42 });
             } else {
-                // Castrum: square walls with gate towers, and the dome of the principia.
-                part(p, 'frustum', [11.4, 11.4, 10.8, 10.8, 0.7], 'masonry');
-                for (const [x, z, w, d] of [[0, -4.9, 10.0, 0.8], [-4.9, 0, 0.8, 10.0], [4.9, 0, 0.8, 10.0], [-3.2, 4.9, 3.6, 0.8], [3.2, 4.9, 3.6, 0.8]])
-                    part(p, 'box', [w, 3.0, d], 'plaster', { x, y: 2.2, z });
-                for (const x of [-1.9, 1.9]) {   // the gate towers, crenellated
-                    part(p, 'box', [1.6, 4.6, 1.6], 'masonry', { x, y: 3.0, z: 4.9 });
-                    [-0.5, 0.5].forEach(dx => part(p, 'box', [0.4, 0.5, 1.6], 'masonry', { x: x + dx, y: 5.55, z: 4.9 }));
+                // Castrum (rebuilt b1327 after a model of a Roman fort asp67 showed: "we do not
+                // need to match it one to one ... but something closer to this"). White curtain
+                // walls with merlons, a square tower at each corner and two at the gate, all under
+                // tiled pyramid roofs; inside, the principia across the back and a barrack block
+                // down each side, under gabled tiles, around an open yard before the gate. It
+                // had low walls and a domed rotunda, which read as a bath more than a fort.
+                const base = 0.7, wallH = 2.6, top = base + wallH, E = 4.7, t = 0.6;
+                part(p, 'frustum', [11.4, 11.4, 10.8, 10.8, base], 'masonry');
+                const wall = (x, z, len, along) => {   // along: 'x' runs left-right, 'z' front-back
+                    part(p, 'box', along === 'x' ? [len, wallH, t] : [t, wallH, len], 'plaster', { x, y: base + wallH / 2, z });
+                    const n = Math.max(2, Math.round(len / 0.8));
+                    part(p, 'merlons', [len, n, 0.34, 0.42, t], 'plaster', { x, y: top, z, ry: along === 'x' ? 0 : Math.PI / 2 });
+                };
+                wall(0, -E, 2 * E - 1.8, 'x');                    // the back, tower to tower
+                for (const s of [-1, 1]) {
+                    wall(s * E, 0, 2 * E - 1.8, 'z');             // the sides
+                    wall(s * 3.05, E, 1.5, 'x');                  // the front, from a corner tower to the gate
                 }
-                part(p, 'box', [2.4, 0.5, 0.8], 'plaster', { y: 4.5, z: 4.9 });           // the arch over the gate
-                part(p, 'cylinder', [2.5, 2.6, 3.0, 16], 'plaster', { y: 2.2, z: -0.8 }); // the drum
-                part(p, 'dome', [1, 16], 'rooftile', { y: 3.7, z: -0.8, sx: 2.55, sy: 2.0, sz: 2.55 });
-                part(p, 'cylinder', [0.5, 0.5, 0.3, 10], 'gold', { y: 5.7, z: -0.8 });   // the oculus' ring
-                part(p, 'cylinder', [0.07, 0.07, 3.0, 5], 'wood', { x: -4.9, y: 5.0, z: -4.9 });
-                part(p, 'box', [1.1, 0.8, 0.06], 'cloth', { x: -4.4, y: 5.9, z: -4.9, team: true });   // the vexillum
-                part(p, 'box', [1.5, 2.6, 0.3], 'bark', { y: 1.6, z: 5.32 });
+                // The corner towers, a storey above the walls.
+                for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+                    part(p, 'box', [1.8, 4.2, 1.8], 'plaster', { x: sx * E, y: base + 2.1, z: sz * E });
+                    part(p, 'pyramid', [2.3, 2.3, 1.0], 'rooftile', { x: sx * E, y: base + 4.2, z: sz * E });
+                }
+                // The gate: two towers, a lintel between them carrying the owner's colour.
+                for (const s of [-1, 1]) {
+                    part(p, 'box', [1.5, 3.9, 1.5], 'plaster', { x: s * 1.55, y: base + 1.95, z: E + 0.1 });
+                    part(p, 'pyramid', [2.1, 2.1, 0.9], 'rooftile', { x: s * 1.55, y: base + 3.9, z: E + 0.1 });
+                }
+                part(p, 'box', [1.7, 0.7, t + 0.1], 'plaster', { y: top - 0.3, z: E });
+                part(p, 'box', [1.5, 0.34, 0.06], 'cloth', { y: top - 0.3, z: E + 0.39, team: true });
+                part(p, 'box', [1.5, 2.2, 0.3], 'bark', { y: base + 1.1, z: E + 0.1 });
+                // Inside: the principia across the back, a barrack block down each side.
+                part(p, 'box', [4.4, 2.4, 2.6], 'plaster', { y: base + 1.2, z: -2.75 });
+                part(p, 'prism', [4.8, 3.1, 1.1], 'rooftile', { y: base + 2.4, z: -2.75 });
+                for (const s of [-1, 1]) {
+                    part(p, 'box', [1.7, 2.0, 4.2], 'plaster', { x: s * 2.95, y: base + 1.0, z: 1.05 });
+                    part(p, 'prism', [4.6, 2.2, 0.9], 'rooftile', { x: s * 2.95, y: base + 2.0, z: 1.05, ry: Math.PI / 2 });
+                }
+                // The vexillum over the back left tower.
+                part(p, 'cylinder', [0.07, 0.07, 2.6, 5], 'wood', { x: -E, y: base + 5.4, z: -E });
+                part(p, 'box', [1.1, 0.8, 0.06], 'cloth', { x: -E + 0.6, y: base + 6.2, z: -E, team: true });
             }
         },
         viking: (p, age) => {
@@ -155,7 +183,7 @@
                 }
                 part(p, 'box', [7.0, 2.4, 3.6], 'wood', { y: 2.2 });
                 part(p, 'prism', [8.0, 4.8, 2.6], 'thatch', { y: 3.4, tint: [.70, .86, .60] });
-                for (const x of [-3.9, 3.9]) {
+                for (const x of [-4.0, 4.0]) {   // astride the gable end: their faces were in its plane (b1327)
                     part(p, 'box', [0.2, 2.0, 0.2], 'wood', { x, y: 5.7, z: 0.45, rx: 0.5 });
                     part(p, 'box', [0.2, 2.0, 0.2], 'wood', { x, y: 5.7, z: -0.45, rx: -0.5 });
                 }
@@ -1427,7 +1455,7 @@
                 p.team=false;p.tint=palette.accent;
             }
         }
-        if(palette&&tier>=2)EngineBuildings.carpentry(type,parts,details,palette);
+        if(palette&&tier>=2)EngineBuildings.carpentry(type,parts,details,palette,options.civ);
         parts.push(...details);
         if (options.civ !== 'greek' || tier < 2) return parts;
         // Refine existing architecture. Decorative parts are excluded from the
@@ -1460,10 +1488,11 @@
                     }
                 }
             }
-            if (p.kind === 'prism' && (p.tex === 'limestone' || p.tex === 'rooftile')) {
+            if (p.kind === 'prism' && !p.trim && (p.tex === 'limestone' || p.tex === 'rooftile')) {   // (a gable panel stays stone, b1327)
                 const [w,d,h]=p.args;
                 // Stone cornice under terracotta tiles; retain the original silhouette.
-                const cornice={kind:'box',args:[w,.16,d],tex:'limestone',
+                // Out past the gable ends (b1327): flush with them it shared their plane and flickered.
+                const cornice={kind:'box',args:[w+.24,.16,d],tex:'limestone',
                     m:M().multiply(p.m,M().translation(0,.08,0)),visualOnly:true};
                 ornaments.push(cornice);
                 p.tex='rooftile';
@@ -1486,7 +1515,13 @@
     //     its corners, long and short by turns;
     //   a house under a pitched roof gets a chimney through the back slope.
     // All of it is visualOnly: the footprint, the clearance and the rules do not see it.
-    EngineBuildings.carpentry = (type, parts, details, palette) => {
+    // b1327 (asp67 on the first look): a gable end is a wall, not more roof: a panel of
+    // the wall's plaster (timber under thatch) stands over it, where the tiles ran down it
+    // in triangles. Hip caps end at the apex under a small cap of their own: they ran on
+    // past it, and two caps on one diagonal shared a plane there and flickered. Only a
+    // house has a chimney: it stood on the corner tower of a fortress. The Greeks' plaster
+    // pediments are tiled roofs as well, since the Greek pass below tiles them.
+    EngineBuildings.carpentry = (type, parts, details, palette, civ) => {
         const m3 = M(), at = (p, x, y, z, rot, yaw) => {
             let m = m3.multiply(p.m, m3.translation(x, y, z));
             if (yaw) m = m3.multiply(m, m3.rotationY(yaw));
@@ -1494,10 +1529,12 @@
             return m;
         };
         const add = (p, args, tex, tint, x, y, z, rot, yaw) =>
-            details.push({ kind: 'box', args, tex, tint, m: at(p, x, y, z, rot, yaw), visualOnly: true, key: 'box:' + args.join(',') });
+            details.push({ kind: 'box', args, tex, tint, m: at(p, x, y, z, rot, yaw), visualOnly: true, trim: true, key: 'box:' + args.join(',') });
         const roofs = ['rooftile', 'neutralRoof', 'thatch'];
         const board = [0.62, 0.52, 0.42];
-        let chimney = type === 'house' || type === 'town_center';
+        // The Greek pass tiles a plaster or limestone gable roof (b1327).
+        const greekTiled = p => civ === 'greek' && p.kind === 'prism' && (p.tex === 'plaster' || p.tex === 'limestone');
+        let chimney = type === 'house' && (civ === 'roman' || civ === 'greek');   // a tiled Mediterranean house
         for (const p of parts) {
             // A hipped roof: eave boards all round, and a cap up each hip to the apex.
             if (p.kind === 'pyramid' && roofs.includes(p.tex) && p.args[0] > 2 && p.args[2] > 0.5) {
@@ -1505,30 +1542,44 @@
                 const tone = (p.tint || [1, 1, 1]).map(v => v * (tiled ? 0.72 : 0.82));
                 for (const s of [-1, 1]) {
                     add(p, [w + 0.04, 0.14, 0.1], 'wood', board, 0, 0.02, s * (d / 2 - 0.02));
-                    add(p, [0.1, 0.14, d + 0.04], 'wood', board, s * (w / 2 - 0.02), 0.02, 0);
+                    // Between the front and back boards, not under their ends (b1327: the corners were twice boarded).
+                    add(p, [0.1, 0.14, d - 0.16], 'wood', board, s * (w / 2 - 0.02), 0.02, 0);
                 }
+                // Each cap from a little past its corner to just short of the apex, under the
+                // apex's own cap: two on one diagonal met there and shared a plane.
                 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-                    const dx = -sx * w / 2, dz = -sz * d / 2, run = Math.hypot(dx, dz);
-                    add(p, [tiled ? 0.2 : 0.26, 0.14, Math.hypot(run, h) + 0.08], p.tex, tone,
-                        sx * w / 4, h / 2 + 0.04, sz * d / 4, -Math.atan2(h, run), Math.atan2(dx, dz));
+                    const dx = -sx * w / 2, dz = -sz * d / 2, run = Math.hypot(dx, dz), slant = Math.hypot(run, h), out = 0.08 / slant;
+                    add(p, [tiled ? 0.2 : 0.26, 0.14, slant - 0.04], p.tex, tone,
+                        sx * w / 4 - dx * out, h / 2 + 0.04 + h * out, sz * d / 4 - dz * out, -Math.atan2(h, run), Math.atan2(dx, dz));
                 }
+                const top = tiled ? 0.36 : 0.44;
+                details.push({ kind: 'pyramid', args: [top, top, 0.24], tex: p.tex, tint: tone, m: at(p, 0, h - 0.1, 0),
+                    visualOnly: true, trim: true, key: 'pyramid:' + [top, top, 0.24].join(',') });
                 if (chimney && tiled) {
                     chimney = false;
                     add(p, [0.6, 1.3, 0.6], 'masonry', palette.wall.map(v => v * 0.9), w * 0.24, h * 0.45 + 0.35, -d * 0.2);
                     add(p, [0.78, 0.14, 0.78], 'masonry', palette.wall.map(v => v * 0.8), w * 0.24, h * 0.45 + 1.05, -d * 0.2);
                 }
             }
-            if (p.kind === 'prism' && roofs.includes(p.tex) && p.args[0] > 2 && p.args[2] > 0.8) {
+            if (p.kind === 'prism' && (roofs.includes(p.tex) || greekTiled(p)) && p.args[0] > 2 && p.args[2] > 0.8) {
                 const [w, d, h] = p.args, half = d / 2, slope = Math.hypot(h, half);
-                const tiled = p.tex !== 'thatch';
-                const tone = (p.tint || [1, 1, 1]).map(v => v * (tiled ? 0.72 : 0.82));
+                const tiled = p.tex !== 'thatch', greek = greekTiled(p), tex = greek ? 'rooftile' : p.tex;
+                const tone = (greek ? palette.roof : (p.tint || [1, 1, 1])).map(v => v * (tiled ? 0.72 : 0.82));
                 // The ridge: tiles laid over the top, or a bound roll of straw.
-                add(p, [w + 0.12, tiled ? 0.2 : 0.26, tiled ? 0.3 : 0.42], p.tex, tone, 0, h + (tiled ? 0.02 : 0.04), 0);
+                add(p, [w + (tiled ? 0.12 : 0.08), tiled ? 0.2 : 0.26, tiled ? 0.3 : 0.42], tex, tone, 0, h + (tiled ? 0.02 : 0.04), 0);
+                // The gable ends: the wall's plaster, or timber under thatch, just proud of
+                // the roof's own end and a little inside its slopes.
+                const inner = Math.max(0.2, half - 0.12), gh = h * inner / half;
+                for (const x of [-1, 1]) details.push({ kind: 'prism', args: [0.05, inner * 2, gh], tex: tiled ? 'plaster' : 'wood',
+                    tint: tiled ? palette.wall : board, m: at(p, x * (w / 2 + 0.025), 0, 0), visualOnly: true, trim: true, key: 'prism:' + [0.05, inner * 2, gh].join(',') });
                 // Eave boards: the roof's edge has a thickness, where it was a knife's edge.
                 for (const s of [-1, 1]) add(p, [w + 0.04, 0.16, 0.12], 'wood', board, 0, 0.02, s * (half - 0.02));
-                // Bargeboards up both gables, at both ends.
+                // Bargeboards up both gables, at both ends, from past the eave to under the
+                // ridge cap: the two of a gable met over the ridge in one plane (b1327).
+                // (The steeper the gable, the further below the ridge the board's upper edge reaches across.)
+                const stop = Math.max(0.1, 0.08 * h / half + 0.02), back = (stop + 0.05) / 2 / slope;
                 for (const x of [-1, 1]) for (const s of [-1, 1])
-                    add(p, [0.1, 0.16, slope + 0.1], 'wood', board, x * (w / 2 + 0.03), h / 2 + 0.03, s * half / 2, s * Math.atan2(h, half));
+                    add(p, [0.1, 0.16, slope + 0.05 - stop], 'wood', board, x * (w / 2 + 0.03), h / 2 + 0.03 - h * back, s * (half / 2 + half * back), s * Math.atan2(h, half));
                 if (chimney && tiled) {
                     chimney = false;
                     // Through the back slope, off to one side: its foot is under the roof.
@@ -1541,10 +1592,11 @@
                 && p.args[0] > 2.6 && p.args[1] > 1.8 && p.args[2] > 2.2) {
                 const [w, h, d] = p.args, tint = (p.tint || palette.wall).map(v => v * 0.88);
                 const course = 0.34, n = Math.floor((h - 0.2) / course);
+                // Plain dressed stones (b1327): a quoin is one stone, not a patch of the wall's courses.
                 for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
                     const args = [n, course, sx, sz];
-                    details.push({ kind: 'quoins', args, tex: 'masonry', tint, m: at(p, sx * w / 2, -h / 2, sz * d / 2),
-                        visualOnly: true, key: 'quoins:' + args.join(',') });
+                    details.push({ kind: 'quoins', args, tex: 'white', tint: tint.map(v => v * 0.78), m: at(p, sx * w / 2, -h / 2, sz * d / 2),
+                        visualOnly: true, trim: true, key: 'quoins:' + args.join(',') });
                 }
             }
         }

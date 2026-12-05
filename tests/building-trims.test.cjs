@@ -92,7 +92,8 @@ test('a Wonder keeps what it had; no building has more parts than may fall apart
     }
     let most = 0;
     for (const type of B.TYPES) if (!B.MONUMENTS.includes(type)) for (const civ of civs.concat('greek')) for (const age of ['stone', 'neolithic', 'bronze', 'iron']) {
-        most = Math.max(most, B.parts(type, { age, civ }).length);
+        // The carpentry's trim (b1327) is not counted: it does not fall apart, the rest does.
+        most = Math.max(most, B.parts(type, { age, civ }).filter(p => !p.trim).length);
     }
     assert.ok(most <= F.BREAK_MAX_PARTS, 'the largest ordinary building has ' + most + ' parts');
     // Trims are for looks only: they never count toward a building's footprint.

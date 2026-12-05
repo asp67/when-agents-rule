@@ -513,7 +513,9 @@
     // meshOf(kind, args): the part's mesh. A piece: its mesh in the building's own space,
     // the part it came from, where its middle is (c), and its fall.
     EngineFx.collapse = (parts, seed, meshOf) => {
-        const solid = parts.filter(p => !p.blend && p.tex !== 'shadow').map((p, i) => {
+        // The carpentry's trim (b1327: caps, boards, quoins) is left out: the pieces are
+        // counted, and a building of it had none left to break its walls into.
+        const solid = parts.filter(p => !p.blend && p.tex !== 'shadow' && !p.trim).map((p, i) => {
             const tris = EngineFx.looseTriangles(meshOf(p.kind, p.args), p.m), b = boundsOf(tris);
             return { p, i, tris, b, volume: Math.max(0.001, (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2])) };
         });
