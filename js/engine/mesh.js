@@ -277,12 +277,22 @@
     // corner, its underside cut off so that it sits, and every face lit as one plane --
     // three corners of its own per face, which is what makes it read as broken stone and
     // not as a pebble. Its size is the caller's scale; four variants are four shapes.
-    EngineMesh.crag = (variant = 0) => {
-        const src=EngineMesh.sphere(1,7,4), P=src.positions, U=src.uvs;
-        const push=(x,y,z)=>{ const h=Math.sin(x*12.9898+y*78.233+z*37.719+variant*4.137)*43758.5453; return 0.74+0.5*(h-Math.floor(h)); };
+    // An outcrop (b1335, a stone or gold node; asp67: "more surfaces to make them look like
+    // rocky outcrops"): a finer ball, seg x rings, in bands that stand out or step back as
+    // ledges, every corner jagged by `rough`, and its top broken off flat. The shore's
+    // rocks are the plain crag, the defaults.
+    EngineMesh.crag = (variant = 0, seg = 7, rings = 4, rough = 0) => {
+        const src=EngineMesh.sphere(1,seg,rings), P=src.positions, U=src.uvs;
+        const hash=(x,y,z,k)=>{ const h=Math.sin(x*12.9898+y*78.233+z*37.719+variant*4.137+k*1.731)*43758.5453; return h-Math.floor(h); };
+        const push=(x,y,z)=>{
+            if(!rough) return 0.74+0.5*hash(x,y,z,0);
+            const band=Math.floor((y+1)*2.6), ledge=0.84+0.26*hash(band,variant,band*.37,2);
+            return ledge*(1+rough*(hash(x,y,z,1)-0.5));
+        };
+        const top=rough?0.62+0.22*hash(variant,0,0,3):Infinity;
         // Rounded first, so that the two copies of a corner along the ball's seam move alike.
         const at=i=>{ const x=Math.round(P[i*3]*1e4)/1e4, y=Math.round(P[i*3+1]*1e4)/1e4, z=Math.round(P[i*3+2]*1e4)/1e4, r=push(x,y,z);
-            return [x*r, Math.max(-0.42,y*r), z*r]; };
+            return [x*r, Math.min(top,Math.max(-0.42,y*r)), z*r]; };
         const out={positions:[],normals:[],uvs:[],indices:[]};
         for(let i=0;i<src.indices.length;i+=3) {
             const ids=[src.indices[i],src.indices[i+1],src.indices[i+2]], pts=ids.map(at);

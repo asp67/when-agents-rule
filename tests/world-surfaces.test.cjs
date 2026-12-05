@@ -24,9 +24,13 @@ test('all world themes remain opaque, deterministic and continuous with offshore
 test('new stone and ore textures remain visibly distinct and reproducible',()=>{
  const T=textures();
  for(const theme of ['summer','winter','desert']){
-  const stone=T.worldSurface('stone',theme,88,64).pixels,ore=T.worldSurface('ore',theme,88,64).pixels;
-  let warm=0;for(let i=0;i<ore.length;i+=4)if(ore[i]>stone[i]+5&&ore[i+2]<stone[i+2]-5)warm++;
-  assert.ok(warm>40,'gold resource must retain readable ochre inclusions');
-  assert.deepEqual(ore,T.worldSurface('ore',theme,88,64).pixels);
+  // b1335: stone and gold nodes have a rock of their own, the gold in veins (TexGen.nodeRock).
+  const stone=T.nodeRock(theme,78,false,64).pixels,ore=T.nodeRock(theme,88,true,64).pixels;
+  const gold=px=>{let n=0;for(let i=0;i<px.length;i+=4)if(px[i]>px[i+2]+90&&px[i+1]>px[i+2]+50)n++;return n;};
+  assert.ok(gold(ore)>40,'gold resource must retain readable gold veins: '+gold(ore));
+  assert.ok(gold(ore)<ore.length/4*0.25,'veins, not a gold rock');
+  assert.equal(gold(stone),0,'no gold in stone');
+  assert.deepEqual(ore,T.nodeRock(theme,88,true,64).pixels);
+  assert.deepEqual(stone,T.nodeRock(theme,78,false,64).pixels);
  }
 });

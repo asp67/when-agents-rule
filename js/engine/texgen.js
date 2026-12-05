@@ -893,7 +893,7 @@
         const rand=TexGen.rng(seed), broad=TexGen.noiseSampler(5,rand);
         const medium=TexGen.noiseSampler(13,rand), fine=TexGen.noiseSampler(42,rand);
         const c=canvas(size),ctx=c.getContext('2d'),img=ctx.createImageData(size,size);
-        const base=kind==='bark'?[102,83,59]:(kind==='foliage' || kind==='berries')
+        const base=kind==='bark'?[102,83,59]:kind==='foliage'
             ?(theme==='winter'?[66,91,78]:theme==='desert'?[113,118,72]:[86,111,65])
             :(theme==='winter'?[146,154,161]:theme==='desert'?[166,147,120]:[150,148,130]);
         for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
@@ -903,31 +903,92 @@
             if(kind==='bark') {
                 const ridge=medium(u,v*.12);
                 tone=(ridge-.5)*30+(f-.5)*3;
-            } else if(kind==='stone' || kind==='ore') {
+            } else if(kind==='stone') {
                 // Broad mineral beds, with muted inclusions instead of random
                 // black cracks and white speckles that resemble baked glitter.
                 tone=(b-.5)*29+(m-.5)*10+(f-.5)*4;
             }
-            const ore=kind==='ore'?smooth(.60,.72,m*.7+b*.3):0;
             const i=(y*size+x)*4;
+            for(let ch=0;ch<3;ch++) img.data[i+ch]=clamp255(base[ch]+tone);
+            img.data[i+3]=255;
+        }
+        ctx.putImageData(img,0,0);
+        return c;
+    };
+
+    // A berry bush's leaves (b1335): small glossy leaves, each lit on one side and with a
+    // pale midrib, packed over a dark ground of the gaps between them. The bush was one
+    // sphere with a faint noise and matte dots for fruit, which read as a washed-out blob
+    // (asp67). The berries are of their own now (TexGen.berry), so none are painted here.
+    TexGen.berryLeaves = (theme, seed=66, size=128) => {
+        const rand=TexGen.rng(seed), c=canvas(size), ctx=c.getContext('2d');
+        // The greens of the trees and the meadow (b1335, asp67): summer from the oak's leaves
+        // to the meadow's grass, winter and desert as their trees' tinted foliage.
+        const pal=theme==='winter'?{gap:'#1a2822',dark:[42,64,54],light:[84,114,96]}
+            :theme==='desert'?{gap:'#2a2c18',dark:[66,70,38],light:[118,124,70]}
+            :{gap:'#24341c',dark:[58,84,44],light:[114,142,76]};
+        ctx.fillStyle=pal.gap; ctx.fillRect(0,0,size,size);
+        const rgb=t=>'rgb('+pal.dark.map((d,k)=>Math.round(d+(pal.light[k]-d)*t)).join(',')+')';
+        for(let i=0;i<240;i++) {
+            const x=rand()*size,y=rand()*size,len=size*(.045+rand()*.035),wid=len*(.40+rand()*.14),a=rand()*Math.PI*2,t=rand();
+            for(const ox of [-size,0,size]) for(const oy of [-size,0,size]) {
+                if(x+ox+len<0 || x+ox-len>size || y+oy+len<0 || y+oy-len>size) continue;
+                ctx.save(); ctx.translate(x+ox,y+oy); ctx.rotate(a);
+                const g=ctx.createLinearGradient(0,-wid,0,wid);
+                g.addColorStop(0,rgb(t)); g.addColorStop(1,rgb(Math.max(0,t-.4)));
+                ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(0,0,len,wid,0,0,Math.PI*2); ctx.fill();
+                ctx.strokeStyle='rgba('+pal.light.join(',')+',.45)'; ctx.lineWidth=Math.max(.6,size/256);
+                ctx.beginPath(); ctx.moveTo(-len*.8,0); ctx.lineTo(len*.8,0); ctx.stroke();
+                ctx.restore();
+            }
+        }
+        return c;
+    };
+
+    // A berry: deep red, brighter where the light falls on it, with a glint.
+    TexGen.berry = (size=32) => {
+        const c=canvas(size), ctx=c.getContext('2d'), g=ctx.createLinearGradient(0,0,0,size);
+        g.addColorStop(0,'#e8384a'); g.addColorStop(.5,'#b8142c'); g.addColorStop(1,'#62081a');
+        ctx.fillStyle=g; ctx.fillRect(0,0,size,size);
+        ctx.fillStyle='rgba(255,190,196,.75)';
+        ctx.beginPath(); ctx.ellipse(size*.3,size*.3,size*.09,size*.06,0,0,Math.PI*2); ctx.fill();
+        return c;
+    };
+
+    // A stone or gold node's rock (b1335). Gold: dark rock with gold running through it in
+    // veins, edged with milky quartz as gold is found, and not in patches over the stone
+    // (asp67: "make the gold appear in the texture as a vein"). Stone: pale rock, mottled,
+    // with dark fissures where gold has its veins. A vein is where a warped noise crosses its
+    // middle: two families of them, broken into flecks. The shore's rocks keep worldStone.
+    TexGen.nodeRock = (theme, seed=88, gold=true, size=256) => {
+        const rand=TexGen.rng(seed), broad=TexGen.noiseSampler(5,rand), medium=TexGen.noiseSampler(13,rand), fine=TexGen.noiseSampler(42,rand);
+        const warp=TexGen.noiseSampler(4,rand), veinA=TexGen.noiseSampler(3,rand), veinB=TexGen.noiseSampler(5,rand), fleck=TexGen.noiseSampler(48,rand);
+        const host=gold?(theme==='winter'?[120,121,124]:theme==='desert'?[134,116,96]:[116,110,100])
+            :(theme==='winter'?[128,131,136]:theme==='desert'?[180,162,132]:[160,157,148]);
+        const quartz=[214,206,186], metal=[250,196,58], deep=[190,128,24];
+        const c=canvas(size),ctx=c.getContext('2d'),img=ctx.createImageData(size,size);
+        const ridge=n=>1-Math.abs(n*2-1);
+        for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+            const u=x/size,v=y/size,b=broad(u,v),m=medium(u,v),f=fine(u,v);
+            const w=warp(u,v)-.5, wu=u+w*.22, wv=v+(warp(v,u)-.5)*.22;
+            const ra=ridge(veinA(wu,wv)), rb=ridge(veinB(wu,wv));
+            const q=Math.max(smooth(.90,.94,ra),smooth(.925,.955,rb)*.7);
+            const au=Math.max(smooth(.925,.965,ra),smooth(.945,.975,rb)*.9)*(.7+.3*smooth(.35,.65,fleck(u,v)));
+            const tone=(b-.5)*(gold?28:40)+(m-.5)*(gold?10:16)+(f-.5)*6, i=(y*size+x)*4;
+            if(!gold) {
+                const crack=Math.max(smooth(.95,.985,ra),smooth(.965,.99,rb)*.8)*(.55+.45*fleck(u,v));
+                for(let ch=0;ch<3;ch++) img.data[i+ch]=clamp255((host[ch]+tone)*(1-crack*.5));
+                img.data[i+3]=255; continue;
+            }
             for(let ch=0;ch<3;ch++) {
-                const rock=base[ch]+tone;
-                img.data[i+ch]=clamp255(rock+([198,156,65][ch]-rock)*ore*.9);
+                let col=host[ch]+tone;
+                col+=(quartz[ch]+tone*.4-col)*q*.85;
+                col+=(metal[ch]+(deep[ch]-metal[ch])*f-col)*au;
+                img.data[i+ch]=clamp255(col);
             }
             img.data[i+3]=255;
         }
         ctx.putImageData(img,0,0);
-        if(kind==='berries') {
-            // Matte fruit clusters retain food recognition without white dots.
-            for(let i=0;i<24;i++) {
-                const x=rand()*size,y=rand()*size,r=size*(.009+rand()*.008);
-                ctx.fillStyle=i%3?'#9e5144':'#ba6751';
-                for(const ox of [-size,0,size]) for(const oy of [-size,0,size]) {
-                    if(x+ox+r<0 || x+ox-r>size || y+oy+r<0 || y+oy-r>size) continue;
-                    ctx.beginPath();ctx.arc(x+ox,y+oy,r,0,Math.PI*2);ctx.fill();
-                }
-            }
-        }
         return c;
     };
 

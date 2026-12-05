@@ -344,14 +344,16 @@
                 worldBark: T(TexGen.worldSurface('bark',theme,44)),
                 worldFoliage: T(TexGen.worldSurface('foliage',theme,55)),
                 worldStone: T(TexGen.worldSurface('stone',theme,77)),
-                worldOre: T(TexGen.worldSurface('ore',theme,88)),
+                worldOre: T(TexGen.nodeRock(theme,88)),
+                nodeStone: T(TexGen.nodeRock(theme,78,false)),
                 openWater: T(TexGen.openWater(theme, 5)),   // tiles — no clamp
                 masonry: T(TexGen.masonry(22)),
                 limestone: T(TexGen.limestone()),
                 wood: T(TexGen.wood(33)),
                 bark: T(TexGen.bark(44)),
                 foliage: T(TexGen.foliage(55, canopyBase)),
-                berries: T(TexGen.worldSurface('berries',theme,66)),
+                berries: T(TexGen.berryLeaves(theme,66)),
+                berry: T(TexGen.berry()),
                 rock: T(TexGen.rock(77)),
                 gold: T(TexGen.rock(88, { gold: true })),
                 plaster: T(TexGen.plaster(99)),
@@ -392,8 +394,8 @@
             // 3 = metal, 4 = stone/masonry, 5 = terracotta/plaster, 6 = wood/bark/thatch, 7 = foliage.
             for (const [mat, names] of [
                 [3, ['gold', 'iron', 'bronze']],
-                [4, ['masonry', 'limestone', 'rock', 'worldStone', 'worldOre']],
-                [5, ['rooftile', 'neutralRoof', 'plaster']],
+                [4, ['masonry', 'limestone', 'rock', 'worldStone', 'worldOre', 'nodeStone']],
+                [5, ['rooftile', 'neutralRoof', 'plaster', 'berry']],
                 [6, ['wood', 'bark', 'worldBark', 'thatch', 'turf']],
                 [7, ['foliage', 'worldFoliage', 'berries']]
             ]) for (const k of names) if (this.tex[k]) this.tex[k]._mat = mat;
@@ -1294,8 +1296,11 @@
             const sink01 = ((i * 53) % 100) / 100;
             const sink = h => (0.05 + sink01 * 0.15) * h;
             e = { opaque: [], blended: [] };
-            const add = (kind, args, tex, model, blend) =>
-                (blend ? e.blended : e.opaque).push({ buf: this._buf(kind, args), tex: this.tex[tex], model, kind, args, texName: tex });
+            const add = (kind, args, tex, model, blend) => {
+                const en = { buf: this._buf(kind, args), tex: this.tex[tex], model, kind, args, texName: tex };
+                (blend ? e.blended : e.opaque).push(en);
+                return en;
+            };
             if (res.type === 'wood') {
                 // Which kind of tree stands here (overhaul step A5): three a land, in stands.
                 const kind = this._treeSpecies(res, i), look = EngineRenderer.TREE_LOOK[kind];
@@ -1339,17 +1344,73 @@
                         e.opaque[e.opaque.length - 1].tint = [.87, .92, .96];
                     }
                 }
-            } else if (res.type === 'stone') {
-                add('disc', [2.0, 14], 'shadow', TRS(res.x, 0.05, res.z, 1, 1, 1), true);
-                add('sphere', [1, 9, 6], 'worldStone', TRS(res.x, 0.9 - sink(2.3), res.z, 1.7, 1.15, 1.5, rot));
-            } else if (res.type === 'gold') {
-                add('disc', [1.8, 14], 'shadow', TRS(res.x, 0.05, res.z, 1, 1, 1), true);
-                add('sphere', [1, 9, 6], 'worldOre', TRS(res.x, 0.8 - sink(2.1), res.z, 1.5, 1.05, 1.4, rot));
-            } else { // food: berry bush
-                add('sphere', [1, 9, 6], 'berries', TRS(res.x, 0.55 - sink(1.4), res.z, 1.15, 0.7, 1.15, rot));
+            } else if (res.type === 'stone' || res.type === 'gold') {
+                // A rocky outcrop (b1335): a boulder and four smaller rocks round it, leaning
+                // every way, each a crag of ledges and jagged faces (EngineMesh.crag's outcrop
+                // form), sunk into the ground to its foot. It was one smooth sphere (asp67:
+                // "make them look more like rocks", then "more surfaces ... rocky outcrops").
+                // Stone and gold have a rock of their own (TexGen.nodeRock), the gold in veins.
+                const gold = res.type === 'gold', k = gold ? 0.9 : 1, v = i % 4;
+                add('disc', [gold ? 1.8 : 2.0, 14], 'shadow', TRS(res.x, 0.05, res.z, 1, 1, 1), true);
+                for (const [a, d, sx, sy, sz, n, tilt, seg, rings] of EngineRenderer.ROCK_PILE) {
+                    const x = res.x + Math.sin(rot + a) * d * k, z = res.z + Math.cos(rot + a) * d * k, args = [(v + n) % 4, seg, rings, 0.32];
+                    let m = m3.multiply(m3.rotationY(rot + n * 1.9), m3.rotationX(tilt));
+                    m = m3.multiply(m, m3.scaling(sx * k, sy * k, sz * k));
+                    // Its lowest corner, leaning as it does, a little under the ground.
+                    const mesh = this._cragMesh(args), p = mesh.positions;
+                    let low = Infinity;
+                    for (let j = 0; j < p.length; j += 3) low = Math.min(low, m[1] * p[j] + m[5] * p[j + 1] + m[9] * p[j + 2]);
+                    add('crag', args, gold ? 'worldOre' : 'nodeStone', m3.multiply(m3.translation(x, -low - sink(sy * k) * 0.5, z), m));
+                }
+            } else { // food
+                this._berryBush(res, i, rot, sink, add, TRS);
             }
             this._resEntries.set(res, e);
             return e;
+        }
+
+        // An outcrop crag's corners, made once a shape (for where its foot is).
+        _cragMesh(args) {
+            const c = this._crags || (this._crags = new Map()), key = args.join(',');
+            if (!c.has(key)) c.set(key, EngineMesh.crag(...args));
+            return c.get(key);
+        }
+
+        // A berry bush (b1335): four clumps of glossy leaves, a big one in the middle, with
+        // clusters of three red berries on their sides, and snow on them in winter. It was
+        // one squashed sphere, its fruit painted on in dull dots (asp67: "the washed out
+        // texture we currently use and the blob appearance could use an overhaul"; his
+        // thumbnail's bushes are the look). By the node's index only: the same bush each time.
+        _berryBush(res, i, rot, sink, add, TRS) {
+            // S: its size. Half of what it was first drawn at (asp67), berries and all.
+            const S = EngineRenderer.BERRY_BUSH_SIZE, q = k => ((i * 61 + k * 37) % 100) / 100, winter = this._theme === 'winter', sk = sink(1.4) * 0.5 * S;
+            add('disc', [1.7, 14], 'shadow', TRS(res.x, 0.05, res.z, S, 1, S), true);
+            const clumps = [[0, 0, 0.98 * S, 0.76 * S]];   // [dx, dz, radius, height]
+            for (let k = 0; k < 3; k++) {
+                const a = rot + k * 2.094 + (q(k) - 0.5) * 0.8, d = (0.62 + q(k + 3) * 0.18) * S, r = (0.64 + q(k + 6) * 0.16) * S;
+                clumps.push([Math.sin(a) * d, Math.cos(a) * d, r, r * 0.8]);
+            }
+            const lift = ([, , r, h]) => h * 0.78 - sk;   // a clump's centre: a fifth of it in the ground
+            for (const cl of clumps) {
+                const [dx, dz, r, h] = cl, y = lift(cl);
+                add('sphere', [1, 7, 5], 'berries', TRS(res.x + dx, y, res.z + dz, r, h, r, rot));
+                if (winter) {
+                    add('sphere', [1, 9, 5], 'white', TRS(res.x + dx, y + h * 0.74, res.z + dz, r * 0.7, h * 0.34, r * 0.7, rot)).tint = [.87, .92, .96];
+                }
+            }
+            // The berries: eight clusters of three, half in the leaves, below the snow in winter.
+            for (let c = 0; c < 8; c++) {
+                const cl = clumps[c % clumps.length], [dx, dz, r, h] = cl, y = lift(cl);
+                const az = rot + c * 2.4 + q(c + 9), el = winter ? 0.12 + q(c + 12) * 0.35 : 0.3 + q(c + 12) * 0.75;
+                const ce = Math.cos(el), se = Math.sin(el), sa = Math.sin(az), ca = Math.cos(az);
+                const px = res.x + dx + ce * sa * r, py = y + se * h, pz = res.z + dz + ce * ca * r;
+                for (let b = 0; b < 3; b++) {
+                    const ang = c * 1.3 + b * 2.094, o = (b ? 0.15 : 0.03) * S, ou = Math.cos(ang) * o, ov = Math.sin(ang) * o;
+                    const br = (0.095 + q(c * 3 + b + 20) * 0.035) * S;
+                    // Along the clump's surface: sideways (ca, 0, -sa) and up it (-se sa, ce, -se ca).
+                    add('sphere', [1, 5, 3], 'berry', TRS(px + ca * ou - se * sa * ov, py + ce * ov, pz - sa * ou - se * ca * ov, br, br, br, az));
+                }
+            }
         }
 
         // Young trees (b1330, look step 3): a tree is drawn with up to three smaller ones of
@@ -4480,6 +4541,17 @@
     // Undergrowth: the share of trees with a shrub or two at their foot, and its tint.
     // The tint is one a tree of the land already has (the oak's none, the pine's, the
     // acacia's), for the same reason the kinds share theirs.
+    // A berry bush's size (b1335): half of what it was first drawn at (asp67).
+    EngineRenderer.BERRY_BUSH_SIZE = 0.5;
+    // A stone or gold node's rocks (b1335): [angle from the node's turn, distance, size x/y/z,
+    // which crag after the node's own, lean, segments, rings]. A boulder at the node, four
+    // smaller ones round it; the small ones are coarser.
+    EngineRenderer.ROCK_PILE = [
+        [0, 0, 1.45, 1.2, 1.3, 0, 0.1, 12, 8],
+        [2.2, 1.35, 0.8, 0.95, 0.7, 1, 0.35, 10, 6],
+        [-2.0, 1.25, 0.7, 0.55, 0.7, 2, -0.22, 10, 6],
+        [0.9, 1.45, 0.45, 0.6, 0.42, 3, 0.42, 8, 5],
+        [-0.9, 1.4, 0.42, 0.32, 0.46, 1, -0.12, 8, 5]];
     EngineRenderer.UNDERGROWTH = { summer: { share: 0.45, tint: null }, winter: { share: 0.25, tint: EngineRenderer.TREE_LOOK.pine.foliage, snow: true },
         desert: { share: 0.3, tint: EngineRenderer.TREE_LOOK.acacia.foliage } };
     // A slow field over the map, 0 to 1, the same for the same place: value noise on a
