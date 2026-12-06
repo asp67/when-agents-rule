@@ -1126,20 +1126,24 @@
             ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * S * .03, y - Math.sin(a) * S * .03); ctx.lineTo(x + Math.cos(a) * S * .03, y + Math.sin(a) * S * .03); ctx.stroke();
         }
     };
-    // A palm's frond along +x (b1349): the midrib down the middle, and on each side twenty long
-    // narrow leaflets reaching to the edge, angled toward the tip, wide gaps between them (a
-    // closed row of them read as one smooth blade); those near the foot and the tip shorter.
-    const palmFrond = (ctx, x0, y0, S, base, rand) => {
-        const cy = y0 + S / 2, foot = x0 + S * .01, len = S * .97;
-        for (let k = 0; k < 20; k++) {
-            const s = (k + .5) / 20, x = foot + s * len * .94, reach = S * .48 * Math.min(1, .35 + s * 2.2) * (1 - Math.pow(s, 4) * .7);
+    // A palm's frond along +x (b1349): the midrib down the middle, and on each side long
+    // narrow leaflets reaching to the edge, angled toward the tip, gaps between them (a closed
+    // row of them read as one smooth blade); those near the foot and the tip shorter. b1350
+    // (asp67: "the leafs could use a touchup"; from above the star of fronds with pale ribs
+    // read as a hemp leaf): more and darker leaflets, the midrib green, not straw. H: the
+    // strip's height (the cell holds a green frond over an old, yellowing one).
+    const palmFrond = (ctx, x0, y0, S, H, base, rand, old) => {
+        const cy = y0 + H / 2, foot = x0 + S * .01, len = S * .97;
+        for (let k = 0; k < 28; k++) {
+            const s = (k + .5) / 28, x = foot + s * len * .95, reach = H * .48 * Math.min(1, .35 + s * 2.2) * (1 - Math.pow(s, 4) * .7);
             for (const side of [-1, 1]) {
-                const t = Math.max(0, Math.min(1, .55 + (rand() - .5) * .35 - (side > 0 ? .12 : 0))), ang = .95 + rand() * .1;
+                const t = Math.max(0, Math.min(1, .42 + (rand() - .5) * .3 - (side > 0 ? .1 : 0))), ang = .9 + rand() * .14;
+                const fill = old && rand() < .4 ? tone(base.map((v, q) => v * [1.25, .95, .7][q]), t * .8, 0) : tone(base, t, 0);
                 ctx.save(); ctx.translate(x, cy); ctx.rotate(side * ang);
-                leaf(ctx, reach / Math.sin(ang) * (.9 + rand() * .15), S * .03, tone(base, t, 0), tone(base, t * .6, 0)); ctx.restore();
+                leaf(ctx, reach / Math.sin(ang) * (.88 + rand() * .18), S * .024, fill, tone(base, t * .5, 0)); ctx.restore();
             }
         }
-        ctx.strokeStyle = tone([128, 112, 70], .55, 0); ctx.lineWidth = S * .018;
+        ctx.strokeStyle = tone(base, .22, 0); ctx.lineWidth = Math.max(1, H * .03);
         ctx.beginPath(); ctx.moveTo(foot, cy); ctx.lineTo(foot + len, cy); ctx.stroke();
     };
     // The solid fill of a cell: the old canopy painting, darker (it is the inside of a crown).
@@ -1150,7 +1154,9 @@
         const rand = TexGen.rng(seed), c = canvas(size), ctx = c.getContext('2d'), base = (TREE_GREENS[theme] || TREE_GREENS.summer).map(v => v * 1.08);
         inCell(ctx, size, CELLS.lit, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0));
         inCell(ctx, size, CELLS.shade, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 2), 1));
-        inCell(ctx, size, CELLS.extra, (x, y, w) => palmFrond(ctx, x, y, w, base.map((v, k) => v * [.68, .7, .5][k]), TexGen.rng(seed + 3)));
+        // The palm's fronds: green above, an old one yellowing below (EngineMesh.palmFrond's old).
+        const palm = base.map((v, k) => v * [.6, .72, .5][k]), old = palm.map((v, k) => v * [1.7, 1.2, .75][k]);
+        inCell(ctx, size, CELLS.extra, (x, y, w, h) => { palmFrond(ctx, x, y, w, h / 2, palm, TexGen.rng(seed + 3), false); palmFrond(ctx, x, y + h / 2, w, h / 2, old, TexGen.rng(seed + 4), true); });
         fillCell(ctx, size, TexGen.leafCanopy(theme, seed, 256));
         return c;
     };

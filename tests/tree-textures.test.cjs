@@ -57,6 +57,9 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
         if (name === 'frond') { assert.deepEqual(Object.keys(cells), ['extra']); continue; }
         assert.ok(cells.fill > 0 && cells.lit > 0 && cells.shade > 0, name + ': ' + JSON.stringify(cells));
     }
+    // b1350: a green frond takes the upper half of the cell, an old (yellowing) one the lower.
+    const mid = (C.extra[1] + C.extra[3]) / 2, vs = m => Array.from(m.uvs).filter((_, i) => i % 2);
+    assert.ok(vs(W.EngineMesh.palmFrond(1)).every(v => v <= mid + 1e-6) && vs(W.EngineMesh.palmFrond(2, true)).every(v => v >= mid - 1e-6), 'old fronds below');
     // Same each time, different by variant.
     assert.deepEqual(Array.from(W.EngineMesh.leafCrown(1).positions), Array.from(meshes.oak.positions));
     assert.notDeepEqual(Array.from(W.EngineMesh.leafCrown(0).positions), Array.from(meshes.oak.positions));

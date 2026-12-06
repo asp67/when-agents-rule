@@ -571,12 +571,12 @@
     // A clump of leaf cards round a point of a crown: per cards about centre, facing out
     // along `outward` and every way about it; the first lies deeper and in shade (the clump's
     // own depth). normal(p): a corner's normal, which lights the crown as one body.
-    const clumpInto = (out, rand, centre, outward, size, per, normal, shaded) => {
+    const clumpInto = (out, rand, centre, outward, size, per, normal, shaded, spread = 1.4) => {
         const C = EngineMesh.LEAF_CELLS;
         for (let k = 0; k < per; k++) {
             const deep = k === 0, j = [rand() - .5, rand() - .5, rand() - .5];
             const at = centre.map((v, q) => v - outward[q] * size * (deep ? .5 : 0) + j[q] * size * .9 + outward[q] * size * .25);
-            const face = norm3(outward.map((v, q) => v + j[q] * 1.4 + (q === 1 ? .3 : 0)));
+            const face = norm3(outward.map((v, q) => v + j[q] * spread + (q === 1 ? .3 : 0)));
             const side = norm3(cross3(face, Math.abs(face[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), up = cross3(side, face);
             const spin = rand() * 6.283, s = size * (.85 + rand() * .4), cs = Math.cos(spin) * s, sn = Math.sin(spin) * s;
             const a = side.map((v, q) => v * cs + up[q] * sn), b = side.map((v, q) => -v * sn + up[q] * cs);
@@ -628,35 +628,39 @@
         if (fine === true) return oakCrown(variant);
         const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : 1, rand = cardRng(variant * 31 + kind * 7);
         const out = intoCell(kind < 2 ? EngineMesh.canopy(variant, false) : EngineMesh.sphere(1, 7, 5), EngineMesh.LEAF_CELLS.fill, [.74, .74, .74]);
-        const clumps = [0, 16, 9, 7][kind], per = [0, 5, 5, 4][kind], size = [0, .4, .46, .5][kind];
+        const clumps = [0, 16, 9, 11][kind], per = [0, 5, 5, 3][kind], size = [0, .4, .46, .32][kind];
         for (let c = 0; c < clumps; c++) {
             const y = .98 - (c + .5) / clumps * 1.62, r = Math.sqrt(Math.max(0, 1 - y * y)), th = c * 2.39996 + variant + (rand() - .5) * .5;
             const centre = crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * .94);
             const normal = p => { const o = norm3(p), l = norm3(p.map((w, i) => w - centre[i] * .7)); return norm3(o.map((v, i) => v * .55 + l[i] * .45)); };
-            clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2);
+            clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, kind === 3 ? .7 : 1.4);
         }
         return out;
     };
 
     // A conifer's tier in needle sprays (b1348; b1349 after asp67: "the pines do not work at
-    // all"). Long branches from the trunk, out nearly level and hanging at their ends, over a
-    // narrow dark core, so that tier stands apart from tier as in his fir; a short upper
-    // layer fills in at the trunk. Unit size as pineBough's (the rim radius 1 at y -0.5, the
-    // tip at 0.5); its size is the caller's scale.
-    EngineMesh.firTier = (variant = 0, young = false) => {
-        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 17 + (young ? 5 : 9));
-        const out = intoCell(EngineMesh.pineBough(variant, young ? 8 : 12), C.fill, [.42, .8, .42]);
-        const branch = (a, reach, top, sag, width, cell, steps) => {
-            const dx = Math.cos(a), dz = Math.sin(a), tilt = (rand() - .5) * .3;
-            const spine = Array.from({ length: steps + 1 }, (_, t) => { const s = t / steps; return [dx * (.04 + s * reach), top - .12 * s - sag * s * s * s, dz * (.04 + s * reach)]; });
+    // all"; b1350: "the placing and angle of the branches look weird"). Branches leave the
+    // trunk straight, at heights spread over the tier rather than in one whorl, and only
+    // their tips hang a little; low in the tree they slope down, high up they reach up, as a
+    // fir's do. A small dark core at the trunk that the branches cover. rise: the tier's
+    // place in the tree, 0 the lowest, 1 the top. Unit size as pineBough's (the rim radius 1
+    // at y -0.5, the tip at 0.5); its size is the caller's scale.
+    EngineMesh.firSlope = rise => -.42 + .48 * rise;
+    EngineMesh.firTier = (variant = 0, young = false, rise = .5) => {
+        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 17 + (young ? 5 : 9)), slope = EngineMesh.firSlope(rise);
+        const out = intoCell(EngineMesh.pineBough(variant, young ? 8 : 12), C.fill, [.34, .62, .34]);
+        for (let i = 1; i < out.positions.length; i += 3) out.positions[i] += .1;
+        const branch = (a, reach, root, tilt0, width, cell, steps) => {
+            const dx = Math.cos(a), dz = Math.sin(a), tilt = (rand() - .5) * .3, lean = slope + tilt0, hang = .1 + .12 * (1 - rise);
+            const spine = Array.from({ length: steps + 1 }, (_, t) => { const s = t / steps; return [dx * (.04 + s * reach), root + lean * s * reach - hang * s * s, dz * (.04 + s * reach)]; });
             stripInto(out, cell, spine, spine.map(() => [-dz * width, tilt * width, dx * width]), () => norm3([dx * .35, 1, dz * .35]));
         };
-        const n = young ? 7 : 14;
+        const n = (young ? 7 : 13) + Math.round(rise * 2);
         for (let k = 0; k < n; k++) {
-            const reach = 1.18 * (.88 + rand() * .2);
-            branch((k + (rand() - .5) * .6) / n * 6.283 + variant, reach, .22 + (rand() - .5) * .1, .3 + rand() * .12, .5 * reach, k % 3 === 2 ? C.shade : C.lit, young ? 3 : 5);
+            const reach = 1.16 * (.86 + rand() * .22), root = .02 + ((k * 5) % n) / n * .4 + (rand() - .5) * .06;
+            branch((k + (rand() - .5) * .6) / n * 6.283 + variant, reach * (1 - root * .35), root, (rand() - .5) * .14, .48 * reach, k % 3 === 2 ? C.shade : C.lit, young ? 3 : 5);
         }
-        if (!young) for (let k = 0; k < 6; k++) branch((k + .5) / 6 * 6.283 + variant + .3, .62, .4, .14, .3, C.lit, 2);
+        if (!young) for (let k = 0; k < 6; k++) branch((k + .5) / 6 * 6.283 + variant + .3, .6, .44, .05, .3, C.lit, 2);
         return out;
     };
 
@@ -666,12 +670,12 @@
     EngineMesh.cypressCrown = (variant = 0, w = .6, h = 2.9) => {
         const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 13 + 3);
         const out = intoCell(EngineMesh.spindle(variant), C.fill, [w * .82, h, w * .82]);
-        const cards = 110;
+        const cards = 230;   // b1350: twice as many, about half the size (asp67: "too coarse")
         for (let c = 0; c < cards; c++) {
             const y = -.9 + (c + .5) / cards * 1.82, ring = Math.sqrt(Math.max(0, 1 - y * y));
             const R = Math.pow(ring, .8) * (1.1 - .4 * y) * w * .94, th = c * 2.39996 + variant, dx = Math.cos(th), dz = Math.sin(th);
             const deep = c % 4 === 0, at = [dx * R * (deep ? .85 : 1), y * h, dz * R * (deep ? .85 : 1)];
-            const long = (.75 + rand() * .25) * Math.min(1, .45 + ring), half = (.23 + rand() * .06) * Math.min(1, .45 + ring), lean = .25 + rand() * .2;
+            const long = (.44 + rand() * .16) * Math.min(1, .45 + ring), half = (.14 + rand() * .04) * Math.min(1, .45 + ring), lean = .25 + rand() * .2;
             const upd = norm3([dx * lean, 1, dz * lean]), side = [-dz * half, 0, dx * half];
             const spine = [at.map((v, i) => v - upd[i] * long * .5), at, at.map((v, i) => v + upd[i] * long * .5)];
             stripInto(out, deep ? C.shade : C.lit, spine, spine.map(() => side), () => norm3([dx, .35, dz]));
@@ -683,15 +687,18 @@
     // that leaves the crown rising and arches over to hang, its leaflets down both sides and
     // falling away from it in a V, as a date palm's do (the atlas's extra cell, the midrib
     // along the middle of it). droop 0..2: the higher, the further over it arches. In the
-    // frond's own frame: out along x, the V opening downward.
-    EngineMesh.palmFrond = (droop = 0) => {
-        const C = EngineMesh.LEAF_CELLS, cell = C.extra, out = { positions: [], normals: [], uvs: [], indices: [] };
-        const n = 10, L = 3.4 - droop * .2, spine = [];
+    // frond's own frame: out along x, the V opening downward. b1350: the V folded steeper, so
+    // that from above a frond is narrower and its leaflets hang; old: the yellowing frond in
+    // the lower half of the cell (the green one is in the upper half).
+    EngineMesh.palmFrond = (droop = 0, old = false) => {
+        const C = EngineMesh.LEAF_CELLS, out = { positions: [], normals: [], uvs: [], indices: [] };
+        const mid = (C.extra[1] + C.extra[3]) / 2, cell = old ? [C.extra[0], mid, C.extra[2], C.extra[3]] : [C.extra[0], C.extra[1], C.extra[2], mid];
+        const n = 10, L = 3.5 - droop * .35, spine = [];
         let x = 0, y = 0, a = .3;
         for (let k = 0; k <= n; k++) { spine.push([x, y, 0]); a -= .15 + droop * .045; x += Math.cos(a) * L / n; y += Math.sin(a) * L / n; }
         const width = k => { const s = k / n; return .62 * Math.sin(Math.min(1, .15 + s * 1.05) * Math.PI) + .06; };
         for (const side of [-1, 1]) {
-            const edge = spine.map((p, k) => [p[0], p[1] - width(k) * .68, p[2] + side * width(k) * .72]);
+            const edge = spine.map((p, k) => [p[0], p[1] - width(k) * .82, p[2] + side * width(k) * .6]);
             const N = norm3([0, .8, side * .6]);
             for (let k = 0; k < n; k++) {
                 const u0 = cell[0] + k / n * (cell[2] - cell[0]), u1 = cell[0] + (k + 1) / n * (cell[2] - cell[0]);
@@ -746,12 +753,14 @@
             for(let tier=0;tier<tiers;tier++) {
                 const y=1.65+tier*(height-2)/tiers,r=width*(1-tier*(tall?.17:.21)),h=1.9-tier*(tall?.15:.18);
                 const shift=tall?.25:1,ox=Math.sin(tier*2+variant)*.15*shift,oz=Math.cos(tier*2.7+variant)*.12*shift;
-                add('firTier',[tier+variant,young],'foliage',[ox,y,oz],[r,h,r*.87]);      // needle sprays (b1348)
+                const rise=tier/(tiers-1);
+                add('firTier',[tier+variant,young,rise],'foliage',[ox,y,oz],[r,h,r*.87]);      // needle sprays (b1348)
                 // Snow rests on upper boughs, leaving dark needles visible below.
-                add('pineBough',[tier+variant,young?10:18],'snow',[ox+.03,y+h*.12,oz],[r*.4,h*.56,r*.87*.4]);   // in at the trunk: the branches carry their own (b1349)
+                add('pineBough',[tier+variant,young?10:18],'snow',[ox+.03,y+h*.08,oz],[r*.24,h*.4,r*.87*.24]);   // in at the trunk: the branches carry their own (b1349; b1350 smaller, it showed as a white column)
                 if(!young)for(let j=0;j<3;j++){
-                    const a=j*2.094+tier+variant,tip=[ox+Math.cos(a)*r*.9,y-h*.3,oz+Math.sin(a)*r*.78];
-                    branch([0,y-.38,0],tip,.07,.015);
+                    // Under a needle branch, along its slope, and short of its tip (b1350: bare sticks poked out).
+                    const a=j*2.094+tier+variant,tip=[ox+Math.cos(a)*r*.6,y+h*(.12+EngineMesh.firSlope(rise)*.6),oz+Math.sin(a)*r*.52];
+                    branch([0,y+h*.14,0],tip,.06,.015);
                 }
             }
         } else if(style==='cypress') {
@@ -768,7 +777,7 @@
                 add('leafCrown',[(variant+j)%4,false],'foliage',[tip[0]*1.06,tip[1]+.2,tip[2]*1.06],[1.42-j*.07,.74,1.28]);   // a little lower: the cards stand out past the crown
             });
         } else if(style==='palm') {
-            // A bent trunk in three lengths, a heart, and eight fronds that rise and then hang.
+            // A bent trunk in three lengths, a heart, and sixteen fronds that rise and then hang.
             const bend=.18+variant*.05,top=[bend*2.6,4.3+variant*.3,.1];
             branch([0,0,0],[bend*.6,1.5,0],.24,.19);
             branch([bend*.6,1.5,0],[bend*1.6,3.0,.05],.19,.15);
@@ -776,10 +785,10 @@
             add('sphere',[1,6,4],'bark',top,[.26,.22,.26]);
             // Twelve fronds (b1349): the young ones high and upright in the middle, the old ones
             // low and hanging.
-            for(let j=0;j<12;j++) {
+            for(let j=0;j<16;j++) {   // b1350: 16, a few of the lowest yellowing
                 const a=j*2.399+variant*.4,age=j%3;
                 const root=m.multiply(m.translation(...top),m.multiply(m.rotationY(-a),m.rotationZ(.55-age*.28)));
-                put('palmFrond',[age],'foliage',root);
+                put('palmFrond',[age,age===2&&(j+variant)%4<2],'foliage',root);
             }
         } else if(style==='thorn') {
             // A thorn bush grown to a small tree: three thin stems under two flat pads of leaves.

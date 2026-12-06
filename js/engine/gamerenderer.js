@@ -1511,7 +1511,7 @@
                 if (look.foliage) add('seasonalTree', [look.style, v, 'foliage', true], look.needles ? 'worldNeedles' : 'worldFoliage', model, false, Array.isArray(look.foliage) ? look.foliage : null);
                 if (look.snow) add('seasonalTree', [look.style, v, 'snow', true], 'white', model, false, [.87, .92, .96]);
             } else {
-                add('cylinder', [0.2, 0.32, 2.0, 6], 'worldBark', TRS(y.x, 1.0 * cs, y.z, cs, cs, cs, y.rot));
+                add('cylinder', [0.13, 0.36, 2.0, 6], 'worldBark', TRS(y.x, 1.0 * cs, y.z, cs, cs, cs, y.rot));
                 add('leafCrown', [v, 'young'], 'worldFoliage', TRS(y.x, 2.75 * cs, y.z, 2.0 * cs, 1.35 * cs, 1.8 * cs, y.rot));
             }
             return e;
