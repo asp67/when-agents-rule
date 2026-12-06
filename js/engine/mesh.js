@@ -605,6 +605,16 @@
         }
         return out;
     };
+    // How many leaf cards an oak and an oakling carry, and how big (per: cards a clump; an oak's
+    // clumps are per unit of a mass's radius). b1355 (asp67: enough cards to cover the core,
+    // at a frame rate that holds): measured by rendering both crowns from 32 game views (pitch
+    // 15-60 degrees, 8 ways round) with the atlas's cut-out, counting where the dark core shows.
+    // b1354's oak (38/4/.193) showed it on 2.4 % of the crown, its oakling (22/3/.213) on 41 %:
+    // the oakling's ball is far larger for its cards. Now 0.5 % each (worst view 1.1 and 1.7 %).
+    // The oak keeps its count, its cards a little larger (four fifths of b1353's, not two thirds:
+    // the same cover from cards of two thirds takes some 2400 corners an oak); the oakling's as
+    // large in the world as the oak's, twice as many. No frame-time change measurable.
+    EngineMesh.LEAF_TUNE = { oak: { clumps: 38, per: 4, size: .23 }, oakling: { clumps: 44, per: 3, size: .37 } };
     const oakCrown = variant => {
         const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 31 + 101), out = { positions: [], normals: [], uvs: [], indices: [] };
         for (const [mx, my, mz, r] of EngineMesh.oakMasses(variant)) {
@@ -612,12 +622,12 @@
             appendInto(out, intoCell(EngineMesh.sphere(1, 7, 5), C.fill, [r * .7, r * .62, r * .7]), m);
             // b1354 (asp67: the leaves too big, floating, too few): twice the clumps of cards
             // two thirds the size, on the core's surface and lying along it, none standing off.
-            const clumps = Math.round(r * 38);
+            const T = EngineMesh.LEAF_TUNE.oak, clumps = Math.round(r * T.clumps);
             for (let c = 0; c < clumps; c++) {
                 const y = .95 - (c + .5) / clumps * 1.6, ring = Math.sqrt(Math.max(0, 1 - y * y)), th = c * 2.39996 + variant + mx * 3;
                 const dir = norm3([ring * Math.cos(th), y, ring * Math.sin(th)]), centre = m.map((v, q) => v + dir[q] * r * (q === 1 ? .66 : .74));
                 const normal = p => { const o = norm3(p.map((w, i) => w - m[i])), g = norm3(p); return norm3(o.map((v, i) => v * .62 + g[i] * .38)); };
-                clumpInto(out, rand, centre, dir, .193, 4, normal, y < -.3 || (my < 0 && rand() < .2), .7, 0, .5);
+                clumpInto(out, rand, centre, dir, T.size, T.per, normal, y < -.3 || (my < 0 && rand() < .2), .7, 0, .5);
             }
         }
         return out;
@@ -633,7 +643,8 @@
         if (fine === true) return oakCrown(variant);
         const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : fine === 'oakling' ? 4 : 1, rand = cardRng(variant * 31 + kind * 7);
         const out = intoCell(kind < 2 ? EngineMesh.canopy(variant, false) : EngineMesh.sphere(1, 7, 5), EngineMesh.LEAF_CELLS.fill, [.74, .74, .74]);
-        const clumps = [0, 16, 9, 11, 22][kind], per = [0, 5, 5, 3, 3][kind], size = [0, .4, .46, .32, .213][kind], oakling = kind === 4;
+        const oakling = kind === 4, O = EngineMesh.LEAF_TUNE.oakling;
+        const clumps = oakling ? O.clumps : [0, 16, 9, 11][kind], per = oakling ? O.per : [0, 5, 5, 3][kind], size = oakling ? O.size : [0, .4, .46, .32][kind];
         for (let c = 0; c < clumps; c++) {
             const y = .98 - (c + .5) / clumps * 1.62, r = Math.sqrt(Math.max(0, 1 - y * y)), th = c * 2.39996 + variant + (rand() - .5) * .5;
             // An oakling's clumps sit on its ball (radius .74), not on the lobed canopy outline,

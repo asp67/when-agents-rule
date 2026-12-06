@@ -76,17 +76,18 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
     assert.deepEqual(Array.from(W.EngineMesh.leafCrown(1).positions), Array.from(meshes.oak.positions));
     assert.notDeepEqual(Array.from(W.EngineMesh.leafCrown(0).positions), Array.from(meshes.oak.positions));
     // Within budget: the oak's crown at most 1800 corners (b1354: twice the cards), a small one 480,
-    // a shrub 240, a young tree's 180, an oakling's 360.
+    // a shrub 240, a young tree's 180, an oakling's 640 (b1355: twice b1354's cards, to cover its core).
     const n = m => m.positions.length / 3;
-    assert.ok(n(meshes.oak) <= 1800 && n(meshes.small) <= 480 && n(meshes.shrub) <= 240 && n(meshes.youngCrown) <= 180 && n(meshes.oakling) <= 360,
+    assert.ok(n(meshes.oak) <= 1800 && n(meshes.small) <= 480 && n(meshes.shrub) <= 240 && n(meshes.youngCrown) <= 180 && n(meshes.oakling) <= 640,
         [meshes.oak, meshes.small, meshes.shrub, meshes.youngCrown, meshes.oakling].map(n).join());
     // b1354 (asp67: "make the leaf texture 2/3rds the size, make sure they do not float but are
     // attached to the tree or close to it and double the amount"): an oak's cards and an
     // oakling's are two thirds the edge of before, twice as many, and none stands off its core.
+    // b1355 (asp67: as many cards as it takes to cover the core): the oakling's twice that again.
     const cardEdge = m => { let e = 0, k = 0; const P = m.positions; for (let q = 0; q < m.indices.length; q += 6) { const a = m.indices[q] * 3, b = m.indices[q + 1] * 3;
         e += Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); k++; } return e / k; };
     const cards = m => Array.from(m.uvs).filter((v, i) => i % 2 === 0).filter((u, i) => !(m.uvs[2 * i + 1] >= .52 - 1e-6 && u <= .48 + 1e-6)).length / 4;
-    assert.ok(cards(meshes.oak) >= 300 && cards(meshes.oakling) === 66, cards(meshes.oak) + ' oak cards, ' + cards(meshes.oakling) + ' oakling cards');
+    assert.ok(cards(meshes.oak) >= 300 && cards(meshes.oakling) === 132, cards(meshes.oak) + ' oak cards, ' + cards(meshes.oakling) + ' oakling cards');
     for (const [name, m, R] of [['oak', meshes.oak, null], ['oakling', meshes.oakling, .74]]) {
         // Each card's centre lies within its own size of the core it covers.
         const P = m.positions, masses = R ? [[0, 0, 0, R / .7]] : W.EngineMesh.oakMasses(1);
