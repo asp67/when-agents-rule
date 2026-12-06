@@ -5157,12 +5157,19 @@ class UIManager {
         if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
         return String(v);
     }
+    // How full a seat's thinking bar is, 0 to 100. Turn-based: the share of the round's
+    // time limit gone. Real time has no limit, so the bar is full from the start and only
+    // pulses (b1346, asp67): it filled over a guessed 30 seconds, then sat full anyway.
+    thinkBarPct(mgr, thinkMs, timeoutMs) {
+        if (!mgr || !mgr.turnBased) return 100;
+        return Math.min(100, Math.round((thinkMs / timeoutMs) * 100));
+    }
+
     tickLeaderboardTimers() {
         const listEl = document.getElementById('spectatorPlayerList');
         const mgr = this.game && this.game.openAIAIManager;
         if (!listEl || !mgr || !mgr.aiControllers) return;
         const timeoutMs = (mgr.roundTimeoutMs && mgr.roundTimeoutMs()) || 90000;
-        const denom = mgr.turnBased ? timeoutMs : 30000;
         let stateChanged = false;
         for (const card of listEl.querySelectorAll('.lb-card[data-ai]')) {
             const aiId = card.dataset.ai;
@@ -5173,7 +5180,7 @@ class UIManager {
             if (thinking !== hadThinking) { stateChanged = true; continue; }
             if (!thinking) continue;
             const thinkMs = this.thinkElapsedMs(ctrl);
-            const thinkPct = Math.min(100, Math.round((thinkMs / denom) * 100));
+            const thinkPct = this.thinkBarPct(mgr, thinkMs, timeoutMs);
             const thinkUrg = !!(mgr.turnBased && thinkPct >= 78);
             const pill = card.querySelector('.lb-think');
             if (pill) {
@@ -5250,7 +5257,7 @@ class UIManager {
             const r = ai.resources || {}, bank = k => Math.floor(r[k] || 0);
             const rank = ranks.get(ai.id);
             const thinkMs = this.thinkElapsedMs(ctrl);
-            const thinkPct = ctrl && ctrl.pending ? Math.min(100, Math.round((thinkMs / (mgr && mgr.turnBased ? timeoutMs : 30000)) * 100)) : 0;
+            const thinkPct = ctrl && ctrl.pending ? this.thinkBarPct(mgr, thinkMs, timeoutMs) : 0;
             const thinkUrg = mgr && mgr.turnBased && thinkPct >= 78;
             const thinkSec = thinkMs >= 1000 ? Math.floor(thinkMs / 1000) + 's' : '';
             const sub = '<span class="bb-sub">' + (rank ? '<span class="lb-rank bb-rank rank-' + rank + '" title="' + this.escapeHtml(t('spec.bbRank', { n: rank })) + '">' + rank + '</span>' : '')
@@ -5909,7 +5916,7 @@ class UIManager {
             const ai = r.ai;
             const isLeader = r.alive && rank === 1 && rows.filter(x => x.alive).length > 1;
             const pct = r.alive ? Math.round((r.score / maxScore) * 100) : 0;
-            const thinkPct = r.thinking ? Math.min(100, Math.round((r.thinkMs / (mgr && mgr.turnBased ? timeoutMs : 30000)) * 100)) : 0;
+            const thinkPct = r.thinking ? this.thinkBarPct(mgr, r.thinkMs, timeoutMs) : 0;
             const thinkUrg = !!(mgr && mgr.turnBased && thinkPct >= 78);
             const showAdvice = adviceOpen.has(ai.id) || !!(this._adviceDrafts[ai.id]);
             const civShort = civNames[ai.civilization] || ai.civilization;

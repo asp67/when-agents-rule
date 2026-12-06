@@ -391,7 +391,7 @@
     // stretched once over a face, its cracks grew with the wall. Rock, leather and cloth have
     // no rows to count: they keep the texture once a face.
     EngineMesh.TEX_METRES = { masonry: 3.0, limestone: 3.0, plaster: 4.0, rooftile: 2.8, neutralRoof: 2.8, wood: 2.7, thatch: 3.2, turf: 3.0 };
-    EngineMesh.FLAT_KINDS = ['box', 'prism', 'pyramid', 'frustum', 'quoins', 'merlons'];
+    EngineMesh.FLAT_KINDS = ['box', 'prism', 'pyramid', 'frustum', 'quoins', 'merlons', 'ringRoof'];
     // A part's texture coordinates at S metres a repeat, in the space it is placed in (m).
     // A flat face is mapped across itself: u along it level, v up its slope, its rows
     // starting at its lowest edge (the eave of a roof, the foot of a wall) and its left
@@ -696,6 +696,35 @@
         tri([-x, 0, -z], [-x, 0, z], [-x, h, 0], [-1, 0, 0]);
         // base (faces down)
         quad([-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], [0, -1, 0]);
+        return { positions, normals, uvs, indices };
+    };
+
+    // A roof round an open square (b1346, the Roman atrium, asp67: the four gabled wings'
+    // "roof joints ... look crooked"): an outer and an inner eave, both at y=0, squares
+    // outer and inner across, and a ridge square midway between them at height h. Each
+    // side is two sloped trapezoids, one falling outward and one into the yard, mitred
+    // at the corners so neighbouring sides meet on one diagonal line; the underside
+    // closes it.
+    EngineMesh.ringRoof = (outer, inner, h) => {
+        const positions = [], normals = [], uvs = [], indices = [];
+        const O = outer / 2, I = inner / 2, R = (O + I) / 2;
+        const quad = (pts) => {
+            const [a, b, , d] = pts;
+            const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+            let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+            const nl = Math.hypot(nx, ny, nz) || 1;
+            const base = positions.length / 3, uvq = [[0, 1], [1, 1], [1, 0], [0, 0]];
+            pts.forEach((p, i) => { positions.push(p[0], p[1], p[2]); normals.push(nx / nl, ny / nl, nz / nl); uvs.push(uvq[i][0], uvq[i][1]); });
+            indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        };
+        // The front side (+Z), turned a quarter at a time: (x, z) -> (z, -x).
+        const turn = (k, [x, y, z]) => { for (let i = 0; i < k; i++) [x, z] = [z, -x]; return [x, y, z]; };
+        for (let k = 0; k < 4; k++) {
+            const q = pts => quad(pts.map(p => turn(k, p)));
+            q([[-O, 0, O], [O, 0, O], [R, h, R], [-R, h, R]]);        // falling outward
+            q([[I, 0, I], [-I, 0, I], [-R, h, R], [R, h, R]]);        // falling into the yard
+            q([[-I, 0, I], [I, 0, I], [O, 0, O], [-O, 0, O]]);             // underneath
+        }
         return { positions, normals, uvs, indices };
     };
 

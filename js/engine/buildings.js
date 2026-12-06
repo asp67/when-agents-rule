@@ -105,12 +105,12 @@
                 // Domus with an atrium: a walled square, tiled roofs on all four sides
                 // around an open centre, a columned entrance and the owner's banner.
                 part(p, 'frustum', [10.4, 10.4, 9.8, 9.8, 0.6], 'masonry');
-                for (const [x, z, w, d] of [[0, 3.6, 8.6, 1.6], [0, -3.6, 8.6, 1.6], [3.6, 0, 1.6, 5.6], [-3.6, 0, 1.6, 5.6]]) {
+                for (const [x, z, w, d] of [[0, 3.6, 8.6, 1.6], [0, -3.6, 8.6, 1.6], [3.6, 0, 1.6, 5.6], [-3.6, 0, 1.6, 5.6]])
                     part(p, 'box', [w, 2.8, d], 'plaster', { x, y: 2.0, z });
-                    // Ridge along the wing; the side wings a touch lower, so the eaves of two wings
-                    // do not lie in one plane where they meet (b1327).
-                    part(p, 'prism', w < d ? [d + 0.4, w + 0.6, 0.9] : [w + 0.4, d + 0.6, 0.9], 'rooftile', { x, y: w < d ? 3.37 : 3.4, z, ry: w < d ? Math.PI / 2 : 0 });
-                }
+                // One roof round the atrium, its four sides mitred at the corners (b1346, asp67:
+                // the "roof joints ... look crooked"). It was a gabled roof to each wing, and
+                // the side wings' gables ran into the slopes of the front and back ones.
+                part(p, 'ringRoof', [9.4, 5.0, 0.9], 'rooftile', { y: 3.4 });
                 part(p, 'box', [2.6, 0.12, 2.6], 'cloth', { y: 0.65, team: true });            // the impluvium's pool
                 [-1.3, 1.3].forEach(x => part(p, 'cylinder', [0.2, 0.24, 3.0, 8], 'plaster', { x, y: 2.1, z: 4.75 }));
                 part(p, 'box', [3.4, 0.4, 0.9], 'plaster', { y: 3.75, z: 4.6 });
@@ -1605,6 +1605,26 @@
                     chimney = false;
                     add(p, [0.6, 1.3, 0.6], 'masonry', palette.wall.map(v => v * 0.9), w * 0.24, h * 0.45 + 0.35, -d * 0.2);
                     add(p, [0.78, 0.14, 0.78], 'masonry', palette.wall.map(v => v * 0.8), w * 0.24, h * 0.45 + 1.05, -d * 0.2);
+                }
+            }
+            // A roof round a yard (b1346): a cap along its ridge square, a cap up each outer
+            // corner, eave boards round both edges. The side caps run into the front and
+            // back ones a little, a touch lower and narrower, so no two faces share a plane.
+            if (p.kind === 'ringRoof' && roofs.includes(p.tex)) {
+                const [outer, inner, h] = p.args, O = outer / 2, I = inner / 2, R = (O + I) / 2;
+                const tiled = p.tex !== 'thatch' && p.tex !== 'turf', tone = (p.tint || [1, 1, 1]).map(v => v * (tiled ? 0.72 : 0.82));
+                for (const s of [-1, 1]) {
+                    add(p, [2 * R + 0.3, 0.2, 0.3], p.tex, tone, 0, h + 0.02, s * R);
+                    add(p, [0.28, 0.2, 2 * R - 0.24], p.tex, tone, s * R, h + 0.01, 0);
+                    add(p, [outer + 0.04, 0.14, 0.1], 'wood', board, 0, 0.02, s * (O - 0.02));
+                    add(p, [0.1, 0.14, outer - 0.16], 'wood', board, s * (O - 0.02), 0.02, 0);
+                    add(p, [inner + 0.2, 0.14, 0.1], 'wood', board, 0, 0.02, s * (I + 0.02));
+                    add(p, [0.1, 0.14, inner - 0.08], 'wood', board, s * (I + 0.02), 0.02, 0);
+                }
+                for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+                    const run = Math.SQRT2 * (O - R), slant = Math.hypot(run, h), dx = -sx * (O - R), dz = -sz * (O - R);
+                    add(p, [tiled ? 0.2 : 0.26, 0.14, slant - 0.1], p.tex, tone,
+                        sx * (O + R) / 2 + sx * 0.02, h / 2 + 0.03, sz * (O + R) / 2 + sz * 0.02, -Math.atan2(h, run), Math.atan2(dx, dz));
                 }
             }
             if (p.kind === 'prism' && (roofs.includes(p.tex) || greekTiled(p)) && p.args[0] > 2 && p.args[2] > 0.8) {
