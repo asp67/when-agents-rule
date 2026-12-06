@@ -993,6 +993,645 @@
    ],
    "bytes": 6293490,
    "default": false
+  },
+  {
+   "file": "2026-12-02_antigravity-gemini4-carbon-chatgpt-gpt6.2-sol-claude-code-opus5.5_40min.jsonl",
+   "matchId": "match-20261202-123432",
+   "date": 1796211272393,
+   "duration": "40:25",
+   "turns": 113,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v113",
+   "build": 1321,
+   "winner": "Antigravity Carbon High",
+   "players": [
+    {
+     "seat": 0,
+     "name": "Antigravity Carbon High",
+     "model": "gemini-4-carbon",
+     "harness": "Antigravity",
+     "civ": "Vikings",
+     "power": 2472,
+     "winner": true
+    },
+    {
+     "seat": 1,
+     "name": "ChatGPT Sol max",
+     "model": "gpt-6.2-sol",
+     "harness": "ChatGPT",
+     "civ": "Romans",
+     "power": 150,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "ClaudeCode Opus 5.5",
+     "model": "claude-opus-5.5",
+     "harness": "Claude Code",
+     "civ": "Greeks",
+     "power": 108,
+     "winner": false
+    }
+   ],
+   "bytes": 2534946,
+   "default": false
+  },
+  {
+   "file": "2026-12-02_claude-code-opus5.5-antigravity-gemini4-carbon-chatgpt-gpt6.2-sol_49min.jsonl",
+   "matchId": "match-20261202-131510",
+   "date": 1796213710260,
+   "duration": "49:03",
+   "turns": 155,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v113",
+   "build": 1321,
+   "winner": "Antigravity Carbon High",
+   "players": [
+    {
+     "seat": 1,
+     "name": "Antigravity Carbon High",
+     "model": "gemini-4-carbon",
+     "harness": "Antigravity",
+     "civ": "Romans",
+     "power": 3194,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "ClaudeCode Opus 5.5",
+     "model": "claude-opus-5.5",
+     "harness": "Claude Code",
+     "civ": "Vikings",
+     "power": 132,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "ChatGPT Sol max",
+     "model": "gpt-6.2-sol",
+     "harness": "ChatGPT",
+     "civ": "Greeks",
+     "power": 117,
+     "winner": false
+    }
+   ],
+   "bytes": 3472438,
+   "default": false
+  },
+  {
+   "file": "2026-12-02_chatgpt-gpt6.2-sol-claude-code-opus5.5-antigravity-gemini4-carbon_94min.jsonl",
+   "matchId": "match-20261202-140426",
+   "date": 1796216666573,
+   "duration": "93:48",
+   "turns": 224,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v113",
+   "build": 1321,
+   "winner": "Antigravity Carbon High",
+   "players": [
+    {
+     "seat": 2,
+     "name": "Antigravity Carbon High",
+     "model": "gemini-4-carbon",
+     "harness": "Antigravity",
+     "civ": "Greeks",
+     "power": 2428,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "ChatGPT Sol max",
+     "model": "gpt-6.2-sol",
+     "harness": "ChatGPT",
+     "civ": "Vikings",
+     "power": 205,
+     "winner": false
+    },
+    {
+     "seat": 1,
+     "name": "ClaudeCode Opus 5.5",
+     "model": "claude-opus-5.5",
+     "harness": "Claude Code",
+     "civ": "Romans",
+     "power": 125,
+     "winner": false
+    }
+   ],
+   "bytes": 5739810,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-stock-qwen3.8-flashnext-looped-qwen4-35b_125min.jsonl",
+   "matchId": "match-20261205-012548",
+   "date": 1796430348859,
+   "duration": "125:20",
+   "turns": 224,
+   "outcome": "wonder",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen4-35b-a3b",
+   "players": [
+    {
+     "seat": 2,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Maya",
+     "power": 4431,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Egyptians",
+     "power": 2747,
+     "winner": false
+    },
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Yamato",
+     "power": 1621,
+     "winner": false
+    }
+   ],
+   "bytes": 7272775,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen4-35b-qwen3.8-flashnext-stock-qwen3.8-flashnext-looped_57min.jsonl",
+   "matchId": "match-20261205-033121",
+   "date": 1796437881399,
+   "duration": "57:13",
+   "turns": 121,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-stock",
+   "players": [
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Yamato",
+     "power": 2264,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Egyptians",
+     "power": 163,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Maya",
+     "power": 158,
+     "winner": false
+    }
+   ],
+   "bytes": 3406277,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-looped-qwen4-35b-qwen3.8-flashnext-stock_76min.jsonl",
+   "matchId": "match-20261205-042847",
+   "date": 1796441327540,
+   "duration": "76:00",
+   "turns": 177,
+   "outcome": "wonder",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-stock",
+   "players": [
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Maya",
+     "power": 3057,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Egyptians",
+     "power": 1907,
+     "winner": false
+    },
+    {
+     "seat": 1,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Yamato",
+     "power": 1671,
+     "winner": false
+    }
+   ],
+   "bytes": 5071153,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-stock-qwen3.8-flashnext-looped-qwen4-35b_106min.jsonl",
+   "matchId": "match-20261205-054534",
+   "date": 1796445934595,
+   "duration": "106:05",
+   "turns": 191,
+   "outcome": "wonder",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "medium",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-stock",
+   "players": [
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Maya",
+     "power": 3522,
+     "winner": true
+    },
+    {
+     "seat": 2,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Persians",
+     "power": 1341,
+     "winner": false
+    },
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Egyptians",
+     "power": 180,
+     "winner": false
+    }
+   ],
+   "bytes": 6083978,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen4-35b-qwen3.8-flashnext-stock-qwen3.8-flashnext-looped_87min.jsonl",
+   "matchId": "match-20261205-073152",
+   "date": 1796452312385,
+   "duration": "87:16",
+   "turns": 173,
+   "outcome": "wonder",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "medium",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-stock",
+   "players": [
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Egyptians",
+     "power": 2783,
+     "winner": true
+    },
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Persians",
+     "power": 1587,
+     "winner": false
+    },
+    {
+     "seat": 0,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Maya",
+     "power": 1440,
+     "winner": false
+    }
+   ],
+   "bytes": 5353052,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-looped-qwen4-35b-qwen3.8-flashnext-stock_66min.jsonl",
+   "matchId": "match-20261205-085921",
+   "date": 1796457561475,
+   "duration": "65:55",
+   "turns": 137,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "medium",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-stock",
+   "players": [
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Persians",
+     "power": 2263,
+     "winner": true
+    },
+    {
+     "seat": 1,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Egyptians",
+     "power": 130,
+     "winner": false
+    },
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Maya",
+     "power": 111,
+     "winner": false
+    }
+   ],
+   "bytes": 3909949,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-stock-qwen3.8-flashnext-looped-qwen4-35b_183min.jsonl",
+   "matchId": "match-20261205-100537",
+   "date": 1796461537569,
+   "duration": "182:49",
+   "turns": 333,
+   "outcome": "wonder",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "hard",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-stock",
+   "players": [
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Persians",
+     "power": 3539,
+     "winner": true
+    },
+    {
+     "seat": 2,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Romans",
+     "power": 3111,
+     "winner": false
+    },
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Egyptians",
+     "power": 570,
+     "winner": false
+    }
+   ],
+   "bytes": 11484014,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen4-35b-qwen3.8-flashnext-stock-qwen3.8-flashnext-looped_121min.jsonl",
+   "matchId": "match-20261205-130839",
+   "date": 1796472519916,
+   "duration": "120:47",
+   "turns": 219,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "hard",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-stock",
+   "players": [
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Egyptians",
+     "power": 3838,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Persians",
+     "power": 160,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Romans",
+     "power": 117,
+     "winner": false
+    }
+   ],
+   "bytes": 6752264,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-looped-qwen4-35b-qwen3.8-flashnext-stock_123min.jsonl",
+   "matchId": "match-20261205-150939",
+   "date": 1796479779533,
+   "duration": "122:33",
+   "turns": 232,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "hard",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen3.8-flash-next-nvfp4-looped-t2",
+   "players": [
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Persians",
+     "power": 1962,
+     "winner": true
+    },
+    {
+     "seat": 1,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Egyptians",
+     "power": 171,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Romans",
+     "power": 133,
+     "winner": false
+    }
+   ],
+   "bytes": 7413604,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-stock-qwen3.8-flashnext-looped-qwen4-35b_55min.jsonl",
+   "matchId": "match-20261205-171256",
+   "date": 1796487176786,
+   "duration": "55:19",
+   "turns": 215,
+   "outcome": "last_standing",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": false,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen4-35b-a3b",
+   "players": [
+    {
+     "seat": 2,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Greeks",
+     "power": 4095,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Yamato",
+     "power": 201,
+     "winner": false
+    },
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Romans",
+     "power": 138,
+     "winner": false
+    }
+   ],
+   "bytes": 5944939,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen4-35b-qwen3.8-flashnext-stock-qwen3.8-flashnext-looped_51min.jsonl",
+   "matchId": "match-20261205-180827",
+   "date": 1796490508216,
+   "duration": "51:04",
+   "turns": 210,
+   "outcome": "wonder",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": false,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen4-35b-a3b",
+   "players": [
+    {
+     "seat": 0,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Yamato",
+     "power": 4286,
+     "winner": true
+    },
+    {
+     "seat": 1,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Romans",
+     "power": 1763,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Greeks",
+     "power": 82,
+     "winner": false
+    }
+   ],
+   "bytes": 5667993,
+   "default": false
+  },
+  {
+   "file": "2026-12-05_qwen3.8-flashnext-looped-qwen4-35b-qwen3.8-flashnext-stock_64min.jsonl",
+   "matchId": "match-20261205-185945",
+   "date": 1796493585456,
+   "duration": "64:27",
+   "turns": 188,
+   "outcome": "wonder",
+   "seed": "rmwzhuzhff2cp",
+   "difficulty": "easy",
+   "turnBased": false,
+   "promptVersion": "agents-rule-v114",
+   "build": 1322,
+   "winner": "qwen4-35b-a3b",
+   "players": [
+    {
+     "seat": 1,
+     "name": "qwen4-35b-a3b",
+     "model": "qwen4-35b-a3b",
+     "civ": "Romans",
+     "power": 2143,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "model": "qwen3.8-flash-next-nvfp4-looped-t2",
+     "civ": "Yamato",
+     "power": 2491,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "qwen3.8-flash-next-nvfp4-stock",
+     "model": "qwen3.8-flash-next-nvfp4-stock",
+     "civ": "Greeks",
+     "power": 116,
+     "winner": false
+    }
+   ],
+   "bytes": 5288308,
+   "default": false
   }
  ]
 }

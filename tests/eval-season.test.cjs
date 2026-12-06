@@ -165,9 +165,11 @@ test('samples/season.json is what the shipped matches give, on this build\'s sca
     assert.deepEqual([stored.kind, stored.scale, stored.entries.length], ['war-season-entries/1', WarEval.SCALE, files.length]);
     assert.deepEqual(stored.entries, fresh, 'run: node tools/eval/season.cjs samples --write samples/season.json');
     const t = WarSeason.table(stored.entries);
-    assert.deepEqual([t.matches, t.groups.length, t.alone.length, t.unrecorded.length], [23, 13, 14, 26]);
-    // Nowhere in the shipped matches is a model ahead of another on the Index.
-    assert.equal(t.groups.some(g => g.leaders.index), false);
+    assert.deepEqual([t.matches, t.groups.length, t.alone.length, t.unrecorded.length], [38, 16, 14, 26]);
+    // One model in the shipped matches is ahead of the others on the Index: Gemini 4 Carbon
+    // (Antigravity), 3-0 over GPT-6.2 Sol and Claude Opus 5.5 in Episode 26. Nowhere else.
+    const leads = t.groups.filter(g => g.leaders.index);
+    assert.deepEqual(leads.map(g => [g.matches, g.leaders.index.split(' ')[0]]), [[3, 'Antigravity Carbon High']]);
 });
 
 // Build 1225 (asp67's list, 22 November 2026): "Show variance, not just averages ... show

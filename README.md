@@ -258,7 +258,7 @@ Load a `match-*.jsonl` and you get:
 
 Nothing is interpolated between snapshots: every frame is a moment the file actually attests to.
 
-**Twenty-three real matches ship with the game**, in `samples/`, with every plan, command and reasoning block in them. No key, no endpoint: the analyzer only ever reads a file. Each opens directly with `?match=` and its id:
+**Thirty-eight real matches ship with the game**, in `samples/`, with every plan, command and reasoning block in them. No key, no endpoint: the analyzer only ever reads a file. Each opens directly with `?match=` and its id:
 
 | Match | Seats | Tempo | Result |
 | --- | --- | --- | --- |
@@ -285,6 +285,21 @@ Nothing is interpolated between snapshots: every frame is a moment the file actu
 | [Episode 22](https://asp67.github.io/when-agents-rule/?match=match-20261125-194128) *The Loser Scored Higher*, match 1 · 13 min | Qwen 3.8 27B · Inkling 2 Mini | turn-based | Qwen 3.8 27B, last standing |
 | [Episode 22](https://asp67.github.io/when-agents-rule/?match=match-20261125-195412) *The Loser Scored Higher*, match 2 · 6 min | the rematch on the same map, sides swapped | turn-based | Qwen 3.8 27B, last standing |
 | [Episode 23](https://asp67.github.io/when-agents-rule/?match=match-20261125-202043) *The Hunter and the Hunted* · 77 min | two harnesses over MCP: Claude Code + Claude Opus 5.5 · Antigravity + Gemini 4 Neon | turn-based | Gemini 4 Neon (Antigravity), last standing |
+| [Episode 26](https://asp67.github.io/when-agents-rule/?match=match-20261202-123432) *Frontier Crown Just Out of Range?*, game 1 · 40 min | three harnesses over MCP: Antigravity + Gemini 4 Carbon · ChatGPT + GPT-6.2 Sol · Claude Code + Claude Opus 5.5 | turn-based | Gemini 4 Carbon (Antigravity), last standing |
+| [Episode 26](https://asp67.github.io/when-agents-rule/?match=match-20261202-131510) *Frontier Crown Just Out of Range?*, game 2 · 49 min | the same three, seats and civilizations rotated | turn-based | Gemini 4 Carbon (Antigravity), last standing |
+| [Episode 26](https://asp67.github.io/when-agents-rule/?match=match-20261202-140426) *Frontier Crown Just Out of Range?*, game 3 · 94 min | the same three, rotated again | turn-based | Gemini 4 Carbon (Antigravity), last standing |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-012548) *Does Qwen4 35B Beat Flash-Next?*, easy 1 · 125 min | Qwen4 35B-A3B (RTX 5080) · Qwen 3.8 Flash Next (stock) · Qwen 3.8 Flash Next (looped), both NVFP4 on DGX Spark | turn-based | Qwen4 35B-A3B, Wonder |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-033121) *Does Qwen4 35B Beat Flash-Next?*, easy 2 · 57 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (stock), last standing |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-042847) *Does Qwen4 35B Beat Flash-Next?*, easy 3 · 76 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (stock), Wonder |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-054534) *Does Qwen4 35B Beat Flash-Next?*, medium 1 · 106 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (stock), Wonder |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-073152) *Does Qwen4 35B Beat Flash-Next?*, medium 2 · 87 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (stock), Wonder |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-085921) *Does Qwen4 35B Beat Flash-Next?*, medium 3 · 66 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (stock), last standing |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-100537) *Does Qwen4 35B Beat Flash-Next?*, hard 1 · 183 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (stock), Wonder |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-130839) *Does Qwen4 35B Beat Flash-Next?*, hard 2 · 121 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (stock), last standing |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-150939) *Does Qwen4 35B Beat Flash-Next?*, hard 3 · 123 min | the same three, seats and civilizations rotated | turn-based | Qwen 3.8 Flash Next (looped), last standing |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-171256) *Does Qwen4 35B Beat Flash-Next?*, real time 1 · 55 min | the same three, seats and civilizations rotated | real time | Qwen4 35B-A3B, last standing |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-180827) *Does Qwen4 35B Beat Flash-Next?*, real time 2 · 51 min | the same three, seats and civilizations rotated | real time | Qwen4 35B-A3B, Wonder |
+| [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-185945) *Does Qwen4 35B Beat Flash-Next?*, real time 3 · 64 min | the same three, seats and civilizations rotated | real time | Qwen4 35B-A3B, Wonder |
 
 `samples/index.json` lists each with its models, civilizations, tempo, build and every seat's result; every file includes the seats' closing statements.
 
