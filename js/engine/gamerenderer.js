@@ -341,8 +341,10 @@
                 coast: T(TexGen.coastMask(Math.round(512 * texScale)), { clamp: true }),
                 terrain: T(TexGen.terrain(theme, TERRAIN_SEED, Math.round(1024 * texScale), TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND), { clamp: true }),
                 groundDetail: T(TexGen.groundDetail(theme)),
-                worldBark: T(TexGen.worldSurface('bark',theme,44)),
-                worldFoliage: T(TexGen.worldSurface('foliage',theme,55)),
+                // The trees' own (b1347): leaves in lit clumps, a conifer's needles, furrowed bark.
+                worldBark: T(TexGen.treeBark(theme,44)),
+                worldFoliage: T(TexGen.leafCanopy(theme,55)),
+                worldNeedles: T(TexGen.needleCanopy(theme,57)),
                 worldStone: T(TexGen.worldSurface('stone',theme,77)),
                 worldOre: T(TexGen.nodeRock(theme,88)),
                 nodeStone: T(TexGen.nodeRock(theme,78,false)),
@@ -397,10 +399,12 @@
                 [4, ['masonry', 'limestone', 'rock', 'worldStone', 'worldOre', 'nodeStone']],
                 [5, ['rooftile', 'neutralRoof', 'plaster', 'berry']],
                 [6, ['wood', 'bark', 'worldBark', 'thatch', 'turf']],
-                [7, ['foliage', 'worldFoliage', 'berries']]
+                [7, ['foliage', 'worldFoliage', 'worldNeedles', 'berries']]
             ]) for (const k of names) if (this.tex[k]) this.tex[k]._mat = mat;
             // The woods' leaves are foliage that the shader varies over the world (b1330).
             if (this.tex.worldFoliage) this.tex.worldFoliage._mat = 7.25;
+            // A conifer's needles too (b1347); both are laid on by world position (worldTreeUv).
+            if (this.tex.worldNeedles) this.tex.worldNeedles._mat = 7.25;
             // Project the terrain colour onto its soil -> cover palette axis.
             // Keeping this in a uniform leaves the colour texture fully opaque.
             const palette=TexGen.TERRAIN_PALETTES[theme] || TexGen.TERRAIN_PALETTES.summer;
@@ -1310,7 +1314,7 @@
                     const model=TRS(res.x,0,res.z,s,s,s,rot);
                     add('seasonalTree',[style,i%4,'bark'],'worldBark',model);
                     if(look.foliage){
-                        add('seasonalTree',[style,i%4,'foliage'],'worldFoliage',model);
+                        add('seasonalTree',[style,i%4,'foliage'],look.needles?'worldNeedles':'worldFoliage',model);
                         if(Array.isArray(look.foliage))e.opaque[e.opaque.length-1].tint=look.foliage;
                     }
                     if(look.snow){
@@ -1493,7 +1497,7 @@
             if (look.style) {
                 const model = TRS(y.x, 0, y.z, cs, cs, cs, y.rot);
                 add('seasonalTree', [look.style, v, 'bark', true], 'worldBark', model);
-                if (look.foliage) add('seasonalTree', [look.style, v, 'foliage', true], 'worldFoliage', model, false, Array.isArray(look.foliage) ? look.foliage : null);
+                if (look.foliage) add('seasonalTree', [look.style, v, 'foliage', true], look.needles ? 'worldNeedles' : 'worldFoliage', model, false, Array.isArray(look.foliage) ? look.foliage : null);
                 if (look.snow) add('seasonalTree', [look.style, v, 'snow', true], 'white', model, false, [.87, .92, .96]);
             } else {
                 add('cylinder', [0.2, 0.32, 2.0, 6], 'worldBark', TRS(y.x, 1.0 * cs, y.z, cs, cs, cs, y.rot));
@@ -4526,7 +4530,8 @@
     EngineRenderer.COAST = { step: 9, headland: 0.7, scatter: 0.55 };
     // The trees of each land (overhaul step A5), most common first, and how each is
     // drawn: the style EngineMesh.seasonalTree builds it in (none: the oak, built in
-    // _resourceEntries), the tint of its foliage (true: leaves, untinted), whether snow
+    // _resourceEntries), the tint of its foliage (true: leaves, untinted), whether that is
+    // needles (b1347: the conifers' worldNeedles, else worldFoliage's leaves), whether snow
     // lies on it, and how wide the soft shadow at its foot is against an oak's; and how far its
     // crown reaches from the trunk at size 1 (b1331, measured from the meshes), which sets
     // where its young trees stand.
@@ -4545,9 +4550,9 @@
     EngineRenderer.TREE_LOOK = {
         oak: { shade: 1, crown: 2.65 },
         olive: { style: 'olive', foliage: true, shade: 0.85, crown: 2.7 },
-        cypress: { style: 'cypress', foliage: [0.6, 0.76, 0.62], shade: 0.55, crown: 0.8 },
-        pine: { style: 'pine', foliage: [0.82, 0.94, 1], snow: true, shade: 1, crown: 1.9 },
-        tallPine: { style: 'tallpine', foliage: [0.82, 0.94, 1], snow: true, shade: 0.85, crown: 1.5 },
+        cypress: { style: 'cypress', foliage: [0.6, 0.76, 0.62], needles: true, shade: 0.55, crown: 0.8 },
+        pine: { style: 'pine', foliage: [0.82, 0.94, 1], needles: true, snow: true, shade: 1, crown: 1.9 },
+        tallPine: { style: 'tallpine', foliage: [0.82, 0.94, 1], needles: true, snow: true, shade: 0.85, crown: 1.5 },
         bare: { style: 'bare', shade: 0.8, crown: 1.95 },
         acacia: { style: 'desert', foliage: [0.78, 0.78, 0.66], shade: 1, crown: 2.75 },
         palm: { style: 'palm', foliage: [0.74, 0.92, 0.62], shade: 0.7, crown: 3.05 },

@@ -53,7 +53,7 @@ test('a berry bush is four clumps of leaves with clusters of red berries on them
     // Glossy fruit (the terracotta class's sheen), leaves as foliage.
     const src = read('js/engine/gamerenderer.js');
     assert.match(src, /\[5, \['rooftile', 'neutralRoof', 'plaster', 'berry'\]\]/);
-    assert.match(src, /\[7, \['foliage', 'worldFoliage', 'berries'\]\]/);
+    assert.match(src, /\[7, \['foliage', 'worldFoliage', 'worldNeedles', 'berries'\]\]/);
 });
 
 test('stone and gold are rocky outcrops: tall sharp blades leaning together, the highest in the middle, sat in the ground', () => {

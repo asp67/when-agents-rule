@@ -916,6 +916,95 @@
         return c;
     };
 
+    // A tree's leaves (b1347, asp67: "make them look much better, more like" his photos of a
+    // broadleaf and a fir). The crowns were broad noise, "lighting and crown shape supply the
+    // detail", and read as green balloons. Now clumps of small leaves, each clump lit on its
+    // upper side and dark below, packed over the dark of the gaps between them: the depth a
+    // crown of leaves has. Tiling; the shader lays it on by world position (worldTreeUv), so a
+    // leaf is the same size on every tree. Its average is the old one's, so the species'
+    // tints and the woods' greens stay where they were.
+    const TREE_GREENS = { summer: [86, 111, 65], winter: [66, 91, 78], desert: [113, 118, 72] };
+    // floor: how light the gaps are (a share of the green).
+    const paintCanopy = (size, base, rand, sprays, drawSpray, floor = 0.42) => {
+        const c = canvas(size), ctx = c.getContext('2d');
+        const shade = (t, warm) => 'rgb(' + base.map((b, k) => clamp255(b * (floor + (1.47 - floor) * t) + warm * t * [9, 10, -6][k])).join(',') + ')';
+        ctx.fillStyle = shade(0, 0); ctx.fillRect(0, 0, size, size);
+        // A spray's own random numbers, from one seed: the copies a spray that crosses an
+        // edge gets (to tile) are the same leaves.
+        for (let i = 0; i < sprays; i++) {
+            const x = rand() * size, y = rand() * size, seedOf = 1 + Math.floor(rand() * 1e9);
+            for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+                if (x + ox < -size * .2 || x + ox > size * 1.2 || y + oy < -size * .2 || y + oy > size * 1.2) continue;
+                drawSpray(ctx, x + ox, y + oy, shade, TexGen.rng(seedOf));
+            }
+        }
+        return c;
+    };
+    TexGen.leafCanopy = (theme, seed = 55, size = 256) => {
+        const rand = TexGen.rng(seed), base = (TREE_GREENS[theme] || TREE_GREENS.summer).map(v => v * 1.06);
+        return paintCanopy(size, base, rand, 150, (ctx, cx, cy, shade, r) => {
+            const R = size * (.045 + r() * .045);
+            for (let k = 0; k < 46; k++) {
+                const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+                // Lit from above: the top of the clump bright, its underside in its own shade.
+                const t = Math.max(0, Math.min(1, .55 - (y - cy) / R * .42 - (x - cx) / R * .12 + (r() - .5) * .34));
+                const len = size * (.011 + r() * .009), wid = len * (.48 + r() * .16);
+                ctx.save(); ctx.translate(x, y); ctx.rotate(r() * Math.PI * 2);
+                ctx.fillStyle = shade(t * .55, 0); ctx.beginPath(); ctx.ellipse(len * .18, len * .22, len, wid, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = shade(t, 1); ctx.beginPath(); ctx.ellipse(0, 0, len, wid, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+        });
+    };
+    // A conifer's needles: layer on layer of drooping sprays, a twig with short needles down
+    // both sides, the upper needles catching the light and the lower ones in the spray's own
+    // shade, over a dark green (not black) depth. A little darker than the leaves.
+    TexGen.needleCanopy = (theme, seed = 57, size = 256) => {
+        const rand = TexGen.rng(seed), leaf = TREE_GREENS[theme] || TREE_GREENS.summer, base = [leaf[0] * .84, leaf[1] * .96, leaf[2] * .9];
+        return paintCanopy(size, base, rand, 520, (ctx, cx, cy, shade, r) => {
+            const len = size * (.06 + r() * .05), dir = (r() < .5 ? -1 : 1), droop = .3 + r() * .4, lift = r() * .35;
+            ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, size / 240);
+            for (let k = 0; k < 16; k++) {
+                const s = k / 15, x = cx + dir * s * len, y = cy + droop * s * s * len;      // along the twig, drooping
+                for (const side of [-1, 1]) {
+                    const t = Math.max(0, Math.min(1, (side < 0 ? .78 : .34) + lift - s * .3 + (r() - .5) * .28)), n = size * (.014 + r() * .007) * (1 - s * .4);
+                    ctx.strokeStyle = shade(t, 1);
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dir * n * .55, y + side * n * .8 + n * .35); ctx.stroke();
+                }
+            }
+        }, 0.58);
+    };
+    // Bark (b1347): deep furrows running up the trunk between raised plates, each plate lit
+    // on one edge. The old bark was faint stripes on a flat brown. Tiles both ways.
+    TexGen.treeBark = (theme, seed = 44, size = 128) => {
+        const rand = TexGen.rng(seed), c = canvas(size), ctx = c.getContext('2d'), img = ctx.createImageData(size, size);
+        const base = theme === 'desert' ? [116, 96, 70] : theme === 'winter' ? [92, 80, 66] : [100, 81, 58];
+        const fine = TexGen.noiseSampler(32, rand), grit = TexGen.noiseSampler(64, rand), patch = TexGen.noiseSampler(6, rand);
+        // Each furrow wanders by a noise of its own up the trunk and is wide and narrow by
+        // turns; the plates between are broken across here and there.
+        const lanes = 10, drift = TexGen.noiseSampler(5, rand), width = TexGen.noiseSampler(9, rand), breaks = TexGen.noiseSampler(12, rand);
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+            const u = x / size, v = y / size;
+            let near = 1, lane = 0;
+            for (let l = 0; l < lanes; l++) {
+                const fx = (l + .5) / lanes + (drift(l / lanes, v) - .5) * .16;
+                let d = u - fx; d -= Math.round(d);
+                if (Math.abs(d) < Math.abs(near)) { near = d; lane = l; }
+            }
+            const w = .02 + .045 * width(lane / lanes, v);
+            const furrow = Math.max(0, 1 - Math.abs(near) / w);
+            const crack = Math.max(0, (breaks(u, v) - .66) * 4) * Math.max(0, 1 - furrow * 2);
+            const plate = 1 - furrow, lit = near > 0 ? 1 : -.4;
+            const tone = plate * (5 * lit * Math.min(1, Math.abs(near) / (w * 2.5)) + (fine(u * 2 % 1, v) - .5) * 30 + (grit(u, v) - .5) * 16 + (patch(u, v) - .5) * 18)
+                - Math.pow(furrow, .7) * 58 - crack * 36;
+            const i = (y * size + x) * 4;
+            for (let ch = 0; ch < 3; ch++) img.data[i + ch] = clamp255(base[ch] + tone);
+            img.data[i + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        return c;
+    };
+
     // A berry bush's leaves (b1335): small glossy leaves, each lit on one side and with a
     // pale midrib, packed over a dark ground of the gaps between them. The bush was one
     // sphere with a faint noise and matte dots for fruit, which read as a washed-out blob
