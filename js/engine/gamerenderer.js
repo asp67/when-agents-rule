@@ -348,6 +348,7 @@
                 // The trees' own (b1347): furrowed bark; the leaves and needles as cut-out sprays
                 // on cards (b1348, EngineMesh.leafCrown).
                 worldBark: T(TexGen.treeBark(theme,44)),
+                palmBark: T(TexGen.palmBark(theme,46)),         // b1349: the stubs of old fronds
                 worldFoliage: T(TexGen.leafAtlas(theme,55)),
                 worldNeedles: T(TexGen.needleAtlas(theme,57)),
                 worldStone: T(TexGen.worldSurface('stone',theme,77)),
@@ -403,7 +404,7 @@
                 [3, ['gold', 'iron', 'bronze']],
                 [4, ['masonry', 'limestone', 'rock', 'worldStone', 'worldOre', 'nodeStone']],
                 [5, ['rooftile', 'neutralRoof', 'plaster', 'berry']],
-                [6, ['wood', 'bark', 'worldBark', 'thatch', 'turf']],
+                [6, ['wood', 'bark', 'worldBark', 'palmBark', 'thatch', 'turf']],
                 [7, ['foliage', 'worldFoliage', 'worldNeedles', 'berries']]
             ]) for (const k of names) if (this.tex[k]) this.tex[k]._mat = mat;
             // The woods' leaves are foliage that the shader varies over the world (b1330).
@@ -1319,7 +1320,7 @@
                 if (look.style) {
                     const style=look.style;
                     const model=TRS(res.x,0,res.z,s,s,s,rot);
-                    add('seasonalTree',[style,i%4,'bark'],'worldBark',model);
+                    add('seasonalTree',[style,i%4,'bark'],style==='palm'?'palmBark':'worldBark',model);
                     if(look.foliage){
                         add('seasonalTree',[style,i%4,'foliage'],look.needles?'worldNeedles':'worldFoliage',model);
                         if(Array.isArray(look.foliage))e.opaque[e.opaque.length-1].tint=look.foliage;
@@ -1330,16 +1331,19 @@
                     }
                 } else {
                     add('cylinder', [0.24, 0.4, 2.4, 7], 'worldBark', TRS(res.x, 1.2 * s, res.z, s, s, s, rot));
-                    // Branch endpoints start inside the trunk and finish inside a
-                    // single crown. Previously three upright stubs were detached.
-                    for(let branch=0;branch<2;branch++) {
-                        const a=rot+branch*2.6, dx=Math.sin(a), dz=Math.cos(a);
-                        let fork=m3.multiply(m3.translation(res.x+dx*.45*s,2.2*s,res.z+dz*.45*s),m3.rotationY(a));
-                        fork=m3.multiply(fork,m3.rotationX(Math.atan2(.9,1.4)));
-                        fork=m3.multiply(fork,m3.scaling(s,s,s));
-                        add('cylinder',[.09,.19,Math.hypot(.9,1.4),8],'worldBark',fork);
+                    // Its foot flares into the ground (b1349).
+                    add('cylinder', [0.4, 0.62, 0.5, 8], 'worldBark', TRS(res.x, 0.25 * s, res.z, s, s, s, rot));
+                    // The crown is a few masses (EngineMesh.oakMasses, b1349); a limb runs from the
+                    // trunk into each, starting on the trunk's axis and ending inside its mass. One
+                    // cylinder for every limb, stretched to its length by its matrix.
+                    const crown=TRS(res.x,3.6*s,res.z,2.15*s,1.38*s,1.88*s,rot), foot=[res.x,2.1*s,res.z];
+                    for(const [mx,my,mz] of EngineMesh.oakMasses(i%4)) {
+                        const to=[0,1,2].map(r=>crown[r]*mx*.7+crown[4+r]*my*.7+crown[8+r]*mz*.7+crown[12+r]);
+                        const d=to.map((v,k)=>v-foot[k]), len=Math.hypot(...d), up=d.map(v=>v/len);
+                        const right=m3.normalize(m3.cross(Math.abs(up[1])>.99?[1,0,0]:[0,1,0],up)), fwd=m3.cross(right,up);
+                        add('cylinder',[.06,.16,1,6],'worldBark',[...right.map(v=>v*s),0,...up.map(v=>v*len),0,...fwd.map(v=>v*s),0,...foot.map((v,k)=>v+d[k]/2),1]);
                     }
-                    add('leafCrown',[i%4],'worldFoliage',TRS(res.x,3.3*s,res.z,2.15*s,1.38*s,1.88*s,rot));
+                    add('leafCrown',[i%4],'worldFoliage',crown);
                 }
                 // Undergrowth: a low shrub or two at the foot of some trees. It is the tree's,
                 // and goes when the tree is felled.
@@ -1503,7 +1507,7 @@
             add('disc', [2.2, 14], 'shadow', TRS(y.x, 0.05, y.z, cs * look.shade, 1, cs * look.shade), true);
             if (look.style) {
                 const model = TRS(y.x, 0, y.z, cs, cs, cs, y.rot);
-                add('seasonalTree', [look.style, v, 'bark', true], 'worldBark', model);
+                add('seasonalTree', [look.style, v, 'bark', true], look.style === 'palm' ? 'palmBark' : 'worldBark', model);
                 if (look.foliage) add('seasonalTree', [look.style, v, 'foliage', true], look.needles ? 'worldNeedles' : 'worldFoliage', model, false, Array.isArray(look.foliage) ? look.foliage : null);
                 if (look.snow) add('seasonalTree', [look.style, v, 'snow', true], 'white', model, false, [.87, .92, .96]);
             } else {

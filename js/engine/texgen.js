@@ -1005,6 +1005,34 @@
         return c;
     };
 
+    // A palm's trunk (b1349, asp67: "palm trees have no bark"): no furrows, but rows of the
+    // stubs of old fronds, each a shield wider at its top, lit above and in shade below,
+    // offset row by row, with fibre between. Tiles both ways (round the trunk and up it).
+    TexGen.palmBark = (theme, seed = 46, size = 128) => {
+        const rand = TexGen.rng(seed), c = canvas(size), ctx = c.getContext('2d');
+        const base = theme === 'desert' ? [122, 102, 74] : [108, 92, 70], rows = 7, cols = 5, rh = size / rows, cw = size / cols;
+        ctx.fillStyle = tone(base, .2, 0); ctx.fillRect(0, 0, size, size);
+        ctx.lineCap = 'round';
+        for (let k = 0; k < 220; k++) {
+            const x = rand() * size, y = rand() * size;
+            ctx.strokeStyle = tone(base, .15 + rand() * .3, 0); ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rand() - .5) * 6, y + 3 + rand() * 6); ctx.stroke();
+        }
+        for (let r = -1; r <= rows; r++) for (let q = -1; q <= cols; q++) {
+            const cx = (q + (r % 2 ? .5 : 0)) * cw + (rand() - .5) * cw * .12, top = r * rh, w = cw * (.5 + rand() * .08), h = rh * 1.05;
+            const t = .45 + (rand() - .5) * .3;
+            for (const [ox, oy] of [[0, 0], [size, 0], [-size, 0], [0, size], [0, -size]]) {
+                const x = cx + ox, y = top + oy;
+                if (x < -cw || x > size + cw || y < -rh * 1.5 || y > size + rh) continue;
+                const g = ctx.createLinearGradient(0, y, 0, y + h);
+                g.addColorStop(0, tone(base, t + .35, 0)); g.addColorStop(.55, tone(base, t, 0)); g.addColorStop(1, tone(base, t - .25, 0));
+                ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * .9, y + h * .55, x, y + h); ctx.quadraticCurveTo(x + w * .9, y + h * .55, x + w, y); ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = tone(base, t - .32, 0); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x + w, y); ctx.stroke();
+            }
+        }
+        return c;
+    };
+
     // The leaf-card atlases (b1348, EngineMesh.LEAF_CELLS): four cells of a 512 square with
     // a gutter round each, so that a cell's mipmaps do not take in its neighbour's. Lit
     // spray | the same spray in shade / solid fill | one more. What is not leaf is clear:
@@ -1048,21 +1076,20 @@
     };
     // A conifer's spray, along +x from its foot to its tip: side shoots down both edges,
     // shorter toward the tip, thick with short needles, the young growth at the shoots' ends
-    // lighter. Snow (the winter land): lying along the shoots from the middle out, so a
-    // spray is white along its back and green at its edges and underneath.
+    // lighter. Snow (the winter land, b1349): one lie of it along the branch's back, widest
+    // over the middle and ragged at its edge, needles showing through; the edges and the tip
+    // stay green. (Snow needle by needle read as grit.)
     const needleSpray = (ctx, x0, y0, S, base, rand, dark, snow) => {
-        const cy = y0 + S / 2, len = S * .93, foot = x0 + S * .03, white = [238, 243, 249];
+        const cy = y0 + S / 2, len = S * .93, foot = x0 + S * .03;
         ctx.lineCap = 'round';
-        const needles = (ax, ay, bx, by, n, reach, snowTo) => {
+        const needles = (ax, ay, bx, by, n, reach) => {
             const a = Math.atan2(by - ay, bx - ax);
             for (let k = 0; k < n; k++) {
                 const s = (k + rand()) / n, x = ax + (bx - ax) * s, y = ay + (by - ay) * s;
                 for (const side of [-1, 1]) {
-                    const t = Math.max(0, Math.min(1, .38 + (rand() - .5) * .4 + s * s * .45)) * (1 - dark * .5);
+                    const t = Math.max(0, Math.min(1, .34 + (rand() - .5) * .4 + s * s * .5)) * (1 - dark * .5);
                     const na = a + side * (.7 + rand() * .35), r = reach * (.8 + rand() * .45) * (1 - s * .25);
-                    const lay = snow && s < snowTo && rand() < .7;
-                    ctx.strokeStyle = lay ? 'rgb(' + white.map(v => clamp255(v - dark * 46 - rand() * 18)).join(',') + ')' : tone(base, t, dark);
-                    ctx.lineWidth = Math.max(1, S * (lay ? .016 : .011));
+                    ctx.strokeStyle = tone(base, t, dark); ctx.lineWidth = Math.max(1, S * .011);
                     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(na) * r, y + Math.sin(na) * r); ctx.stroke();
                 }
             }
@@ -1072,27 +1099,47 @@
             const s = (k + .5) / 12, x = foot + s * len * .9, y = cy + Math.sin(s * 3) * S * .01, reach = S * (.5 - s * .32) * (.85 + rand() * .3);
             for (const side of [-1, 1]) {
                 const a = side * (.72 + rand() * .2);
-                shoots.push([x, y, x + Math.cos(a) * reach, y + Math.sin(a) * reach, snow ? .1 + rand() * .45 : 0]);
+                shoots.push([x, y, x + Math.cos(a) * reach, y + Math.sin(a) * reach]);
             }
         }
-        ctx.strokeStyle = tone([66, 52, 38], .45, 0);
+        ctx.strokeStyle = tone([60, 46, 34], .4, 0);
         ctx.lineWidth = S * .016; ctx.beginPath(); ctx.moveTo(foot, cy); ctx.lineTo(foot + len, cy); ctx.stroke();
         for (const [ax, ay, bx, by] of shoots) { ctx.lineWidth = S * .008; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
-        for (const [ax, ay, bx, by, snowTo] of shoots) needles(ax, ay, bx, by, 20, S * .065, snowTo);
-        needles(foot, cy, foot + len, cy, 46, S * .07, snow ? .6 : 0);
+        for (const [ax, ay, bx, by] of shoots) needles(ax, ay, bx, by, 20, S * .065);
+        needles(foot, cy, foot + len, cy, 46, S * .07);
+        if (!snow) return;
+        const edge = [], n = 30;
+        for (const side of [-1, 1]) for (let k = 0; k <= n; k++) {
+            const q = side < 0 ? k / n : 1 - k / n, s = .03 + q * .8;
+            const half = S * (.2 - .13 * s) * Math.sin(Math.min(1, q * 5) * Math.PI / 2) * (.65 + rand() * .55);
+            edge.push([foot + s * len, cy + side * half]);
+        }
+        const g = ctx.createLinearGradient(0, cy - S * .2, 0, cy + S * .2), lit = 1 - dark * .22;
+        g.addColorStop(0, 'rgb(' + [224, 232, 242].map(v => clamp255(v * lit)).join(',') + ')');
+        g.addColorStop(.45, 'rgb(' + [246, 249, 252].map(v => clamp255(v * lit)).join(',') + ')');
+        g.addColorStop(1, 'rgb(' + [196, 208, 224].map(v => clamp255(v * lit)).join(',') + ')');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(...edge[0]); for (const p of edge) ctx.lineTo(...p); ctx.closePath(); ctx.fill();
+        // Needle tips through its edge.
+        for (let k = 0; k < 60; k++) {
+            const [x, y] = edge[Math.floor(rand() * edge.length)], a = (y < cy ? -1 : 1) * (.6 + rand() * .9);
+            ctx.strokeStyle = tone(base, .3 + rand() * .3, dark); ctx.lineWidth = Math.max(1, S * .01);
+            ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * S * .03, y - Math.sin(a) * S * .03); ctx.lineTo(x + Math.cos(a) * S * .03, y + Math.sin(a) * S * .03); ctx.stroke();
+        }
     };
-    // A palm's frond along +x: the midrib, and long thin leaflets down both edges, drooping.
+    // A palm's frond along +x (b1349): the midrib down the middle, and on each side twenty long
+    // narrow leaflets reaching to the edge, angled toward the tip, wide gaps between them (a
+    // closed row of them read as one smooth blade); those near the foot and the tip shorter.
     const palmFrond = (ctx, x0, y0, S, base, rand) => {
-        const cy = y0 + S / 2, foot = x0 + S * .02, len = S * .96;
-        for (let k = 0; k < 28; k++) {
-            const s = (k + .5) / 28, x = foot + s * len, reach = S * .5 * Math.sin(Math.min(1, s * 1.15) * Math.PI) + S * .02;
+        const cy = y0 + S / 2, foot = x0 + S * .01, len = S * .97;
+        for (let k = 0; k < 20; k++) {
+            const s = (k + .5) / 20, x = foot + s * len * .94, reach = S * .48 * Math.min(1, .35 + s * 2.2) * (1 - Math.pow(s, 4) * .7);
             for (const side of [-1, 1]) {
-                const t = Math.max(0, Math.min(1, (side < 0 ? .7 : .45) + (rand() - .5) * .3));
-                ctx.save(); ctx.translate(x, cy); ctx.rotate(side * (.85 + rand() * .2));
-                leaf(ctx, reach * (.85 + rand() * .2), S * .034, tone(base, t * .85, 0), tone(base, t * .5, 0)); ctx.restore();
+                const t = Math.max(0, Math.min(1, .55 + (rand() - .5) * .35 - (side > 0 ? .12 : 0))), ang = .95 + rand() * .1;
+                ctx.save(); ctx.translate(x, cy); ctx.rotate(side * ang);
+                leaf(ctx, reach / Math.sin(ang) * (.9 + rand() * .15), S * .03, tone(base, t, 0), tone(base, t * .6, 0)); ctx.restore();
             }
         }
-        ctx.strokeStyle = tone([120, 104, 64], .6, 0); ctx.lineWidth = S * .016;
+        ctx.strokeStyle = tone([128, 112, 70], .55, 0); ctx.lineWidth = S * .018;
         ctx.beginPath(); ctx.moveTo(foot, cy); ctx.lineTo(foot + len, cy); ctx.stroke();
     };
     // The solid fill of a cell: the old canopy painting, darker (it is the inside of a crown).
@@ -1103,12 +1150,12 @@
         const rand = TexGen.rng(seed), c = canvas(size), ctx = c.getContext('2d'), base = (TREE_GREENS[theme] || TREE_GREENS.summer).map(v => v * 1.08);
         inCell(ctx, size, CELLS.lit, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0));
         inCell(ctx, size, CELLS.shade, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 2), 1));
-        inCell(ctx, size, CELLS.extra, (x, y, w) => palmFrond(ctx, x, y, w, base, TexGen.rng(seed + 3)));
+        inCell(ctx, size, CELLS.extra, (x, y, w) => palmFrond(ctx, x, y, w, base.map((v, k) => v * [.68, .7, .5][k]), TexGen.rng(seed + 3)));
         fillCell(ctx, size, TexGen.leafCanopy(theme, seed, 256));
         return c;
     };
     TexGen.needleAtlas = (theme, seed = 57, size = 512) => {
-        const leafGreen = TREE_GREENS[theme] || TREE_GREENS.summer, base = [leafGreen[0] * .8, leafGreen[1] * .95, leafGreen[2] * .92];
+        const leafGreen = TREE_GREENS[theme] || TREE_GREENS.summer, base = [leafGreen[0] * .5, leafGreen[1] * .68, leafGreen[2] * .52];   // a fir is near black-green (b1349)
         const c = canvas(size), ctx = c.getContext('2d'), snow = theme === 'winter';
         inCell(ctx, size, CELLS.lit, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0, snow));
         inCell(ctx, size, CELLS.shade, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 2), 1, snow));

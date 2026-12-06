@@ -72,8 +72,10 @@ test('every kind is drawn as itself: its style, its tint, snow where it lies, a 
         const parts = e.opaque.filter(p => p.kind === 'seasonalTree');
         if (kind === 'oak') {
             assert.equal(parts.length, 0);
-            assert.deepEqual(Array.from(e.opaque, p => p.kind), ['cylinder', 'cylinder', 'cylinder', 'leafCrown']);
-            assert.deepEqual(Array.from(e.opaque[3].args), [2], 'the one fine crown, in leaf cards since b1348');
+            // b1349: trunk, flared foot, a limb into each of the crown's masses, the crown.
+            const limbs = W.EngineMesh.oakMasses(2).length;
+            assert.deepEqual(Array.from(e.opaque, p => p.kind), ['cylinder', 'cylinder'].concat(Array(limbs).fill('cylinder'), ['leafCrown']));
+            assert.deepEqual(Array.from(e.opaque[2 + limbs].args), [2], 'the one fine crown, in leaf cards since b1348');
             continue;
         }
         assert.deepEqual(Array.from(parts, p => p.args[0]), Array.from(parts, () => look.style));
@@ -89,7 +91,8 @@ test('every kind is drawn as itself: its style, its tint, snow where it lies, a 
             if (mat !== 'foliage') assert.equal(W.EngineMesh.auditWinding(mesh), 0, kind + '/' + mat);
             corners += mesh.positions.length / 3;
         }
-        assert.ok(corners > 100 && corners <= 2600, kind + ': ' + corners + ' corners');
+        // b1349: the firs' layered branches lift the tall pine to 2900 (from 2420).
+        assert.ok(corners > 100 && corners <= 3000, kind + ': ' + corners + ' corners');
     }
     // The kinds can be told apart by their outline: the cypress is the tall narrow one, the tall pine a pine that is taller.
     const top = (style, mat = 'foliage') => { const m = W.EngineMesh.seasonalTree(style, 1, mat); let y = 0, reach = 0;

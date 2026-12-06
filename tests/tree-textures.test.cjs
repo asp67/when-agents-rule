@@ -23,7 +23,10 @@ test('leaves and needles are atlases of cut-out sprays, drawn from both faces; b
     assert.match(src, /worldNeedles: T\(TexGen\.needleAtlas\(theme,57\)\),/);
     assert.match(src, /this\.tex\.worldNeedles\._mat = 7\.25;/, 'needles vary over the world like the leaves');
     assert.match(src, /for \(const k of \['worldFoliage', 'worldNeedles'\]\) if \(this\.tex\[k\]\) this\.tex\[k\]\._twoSided = true;/);
-    for (const fn of ['leafAtlas', 'needleAtlas', 'treeBark']) assert.ok(tex.includes('TexGen.' + fn + ' = ('), fn);
+    // b1349: the palm's own bark, its trunk ringed with the stubs of old fronds.
+    assert.match(src, /palmBark: T\(TexGen\.palmBark\(theme,46\)\),/);
+    assert.ok(src.includes("style==='palm'?'palmBark':'worldBark'") || src.includes("style === 'palm' ? 'palmBark' : 'worldBark'"), 'palms take the palm bark');
+    for (const fn of ['leafAtlas', 'needleAtlas', 'treeBark', 'palmBark']) assert.ok(tex.includes('TexGen.' + fn + ' = ('), fn);
     // The texture's cells are the meshes' cells.
     const W = load(), C = W.EngineMesh.LEAF_CELLS;
     const painted = vm.runInNewContext('(' + tex.match(/const CELLS = (\{[^;]+\});/)[1] + ')');
