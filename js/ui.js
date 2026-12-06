@@ -1034,6 +1034,11 @@ class UIManager {
     // lying, and this one would lie quietly. Ratios are against easy because that is what
     // a player compares; the scatter base cancels out, so only the multipliers are needed.
     // A resource with no entry (gold) is unchanged, which the row then says.
+    // The select's value as it goes out: only what the dropdown offers is sent, so a
+    // server that does not say gets nothing from here (b1030).
+    selectReasoning(m) {
+        return (m.reasoning == null || (this.thinkingFor(m) && !this.thinkingFor(m).source)) ? '' : String(m.reasoning);
+    }
     // Parse the passthrough. Returns { value, error } — an object or null, plus a message
     // when the text is present and unusable, so the card can say so instead of the request
     // failing later for a reason that looks like the endpoint's fault.
@@ -1911,6 +1916,8 @@ class UIManager {
             // whose job is to tell you who is playing what.
             const ctrlRow = isLLM ? modelRows.find(r => r.m.id === slot.control) : null;
             const ctrlName = ctrlRow ? this.modelDisplayName(ctrlRow.m, ctrlRow.n) : this.ruleBasedName(campaign ? 'standard' : slot.profile);
+            // The effort the seat will play at, as the lineup card will show it (b1358).
+            const ctrlEffort = ctrlRow ? this.shownReasoning(this.selectReasoning(ctrlRow.m), ctrlRow.m.extraBody) : null;
             // Arena only: which anchor style the rule-based seat plays. Campaign keeps the
             // classic opponent until an opponent-strength choice is decided for it.
             const profile = this.profileId(slot.profile);
@@ -1941,7 +1948,7 @@ class UIManager {
                     <span class="arena-slot-caret">▶</span>
                     ${this.teamDotHtml(seat, 12)}
                     <span class="arena-slot-title">${slotTitle(i)}</span>
-                    <span class="arena-slot-summary">${slot.civ === 'random' ? '🎲 ' + e(t('ar.civRandom')) : (civNames[slot.civ] || slot.civ)} · ${e(ctrlName)}</span>
+                    <span class="arena-slot-summary">${slot.civ === 'random' ? '🎲 ' + e(t('ar.civRandom')) : (civNames[slot.civ] || slot.civ)} · ${e(ctrlName)}${ctrlEffort ? ' · ' + e(t('lu.reasoning', { v: ctrlEffort })) : ''}</span>
                     <span class="slot-prompt-badge" id="slotPromptBadge${i}" title="${t('ar.promptEditedTitle')}" style="${isLLM && slot.prompt != null ? '' : 'display:none'}">✎ ${t('ar.promptEdited')}</span>
                     ${(!campaign && typeof this.seatPlayCopyHtml === 'function') ? this.seatPlayCopyHtml(slot) : ''}
                     ${(!campaign && typeof this.seatReadyHtml === 'function') ? this.seatReadyHtml(slot, i) : ''}
@@ -2735,7 +2742,7 @@ class UIManager {
                 repetitionPenalty: this.numOrNull(m.repetitionPenalty, 0, 2),
                 // Only what the dropdown offers is sent: a server that does not say gets nothing
                 // from here (b1030), and an entry not yet asked keeps the old mapping.
-                reasoning: (m.reasoning == null || (this.thinkingFor(m) && !this.thinkingFor(m).source)) ? '' : String(m.reasoning),
+                reasoning: this.selectReasoning(m),
                 // How the server reads the value, when it said (b1028); null keeps the old mapping.
                 thinkingSend: (this.thinkingFor(m) && this.thinkingFor(m).send) || null,
                 extraBody: this.parseExtraBody(m.extraBody).value,
@@ -2886,11 +2893,27 @@ class UIManager {
                     ? OpenAIAIManager.resolveProvider(c) : c.provider) || null,
                 preflight: pick(st && st.preflight, c.preflight) || null,
                 context: pick(st && st.contextBudget, c.contextSize) || null,
-                reasoning: pick(st && st.reasoning, c.reasoning) || null,
+                reasoning: this.shownReasoning(pick(st && st.reasoning, c.reasoning), pick(st && st.extraBody, c.extraBody)),
                 soft: !!pick(st && st.toolFallback, c.toolFallback),
                 lanes: pick(st && st.lanes, c.lanes) || 1
             };
         });
+    }
+
+    // The effort a seat is shown with (b1358, asp67): a "reasoning_effort" in the extra
+    // body trumps the select. The extra body is merged into the request after the
+    // select's value, so that is the one the server gets. chat_template_kwargs' is read
+    // before a top-level one. Display only: what is sent is not changed here.
+    shownReasoning(reasoning, extraBody) {
+        let x = extraBody;
+        if (typeof x === 'string') x = this.parseExtraBody(x).value;
+        const ok = v => v != null && v !== '' && typeof v !== 'object';
+        if (x && typeof x === 'object') {
+            const k = x.chat_template_kwargs;
+            if (k && typeof k === 'object' && ok(k.reasoning_effort)) return String(k.reasoning_effort);
+            if (ok(x.reasoning_effort)) return String(x.reasoning_effort);
+        }
+        return ok(reasoning) ? String(reasoning) : null;
     }
 
     renderArenaLineup(host, setup, header, spec) {

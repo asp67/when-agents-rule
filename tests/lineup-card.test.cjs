@@ -55,3 +55,21 @@ test('a local model path shows as its file name before the header exists, never 
     assert.doesNotMatch(m.model, /someone|Users/);
     assert.match(m.model, /ornith-9b/);
 });
+
+// b1358 (asp67): a reasoning_effort in the extra body trumps the select, on the card
+// before the header and after it, because it is merged into the request last.
+test('a reasoning_effort in the extra body trumps the select', () => {
+    const conn = (extraBody) => [{ civ: 'greek', type: 'llm', connection: { name: 'Q', model: 'q', reasoning: 'low', extraBody } }];
+    const u = ui();
+    assert.equal(u.lineupRows(conn({ chat_template_kwargs: { enable_thinking: true, reasoning_effort: 'high' } }), null)[0].reasoning, 'high');
+    assert.equal(u.lineupRows(conn({ reasoning_effort: 'xhigh' }), null)[0].reasoning, 'xhigh');
+    assert.equal(u.lineupRows(conn({ chat_template_kwargs: { enable_thinking: true } }), null)[0].reasoning, 'low');
+    assert.equal(u.lineupRows(conn(null), null)[0].reasoning, 'low');
+    // the record: the header's settings carry both fields, and the same rule applies
+    const header = { players: [{ settings: { reasoning: 'low', extraBody: { chat_template_kwargs: { reasoning_effort: 'high' } } } }] };
+    assert.equal(u.lineupRows(conn(null), header)[0].reasoning, 'high');
+    // the library keeps the extra body as text; a broken one is ignored, not thrown
+    assert.equal(u.shownReasoning('', '{"reasoning_effort": "high"}'), 'high');
+    assert.equal(u.shownReasoning('medium', '{"reasoning_effort": '), 'medium');
+    assert.equal(u.shownReasoning('', ''), null);
+});
