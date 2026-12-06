@@ -143,9 +143,9 @@ test('tree forks meet the trunk, with a single closed canopy and unchanged resou
     r._buf=(kind,args)=>({kind,args});
     for(let i=0;i<4;i++) {
         const res={type:'wood',x:17,z:-32,amount:100},before={...res};
-        const entries=r._resourceEntries(res,i), crowns=entries.opaque.filter(e=>e.buf.kind==='canopy');
+        const entries=r._resourceEntries(res,i), crowns=entries.opaque.filter(e=>e.buf.kind==='leafCrown'&&e.buf.args[1]!=='shrub');
         assert.equal(crowns.length,1);
-        assert.equal(s.EngineMesh.auditWinding(s.EngineMesh.canopy(i)),0);
+        assert.equal(s.EngineMesh.auditWinding(s.EngineMesh.leafCrown(i)),0);
         for(const fork of entries.opaque.filter(e=>e.buf.kind==='cylinder'&&e.buf.args[0]===.09)) {
             const half=fork.buf.args[2]/2,m=fork.model;
             assert.ok(Math.hypot(m[12]-m[4]*half-res.x,m[14]-m[6]*half-res.z)<1e-5,'fork bottom must meet trunk axis');
@@ -409,7 +409,7 @@ test('seasonal trees have finite outward geometry, varied silhouettes and bounde
  for(const style of ['pine','bare','desert','tallpine','cypress','olive','palm','thorn'])for(let v=0;v<4;v++)for(const mat of ['bark','foliage','snow']){
   const mesh=s.EngineMesh.seasonalTree(style,v,mat);
   assert.ok(mesh.positions.every(Number.isFinite));assert.ok(mesh.normals.every(Number.isFinite));
-  assert.equal(s.EngineMesh.auditWinding(mesh),0,style+'/'+v+'/'+mat);
+  if(mat!=='foliage')assert.equal(s.EngineMesh.auditWinding(mesh),0,style+'/'+v+'/'+mat);   // leaf cards are two-sided (b1348)
   assert.ok(mesh.positions.length/3<65536);
   if(style==='bare'&&mat!=='bark')assert.equal(mesh.indices.length,0);
  }

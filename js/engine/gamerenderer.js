@@ -304,7 +304,11 @@
             for (const obj of this._dl.opaque) {
                 if (obj === this._ground || obj === this._sea || obj.noShadow) continue;
                 gl.uniformMatrix4fv(S.uModel,false,obj.model);
+                // A leaf card casts whichever face the sun sees (b1348).
+                const two = !!(obj.tex && obj.tex._twoSided);
+                if (two) gl.disable(gl.CULL_FACE);
                 GLCore.drawMesh(gl,this.shadowProg,obj.buf);
+                if (two) gl.enable(gl.CULL_FACE);
             }
             // A shadow has no material: a building casts as one shape, not batch by batch,
             // and so does a unit, its limbs moved by the same bones as in the picture.
@@ -341,10 +345,11 @@
                 coast: T(TexGen.coastMask(Math.round(512 * texScale)), { clamp: true }),
                 terrain: T(TexGen.terrain(theme, TERRAIN_SEED, Math.round(1024 * texScale), TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND), { clamp: true }),
                 groundDetail: T(TexGen.groundDetail(theme)),
-                // The trees' own (b1347): leaves in lit clumps, a conifer's needles, furrowed bark.
+                // The trees' own (b1347): furrowed bark; the leaves and needles as cut-out sprays
+                // on cards (b1348, EngineMesh.leafCrown).
                 worldBark: T(TexGen.treeBark(theme,44)),
-                worldFoliage: T(TexGen.leafCanopy(theme,55)),
-                worldNeedles: T(TexGen.needleCanopy(theme,57)),
+                worldFoliage: T(TexGen.leafAtlas(theme,55)),
+                worldNeedles: T(TexGen.needleAtlas(theme,57)),
                 worldStone: T(TexGen.worldSurface('stone',theme,77)),
                 worldOre: T(TexGen.nodeRock(theme,88)),
                 nodeStone: T(TexGen.nodeRock(theme,78,false)),
@@ -403,8 +408,10 @@
             ]) for (const k of names) if (this.tex[k]) this.tex[k]._mat = mat;
             // The woods' leaves are foliage that the shader varies over the world (b1330).
             if (this.tex.worldFoliage) this.tex.worldFoliage._mat = 7.25;
-            // A conifer's needles too (b1347); both are laid on by world position (worldTreeUv).
+            // A conifer's needles too (b1347). Both are leaf cards (b1348): cut out where clear
+            // in the shader, and seen from both faces (_twoSided, in the draw and the shadow).
             if (this.tex.worldNeedles) this.tex.worldNeedles._mat = 7.25;
+            for (const k of ['worldFoliage', 'worldNeedles']) if (this.tex[k]) this.tex[k]._twoSided = true;
             // Project the terrain colour onto its soil -> cover palette axis.
             // Keeping this in a uniform leaves the colour texture fully opaque.
             const palette=TexGen.TERRAIN_PALETTES[theme] || TexGen.TERRAIN_PALETTES.summer;
@@ -912,10 +919,10 @@
             const bush = (snowCap) => {
                 const x = (rng() * 2 - 1) * HALF, z = (rng() * 2 - 1) * HALF;
                 const s = 0.45 + rng() * 0.5;
-                prop('sphere', [1, 7, 5], 'worldFoliage', this.WHITE, x, s * 0.5, z, s, s * 0.55, s, rng() * 6.28);
+                prop('leafCrown', [Math.floor(Math.abs(x) * 7) % 4, 'shrub'], 'worldFoliage', this.WHITE, x, s * 0.5, z, s, s * 0.55, s, rng() * 6.28);
                 if (rng() < 0.7) {
                     const a = rng() * 6.28, d = s * 0.8, s2 = s * (0.45 + rng() * 0.3);
-                    prop('sphere', [1, 7, 5], 'worldFoliage', [0.88, 0.95, 0.85], x + Math.cos(a) * d, s2 * 0.5, z + Math.sin(a) * d, s2, s2 * 0.55, s2, rng() * 6.28);
+                    prop('leafCrown', [Math.floor(Math.abs(z) * 7) % 4, 'shrub'], 'worldFoliage', [0.88, 0.95, 0.85], x + Math.cos(a) * d, s2 * 0.5, z + Math.sin(a) * d, s2, s2 * 0.55, s2, rng() * 6.28);
                 }
                 if (snowCap) prop('sphere', [1, 7, 5], 'white', [0.93, 0.96, 1], x, s * 0.78, z, s * 0.72, s * 0.2, s * 0.72);
             };
@@ -1332,7 +1339,7 @@
                         fork=m3.multiply(fork,m3.scaling(s,s,s));
                         add('cylinder',[.09,.19,Math.hypot(.9,1.4),8],'worldBark',fork);
                     }
-                    add('canopy',[i%4],'worldFoliage',TRS(res.x,3.3*s,res.z,2.15*s,1.38*s,1.88*s,rot));
+                    add('leafCrown',[i%4],'worldFoliage',TRS(res.x,3.3*s,res.z,2.15*s,1.38*s,1.88*s,rot));
                 }
                 // Undergrowth: a low shrub or two at the foot of some trees. It is the tree's,
                 // and goes when the tree is felled.
@@ -1341,7 +1348,7 @@
                 if (lot < under.share * 100) for (let k = 0; k < 1 + (lot % 2); k++) {
                     const a = rot + 2.1 + k * 2.6, d = (1.0 + ((i * 13 + k * 7) % 10) / 14) * s, r = 0.34 + ((i * 17 + k * 5) % 10) / 40;
                     const ux = res.x + Math.sin(a) * d, uz = res.z + Math.cos(a) * d;
-                    add('sphere', [1, 6, 4], 'worldFoliage', TRS(ux, r * 0.55, uz, r, r * 0.62, r, rot));
+                    add('leafCrown', [(i + k) % 4, 'shrub'], 'worldFoliage', TRS(ux, r * 0.55, uz, r, r * 0.62, r, rot));
                     if (under.tint) e.opaque[e.opaque.length - 1].tint = under.tint;
                     if (under.snow) {
                         add('sphere', [1, 6, 4], 'white', TRS(ux, r * 0.98, uz, r * 0.8, r * 0.26, r * 0.8, rot));
@@ -1501,7 +1508,7 @@
                 if (look.snow) add('seasonalTree', [look.style, v, 'snow', true], 'white', model, false, [.87, .92, .96]);
             } else {
                 add('cylinder', [0.2, 0.32, 2.0, 6], 'worldBark', TRS(y.x, 1.0 * cs, y.z, cs, cs, cs, y.rot));
-                add('canopy', [v, false], 'worldFoliage', TRS(y.x, 2.75 * cs, y.z, 2.0 * cs, 1.35 * cs, 1.8 * cs, y.rot));
+                add('leafCrown', [v, 'young'], 'worldFoliage', TRS(y.x, 2.75 * cs, y.z, 2.0 * cs, 1.35 * cs, 1.8 * cs, y.rot));
             }
             return e;
         }
@@ -4395,7 +4402,7 @@
             // once it is gone it is not drawn at all (EngineRenderer.DISC_UNDER_SHADOW).
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
             const draw = (list, unlit) => {
-                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump;
+                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump, both = false;
                 for (const obj of list) {
                     if (discShow <= 0 && obj.tex === disc) continue;
                     // An instanced mesh (the grass): the shader places each drawing by its list.
@@ -4420,6 +4427,9 @@
                     const v = obj.vegetation ? 1 : 0;
                     if (v !== veg) { gl.uniform1f(U.uVegetation, v); veg = v; }
                     if (obj.tex !== tex) { gl.bindTexture(gl.TEXTURE_2D, obj.tex); tex = obj.tex; }
+                    // Leaf cards are seen from both faces (b1348).
+                    const two = !!(obj.tex && obj.tex._twoSided);
+                    if (two !== both) { if (two) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); both = two; }
                     const metal = obj.tex === this.tex.gold || obj.tex === this.tex.iron || obj.tex === this.tex.bronze;
                     const m = obj.material || (obj.tex && obj.tex._mat) || (metal ? 3 : 0);
                     if (m !== mat) { gl.uniform1f(U.uMaterial, m); mat = m; }
@@ -4440,6 +4450,7 @@
                     GLCore.drawMesh(gl, this.prog, obj.buf);
                     if(obj.additive)gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
                 }
+                if (both) gl.enable(gl.CULL_FACE);
             };
 
             draw(this._dl.opaque, 0);

@@ -1005,6 +1005,118 @@
         return c;
     };
 
+    // The leaf-card atlases (b1348, EngineMesh.LEAF_CELLS): four cells of a 512 square with
+    // a gutter round each, so that a cell's mipmaps do not take in its neighbour's. Lit
+    // spray | the same spray in shade / solid fill | one more. What is not leaf is clear:
+    // the shader cuts it out.
+    const CELLS = { lit: [.02, .02, .48, .48], shade: [.52, .02, .98, .48], fill: [.02, .52, .48, .98], extra: [.52, .52, .98, .98] };
+    const inCell = (ctx, size, cell, draw) => {
+        const x = cell[0] * size, y = cell[1] * size, w = (cell[2] - cell[0]) * size, h = (cell[3] - cell[1]) * size;
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); draw(x, y, w, h); ctx.restore();
+    };
+    const tone = (base, t, cool) => 'rgb(' + base.map((b, k) => clamp255(b * (.42 + 1.05 * t) + t * [10, 11, -6][k] - cool * [6, 2, -8][k])).join(',') + ')';
+    // A leaf, its stalk at (0,0) and pointing along +x: a pointed oval with a midrib.
+    const leaf = (ctx, L, W, fill, rib) => {
+        ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(L * .45, -W, L, 0); ctx.quadraticCurveTo(L * .45, W, 0, 0); ctx.fill();
+        ctx.strokeStyle = rib; ctx.lineWidth = Math.max(.6, W * .14); ctx.beginPath(); ctx.moveTo(L * .08, 0); ctx.lineTo(L * .82, 0); ctx.stroke();
+    };
+    // A broadleaf's spray: some two hundred leaves every way in its middle and outward at its edge, those
+    // high in the picture lit and those low in their own shade, drawn bottom first so the
+    // lit ones lie over. Its outline is ragged; its middle dense, so it holds at a distance.
+    const broadleafSpray = (ctx, x0, y0, S, base, rand, dark) => {
+        const cx = x0 + S / 2, cy = y0 + S / 2, R = S * .47, leaves = [];
+        ctx.lineCap = 'round';
+        // A twig or two across it, not from its middle: a star of twigs made every card a rosette.
+        for (let k = 0; k < 2; k++) {
+            const a = rand() * 6.283, o = (rand() - .5) * R * .6;
+            ctx.strokeStyle = tone([70, 54, 38], .5 - dark * .3, 0); ctx.lineWidth = S * .01;
+            ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * R * .55 - Math.sin(a) * o, cy - Math.sin(a) * R * .55 + Math.cos(a) * o);
+            ctx.lineTo(cx + Math.cos(a) * R * .5 - Math.sin(a) * o, cy + Math.sin(a) * R * .5 + Math.cos(a) * o); ctx.stroke();
+        }
+        for (let k = 0; k < 210; k++) {
+            const a = rand() * 6.283, d = R * (.04 + .7 * Math.pow(rand(), .65)), L = S * (.08 + rand() * .045);
+            leaves.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, dir: (d < R * .45 ? rand() * 6.283 : a + (rand() - .5) * 2.2), L, W: L * (.46 + rand() * .14), n: rand() });
+        }
+        leaves.sort((p, q) => q.y - p.y);
+        for (const l of leaves) {
+            const t = Math.max(0, Math.min(1, .62 - (l.y - cy) / R * .42 + (l.n - .5) * .4)) * (1 - dark * .45);
+            ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.dir);
+            leaf(ctx, l.L, l.W, tone(base, t, dark), tone(base, t * .55, dark));
+            ctx.restore();
+        }
+    };
+    // A conifer's spray, along +x from its foot to its tip: side shoots down both edges,
+    // shorter toward the tip, thick with short needles, the young growth at the shoots' ends
+    // lighter. Snow (the winter land): lying along the shoots from the middle out, so a
+    // spray is white along its back and green at its edges and underneath.
+    const needleSpray = (ctx, x0, y0, S, base, rand, dark, snow) => {
+        const cy = y0 + S / 2, len = S * .93, foot = x0 + S * .03, white = [238, 243, 249];
+        ctx.lineCap = 'round';
+        const needles = (ax, ay, bx, by, n, reach, snowTo) => {
+            const a = Math.atan2(by - ay, bx - ax);
+            for (let k = 0; k < n; k++) {
+                const s = (k + rand()) / n, x = ax + (bx - ax) * s, y = ay + (by - ay) * s;
+                for (const side of [-1, 1]) {
+                    const t = Math.max(0, Math.min(1, .38 + (rand() - .5) * .4 + s * s * .45)) * (1 - dark * .5);
+                    const na = a + side * (.7 + rand() * .35), r = reach * (.8 + rand() * .45) * (1 - s * .25);
+                    const lay = snow && s < snowTo && rand() < .7;
+                    ctx.strokeStyle = lay ? 'rgb(' + white.map(v => clamp255(v - dark * 46 - rand() * 18)).join(',') + ')' : tone(base, t, dark);
+                    ctx.lineWidth = Math.max(1, S * (lay ? .016 : .011));
+                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(na) * r, y + Math.sin(na) * r); ctx.stroke();
+                }
+            }
+        };
+        const shoots = [];
+        for (let k = 0; k < 12; k++) {
+            const s = (k + .5) / 12, x = foot + s * len * .9, y = cy + Math.sin(s * 3) * S * .01, reach = S * (.5 - s * .32) * (.85 + rand() * .3);
+            for (const side of [-1, 1]) {
+                const a = side * (.72 + rand() * .2);
+                shoots.push([x, y, x + Math.cos(a) * reach, y + Math.sin(a) * reach, snow ? .1 + rand() * .45 : 0]);
+            }
+        }
+        ctx.strokeStyle = tone([66, 52, 38], .45, 0);
+        ctx.lineWidth = S * .016; ctx.beginPath(); ctx.moveTo(foot, cy); ctx.lineTo(foot + len, cy); ctx.stroke();
+        for (const [ax, ay, bx, by] of shoots) { ctx.lineWidth = S * .008; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+        for (const [ax, ay, bx, by, snowTo] of shoots) needles(ax, ay, bx, by, 20, S * .065, snowTo);
+        needles(foot, cy, foot + len, cy, 46, S * .07, snow ? .6 : 0);
+    };
+    // A palm's frond along +x: the midrib, and long thin leaflets down both edges, drooping.
+    const palmFrond = (ctx, x0, y0, S, base, rand) => {
+        const cy = y0 + S / 2, foot = x0 + S * .02, len = S * .96;
+        for (let k = 0; k < 28; k++) {
+            const s = (k + .5) / 28, x = foot + s * len, reach = S * .5 * Math.sin(Math.min(1, s * 1.15) * Math.PI) + S * .02;
+            for (const side of [-1, 1]) {
+                const t = Math.max(0, Math.min(1, (side < 0 ? .7 : .45) + (rand() - .5) * .3));
+                ctx.save(); ctx.translate(x, cy); ctx.rotate(side * (.85 + rand() * .2));
+                leaf(ctx, reach * (.85 + rand() * .2), S * .034, tone(base, t * .85, 0), tone(base, t * .5, 0)); ctx.restore();
+            }
+        }
+        ctx.strokeStyle = tone([120, 104, 64], .6, 0); ctx.lineWidth = S * .016;
+        ctx.beginPath(); ctx.moveTo(foot, cy); ctx.lineTo(foot + len, cy); ctx.stroke();
+    };
+    // The solid fill of a cell: the old canopy painting, darker (it is the inside of a crown).
+    const fillCell = (ctx, size, painting) => inCell(ctx, size, CELLS.fill, (x, y, w, h) => {
+        ctx.drawImage(painting, x, y, w, h); ctx.fillStyle = 'rgba(8,18,6,0.5)'; ctx.fillRect(x, y, w, h);
+    });
+    TexGen.leafAtlas = (theme, seed = 55, size = 512) => {
+        const rand = TexGen.rng(seed), c = canvas(size), ctx = c.getContext('2d'), base = (TREE_GREENS[theme] || TREE_GREENS.summer).map(v => v * 1.08);
+        inCell(ctx, size, CELLS.lit, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0));
+        inCell(ctx, size, CELLS.shade, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 2), 1));
+        inCell(ctx, size, CELLS.extra, (x, y, w) => palmFrond(ctx, x, y, w, base, TexGen.rng(seed + 3)));
+        fillCell(ctx, size, TexGen.leafCanopy(theme, seed, 256));
+        return c;
+    };
+    TexGen.needleAtlas = (theme, seed = 57, size = 512) => {
+        const leafGreen = TREE_GREENS[theme] || TREE_GREENS.summer, base = [leafGreen[0] * .8, leafGreen[1] * .95, leafGreen[2] * .92];
+        const c = canvas(size), ctx = c.getContext('2d'), snow = theme === 'winter';
+        inCell(ctx, size, CELLS.lit, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0, snow));
+        inCell(ctx, size, CELLS.shade, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 2), 1, snow));
+        inCell(ctx, size, CELLS.extra, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 3), .4, false));
+        fillCell(ctx, size, TexGen.needleCanopy(theme, seed, 256));
+        return c;
+    };
+
     // A berry bush's leaves (b1335): small glossy leaves, each lit on one side and with a
     // pale midrib, packed over a dark ground of the gaps between them. The bush was one
     // sphere with a faint noise and matte dots for fruit, which read as a washed-out blob

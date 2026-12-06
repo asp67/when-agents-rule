@@ -520,6 +520,136 @@
         return out;
     };
 
+    // Leaf cards (b1348). asp67 on the textured crowns of b1347: the texture "bulks and
+    // stretches and just gets distorted" on the meshes. A crown is now built the way most
+    // games build trees: many small cards, each the picture of a spray of leaves cut out by
+    // its transparency (TexGen.leafAtlas / needleAtlas), stood round a dark core so that no
+    // sky shows through the gaps. Their normals point out of the crown and out of their own
+    // clump, so the crown is lit as one lumpy body and not card by card. Both faces of a
+    // card are drawn (the atlas's texture is _twoSided). The atlas has four cells: a lit
+    // spray, the same spray in shade (for the inside and the underside), a solid fill (the
+    // core) and one more (a palm's frond).
+    EngineMesh.LEAF_CELLS = { lit: [.02, .02, .48, .48], shade: [.52, .02, .98, .48], fill: [.02, .52, .48, .98], extra: [.52, .52, .98, .98] };
+    const cardRng = seed => { let s = Math.imul(seed + 1, 2654435761) >>> 0 || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
+    const norm3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    // A cell of the atlas, for u and v in 0..1 across it.
+    const cellUv = (cell, u, v) => [cell[0] + u * (cell[2] - cell[0]), cell[1] + v * (cell[3] - cell[1])];
+    // A quad by its four corners, each triangle wound to face the way its corners' normals do.
+    const cardInto = (out, P, UV, N) => {
+        const base = out.positions.length / 3;
+        for (let k = 0; k < 4; k++) { out.positions.push(...P[k]); out.normals.push(...N[k]); out.uvs.push(...UV[k]); }
+        for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) {
+            const f = cross3(P[b].map((v, i) => v - P[a][i]), P[c].map((v, i) => v - P[a][i]));
+            const n = [0, 1, 2].map(i => N[a][i] + N[b][i] + N[c][i]);
+            if (f[0] * n[0] + f[1] * n[1] + f[2] * n[2] >= 0) out.indices.push(base + a, base + b, base + c);
+            else out.indices.push(base + a, base + c, base + b);
+        }
+    };
+    // A strip of cards along a spine (a conifer's spray, a palm's frond): `across` is the half
+    // width at each spine point; u runs along the spine, v across.
+    const stripInto = (out, cell, spine, across, normal) => {
+        for (let k = 0; k + 1 < spine.length; k++) {
+            const s0 = k / (spine.length - 1), s1 = (k + 1) / (spine.length - 1);
+            const P = [spine[k].map((v, i) => v - across[k][i]), spine[k + 1].map((v, i) => v - across[k + 1][i]),
+                spine[k + 1].map((v, i) => v + across[k + 1][i]), spine[k].map((v, i) => v + across[k][i])];
+            cardInto(out, P, [cellUv(cell, s0, 0), cellUv(cell, s1, 0), cellUv(cell, s1, 1), cellUv(cell, s0, 1)], [normal(k), normal(k + 1), normal(k + 1), normal(k)]);
+        }
+    };
+    // A mesh's corners moved into a cell of the atlas (a core in the solid fill).
+    const intoCell = (mesh, cell, scale) => ({
+        positions: mesh.positions.map((v, i) => v * scale[i % 3]), normals: mesh.normals.slice(), indices: mesh.indices.slice(),
+        uvs: mesh.uvs.map((v, i) => i % 2 ? cell[1] + Math.min(1, Math.max(0, v)) * (cell[3] - cell[1]) : cell[0] + Math.min(1, Math.max(0, v)) * (cell[2] - cell[0]))
+    });
+    // The canopy's own outline (EngineMesh.canopy) for a point of the unit ball.
+    const crownPoint = (x, y, z, variant) => {
+        const theta = Math.atan2(z, x), ring = Math.sqrt(x * x + z * z);
+        const lobe = 1 + ring * (0.16 * Math.sin(theta * 3 + variant) + 0.13 * Math.cos(theta * 5 - variant));
+        return [x * lobe * (1 + 0.10 * y) + 0.12 * y, y * (y < 0 ? 0.72 : 0.88) + 0.13 * ring * Math.sin(theta * 3 + variant), z * lobe * (1 + 0.10 * y)];
+    };
+
+    // A broadleaf's crown in leaf cards: clumps spread over the canopy's outline (more on
+    // top than beneath), five or six cards a clump, round the coarse canopy as its core.
+    // fine: true the one large crown of an oak; false a small crown (an olive's, an acacia's
+    // pads); 'shrub' a bush; 'young' a young tree's, lightest of all (there are many). The
+    // last two round a plain ball. Its size is the caller's scale, as the canopy's is.
+    EngineMesh.leafCrown = (variant = 0, fine = true) => {
+        const C = EngineMesh.LEAF_CELLS, kind = fine === true ? 0 : fine === 'shrub' ? 2 : fine === 'young' ? 3 : 1, rand = cardRng(variant * 31 + kind * 7);
+        const out = intoCell(kind < 2 ? EngineMesh.canopy(variant, false) : EngineMesh.sphere(1, 7, 5), C.fill, [.74, .74, .74]);
+        const clumps = [32, 16, 9, 7][kind], per = [6, 5, 5, 4][kind], size = [.34, .4, .46, .5][kind];
+        for (let c = 0; c < clumps; c++) {
+            const y = .98 - (c + .5) / clumps * 1.62, r = Math.sqrt(Math.max(0, 1 - y * y)), th = c * 2.39996 + variant + (rand() - .5) * .5;
+            const centre = crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * .94), outward = norm3(centre);
+            for (let k = 0; k < per; k++) {
+                // The first card of a clump lies deeper and in shade: the clump's own depth.
+                const deep = k === 0, j = [rand() - .5, rand() - .5, rand() - .5];
+                const at = centre.map((v, q) => v * (deep ? .86 : 1) + j[q] * size * .9 + outward[q] * size * .25 * (deep ? -1 : 1));
+                const face = norm3(outward.map((v, q) => v + j[q] * 1.4 + (q === 1 ? .3 : 0)));
+                const side = norm3(cross3(face, Math.abs(face[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), up = cross3(side, face);
+                const spin = rand() * 6.283, s = size * (.85 + rand() * .4), cs = Math.cos(spin) * s, sn = Math.sin(spin) * s;
+                const a = side.map((v, q) => v * cs + up[q] * sn), b = side.map((v, q) => -v * sn + up[q] * cs);
+                const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => at.map((v, i) => v + a[i] * p + b[i] * q));
+                const N = P.map(p => { const o = norm3(p), l = norm3(p.map((w, i) => w - centre[i] * .7)); return norm3(o.map((v, i) => v * .55 + l[i] * .45)); });
+                const cell = deep || centre[1] < -.2 ? C.shade : C.lit, flip = rand() < .5;
+                cardInto(out, P, [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => cellUv(cell, flip ? 1 - u : u, v)), N);
+            }
+        }
+        return out;
+    };
+
+    // A conifer's tier in needle sprays (b1348): branches from high on the tier out and down
+    // over a dark core cone to past its rim, every other one shorter and lower, so the tier
+    // is two layers of drooping branches with a ragged edge. Unit size as pineBough's (the
+    // rim radius 1 at y -0.5, the tip at 0.5); its size is the caller's scale.
+    EngineMesh.firTier = (variant = 0, young = false) => {
+        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 17 + (young ? 5 : 9));
+        const out = intoCell(EngineMesh.pineBough(variant, young ? 8 : 14), C.fill, [.8, 1, .8]);
+        const sprays = young ? 7 : 14, steps = young ? 3 : 4;
+        for (let k = 0; k < sprays; k++) {
+            const a = (k + (rand() - .5) * .5) / sprays * 6.283 + variant, dx = Math.cos(a), dz = Math.sin(a), lower = k % 2 === 1;
+            const reach = (lower ? .92 : 1.12) * (.92 + rand() * .14), top = lower ? .12 : .36, fall = (lower ? .62 : .84) + rand() * .12;
+            const spine = Array.from({ length: steps + 1 }, (_, t) => { const s = t / steps; return [dx * (.06 + s * reach), top - fall * Math.pow(s, 1.25), dz * (.06 + s * reach)]; });
+            const width = (lower ? .42 : .5) * reach * (young ? 1.1 : 1), tip = (rand() - .5) * .3;      // about as wide as long: the spray keeps its shape
+            const across = spine.map(() => [-dz * width, tip * width, dx * width]);
+            const cell = lower ? C.shade : C.lit;
+            stripInto(out, cell, spine, across, t => norm3([dx * .55, .85 - t * .08, dz * .55]));
+        }
+        return out;
+    };
+
+    // A cypress's foliage in upright sprays round its flame (b1348): the spindle as the core,
+    // and cards standing up its sides, the long way up as the sprays of a cypress grow. Built
+    // at its size (w across, h high), so that the cards keep their shape.
+    EngineMesh.cypressCrown = (variant = 0, w = .6, h = 2.9) => {
+        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 13 + 3);
+        const out = intoCell(EngineMesh.spindle(variant), C.fill, [w * .82, h, w * .82]);
+        const cards = 110;
+        for (let c = 0; c < cards; c++) {
+            const y = -.9 + (c + .5) / cards * 1.82, ring = Math.sqrt(Math.max(0, 1 - y * y));
+            const R = Math.pow(ring, .8) * (1.1 - .4 * y) * w * .94, th = c * 2.39996 + variant, dx = Math.cos(th), dz = Math.sin(th);
+            const deep = c % 4 === 0, at = [dx * R * (deep ? .85 : 1), y * h, dz * R * (deep ? .85 : 1)];
+            const long = (.75 + rand() * .25) * Math.min(1, .45 + ring), half = (.23 + rand() * .06) * Math.min(1, .45 + ring), lean = .25 + rand() * .2;
+            const upd = norm3([dx * lean, 1, dz * lean]), side = [-dz * half, 0, dx * half];
+            const spine = [at.map((v, i) => v - upd[i] * long * .5), at, at.map((v, i) => v + upd[i] * long * .5)];
+            stripInto(out, deep ? C.shade : C.lit, spine, spine.map(() => side), () => norm3([dx, .35, dz]));
+        }
+        return out;
+    };
+
+    // A palm's frond as one card (b1348): out from the crown and then hanging, leaflets down
+    // both sides (the atlas's extra cell). In the frond's own frame: out along x, flat in xz.
+    EngineMesh.palmFrond = (droop = 0) => {
+        const C = EngineMesh.LEAF_CELLS, out = { positions: [], normals: [], uvs: [], indices: [] };
+        const bend = 1.05 + droop * .14, spine = [], n = 6;      // the old fronds' elbow (rotationZ -.85 - droop)
+        for (let k = 0; k <= n; k++) {
+            const s = k / n, x = s * 2.9, past = Math.max(0, x - 1.5);
+            spine.push([Math.min(x, 1.5) + past * Math.cos(bend), -past * Math.sin(bend), 0]);
+        }
+        const across = spine.map((p, k) => { const s = k / n, w = .5 * Math.sin(Math.min(1, s * 1.15) * Math.PI) + .04; return [0, 0, w]; });
+        stripInto(out, C.extra, spine, across, () => [0, 1, 0]);
+        return out;
+    };
+
     // Scalloped branch skirts give conifers an uneven silhouette.
     EngineMesh.pineBough = (variant = 0, segments = 18) => {
         const out=EngineMesh.cylinder(0,1,1,segments);
@@ -564,7 +694,7 @@
             for(let tier=0;tier<tiers;tier++) {
                 const y=1.65+tier*(height-2)/tiers,r=width*(1-tier*(tall?.17:.21)),h=1.9-tier*(tall?.15:.18);
                 const shift=tall?.25:1,ox=Math.sin(tier*2+variant)*.15*shift,oz=Math.cos(tier*2.7+variant)*.12*shift;
-                add('pineBough',[tier+variant,young?10:18],'foliage',[ox,y,oz],[r,h,r*.87]);
+                add('firTier',[tier+variant,young],'foliage',[ox,y,oz],[r,h,r*.87]);      // needle sprays (b1348)
                 // Snow rests on upper boughs, leaving dark needles visible below.
                 add('pineBough',[tier+variant,young?10:18],'snow',[ox+.03,y+h*.19+.035,oz],[r*.64,h*.64,r*.87*.64]);
                 if(!young)for(let j=0;j<3;j++){
@@ -575,7 +705,7 @@
         } else if(style==='cypress') {
             // A short foot of trunk and one tall flame of foliage: the tallest tree of the summer land.
             branch([0,0,0],[0,1.2,0],.2,.13);
-            add('spindle',[variant],'foliage',[0,3.3+variant*.2,0],[.6+(variant%2)*.07,2.9+variant*.2,.58]);
+            add('cypressCrown',[variant,.6+(variant%2)*.07,2.9+variant*.2],'foliage',[0,3.3+variant*.2,0]);
         } else if(style==='olive') {
             // Low and broad: a thick leaning trunk, three limbs, a small crown on each.
             const lean=(variant-1.5)*.12,fork=[lean,1.15,.05];
@@ -583,7 +713,7 @@
             const limbs=[[lean-.85,2.25,.25],[lean+.9,2.2,-.3],[lean+.05,2.5,.7]];
             limbs.forEach((tip,j)=>{
                 branch(fork,tip,.21-j*.02,.09);
-                add('canopy',[(variant+j)%4,false],'foliage',[tip[0]*1.06,tip[1]+.38,tip[2]*1.06],[1.42-j*.07,.74,1.28]);
+                add('leafCrown',[(variant+j)%4,false],'foliage',[tip[0]*1.06,tip[1]+.2,tip[2]*1.06],[1.42-j*.07,.74,1.28]);   // a little lower: the cards stand out past the crown
             });
         } else if(style==='palm') {
             // A bent trunk in three lengths, a heart, and eight fronds that rise and then hang.
@@ -593,11 +723,9 @@
             branch([bend*1.6,3.0,.05],top,.15,.12);
             add('sphere',[1,6,4],'bark',top,[.26,.22,.26]);
             for(let j=0;j<8;j++) {
-                const a=j*.785+variant*.4,droop=.2+(j%3)*.14;
+                const a=j*.785+variant*.4;
                 const root=m.multiply(m.translation(...top),m.multiply(m.rotationY(-a),m.rotationZ(.3)));
-                put('sphere',[1,6,4],'foliage',m.multiply(root,m.multiply(m.translation(.78,0,0),m.scaling(.82,.05,.2))));
-                const elbow=m.multiply(root,m.multiply(m.translation(1.5,0,0),m.rotationZ(-.85-droop)));
-                put('sphere',[1,6,4],'foliage',m.multiply(elbow,m.multiply(m.translation(.66,0,0),m.scaling(.72,.045,.16))));
+                put('palmFrond',[j%3],'foliage',root);                       // one card a frond (b1348)
             }
         } else if(style==='thorn') {
             // A thorn bush grown to a small tree: three thin stems under two flat pads of leaves.
@@ -605,8 +733,8 @@
                 const a=j*2.094+variant;
                 branch([Math.cos(a)*.12,0,Math.sin(a)*.12],[Math.cos(a)*.7,1.6+j*.12,Math.sin(a)*.7],.09,.04);
             }
-            add('canopy',[variant,false],'foliage',[0,1.9,0],[1.5,.3,1.3]);
-            add('canopy',[(variant+1)%4,false],'foliage',[.5,2.08,.3],[.9,.22,.8]);
+            add('leafCrown',[variant,false],'foliage',[0,1.9,0],[1.5,.3,1.3]);
+            add('leafCrown',[(variant+1)%4,false],'foliage',[.5,2.08,.3],[.9,.22,.8]);
         } else {
             const desert=style==='desert',lean=(variant-1.5)*.09;
             branch([0,0,0],[lean,2.4,0],.3,.15);
@@ -620,7 +748,7 @@
                 const split=[joint[0]+Math.cos(a+.8)*.65,joint[1]+.75,joint[2]+Math.sin(a+.8)*.65];
                 branch(joint,split,.045,.009);
                 branch(tip,[tip[0]+Math.cos(a-.7)*.38,tip[1]+.4,tip[2]+Math.sin(a-.7)*.38],.018,.004);
-                if(desert && (j+variant)%3!==0)add('canopy',young?[(j+variant)%4,false]:[(j+variant)%4],'foliage',tip,[.64,.27,.55]);
+                if(desert && (j+variant)%3!==0)add('leafCrown',[(j+variant)%4,young?'young':false],'foliage',tip,[.64,.27,.55]);
             }
         }
         return EngineMesh.mergeParts(parts);

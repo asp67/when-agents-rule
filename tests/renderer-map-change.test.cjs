@@ -82,7 +82,7 @@ test('a new map gives the last one\'s shore foam back, and sows its own scatter 
     assert.equal(foam.length, 1);
     assert.ok(!freed.includes(foam[0]));
     // The bushes of the scatter (the reeds and rocks of the shore are sown by the coast itself).
-    const bushes = () => r._props.filter(p => p.kind === 'sphere' && p.texName === 'worldFoliage');
+    const bushes = () => r._props.filter(p => p.kind === 'leafCrown' && p.texName === 'worldFoliage');      // leaf cards since b1348
     const reach = () => Math.max(...bushes().map(p => Math.max(Math.abs(p.x), Math.abs(p.z))));
     assert.ok(reach() <= 345, 'on the 800 map the bushes stay inside 340: ' + reach().toFixed(0));
     const n800 = bushes().length;

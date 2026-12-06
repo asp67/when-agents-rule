@@ -335,15 +335,12 @@
             // ground wears, so a path shows through it.
             if (uVegetation > 0.5 && vPebble < 0.5 && ground.y > 0.14 + 0.5*waveHash(floor(vWorld.xz*1.6))) discard;
             vec4 t = texture2D(uTex, vUv);
-            // A tree's leaves and needles (b1347, worldTreeUv): laid on by world position from the
-            // three sides, a texture every 2.6 units, so a leaf is the same size on every crown and
-            // the sphere's stretch at its poles is gone. Up the world is up the texture, where its
-            // clumps are lit.
-            if (uMaterial > 7.1 && uMaterial < 7.5 && uAtmosphere > 0.5) {
-                vec3 w = pow(abs(normalize(vNormal)), vec3(4.0));
-                w /= (w.x + w.y + w.z);
-                vec3 q = vWorld / 2.6;
-                t = texture2D(uTex, vec2(q.z, -q.y))*w.x + texture2D(uTex, q.xz)*w.y + texture2D(uTex, vec2(q.x, -q.y))*w.z;
+            // A tree's leaves and needles are cards (b1348, EngineMesh.leafCrown): what is not
+            // leaf is cut out. A mipmap averages a leaf's edge with the clear black round it,
+            // so its colour is taken back out of its coverage, else a far crown is ringed dark.
+            if (uMaterial > 7.1 && uMaterial < 7.5) {
+                if (t.a < 0.42) discard;
+                t = vec4(t.rgb / t.a, 1.0);
             }
             // The fog of war as mist (overhaul step A8): two soft fields drifting across
             // each other make banks that are a little lighter and denser, and by night

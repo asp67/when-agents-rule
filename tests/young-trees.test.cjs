@@ -91,7 +91,7 @@ test('a young tree is its tree\'s kind, tint and snow, smaller, with a shadow of
         const keys = en => en.texName + '|' + (en.tint ? Array.from(en.tint).join() : '');
         const treeKeys = new Set(tree.opaque.map(keys));
         for (const en of e.opaque) assert.ok(treeKeys.has(keys(en)), kind + ': ' + keys(en) + ' is a batch the trees have');
-        if (!look.style) assert.deepEqual(Array.from(e.opaque, en => en.kind), ['cylinder', 'canopy'], 'the oak: a trunk and a coarse crown');
+        if (!look.style) assert.deepEqual(Array.from(e.opaque, en => en.kind), ['cylinder', 'leafCrown'], 'the oak: a trunk and a coarse crown');
         else {
             assert.deepEqual(Array.from(e.opaque, en => en.args[0]), Array.from(e.opaque, () => look.style), kind);
             assert.ok(e.opaque.every(en => en.args[3] === true), kind + ': built young');
@@ -101,7 +101,8 @@ test('a young tree is its tree\'s kind, tint and snow, smaller, with a shadow of
     const { W } = load(), corners = (style, young) => ['bark', 'foliage', 'snow'].reduce((n, m) => n + W.EngineMesh.seasonalTree(style, 1, m, young).positions.length / 3, 0);
     for (const style of ['pine', 'tallpine', 'desert']) assert.ok(corners(style, true) < corners(style, false) * 0.45, style + ': ' + corners(style, true) + ' of ' + corners(style, false));
     for (const style of ['olive', 'cypress', 'palm', 'thorn']) assert.equal(corners(style, true), corners(style, false), style);
-    for (const style of ['pine', 'bare', 'desert']) for (const m of ['bark', 'foliage', 'snow']) assert.equal(W.EngineMesh.auditWinding(W.EngineMesh.seasonalTree(style, 2, m, true)), 0, style + '/' + m);
+    // (Not the leaves: cards seen from both faces since b1348, their winding draws nothing different.)
+    for (const style of ['pine', 'bare', 'desert']) for (const m of ['bark', 'snow']) assert.equal(W.EngineMesh.auditWinding(W.EngineMesh.seasonalTree(style, 2, m, true)), 0, style + '/' + m);
 });
 
 test('young trees are shown as their tree is, go when it is felled, and step aside for a building', () => {

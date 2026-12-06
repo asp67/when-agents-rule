@@ -1,27 +1,67 @@
 // Build 1347: the trees' own textures (asp67 showed a full broadleaf and a dark layered fir:
-// "Can we make them look much better, more like in the examples?"). Leaves in lit clumps,
-// a conifer's needles, furrowed bark; laid on the crowns by world position so the texels keep
-// their size on every crown. Presentation only.
+// "Can we make them look much better, more like in the examples?"). Build 1348: on the
+// smooth crowns the texture "bulks and stretches and just gets distorted", so the crowns are
+// leaf cards now: many small cards, each a cut-out spray of leaves or needles, round a dark
+// core. Presentation only.
 const test = require('node:test'), assert = require('node:assert/strict');
-const fs = require('node:fs'), path = require('node:path');
+const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-test('broadleaves wear leaf clumps, conifers needles, every trunk furrowed bark', () => {
+function load() {
+    const scope = { window: {}, console, performance: { now: () => 1000 } }; scope.window.window = scope.window; vm.createContext(scope);
+    vm.runInContext(read('js/simulation/island.js'), scope);
+    for (const f of ['math3d', 'mesh']) vm.runInContext(read('js/engine/' + f + '.js'), scope);
+    return scope.window;
+}
+// Which cell of the atlas a corner's uv falls in.
+const cellOf = (C, u, v) => Object.keys(C).find(k => u >= C[k][0] - 1e-6 && u <= C[k][2] + 1e-6 && v >= C[k][1] - 1e-6 && v <= C[k][3] + 1e-6);
+
+test('leaves and needles are atlases of cut-out sprays, drawn from both faces; bark is furrowed', () => {
     const src = read('js/engine/gamerenderer.js'), tex = read('js/engine/texgen.js');
     assert.match(src, /worldBark: T\(TexGen\.treeBark\(theme,44\)\),/);
-    assert.match(src, /worldFoliage: T\(TexGen\.leafCanopy\(theme,55\)\),/);
-    assert.match(src, /worldNeedles: T\(TexGen\.needleCanopy\(theme,57\)\),/);
+    assert.match(src, /worldFoliage: T\(TexGen\.leafAtlas\(theme,55\)\),/);
+    assert.match(src, /worldNeedles: T\(TexGen\.needleAtlas\(theme,57\)\),/);
     assert.match(src, /this\.tex\.worldNeedles\._mat = 7\.25;/, 'needles vary over the world like the leaves');
-    for (const fn of ['leafCanopy', 'needleCanopy', 'treeBark']) assert.ok(tex.includes('TexGen.' + fn + ' = ('), fn);
+    assert.match(src, /for \(const k of \['worldFoliage', 'worldNeedles'\]\) if \(this\.tex\[k\]\) this\.tex\[k\]\._twoSided = true;/);
+    for (const fn of ['leafAtlas', 'needleAtlas', 'treeBark']) assert.ok(tex.includes('TexGen.' + fn + ' = ('), fn);
+    // The texture's cells are the meshes' cells.
+    const W = load(), C = W.EngineMesh.LEAF_CELLS;
+    const painted = vm.runInNewContext('(' + tex.match(/const CELLS = (\{[^;]+\});/)[1] + ')');
+    assert.deepEqual(JSON.parse(JSON.stringify(painted)), JSON.parse(JSON.stringify(C)), 'texgen\'s cells are EngineMesh.LEAF_CELLS');
     // The conifers, and only they, carry needles.
     const look = src.slice(src.indexOf('EngineRenderer.TREE_LOOK = {'));
     for (const k of ['cypress', 'pine', 'tallPine']) assert.ok(look.split('\n').some(l => l.trim().startsWith(k + ':') && l.includes('needles: true')), k);
     assert.equal((look.slice(0, look.indexOf('};')).match(/needles: true/g) || []).length, 3, 'only the conifers');
-    assert.match(src, /look\.needles\?'worldNeedles':'worldFoliage'/);
+    // Both faces, in the picture and in the shadow.
+    assert.equal((src.match(/obj\.tex && obj\.tex\._twoSided/g) || []).length, 2);
 });
 
-test('the crowns take their texture by world position, so it tiles at one size on every tree', () => {
+test('the shader cuts a card out where it is clear and takes the colour of a mipmapped edge back out of its coverage', () => {
     const sh = read('js/engine/atmosphere.js');
-    assert.match(sh, /uMaterial > 7\.1 && uMaterial < 7\.5 && uAtmosphere > 0\.5/);
-    assert.match(sh, /vec3 q = vWorld \/ 2\.6;/);
+    assert.match(sh, /if \(uMaterial > 7\.1 && uMaterial < 7\.5\) \{\s+if \(t\.a < 0\.42\) discard;\s+t = vec4\(t\.rgb \/ t\.a, 1\.0\);\s+\}/);
+    assert.doesNotMatch(sh, /vWorld \/ 2\.6/, 'the world-position mapping of b1347 is gone');
+});
+
+test('a crown is cards round a solid core: the core in the fill cell, the cards in the spray cells', () => {
+    const W = load(), C = W.EngineMesh.LEAF_CELLS;
+    const meshes = { oak: W.EngineMesh.leafCrown(1), small: W.EngineMesh.leafCrown(2, false), shrub: W.EngineMesh.leafCrown(3, 'shrub'), youngCrown: W.EngineMesh.leafCrown(0, 'young'),
+        fir: W.EngineMesh.firTier(2), young: W.EngineMesh.firTier(2, true), cypress: W.EngineMesh.cypressCrown(1), frond: W.EngineMesh.palmFrond(1) };
+    for (const [name, m] of Object.entries(meshes)) {
+        assert.ok(m.positions.every(Number.isFinite) && m.normals.every(Number.isFinite) && m.uvs.every(Number.isFinite), name);
+        assert.equal(W.EngineMesh.auditWinding(m), 0, name + ': each card faces the way its normals do');
+        const cells = {};
+        for (let i = 0; i < m.uvs.length; i += 2) { const c = cellOf(C, m.uvs[i], m.uvs[i + 1]); assert.ok(c, name + ': a uv off the atlas'); cells[c] = (cells[c] || 0) + 1; }
+        if (name === 'frond') { assert.deepEqual(Object.keys(cells), ['extra']); continue; }
+        assert.ok(cells.fill > 0 && cells.lit > 0 && cells.shade > 0, name + ': ' + JSON.stringify(cells));
+    }
+    // Same each time, different by variant.
+    assert.deepEqual(Array.from(W.EngineMesh.leafCrown(1).positions), Array.from(meshes.oak.positions));
+    assert.notDeepEqual(Array.from(W.EngineMesh.leafCrown(0).positions), Array.from(meshes.oak.positions));
+    // Within budget: the oak's crown at most 1000 corners, a small one 480, a shrub 240, a young tree's 180.
+    const n = m => m.positions.length / 3;
+    assert.ok(n(meshes.oak) <= 1000 && n(meshes.small) <= 480 && n(meshes.shrub) <= 240 && n(meshes.youngCrown) <= 180,
+        [meshes.oak, meshes.small, meshes.shrub, meshes.youngCrown].map(n).join());
+    // The cards stand round the core and out past it, not inside it.
+    const reach = m => { let r = 0; for (let i = 0; i < m.positions.length; i += 3) r = Math.max(r, Math.hypot(m.positions[i], m.positions[i + 1], m.positions[i + 2])); return r; };
+    assert.ok(reach(meshes.oak) > 1.0 && reach(meshes.oak) < 1.8, 'oak crown reach ' + reach(meshes.oak).toFixed(2));
 });

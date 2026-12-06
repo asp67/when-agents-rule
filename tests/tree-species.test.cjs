@@ -72,8 +72,8 @@ test('every kind is drawn as itself: its style, its tint, snow where it lies, a 
         const parts = e.opaque.filter(p => p.kind === 'seasonalTree');
         if (kind === 'oak') {
             assert.equal(parts.length, 0);
-            assert.deepEqual(Array.from(e.opaque, p => p.kind), ['cylinder', 'cylinder', 'cylinder', 'canopy']);
-            assert.deepEqual(Array.from(e.opaque[3].args), [2], 'the one fine crown, as it was');
+            assert.deepEqual(Array.from(e.opaque, p => p.kind), ['cylinder', 'cylinder', 'cylinder', 'leafCrown']);
+            assert.deepEqual(Array.from(e.opaque[3].args), [2], 'the one fine crown, in leaf cards since b1348');
             continue;
         }
         assert.deepEqual(Array.from(parts, p => p.args[0]), Array.from(parts, () => look.style));
@@ -84,7 +84,9 @@ test('every kind is drawn as itself: its style, its tint, snow where it lies, a 
         for (const mat of ['bark', 'foliage', 'snow']) {
             const mesh = W.EngineMesh.seasonalTree(look.style, 2, mat);
             assert.ok(mesh.positions.every(Number.isFinite) && mesh.normals.every(Number.isFinite), kind);
-            assert.equal(W.EngineMesh.auditWinding(mesh), 0, kind + '/' + mat);
+            // Leaves and needles are cards seen from both faces (b1348, _twoSided): which way a
+            // card is wound draws nothing different, so only bark and snow are held to it.
+            if (mat !== 'foliage') assert.equal(W.EngineMesh.auditWinding(mesh), 0, kind + '/' + mat);
             corners += mesh.positions.length / 3;
         }
         assert.ok(corners > 100 && corners <= 2600, kind + ': ' + corners + ' corners');
@@ -118,7 +120,7 @@ test('undergrowth: a shrub or two at the foot of some trees, in the land\'s colo
         let withShrubs = 0;
         trees.forEach((t, i) => {
             const e = r._resourceEntries(t, i);
-            const shrubs = e.opaque.filter(p => p.kind === 'sphere' && p.texName === 'worldFoliage');
+            const shrubs = e.opaque.filter(p => p.kind === 'leafCrown' && p.args[1] === 'shrub' && p.texName === 'worldFoliage');
             if (!shrubs.length) return;
             withShrubs++;
             assert.ok(shrubs.length <= 2);
