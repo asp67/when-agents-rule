@@ -47,7 +47,7 @@ test('the shader cuts a card out where it is clear and takes the colour of a mip
 
 test('a crown is cards round a solid core: the core in the fill cell, the cards in the spray cells', () => {
     const W = load(), C = W.EngineMesh.LEAF_CELLS;
-    const meshes = { oak: W.EngineMesh.leafCrown(1), small: W.EngineMesh.leafCrown(2, false), shrub: W.EngineMesh.leafCrown(3, 'shrub'), youngCrown: W.EngineMesh.leafCrown(0, 'young'),
+    const meshes = { oak: W.EngineMesh.leafCrown(1), small: W.EngineMesh.leafCrown(2, false), shrub: W.EngineMesh.leafCrown(3, 'shrub'), youngCrown: W.EngineMesh.leafCrown(0, 'young'), oakling: W.EngineMesh.leafCrown(0, 'oakling'),
         fir: W.EngineMesh.firTier(2), young: W.EngineMesh.firTier(2, true), cypress: W.EngineMesh.cypressCrown(1), frond: W.EngineMesh.palmFrond(1) };
     for (const [name, m] of Object.entries(meshes)) {
         assert.ok(m.positions.every(Number.isFinite) && m.normals.every(Number.isFinite) && m.uvs.every(Number.isFinite), name);
@@ -75,10 +75,31 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
     // Same each time, different by variant.
     assert.deepEqual(Array.from(W.EngineMesh.leafCrown(1).positions), Array.from(meshes.oak.positions));
     assert.notDeepEqual(Array.from(W.EngineMesh.leafCrown(0).positions), Array.from(meshes.oak.positions));
-    // Within budget: the oak's crown at most 1000 corners, a small one 480, a shrub 240, a young tree's 180.
+    // Within budget: the oak's crown at most 1800 corners (b1354: twice the cards), a small one 480,
+    // a shrub 240, a young tree's 180, an oakling's 360.
     const n = m => m.positions.length / 3;
-    assert.ok(n(meshes.oak) <= 1000 && n(meshes.small) <= 480 && n(meshes.shrub) <= 240 && n(meshes.youngCrown) <= 180,
-        [meshes.oak, meshes.small, meshes.shrub, meshes.youngCrown].map(n).join());
+    assert.ok(n(meshes.oak) <= 1800 && n(meshes.small) <= 480 && n(meshes.shrub) <= 240 && n(meshes.youngCrown) <= 180 && n(meshes.oakling) <= 360,
+        [meshes.oak, meshes.small, meshes.shrub, meshes.youngCrown, meshes.oakling].map(n).join());
+    // b1354 (asp67: "make the leaf texture 2/3rds the size, make sure they do not float but are
+    // attached to the tree or close to it and double the amount"): an oak's cards and an
+    // oakling's are two thirds the edge of before, twice as many, and none stands off its core.
+    const cardEdge = m => { let e = 0, k = 0; const P = m.positions; for (let q = 0; q < m.indices.length; q += 6) { const a = m.indices[q] * 3, b = m.indices[q + 1] * 3;
+        e += Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); k++; } return e / k; };
+    const cards = m => Array.from(m.uvs).filter((v, i) => i % 2 === 0).filter((u, i) => !(m.uvs[2 * i + 1] >= .52 - 1e-6 && u <= .48 + 1e-6)).length / 4;
+    assert.ok(cards(meshes.oak) >= 300 && cards(meshes.oakling) === 66, cards(meshes.oak) + ' oak cards, ' + cards(meshes.oakling) + ' oakling cards');
+    for (const [name, m, R] of [['oak', meshes.oak, null], ['oakling', meshes.oakling, .74]]) {
+        // Each card's centre lies within its own size of the core it covers.
+        const P = m.positions, masses = R ? [[0, 0, 0, R / .7]] : W.EngineMesh.oakMasses(1);
+        let worst = 0;
+        for (let q = 0; q < m.indices.length; q += 6) {
+            const ids = [m.indices[q], m.indices[q + 1], m.indices[q + 2], m.indices[q + 5]].map(i => i * 3);
+            if (m.uvs[ids[0] / 3 * 2 + 1] >= .52 - 1e-6 && m.uvs[ids[0] / 3 * 2] <= .48 + 1e-6) continue;   // the core itself
+            const c = [0, 1, 2].map(k => ids.reduce((s, i) => s + P[i + k], 0) / 4);
+            const out = Math.min(...masses.map(([x, y, z, r]) => Math.hypot(c[0] - x, c[1] - y, c[2] - z) - r * .7));
+            worst = Math.max(worst, out);
+        }
+        assert.ok(worst < .25, name + ': a card stands ' + worst.toFixed(2) + ' off its core');
+    }
     // The cards stand round the core and out past it, not inside it.
     const reach = m => { let r = 0; for (let i = 0; i < m.positions.length; i += 3) r = Math.max(r, Math.hypot(m.positions[i], m.positions[i + 1], m.positions[i + 2])); return r; };
     assert.ok(reach(meshes.oak) > 1.0 && reach(meshes.oak) < 1.8, 'oak crown reach ' + reach(meshes.oak).toFixed(2));

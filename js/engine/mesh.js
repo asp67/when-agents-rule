@@ -571,11 +571,13 @@
     // A clump of leaf cards round a point of a crown: per cards about centre, facing out
     // along `outward` and every way about it; the first lies deeper and in shade (the clump's
     // own depth). normal(p): a corner's normal, which lights the crown as one body.
-    const clumpInto = (out, rand, centre, outward, size, per, normal, shaded, spread = 1.4) => {
+    // lift: how far out of the clump's centre a card stands, jitter: how far it strays, both
+    // in card sizes. An attached crown (b1354, the oak's) keeps them on the core.
+    const clumpInto = (out, rand, centre, outward, size, per, normal, shaded, spread = 1.4, lift = .25, jitter = .9) => {
         const C = EngineMesh.LEAF_CELLS;
         for (let k = 0; k < per; k++) {
             const deep = k === 0, j = [rand() - .5, rand() - .5, rand() - .5];
-            const at = centre.map((v, q) => v - outward[q] * size * (deep ? .5 : 0) + j[q] * size * .9 + outward[q] * size * .25);
+            const at = centre.map((v, q) => v - outward[q] * size * (deep ? .5 : 0) + j[q] * size * jitter + outward[q] * size * lift);
             const face = norm3(outward.map((v, q) => v + j[q] * spread + (q === 1 ? .3 : 0)));
             const side = norm3(cross3(face, Math.abs(face[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), up = cross3(side, face);
             const spin = rand() * 6.283, s = size * (.85 + rand() * .4), cs = Math.cos(spin) * s, sn = Math.sin(spin) * s;
@@ -608,12 +610,14 @@
         for (const [mx, my, mz, r] of EngineMesh.oakMasses(variant)) {
             const m = [mx, my, mz];
             appendInto(out, intoCell(EngineMesh.sphere(1, 7, 5), C.fill, [r * .7, r * .62, r * .7]), m);
-            const clumps = Math.round(r * 19);
+            // b1354 (asp67: the leaves too big, floating, too few): twice the clumps of cards
+            // two thirds the size, on the core's surface and lying along it, none standing off.
+            const clumps = Math.round(r * 38);
             for (let c = 0; c < clumps; c++) {
                 const y = .95 - (c + .5) / clumps * 1.6, ring = Math.sqrt(Math.max(0, 1 - y * y)), th = c * 2.39996 + variant + mx * 3;
-                const dir = norm3([ring * Math.cos(th), y, ring * Math.sin(th)]), centre = m.map((v, q) => v + dir[q] * r * (q === 1 ? .82 : .95));
+                const dir = norm3([ring * Math.cos(th), y, ring * Math.sin(th)]), centre = m.map((v, q) => v + dir[q] * r * (q === 1 ? .66 : .74));
                 const normal = p => { const o = norm3(p.map((w, i) => w - m[i])), g = norm3(p); return norm3(o.map((v, i) => v * .62 + g[i] * .38)); };
-                clumpInto(out, rand, centre, dir, .29, 4, normal, y < -.3 || (my < 0 && rand() < .2));
+                clumpInto(out, rand, centre, dir, .193, 4, normal, y < -.3 || (my < 0 && rand() < .2), .7, 0, .5);
             }
         }
         return out;
@@ -622,18 +626,22 @@
     // A broadleaf's crown in leaf cards: clumps spread over the canopy's outline (more on
     // top than beneath), five or six cards a clump, round the coarse canopy as its core.
     // fine: true the oak's (b1349: in masses, oakCrown); false a small crown (an olive's, an
-    // acacia's pads); 'shrub' a bush; 'young' a young tree's, lightest of all (there are many).
-    // The last two round a plain ball. Its size is the caller's scale, as the canopy's is.
+    // acacia's pads); 'shrub' a bush; 'young' a young tree's, lightest of all (there are many);
+    // 'oakling' a young oak's (b1354: as the oak, small cards lying on the core, twice as many).
+    // The last three round a plain ball. Its size is the caller's scale, as the canopy's is.
     EngineMesh.leafCrown = (variant = 0, fine = true) => {
         if (fine === true) return oakCrown(variant);
-        const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : 1, rand = cardRng(variant * 31 + kind * 7);
+        const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : fine === 'oakling' ? 4 : 1, rand = cardRng(variant * 31 + kind * 7);
         const out = intoCell(kind < 2 ? EngineMesh.canopy(variant, false) : EngineMesh.sphere(1, 7, 5), EngineMesh.LEAF_CELLS.fill, [.74, .74, .74]);
-        const clumps = [0, 16, 9, 11][kind], per = [0, 5, 5, 3][kind], size = [0, .4, .46, .32][kind];
+        const clumps = [0, 16, 9, 11, 22][kind], per = [0, 5, 5, 3, 3][kind], size = [0, .4, .46, .32, .213][kind], oakling = kind === 4;
         for (let c = 0; c < clumps; c++) {
             const y = .98 - (c + .5) / clumps * 1.62, r = Math.sqrt(Math.max(0, 1 - y * y)), th = c * 2.39996 + variant + (rand() - .5) * .5;
-            const centre = crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * .94);
+            // An oakling's clumps sit on its ball (radius .74), not on the lobed canopy outline,
+            // which stood its cards up to a third off the core.
+            const centre = oakling ? [r * Math.cos(th) * .8, y * .8, r * Math.sin(th) * .8] : crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * .94);
             const normal = p => { const o = norm3(p), l = norm3(p.map((w, i) => w - centre[i] * .7)); return norm3(o.map((v, i) => v * .55 + l[i] * .45)); };
-            clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, kind === 3 ? .7 : 1.4);
+            if (oakling) clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, .7, 0, .5);
+            else clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, kind === 3 ? .7 : 1.4);
         }
         return out;
     };
