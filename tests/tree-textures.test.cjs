@@ -47,7 +47,7 @@ test('the shader cuts a card out where it is clear and takes the colour of a mip
 
 test('a crown is cards round a solid core: the core in the fill cell, the cards in the spray cells', () => {
     const W = load(), C = W.EngineMesh.LEAF_CELLS;
-    const meshes = { oak: W.EngineMesh.leafCrown(1), small: W.EngineMesh.leafCrown(2, false), shrub: W.EngineMesh.leafCrown(3, 'shrub'), youngCrown: W.EngineMesh.leafCrown(0, 'young'), oakling: W.EngineMesh.leafCrown(0, 'oakling'),
+    const meshes = { oak: W.EngineMesh.leafCrown(1), small: W.EngineMesh.leafCrown(2, false), shrub: W.EngineMesh.leafCrown(3, 'shrub'), youngCrown: W.EngineMesh.leafCrown(0, 'young'), oakling: W.EngineMesh.leafCrown(0, 'oakling'), olive: W.EngineMesh.leafCrown(1, 'olive'),
         fir: W.EngineMesh.firTier(2), young: W.EngineMesh.firTier(2, true), cypress: W.EngineMesh.cypressCrown(1), frond: W.EngineMesh.palmFrond(1) };
     for (const [name, m] of Object.entries(meshes)) {
         assert.ok(m.positions.every(Number.isFinite) && m.normals.every(Number.isFinite) && m.uvs.every(Number.isFinite), name);
@@ -76,10 +76,11 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
     assert.deepEqual(Array.from(W.EngineMesh.leafCrown(1).positions), Array.from(meshes.oak.positions));
     assert.notDeepEqual(Array.from(W.EngineMesh.leafCrown(0).positions), Array.from(meshes.oak.positions));
     // Within budget: the oak's crown at most 1800 corners (b1354: twice the cards), a small one 480,
-    // a shrub 240, a young tree's 180, an oakling's 640 (b1355: twice b1354's cards, to cover its core).
+    // a shrub 360 (b1356: lying cards, enough to cover its core), a young tree's 180, an oakling's 640
+    // (b1355: twice b1354's cards, to cover its core), an olive's crown 760 (b1356).
     const n = m => m.positions.length / 3;
-    assert.ok(n(meshes.oak) <= 1800 && n(meshes.small) <= 480 && n(meshes.shrub) <= 240 && n(meshes.youngCrown) <= 180 && n(meshes.oakling) <= 640,
-        [meshes.oak, meshes.small, meshes.shrub, meshes.youngCrown, meshes.oakling].map(n).join());
+    assert.ok(n(meshes.oak) <= 1800 && n(meshes.small) <= 480 && n(meshes.shrub) <= 360 && n(meshes.youngCrown) <= 180 && n(meshes.oakling) <= 640 && n(meshes.olive) <= 760,
+        [meshes.oak, meshes.small, meshes.shrub, meshes.youngCrown, meshes.oakling, meshes.olive].map(n).join());
     // b1354 (asp67: "make the leaf texture 2/3rds the size, make sure they do not float but are
     // attached to the tree or close to it and double the amount"): an oak's cards and an
     // oakling's are two thirds the edge of before, twice as many, and none stands off its core.
@@ -88,7 +89,7 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
         e += Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]); k++; } return e / k; };
     const cards = m => Array.from(m.uvs).filter((v, i) => i % 2 === 0).filter((u, i) => !(m.uvs[2 * i + 1] >= .52 - 1e-6 && u <= .48 + 1e-6)).length / 4;
     assert.ok(cards(meshes.oak) >= 300 && cards(meshes.oakling) === 132, cards(meshes.oak) + ' oak cards, ' + cards(meshes.oakling) + ' oakling cards');
-    for (const [name, m, R] of [['oak', meshes.oak, null], ['oakling', meshes.oakling, .74]]) {
+    for (const [name, m, R] of [['oak', meshes.oak, null], ['oakling', meshes.oakling, .74], ['shrub', meshes.shrub, .74]]) {
         // Each card's centre lies within its own size of the core it covers.
         const P = m.positions, masses = R ? [[0, 0, 0, R / .7]] : W.EngineMesh.oakMasses(1);
         let worst = 0;
@@ -99,7 +100,8 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
             const out = Math.min(...masses.map(([x, y, z, r]) => Math.hypot(c[0] - x, c[1] - y, c[2] - z) - r * .7));
             worst = Math.max(worst, out);
         }
-        assert.ok(worst < .25, name + ': a card stands ' + worst.toFixed(2) + ' off its core');
+        // (b1356: its own card's size, LEAF_TUNE; it was .25 for all, the oak's card then .19.)
+        assert.ok(worst < W.EngineMesh.LEAF_TUNE[name].size, name + ': a card stands ' + worst.toFixed(2) + ' off its core');
     }
     // The cards stand round the core and out past it, not inside it.
     const reach = m => { let r = 0; for (let i = 0; i < m.positions.length; i += 3) r = Math.max(r, Math.hypot(m.positions[i], m.positions[i + 1], m.positions[i + 2])); return r; };

@@ -614,7 +614,14 @@
     // The oak keeps its count, its cards a little larger (four fifths of b1353's, not two thirds:
     // the same cover from cards of two thirds takes some 2400 corners an oak); the oakling's as
     // large in the world as the oak's, twice as many. No frame-time change measurable.
-    EngineMesh.LEAF_TUNE = { oak: { clumps: 38, per: 4, size: .23 }, oakling: { clumps: 44, per: 3, size: .37 } };
+    // b1356 (asp67, on a steep view: "the bushes still need fixing ... on larger trees it still
+    // does not quite cover everything from every angle"; the larger tree an olive): an olive's
+    // crowns and a bush's lie on their core as the oakling's do, and every view the camera can
+    // take is measured (pitch 5-89 degrees). The olive's showed its core on 9.5 % of a crown,
+    // a bush's on 11 % (26 % from low down); now 0.4 and 0.5 % (worst view 2.8 and 3.9 %, both
+    // from 5 degrees, under the crown). The oak and the oakling stay at 0.6 % over these views.
+    EngineMesh.LEAF_TUNE = { oak: { clumps: 38, per: 4, size: .23 }, oakling: { clumps: 44, per: 3, size: .37 },
+        olive: { clumps: 48, per: 3, size: .44 }, shrub: { clumps: 18, per: 4, size: .52 } };
     const oakCrown = variant => {
         const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 31 + 101), out = { positions: [], normals: [], uvs: [], indices: [] };
         for (const [mx, my, mz, r] of EngineMesh.oakMasses(variant)) {
@@ -635,23 +642,26 @@
 
     // A broadleaf's crown in leaf cards: clumps spread over the canopy's outline (more on
     // top than beneath), five or six cards a clump, round the coarse canopy as its core.
-    // fine: true the oak's (b1349: in masses, oakCrown); false a small crown (an olive's, an
-    // acacia's pads); 'shrub' a bush; 'young' a young tree's, lightest of all (there are many);
-    // 'oakling' a young oak's (b1354: as the oak, small cards lying on the core, twice as many).
-    // The last three round a plain ball. Its size is the caller's scale, as the canopy's is.
+    // fine: true the oak's (b1349: in masses, oakCrown); false a small crown (an acacia's pads,
+    // a thorn's); 'olive' an olive's (b1356); 'shrub' a bush; 'young' a young tree's, lightest of
+    // all (there are many); 'oakling' a young oak's (b1354). The olive's, the oakling's and the
+    // bush's cards lie on their core, small and many (EngineMesh.LEAF_TUNE); the others stand
+    // out past it. The olive's core is the lobed canopy, the others' a plain ball. Its size is
+    // the caller's scale, as the canopy's is.
     EngineMesh.leafCrown = (variant = 0, fine = true) => {
         if (fine === true) return oakCrown(variant);
-        const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : fine === 'oakling' ? 4 : 1, rand = cardRng(variant * 31 + kind * 7);
-        const out = intoCell(kind < 2 ? EngineMesh.canopy(variant, false) : EngineMesh.sphere(1, 7, 5), EngineMesh.LEAF_CELLS.fill, [.74, .74, .74]);
-        const oakling = kind === 4, O = EngineMesh.LEAF_TUNE.oakling;
-        const clumps = oakling ? O.clumps : [0, 16, 9, 11][kind], per = oakling ? O.per : [0, 5, 5, 3][kind], size = oakling ? O.size : [0, .4, .46, .32][kind];
+        const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : fine === 'oakling' ? 4 : fine === 'olive' ? 5 : 1, rand = cardRng(variant * 31 + kind * 7);
+        const lobed = kind === 1 || kind === 5, T = EngineMesh.LEAF_TUNE[fine];
+        const out = intoCell(lobed ? EngineMesh.canopy(variant, false) : EngineMesh.sphere(1, 7, 5), EngineMesh.LEAF_CELLS.fill, [.74, .74, .74]);
+        const clumps = T ? T.clumps : [0, 16, 9, 11][kind], per = T ? T.per : [0, 5, 5, 3][kind], size = T ? T.size : [0, .4, .46, .32][kind];
         for (let c = 0; c < clumps; c++) {
             const y = .98 - (c + .5) / clumps * 1.62, r = Math.sqrt(Math.max(0, 1 - y * y)), th = c * 2.39996 + variant + (rand() - .5) * .5;
-            // An oakling's clumps sit on its ball (radius .74), not on the lobed canopy outline,
-            // which stood its cards up to a third off the core.
-            const centre = oakling ? [r * Math.cos(th) * .8, y * .8, r * Math.sin(th) * .8] : crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * .94);
+            // A lying crown's clumps sit just out on its core (.74 of the outline): the oakling's
+            // and the bush's on the ball, the olive's on the lobed canopy. The others' stand on
+            // the lobed outline, a ball's too (the young acacia's).
+            const at = T ? .8 : .94, centre = T && !lobed ? [r * Math.cos(th) * at, y * at, r * Math.sin(th) * at] : crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * at);
             const normal = p => { const o = norm3(p), l = norm3(p.map((w, i) => w - centre[i] * .7)); return norm3(o.map((v, i) => v * .55 + l[i] * .45)); };
-            if (oakling) clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, .7, 0, .5);
+            if (T) clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, .7, 0, .5);
             else clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, kind === 3 ? .7 : 1.4);
         }
         return out;
@@ -855,7 +865,7 @@
             const limbs=[[lean-.85,2.25,.25],[lean+.9,2.2,-.3],[lean+.05,2.5,.7]];
             limbs.forEach((tip,j)=>{
                 branch(fork,tip,.21-j*.02,.09);
-                add('leafCrown',[(variant+j)%4,false],'foliage',[tip[0]*1.06,tip[1]+.2,tip[2]*1.06],[1.42-j*.07,.74,1.28]);   // a little lower: the cards stand out past the crown
+                add('leafCrown',[(variant+j)%4,'olive'],'foliage',[tip[0]*1.06,tip[1]+.2,tip[2]*1.06],[1.42-j*.07,.74,1.28]);   // a little lower: the cards stand out past the crown
             });
         } else if(style==='palm') {
             // A bent trunk in three lengths, a heart, and sixteen fronds that rise and then hang.
