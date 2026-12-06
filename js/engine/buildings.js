@@ -9,14 +9,35 @@
 
     const part = (arr, kind, args, tex, t = {}) => {
         const m3 = M();
-        let m = m3.translation(t.x || 0, t.y || 0, t.z || 0);
-        if (t.ry) m = m3.multiply(m, m3.rotationY(t.ry));
-        if (t.rx) m = m3.multiply(m, m3.rotationX(t.rx));
-        if (t.rz) m = m3.multiply(m, m3.rotationZ(t.rz));
-        if (t.sx || t.sy || t.sz) m = m3.multiply(m, m3.scaling(t.sx || 1, t.sy || 1, t.sz || 1));
+        let m = t.m || m3.translation(t.x || 0, t.y || 0, t.z || 0);   // t.m: a matrix of its own (a tree's limb)
+        if (!t.m) {
+            if (t.ry) m = m3.multiply(m, m3.rotationY(t.ry));
+            if (t.rx) m = m3.multiply(m, m3.rotationX(t.rx));
+            if (t.rz) m = m3.multiply(m, m3.rotationZ(t.rz));
+            if (t.sx || t.sy || t.sz) m = m3.multiply(m, m3.scaling(t.sx || 1, t.sy || 1, t.sz || 1));
+        }
         arr.push({ kind, args, tex, m, blend: !!t.blend, team: !!t.team, tint: t.tint || null, visualOnly: !!t.visualOnly, key: kind + ':' + args.join(',') });
     };
     const shadow = (arr, r) => part(arr, 'disc', [r, 18], 'shadow', { y: 0.06, blend: true });
+
+    // A tree beside a building, grown as the woods' are (b1352). A date palm is the woods' palm,
+    // scaled. A broadleaf is the woods' oak (gamerenderer): a trunk flaring into the ground, a
+    // limb from it into each of a few masses of leaf cards; its crown at height y, of radii r.
+    const palmTree = (arr, x, z, variant, s) => {
+        part(arr, 'seasonalTree', ['palm', variant, 'bark'], 'palmBark', { x, z, sx: s, sy: s, sz: s });
+        part(arr, 'seasonalTree', ['palm', variant, 'foliage'], 'worldFoliage', { x, z, sx: s, sy: s, sz: s });
+    };
+    const leafTree = (arr, x, z, variant, trunk, y, r) => {
+        const m3 = M(), foot = [x, y * .58, z];
+        part(arr, 'cylinder', [trunk * .6, trunk, y * .67, 7], 'worldBark', { x, y: y * .335, z });
+        part(arr, 'cylinder', [trunk, trunk * 1.55, .5, 8], 'worldBark', { x, y: .25, z });
+        for (const [mx, my, mz] of window.EngineMesh.oakMasses(variant)) {
+            const d = [x + r[0] * mx * .7, y + r[1] * my * .7, z + r[2] * mz * .7].map((v, k) => v - foot[k]), len = Math.hypot(...d), up = d.map(v => v / len);
+            const right = m3.normalize(m3.cross(Math.abs(up[1]) > .99 ? [1, 0, 0] : [0, 1, 0], up)), fwd = m3.cross(right, up), w = trunk * 2.5;
+            part(arr, 'cylinder', [.06, .16, 1, 6], 'worldBark', { m: [...right.map(v => v * w), 0, ...up.map(v => v * len), 0, ...fwd.map(v => v * w), 0, ...foot.map((v, k) => v + d[k] / 2), 1] });
+        }
+        part(arr, 'leafCrown', [variant], 'worldFoliage', { x, y, z, sx: r[0], sy: r[1], sz: r[2] });
+    };
 
     // Four building eras following the classic scheme: STONE = hide teepees,
     // stick high-seats, bare dirt fields; NEOLITHIC = leather-shelled dome
@@ -265,11 +286,7 @@
                 part(p, 'box', [4.4, 0.2, 0.3], 'gold', { y: 2.7, z: 2.0 });
                 part(p, 'box', [1.0, 1.6, 0.2], 'bark', { y: 0.8, z: 2.08 });
                 doorTrim(p, 'egyptian', tier, 2.15, 1.0, 1.6);
-                part(p, 'cylinder', [0.09, 0.14, 3.8, 6], 'bark', { x: 2.7, y: 1.9, z: 1.9, rz: -0.08 });
-                for (let i = 0; i < 6; i++) {
-                    const a = i / 6 * Math.PI * 2;
-                    part(p, 'box', [1.3, 0.05, 0.3], 'foliage', { x: 2.85 + Math.cos(a) * 0.6, y: 3.75, z: 1.9 + Math.sin(a) * 0.6, ry: -a, rz: -0.35 });
-                }
+                palmTree(p, 2.6, 1.9, 1, 0.8);
             }
         },
         persian: (p, age, tier) => {
@@ -1199,8 +1216,7 @@
                 }
                 part(p, 'box', [1.1, 1.7, 0.2], 'bark', { x: -0.8, y: 1.25, z: 1.85 });
                 part(p, 'box', [3.4, 0.24, 0.24], 'cloth', { x: -0.8, y: 2.55, z: 1.9, team: true });
-                part(p, 'cylinder', [0.3, 0.45, 3.6, 7], 'bark', { x: 3.4, y: 1.8, z: -0.6 });  // the ash
-                part(p, 'sphere', [1, 10, 8], 'foliage', { x: 3.4, y: 4.4, z: -0.6, sx: 1.9, sy: 1.6, sz: 1.9 });
+                leafTree(p, 3.4, -0.6, 1, 0.42, 4.4, [1.6, 1.2, 1.45]);   // the ash
                 part(p, 'box', [1.2, 0.6, 0.8], 'rock', { x: 2.6, y: 0.3, z: 2.6 });            // the altar stone
             } else if (civ === 'maya') {
                 // A temple pyramid in the Tikal manner (b1063): steep and tall, where the
@@ -1830,8 +1846,9 @@
         // A stone lantern: foot, shaft, table, light box and roof.
         k.lantern = (x, z) => { P('cylinder', [.2, .27, .14, 8], 'rock', { x, y: .07, z }); P('cylinder', [.09, .11, .6, 8], 'rock', { x, y: .44, z });
             P('box', [.4, .07, .4], 'rock', { x, y: .775, z }); P('box', [.26, .26, .26], 'rock', { x, y: .94, z }); P('pyramid', [.56, .56, .24], 'rock', { x, y: 1.07, z }); };
-        // A small pointed tree in a glazed pot.
-        k.pot = (x, z, tint) => { P('cylinder', [.24, .18, .34, 8], 'white', { x, y: .17, z, tint }); P('cylinder', [0, .24, 1.15, 8], 'foliage', { x, y: .915, z }); };
+        // A small cypress in a glazed pot: the woods' cypress, a third of its size (b1352).
+        k.pot = (x, z, tint) => { P('cylinder', [.24, .18, .34, 8], 'white', { x, y: .17, z, tint }); P('cylinder', [.03, .045, .4, 5], 'worldBark', { x, y: .5, z });
+            P('cypressCrown', [Math.floor(Math.abs(x + z) * 7) % 4, .6, 2.9], 'worldFoliage', { x, y: 1.16, z, sx: .4, sy: .4, sz: .4 }); };
         // An axe: a handle and an iron head, struck into something at (x, y, z).
         k.axe = (x, y, z) => { P('cylinder', [.02, .022, .6, 5], 'wood', { x: x - .14, y: y + .24, z, rz: .5 }); P('box', [.18, .12, .03], 'iron', { x: x + .02, y: y + .04, z, rz: .5 }); };
         // Two posts and a rail between them, along x.

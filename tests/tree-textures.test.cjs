@@ -83,3 +83,25 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
     const reach = m => { let r = 0; for (let i = 0; i < m.positions.length; i += 3) r = Math.max(r, Math.hypot(m.positions[i], m.positions[i + 1], m.positions[i + 2])); return r; };
     assert.ok(reach(meshes.oak) > 1.0 && reach(meshes.oak) < 1.8, 'oak crown reach ' + reach(meshes.oak).toFixed(2));
 });
+
+test('the trees built into buildings are the woods\' trees: leaf cards and bark on the world\'s textures (b1352)', () => {
+    const scope = { window: {} }; vm.createContext(scope);
+    for (const f of ['math3d', 'mesh', 'buildings']) vm.runInContext(read('js/engine/' + f + '.js'), scope);
+    const B = scope.window.EngineBuildings, E = scope.window.EngineMesh;
+    // asp67: "some buildings ... have small palm trees next to them, did you change those to the new design too?"
+    const civs = ['greek', 'egyptian', 'persian', 'yamato', 'roman', 'maya', 'viking'];
+    for (const type of B.TYPES) for (const civ of civs) {
+        for (const age of ['stone', 'neolithic', 'bronze', 'iron']) assert.ok(!B.parts(type, { age, civ }).some(p => p.tex === 'foliage'), civ + ' ' + type + ' ' + age + ': no tree left on the old smooth foliage');
+        assert.ok(!B.settlement(type, civ, { ex: 4, ez: 3.5 }).parts.some(p => p.tex === 'foliage'), civ + ' ' + type + ' yard');
+    }
+    const has = (parts, kind, tex) => parts.some(p => p.kind === kind && p.tex === tex);
+    const house = B.parts('house', { age: 'iron', civ: 'egyptian' });
+    assert.ok(house.some(p => p.kind === 'seasonalTree' && p.args[0] === 'palm' && p.args[2] === 'bark' && p.tex === 'palmBark'), 'the house palm: ringed palm bark');
+    assert.ok(house.some(p => p.kind === 'seasonalTree' && p.args[0] === 'palm' && p.args[2] === 'foliage' && p.tex === 'worldFoliage'), 'the house palm: the woods\' fronds');
+    const temple = B.parts('temple', { age: 'iron', civ: 'viking' });
+    assert.ok(has(temple, 'leafCrown', 'worldFoliage') && has(temple, 'cylinder', 'worldBark'), 'the Viking ash: an oak\'s leaf masses on furrowed bark');
+    for (const type of ['academy', 'temple']) assert.ok(has(B.settlement(type, 'persian', { ex: 4, ez: 3.5 }).parts, 'cypressCrown', 'worldFoliage'), 'Persian ' + type + ': cypresses in the pots');
+    // The cards keep their place in the atlas: a building batch remaps only the textures that
+    // tile by the metre.
+    for (const t of ['worldFoliage', 'palmBark', 'worldBark']) assert.ok(!(t in E.TEX_METRES), t);
+});
