@@ -1352,7 +1352,24 @@
                 // with gold in veins (TexGen.nodeRock). Four shapes, each node turned its way.
                 const gold = res.type === 'gold', [w, h, d] = EngineRenderer.OUTCROP_SIZE.map(v => v * (gold ? 0.88 : 1));
                 add('disc', [gold ? 1.8 : 2.0, 14], 'shadow', TRS(res.x, 0.05, res.z, 1.1, 1, 1.1), true);
-                add('outcrop', [i % 4], gold ? 'worldOre' : 'nodeStone', TRS(res.x, -sink(h) * 0.3, res.z, w, h, d, rot));
+                // As it is used up (b1344, asp67) it loses its left third, which lies broken
+                // on the ground, then its right; the middle stands until it is empty. `stages`:
+                // the stages of _resourceStage a part is drawn at, from (and up to, not with).
+                const tex = gold ? 'worldOre' : 'nodeStone', model = TRS(res.x, -sink(h) * 0.3, res.z, w, h, d, rot), v = i % 4;
+                add('outcrop', [v, 'left'], tex, model).stages = [0, 1];
+                add('outcrop', [v, 'middle'], tex, model);
+                add('outcrop', [v, 'right'], tex, model).stages = [0, 2];
+                // The rubble: small broken stones where the third stood, a few of them lying
+                // out from it. Placed across the outcrop as it stands, but each its own size.
+                const q = k => ((i * 71 + k * 43) % 100) / 100;
+                [['left', -1, 1], ['right', 1, 2]].forEach(([, side, from], sIdx) => {
+                    for (let k = 0; k < EngineRenderer.RUBBLE; k++) {
+                        const n = sIdx * 10 + k, lx = side * (0.5 + q(n) * 0.5), lz = (q(n + 5) - 0.5) * 1.1, sz = (0.2 + q(n + 30) * 0.18) * (gold ? 0.88 : 1) * (k ? 1 : 1.5);
+                        const x = model[0] * lx + model[8] * lz + model[12], z = model[2] * lx + model[10] * lz + model[14];
+                        // The crag's cut underside, at -0.42 of its height, a little in the ground.
+                        add('crag', [(v + k) % 4], tex, TRS(x, sz * 0.62 * 0.36, z, sz, sz * 0.62, sz * 0.9, rot + n * 2.3)).stages = [from, Infinity];
+                    }
+                });
             } else { // food
                 this._berryBush(res, i, rot, sink, add, TRS);
             }
@@ -1383,7 +1400,7 @@
                 }
             }
             // The berries: eight clusters of three, half in the leaves, below the snow in winter.
-            for (let c = 0; c < 8; c++) {
+            for (let c = 0; c < EngineRenderer.BERRY_CLUSTERS; c++) {
                 const cl = clumps[c % clumps.length], [dx, dz, r, h] = cl, y = lift(cl);
                 const az = rot + c * 2.4 + q(c + 9), el = winter ? 0.12 + q(c + 12) * 0.35 : 0.3 + q(c + 12) * 0.75;
                 const ce = Math.cos(el), se = Math.sin(el), sa = Math.sin(az), ca = Math.cos(az);
@@ -1392,7 +1409,8 @@
                     const ang = c * 1.3 + b * 2.094, o = (b ? 0.15 : 0.03) * S, ou = Math.cos(ang) * o, ov = Math.sin(ang) * o;
                     const br = (0.095 + q(c * 3 + b + 20) * 0.035) * S;
                     // Along the clump's surface: sideways (ca, 0, -sa) and up it (-se sa, ce, -se ca).
-                    add('sphere', [1, 5, 3], 'berry', TRS(px + ca * ou - se * sa * ov, py + ce * ov, pz - sa * ou - se * ca * ov, br, br, br, az));
+                    // Picked a cluster at a time as the bush is used up (b1344): the last first.
+                    add('sphere', [1, 5, 3], 'berry', TRS(px + ca * ou - se * sa * ov, py + ce * ov, pz - sa * ou - se * ca * ov, br, br, br, az)).stages = [0, EngineRenderer.BERRY_CLUSTERS - c];
                 }
             }
         }
@@ -1526,10 +1544,10 @@
                 const cx = Math.floor(res.x / CH), cz = Math.floor(res.z / CH), key = cx + ',' + cz;
                 let c = byKey.get(key);
                 if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, members: [], groups: null, shown: 0 }; byKey.set(key, c); list.push(c); }
-                const mb = { i, x: res.x, z: res.z, shown: false, scale: 1, ranges: [] };
+                const mb = { i, x: res.x, z: res.z, shown: false, stage: 0, ranges: [] };
                 c.members.push(mb);
                 // Its young trees right after it: they are shown when it is (see _pushResourceChunks).
-                for (const y of young.get(i) || []) { c.members.push({ i, x: y.x, z: y.z, shown: false, scale: 1, ranges: [], of: mb, young: y }); c.young = true; }
+                for (const y of young.get(i) || []) { c.members.push({ i, x: y.x, z: y.z, shown: false, stage: 0, ranges: [], of: mb, young: y }); c.young = true; }
             }
             this._resChunks = { rs, n: rs.length, gen: this._resEntries, list };
             return this._resChunks;
@@ -1568,14 +1586,14 @@
             // pass drew every material's batch of every chunk, five or so a chunk, and a
             // shadow has no material. A felled or fogged node is collapsed in both, since both
             // are in its ranges.
-            const place = (key, make, mb, m, model) => {
+            const place = (key, make, mb, m, model, stages) => {
                 const nv = m.positions.length / 3;
                 let g = open.get(key);
                 if (!g || g.nv + nv > 65535) {   // a WebGL 1 index range per batch
                     g = Object.assign(make(), { items: [], nv: 0 });
                     open.set(key, g); groups.push(g);
                 }
-                mb.ranges.push({ g, start: g.nv, count: nv });
+                mb.ranges.push(stages ? { g, start: g.nv, count: nv, from: stages[0], to: stages[1] } : { g, start: g.nv, count: nv });
                 g.items.push({ mesh: m, m: model });
                 g.nv += nv;
             };
@@ -1585,15 +1603,19 @@
                 for (const [en, blend] of [...e.opaque.map(x => [x, false]), ...e.blended.map(x => [x, true])]) {
                     const m = mesh(en.kind, en.args, en.flat);
                     place(en.texName + '|' + (en.tint ? en.tint.join(',') : '') + '|' + blend,
-                        () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend }), mb, m, en.model);
+                        () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend }), mb, m, en.model, en.stages);
                     // (A part may say it casts nothing: a petal, a pebble.)
-                    if (!blend && !en.noCast) place('caster', () => ({ caster: true }), mb, m, en.model);
+                    if (!blend && !en.noCast) place('caster', () => ({ caster: true }), mb, m, en.model, en.stages);
                 }
             }
             const one = this._identity || (this._identity = M().identity());
+            // Built at stage 0: a part that comes only later (rubble) is collapsed from the start.
+            const later = new Map();
+            for (const mb of c.members) for (const r of mb.ranges) if (r.from > 0) (later.get(r.g) || later.set(r.g, []).get(r.g)).push(r);
             for (const g of groups) {
                 const merged = EngineMesh.mergeMeshes(g.items);
                 g.pos = merged.positions.slice();           // the shown copy, to restore from
+                for (const r of later.get(g) || []) merged.positions.fill(0, r.start * 3, (r.start + r.count) * 3);
                 g.buf = g.caster ? GLCore.createShadowBuffers(gl, merged) : GLCore.createMeshBuffers(gl, merged);
                 g.entry = g.caster ? { buf: g.buf, model: one }
                     : { buf: g.buf, tex: g.tex, tint: g.tint || undefined, model: one, noShadow: !g.blend };
@@ -1619,58 +1641,47 @@
             c.ghosts = true;
         }
 
-        // scale: how large the node is drawn, about the point it stands on (see
-        // _resourceScale). 1, or left out, is the size it was built at.
+        // stage: how far the node is used up (see _resourceStage); a part is drawn at the
+        // stages its range names (all, if it names none). 0 is the node as built.
         // ghost: drawn from the second set of corners (see _buildGhostBuffers), which the
         // chunk must have by then. A set the node was not in and is not going into is not
         // written, so showing or hiding a node costs what it did before there were ghosts.
-        _showResource(mb, show, scale = 1, ghost = false) {
+        _showResource(mb, show, stage = 0, ghost = false) {
             const gl = this.gl;
             const wasSolid = mb.shown && !mb.ghost, wasGhost = mb.shown && !!mb.ghost;
             const solid = show && !ghost, asGhost = show && ghost;
             for (const r of mb.ranges) {
-                const g = r.g, n = r.count * 3;
-                let data = null;
-                if (show && scale === 1) data = g.pos.subarray(r.start * 3, r.start * 3 + n);
-                else if (show) {
-                    if (!this._resScaled || this._resScaled.length < n) this._resScaled = new Float32Array(n * 2);
-                    data = this._resScaled.subarray(0, n);
-                    const from = r.start * 3, cx = mb.x, cz = mb.z;
-                    for (let k = 0; k < n; k += 3) {
-                        data[k] = cx + (g.pos[from + k] - cx) * scale;
-                        data[k + 1] = g.pos[from + k + 1] * scale;
-                        data[k + 2] = cz + (g.pos[from + k + 2] - cz) * scale;
-                    }
-                }
+                const g = r.g, n = r.count * 3, on = r.from == null || (stage >= r.from && stage < r.to);
+                const data = g.pos.subarray(r.start * 3, r.start * 3 + n);
                 if (!this._resZeros || this._resZeros.length < n) this._resZeros = new Float32Array(n * 2);
                 const zeros = this._resZeros.subarray(0, n);
                 if (wasSolid || solid) {
                     gl.bindBuffer(gl.ARRAY_BUFFER, g.buf.position);
-                    gl.bufferSubData(gl.ARRAY_BUFFER, r.start * 12, solid ? data : zeros);
+                    gl.bufferSubData(gl.ARRAY_BUFFER, r.start * 12, solid && on ? data : zeros);
                 }
                 if (g.ghostBuf && (wasGhost || asGhost)) {
                     gl.bindBuffer(gl.ARRAY_BUFFER, g.ghostBuf.position);
-                    gl.bufferSubData(gl.ARRAY_BUFFER, r.start * 12, asGhost ? data : zeros);
+                    gl.bufferSubData(gl.ARRAY_BUFFER, r.start * 12, asGhost && on ? data : zeros);
                 }
             }
             mb.shown = show;
             mb.ghost = asGhost;
-            mb.scale = show ? scale : 1;
+            mb.stage = show ? stage : 0;
         }
 
-        // A site that is used up gets smaller (overhaul step A5): a rock, an ore heap or a
-        // berry bush is drawn at the size of the first step of RES_SHRINK its remaining
-        // share has not fallen under. In steps, so a node is rewritten three times in its
-        // life and not with every load carried off. A tree stays whole until it is felled.
-        // The share is what is left of what the node started with (its health, which the
-        // rules never change).
+        // How far a site is used up (b1344, replacing the shrinking of overhaul step A5): an
+        // outcrop of stone or gold loses its left third at OUTCROP_STAGES[0] of what it
+        // started with left and its right at [1]; a berry bush loses a cluster of berries
+        // every BERRY_CLUSTERS-th. A tree is whole until it is felled. In steps, so a node is
+        // rewritten a few times in its life and not with every load carried off. The share is
+        // of what the node started with (its health, which the rules never change).
         // amount: what is drawn as left in it. The node's own, or what a seat last saw there
         // (a ghost in the model's view).
-        _resourceScale(res, amount = res && res.amount) {
-            if (!res || res.type === 'wood' || !(res.health > 0)) return 1;
-            const share = amount / res.health;
-            for (const [from, scale] of EngineRenderer.RES_SHRINK) if (share >= from) return scale;
-            return 1;
+        _resourceStage(res, amount = res && res.amount) {
+            if (!res || res.type === 'wood' || !(res.health > 0) || !(amount > 0)) return 0;
+            const share = Math.min(1, amount / res.health);
+            if (res.type === 'food') return EngineRenderer.BERRY_CLUSTERS - Math.ceil(share * EngineRenderer.BERRY_CLUSTERS);
+            return EngineRenderer.OUTCROP_STAGES.filter(at => share < at).length;
         }
 
         _pushResourceChunks(dl) {
@@ -1700,7 +1711,7 @@
                     if (mb.of) {   // a young tree: as its tree is, ghost and all
                         mb.want = mb.of.want && !mb.built;
                         mb.wantGhost = mb.want && mb.of.wantGhost;
-                        mb.wantScale = 1;
+                        mb.wantStage = 0;
                         if (mb.want) want++;
                         if (mb.wantGhost) wantGhosts++;
                         continue;
@@ -1714,7 +1725,7 @@
                     } else vis = !!(res.mesh && amount > 0 && (res.mesh.trunk ? res.mesh.trunk.visible : res.mesh.visible));
                     mb.want = vis;
                     mb.wantGhost = vis && ghost;
-                    mb.wantScale = vis ? this._resourceScale(res, amount) : 1;
+                    mb.wantStage = vis ? this._resourceStage(res, amount) : 0;
                     if (vis) want++;
                     if (mb.wantGhost) wantGhosts++;
                 }
@@ -1723,7 +1734,7 @@
                 if (wantGhosts && !c.ghosts) this._buildGhostBuffers(c);
                 let shown = 0, ghosts = 0;
                 for (const mb of c.members) {
-                    if (mb.want !== mb.shown || mb.wantGhost !== !!mb.ghost || (mb.want && mb.wantScale !== mb.scale)) this._showResource(mb, mb.want, mb.wantScale, mb.wantGhost);
+                    if (mb.want !== mb.shown || mb.wantGhost !== !!mb.ghost || (mb.want && mb.wantStage !== mb.stage)) this._showResource(mb, mb.want, mb.wantStage, mb.wantGhost);
                     if (mb.shown) shown++;
                     if (mb.ghost) ghosts++;
                 }
@@ -4542,8 +4553,12 @@
         const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
         return (at(x0, z0) * (1 - sx) + at(x0 + 1, z0) * sx) * (1 - sz) + (at(x0, z0 + 1) * (1 - sx) + at(x0 + 1, z0 + 1) * sx) * sz;
     };
-    // How large a stone, gold or food site is drawn by what is left of it: [share from, size].
-    EngineRenderer.RES_SHRINK = [[0.75, 1], [0.5, 0.86], [0.25, 0.72], [0, 0.58]];
+    // How a site shows it is used up (b1344, see _resourceStage): an outcrop's left third goes
+    // under 2/3 of it left, its right under 1/3; a berry bush has eight clusters, one picked
+    // every eighth; RUBBLE broken stones lie where each third of an outcrop stood.
+    EngineRenderer.OUTCROP_STAGES = [2 / 3, 1 / 3];
+    EngineRenderer.BERRY_CLUSTERS = 8;
+    EngineRenderer.RUBBLE = 4;
     // How solid a remembered resource node is drawn in the model's view (build 1311). Less
     // faint than a remembered building or unit (0.62), on asp67's word, 27 November 2026: a
     // ghost is drawn unlit and shadowless already, the haze over explored ground lies on top

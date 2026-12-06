@@ -31,6 +31,8 @@ test('a berry bush is four clumps of leaves with clusters of red berries on them
         assert.deepEqual(Array.from(e.opaque, en => Array.from(en.model)), Array.from(again.opaque, en => Array.from(en.model)), 'the same bush each time');
         const leaves = e.opaque.filter(en => en.texName === 'berries'), berries = e.opaque.filter(en => en.texName === 'berry'), snow = e.opaque.filter(en => en.texName === 'white');
         assert.equal(leaves.length, 4); assert.equal(berries.length, 24);
+        // Picked a cluster at a time (b1344): three berries go at each stage, the last cluster first.
+        for (let st = 0; st < R.BERRY_CLUSTERS; st++) assert.equal(berries.filter(b => st >= b.stages[0] && st < b.stages[1]).length, 24 - 3 * st);
         assert.equal(snow.length, theme === 'winter' ? 4 : 0, theme);
         assert.equal(e.opaque.length, 28 + snow.length, 'nothing else');
         assert.equal(e.blended.length, 1, 'its shadow');
@@ -59,10 +61,22 @@ test('stone and gold are rocky outcrops: tall sharp blades leaning together, the
     for (const type of ['stone', 'gold']) for (let i = 0; i < 40; i++) {
         const res = { type, x: -40, z: 12, amount: 400, health: 400 }, e = renderer(R)._resourceEntries(res, i);
         assert.equal(e.blended.length, 1, 'its shadow');
-        assert.deepEqual(Array.from(e.opaque, en => en.kind + ':' + en.args.join()), ['outcrop:' + (i % 4)]);
-        const en = e.opaque[0], c = corners(W, en), ys = c.map(p => p[1]);
-        assert.equal(en.texName, type === 'gold' ? 'worldOre' : 'nodeStone');
-        assert.ok(en.model.every(Number.isFinite));
+        // In thirds, which go as it is used up (b1344), and rubble for where each stood.
+        const thirds = e.opaque.filter(en => en.kind === 'outcrop'), rubble = e.opaque.filter(en => en.kind === 'crag');
+        assert.deepEqual(Array.from(thirds, en => en.args.join()), ['left', 'middle', 'right'].map(x => (i % 4) + ',' + x));
+        assert.deepEqual(Array.from(thirds, en => en.stages ? Array.from(en.stages).join() : 'always'), ['0,1', 'always', '0,2']);
+        assert.equal(rubble.length, 2 * R.RUBBLE);
+        assert.deepEqual(Array.from(rubble, en => en.stages[0]), [...Array(R.RUBBLE).fill(1), ...Array(R.RUBBLE).fill(2)]);
+        assert.ok(e.opaque.every(en => en.texName === (type === 'gold' ? 'worldOre' : 'nodeStone') && en.model.every(Number.isFinite)));
+        assert.ok(thirds.every(en => en.model === thirds[0].model), 'one outcrop');
+        const en = { kind: 'outcrop', args: [i % 4], model: thirds[0].model }, c = corners(W, en), ys = c.map(p => p[1]);
+        // The rubble lies on the ground on its side of the outcrop: small, low, a little sunk.
+        const across = p => (p[0] - en.model[12]) * en.model[0] + (p[2] - en.model[14]) * en.model[2];   // along its row
+        for (const rb of rubble) {
+            const rc = corners(W, rb), lo = Math.min(...rc.map(p => p[1])), hi = Math.max(...rc.map(p => p[1]));
+            assert.ok(lo < 0.001 && lo > -0.2 && hi < 0.5, 'a broken stone on the ground: ' + lo.toFixed(2) + '..' + hi.toFixed(2));
+            assert.ok(Math.sign(across([rb.model[12], 0, rb.model[14]])) === (rb.stages[0] === 1 ? -1 : 1), 'on the side of its third');
+        }
         const low = Math.min(...ys), top = Math.max(...ys);
         assert.ok(low < -0.2 && low > -0.8, type + ' ' + i + ': its foot in the ground: ' + low.toFixed(2));
         assert.ok(top > 1.4 && top < 2.8, 'its peak: ' + top.toFixed(2));
@@ -73,6 +87,11 @@ test('stone and gold are rocky outcrops: tall sharp blades leaning together, the
     for (let v = 0; v < 4; v++) {
         const m = W.EngineMesh.outcrop(v), t = m.indices.length / 3, P = m.positions;
         assert.ok(t >= 200 && t <= 400, v + ': ' + t + ' triangles');
+        // Its thirds are the whole of it, shard for shard.
+        const parts = ['left', 'middle', 'right'].map(x => W.EngineMesh.outcrop(v, x));
+        assert.equal(parts.reduce((n, p) => n + p.indices.length, 0), m.indices.length);
+        assert.deepEqual([].concat(...parts.map(p => Array.from(p.positions))).sort(), Array.from(P).sort());
+        assert.ok(parts.every(p => p.indices.length > 0));
         assert.equal(W.EngineMesh.auditWinding(m), 0, 'faces outward');
         // Blades, the highest in the middle: the peak of the middle third over those of the ends.
         const peak = (lo, hi) => { let y = -1; for (let i = 0; i < P.length; i += 3) if (P[i] >= lo && P[i] < hi) y = Math.max(y, P[i + 1]); return y; };

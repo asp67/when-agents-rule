@@ -308,11 +308,16 @@
     // across it in the mesh's units (u along the face level, v up it), so the rock's grain
     // and fissures run over the faces as on stone and do not stretch. From -1 to 1 across,
     // about -0.6 to 0.6 deep, the ground at y 0, the highest peak at 1. Four variants.
-    EngineMesh.outcrop = (variant = 0) => {
+    // section (b1344): 'left', 'middle' or 'right' -- only the shards standing in that third
+    // across (x < -1/3, between, > 1/3), so a node can lose its sides as it is used up; left
+    // out, all of it. The same shards either way: the thirds add up to the whole.
+    EngineMesh.outcrop = (variant = 0, section) => {
         let seed = 9301 + variant * 4973;
         const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
         const out = { positions: [], normals: [], uvs: [], indices: [] };
+        let keep = true;
         const tri = (a, b, c, inside) => {
+            if (!keep) return;
             let n = window.M3D.cross(window.M3D.sub(b, a), window.M3D.sub(c, a));
             const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-9) return;
             n = n.map(v => v / l);
@@ -341,6 +346,7 @@
         }
         for (const { t, edge, cz: z0, h, r, lz } of shards) {
             const cx = t * 0.74, cz = z0;
+            keep = !section || section === (t < -1 / 3 ? 'left' : t > 1 / 3 ? 'right' : 'middle');
             const lean = [Math.sign(t) * edge * 0.3 + (rnd() - 0.5) * 0.12, lz];
             const sides = 5 + (rnd() < 0.5 ? 1 : 0), a0 = rnd() * 6.283;
             const ring = (y, scale, shift) => {

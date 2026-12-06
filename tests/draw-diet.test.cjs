@@ -283,8 +283,11 @@ test('the scatter is kept as recipes and drawn through its chunks only', () => {
     assert.match(s, /const e = mb\.entries \|\| \(mb\.of \? this\._youngTreeEntries\(rs\[mb\.i\], mb\.i, mb\.young\)\s+\/\/ a prop brings its own\s+: this\._resourceEntries\(rs\[mb\.i\], mb\.i\)\);/);
 });
 
-// ---- overhaul step A5, first slice (build 1195): a site that is used up gets smaller --------
-test('a stone, gold or food site is drawn smaller in steps as it is used up; a tree stays whole until it is felled', () => {
+// ---- a site that is used up shows it (overhaul step A5, build 1195; in stages since b1344) ----
+// It was drawn smaller in steps. Now an outcrop of stone or gold loses its left third, which
+// lies as rubble, then its right; a berry bush loses a cluster of berries an eighth at a time
+// (asp67). A tree stays whole until it is felled.
+test('a stone, gold or food site loses parts in stages as it is used up; a tree stays whole until it is felled', () => {
     const { W, R } = load();
     const log = [];
     let cur = null;
@@ -295,47 +298,51 @@ test('a stone, gold or food site is drawn smaller in steps as it is used up; a t
     Object.assign(r, { gl, _resEntries: new WeakMap(), _theme: 'summer', _geo: new Map(), _cull: () => false, _buf: (kind, args) => ({ kind, args }) });
     r.tex = new Proxy({}, { get: (o, k) => (o[k] = o[k] || { name: k }) });
     const node = (type, x, z, amount) => ({ type, x, z, amount, health: amount, mesh: type === 'wood' ? { trunk: { visible: true }, leaves: { visible: true } } : { visible: true } });
-    const stone = node('stone', 30, 30, 1000), gold = node('gold', 40, 30, 2000), food = node('food', 30, 40, 500), tree = node('wood', 40, 40, 300);
+    const stone = node('stone', 30, 30, 1000), gold = node('gold', 40, 30, 2000), food = node('food', 30, 40, 800), tree = node('wood', 40, 40, 300);
     r.terrain = { resources: [stone, gold, food, tree] };
-    // The steps: by the share of what the node started with, and never for wood.
-    const S = R.RES_SHRINK;
-    assert.deepEqual([1, 0.75, 0.74, 0.5, 0.49, 0.25, 0.24, 0.001].map(share => r._resourceScale({ type: 'stone', amount: share * 1000, health: 1000 })),
-        [S[0][1], S[0][1], S[1][1], S[1][1], S[2][1], S[2][1], S[3][1], S[3][1]]);
-    assert.equal(S[0][1], 1);
-    assert.ok(S.every((s, i) => i === 0 || (s[0] < S[i - 1][0] && s[1] < S[i - 1][1])) && S[S.length - 1][1] >= 0.5, 'smaller each step, and never a speck');
-    assert.equal(r._resourceScale({ type: 'wood', amount: 10, health: 300 }), 1);
-    assert.equal(r._resourceScale({ type: 'stone', amount: 10 }), 1, 'a node that does not say what it started with is drawn as built');
+    // The stages: by the share of what the node started with, and never for wood.
+    assert.deepEqual([1, 0.67, 0.66, 0.34, 0.33, 0.001].map(share => r._resourceStage({ type: 'stone', amount: share * 1000, health: 1000 })), [0, 0, 1, 1, 2, 2]);
+    assert.deepEqual([800, 701, 700, 401, 400, 101, 100, 1].map(a => r._resourceStage({ type: 'food', amount: a, health: 800 })), [0, 0, 1, 3, 4, 6, 7, 7]);
+    assert.equal(r._resourceStage({ type: 'wood', amount: 10, health: 300 }), 0);
+    assert.equal(r._resourceStage({ type: 'stone', amount: 10 }), 0, 'a node that does not say what it started with is drawn as built');
     const frame = () => { const dl = { opaque: [], blended: [], casters: [] }; r._pushResourceChunks(dl); return dl; };
     frame();
     assert.equal(log.length, 0, 'full nodes are drawn as they were built');
-    const chunk = r._resChunks.list[0], mb = chunk.members.find(m => m.i === 0), caster = chunk.groups.find(g => g.caster);
-    const full = mb.ranges.map(x => Array.from(x.g.pos.subarray(x.start * 3, (x.start + x.count) * 3)));
-    // Loads carried off inside one step write nothing; crossing a step writes the node once, in every batch it is in.
+    const chunk = r._resChunks.list[0], of = i => chunk.members.find(m => m.i === i && !m.of), mb = of(0), caster = chunk.groups.find(g => g.caster);
+    const drawn = x => x.g.buf.position.data.subarray(x.start * 3, (x.start + x.count) * 3), built = x => x.g.pos.subarray(x.start * 3, (x.start + x.count) * 3);
+    const isOn = x => Array.from(drawn(x)).every((v, k) => v === built(x)[k]), isOff = x => drawn(x).every(v => v === 0);
+    const by = (m, test) => m.ranges.filter(test);
+    // Built: everything but the rubble, which lies there only once its third is gone.
+    const rubble = by(mb, x => x.from > 0), whole = by(mb, x => x.from == null);
+    assert.equal(rubble.length, 2 * R.RUBBLE * 2, 'four stones a side, each in the picture and the shadow');
+    assert.ok(rubble.every(isOff) && mb.ranges.filter(x => !(x.from > 0)).every(isOn));
+    // Loads carried off inside one stage write nothing; crossing one writes the node once, in every batch it is in.
     stone.amount = 900; frame();
     assert.equal(log.length, 0);
     stone.amount = 600; frame();
     assert.equal(log.length, mb.ranges.length);
-    assert.equal(mb.scale, S[1][1]);
-    mb.ranges.forEach((x, k) => {
-        const now = x.g.buf.position.data.subarray(x.start * 3, (x.start + x.count) * 3);
-        for (let i = 0; i < now.length; i += 3) {
-            assert.ok(Math.abs(now[i] - (30 + (full[k][i] - 30) * S[1][1])) < 1e-4 && Math.abs(now[i + 1] - full[k][i + 1] * S[1][1]) < 1e-4
-                && Math.abs(now[i + 2] - (30 + (full[k][i + 2] - 30) * S[1][1])) < 1e-4, 'toward the point it stands on');
-        }
-    });
-    assert.ok(mb.ranges.some(x => x.g === caster), 'its shadow shrinks with it');
+    assert.equal(mb.stage, 1);
+    const left = by(mb, x => x.from === 0 && x.to === 1), right = by(mb, x => x.from === 0 && x.to === 2);
+    assert.ok(left.length === 2 && right.length === 2, 'each third in the picture and the shadow');
+    assert.ok(left.every(isOff) && right.every(isOn) && whole.filter(x => x.g !== undefined).every(isOn));
+    assert.ok(by(mb, x => x.from === 1).every(isOn) && by(mb, x => x.from === 2).every(isOff), 'the left third lies broken');
+    assert.ok(left.some(x => x.g === caster), 'its shadow goes with it');
     log.length = 0; frame();
-    assert.equal(log.length, 0, 'nothing more until the next step');
-    // The other kinds too; the tree not, however little is left of it.
-    gold.amount = 400; food.amount = 100; tree.amount = 5; log.length = 0; frame();
-    const of = i => chunk.members.find(m => m.i === i);
-    assert.deepEqual([of(1).scale, of(2).scale, of(3).scale], [S[3][1], S[3][1], 1]);
+    assert.equal(log.length, 0, 'nothing more until the next stage');
+    stone.amount = 200; frame();
+    assert.ok(left.concat(right).every(isOff) && rubble.every(isOn), 'the middle stands among the rubble of both sides');
+    // Gold the same; the bush loses its clusters, the last first; the tree not, however little is left of it.
+    gold.amount = 400; food.amount = 450; tree.amount = 5; log.length = 0; frame();
+    assert.deepEqual([of(1).stage, of(2).stage, of(3).stage], [2, 3, 0]);
+    const berries = by(of(2), x => x.to < Infinity && x.from === 0);
+    assert.equal(berries.length, R.BERRY_CLUSTERS * 3 * 2, 'three berries a cluster, each in the picture and the shadow');
+    for (const x of berries) assert.ok(x.to > 3 ? isOn(x) : isOff(x), 'cluster up to ' + x.to);
     assert.equal(log.length, of(1).ranges.length + of(2).ranges.length);
     // A replay that jumps back shows the node whole again; used up, it is gone as before.
     stone.amount = 1000; log.length = 0; frame();
-    assert.equal(mb.scale, 1);
-    mb.ranges.forEach((x, k) => assert.deepEqual(Array.from(x.g.buf.position.data.subarray(x.start * 3, (x.start + x.count) * 3)), full[k]));
+    assert.equal(mb.stage, 0);
+    assert.ok(rubble.every(isOff) && mb.ranges.filter(x => !(x.from > 0)).every(isOn));
     stone.amount = 0; stone.mesh = null; frame();
     assert.equal(mb.shown, false);
-    for (const x of mb.ranges) assert.ok(x.g.buf.position.data.subarray(x.start * 3, (x.start + x.count) * 3).every(v => v === 0));
+    for (const x of mb.ranges) assert.ok(isOff(x));
 });

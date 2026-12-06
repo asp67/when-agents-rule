@@ -170,14 +170,15 @@ test('in the model\'s view a node out of the seat\'s sight is a ghost: transluce
     rs[2].amount = 0; rs[2].mesh = null;
     frame();
     assert.deepEqual([where(7), where(2), member(7).ghost], ['ghost', 'none', true]);
-    // What it last saw of the gold was a quarter of it: the ghost is that size, the site itself untouched.
+    // What it last saw of the gold was a quarter of it: the ghost is the outcrop with both its
+    // sides broken off (b1344, _resourceStage), the site itself untouched.
     believed[GOLD] = 200;
     frame();
-    assert.deepEqual([where(GOLD), member(GOLD).scale, rs[GOLD].amount], ['ghost', 0.72, 800]);
+    assert.deepEqual([where(GOLD), member(GOLD).stage, rs[GOLD].amount], ['ghost', 2, 800]);
     // It walks back: the gold is drawn as it is, the felled tree's place is seen empty.
     inSight.add(GOLD); inSight.add(7);
     frame();
-    assert.deepEqual([where(GOLD), member(GOLD).scale, where(7)], ['solid', 1, 'none']);
+    assert.deepEqual([where(GOLD), member(GOLD).stage, where(7)], ['solid', 0, 'none']);
     // The seat's own harvest emptied a node it remembers: it believes nothing is left, nothing is drawn.
     believed[8] = 0;
     frame();
