@@ -318,7 +318,7 @@ const initShared = async (port, name) => (await shared(port, 'initialize', { pro
 test('the shared address: a session joins a seat by its code, and keeps it', LIMIT, async t => {
     const { p, port } = await startHub(); t.after(() => p.kill());
     const T = 'seat-token-shar0001';
-    assert.equal((await (await fetch(`http://127.0.0.1:${port}/status`)).json()).version, '0.3.7');
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/status`)).json()).version, '0.3.8');
     const pg = await fakePage(port);
     pg.send({ type: 'arena', seats: [{ token: T, seat: 2 }] });
     await new Promise(r => setTimeout(r, 50));
@@ -344,7 +344,13 @@ test('the shared address: a session joins a seat by its code, and keeps it', LIM
     assert.match(said(await sharedCall(port, sid2, 'join', { code: T })), /You have joined as seat 2/);
     assert.match(said(await sharedCall(port, sid, 'end_turn')), /You have not joined a seat yet/);
     // A session id the hub does not know (it restarted) is adopted, and asked for the code.
-    assert.match(said(await sharedCall(port, 'unknown-session-1', 'wait_for_turn')), /call join with your seat code/);
+    assert.match(said(await sharedCall(port, 'unknown-session-1', 'wait_for_turn')), /call join with your seat code as its argument "code"/);
+    // 0.3.8 (asp67, 6 Dec): Hermes joined with "seatCode", accepted while its session was bound;
+    // after a hub restart it heard "call join with your seat code" and took the hub to refuse
+    // the code it had just accepted. The answer now names the argument it sent and the one read.
+    const misnamed = await sharedCall(port, 'unknown-session-2', 'join', { seatCode: T });
+    assert.ok(misnamed.isError && /reads the seat code only from its argument "code"; you sent "seatCode"/.test(said(misnamed)), said(misnamed));
+    assert.match(said(await sharedCall(port, 'unknown-session-2', 'join', { code: T })), /You have joined as seat 2/);
     // No session id at all: join explains and names the seat's own address.
     const none = await (await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'join', arguments: { code: T } } }) })).json();

@@ -186,6 +186,35 @@ test('stopping a match tells each MCP seat\'s harness it is over', async () => {
     assert.equal(told[0].result.defeated, false);
 });
 
+// asp67, 6 Dec (a 4-match real-time season with Hermes): between joining and the first turn
+// its harness heard "The match is over. Stop playing" three times. A manager stopped again
+// (as the next match starts) told its seats a second time; a failed Start told seats that
+// stay joined for the next try. Once, and never for a start that failed.
+test('a stopped match tells an MCP seat it is over once, however often it is stopped', async () => {
+    const { mgr, c } = await mcpSeat([]);
+    let overs = 0; mgr._mcpLinks.get('http://127.0.0.1:8765').over = () => { overs++; };
+    mgr.aiControllers = [c];
+    mgr.stop();
+    mgr.stop();   // the next match starting (js/game.js) stops the finished manager again
+    assert.equal(overs, 1);
+});
+
+test('a failed arena Start leaves its MCP seats joined: no "over", not then and not at the next try', async () => {
+    const { m, mgr, c } = await mcpSeat([]);
+    let overs = 0; mgr._mcpLinks.get('http://127.0.0.1:8765').over = () => { overs++; };
+    mgr.aiControllers = [c];
+    const g = m.game, shown = [];
+    m.context.requestAnimationFrame = cb => setTimeout(cb, 0);
+    g.ui = Object.assign(g.ui || {}, { showArenaSetup: () => shown.push('setup'), showErrorMessage: msg => shown.push(msg) });
+    // The start gets as far as the new manager, then fails.
+    g._startArenaFromSetup = async () => { g.openAIAIManager = mgr; throw new Error('the world would not load'); };
+    assert.equal(await g.startArenaFromSetup({ seed: 'x', setup: [] }), null);
+    assert.deepEqual(shown.slice(0, 1), ['setup'], 'the setup is shown again for another try');
+    assert.equal(overs, 0, 'the harness is not told the match is over');
+    mgr.stop();   // the next try stops the failed manager first (js/game.js)
+    assert.equal(overs, 0, 'nor when the next try starts');
+});
+
 test('an MCP seat is asked the closing question through its harness, and its final word is recorded like a library seat\'s', async () => {
     const { mgr, c } = await mcpSeat([]);
     const asked = [], notes = [];

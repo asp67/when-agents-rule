@@ -267,8 +267,9 @@ class Game {
             console.error('[arena] start failed', e);
             this.gameStarted = false;
             this.spectatorMode = false;
+            // Its MCP seats stay joined for the next try (6 Dec): not told the match is over.
             if (this.openAIAIManager && this.openAIAIManager.stop) {
-                try { this.openAIAIManager.stop(); } catch (_) {}
+                try { this.openAIAIManager.stop(null, { startFailed: true }); } catch (_) {}
             }
             const msg = (e && (e.message || e.toString())) || 'unknown error';
             if (this.ui) {

@@ -32,7 +32,7 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 //        they return them, and before that turn the hub has none to return.
 // 0.3.7: a real-time turn (no round) that closed before the harness's command arrived says
 //        so, not that "the round ran out".
-const VERSION = '0.3.7';
+const VERSION = '0.3.8';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -197,7 +197,10 @@ function sessionFor(id) {
     x.last = Date.now();
     return x;
 }
-const joinWithCode = 'call join with your seat code: it is in the message that told you to play (it starts with "seat-").';
+// The argument is named (0.3.8): Hermes joined with "seatCode", which only worked while its
+// session was still bound to the seat; after a hub restart "call join with your seat code"
+// read as the hub refusing the very code it had just accepted (asp67, 6 Dec).
+const joinWithCode = 'call join with your seat code as its argument "code", e.g. {"code": "seat-..."}: the code is in the message that told you to play (it starts with "seat-").';
 // A seat the user paused in the arena (asp67, 28 Oct): told, not left polling "not your turn
 // yet" with no idea why, and nothing it sends is queued as if it would run.
 const PAUSED = 'Your seat is paused by the user: the match goes on without you, and nothing you send now runs. '
@@ -576,7 +579,12 @@ async function sharedCall(ctx, name, args, signal) {
     if (name !== 'join') return textResult('You have not joined a seat yet: ' + joinWithCode);
     if (!x) return textResult('WAR cannot tell this harness\'s calls apart: it sends no MCP session id (Mcp-Session-Id). '
         + `Use the seat's own address instead of the shared one: ${hubBase()}/mcp/${TOKEN_RE.test(code) ? code : '<seat code>'}. Tell the user so.`, true);
-    if (!code) return x.token ? callTool(x.token, 'join', args, signal, ctx) : textResult('To join, ' + joinWithCode, true);
+    if (!code) {
+        if (x.token) return callTool(x.token, 'join', args, signal, ctx);
+        const other = Object.keys(args || {}).filter(k => k !== 'code');
+        return textResult((other.length ? `join reads the seat code only from its argument "code"; you sent ${other.map(k => '"' + k + '"').join(', ')}, which it does not read. ` : '')
+            + 'To join, ' + joinWithCode, true);
+    }
     if (!TOKEN_RE.test(code)) return textResult(`"${code.slice(0, 40)}" is not a seat code. ` + 'To join, ' + joinWithCode, true);
     if (x.client && seats.has(code)) seats.get(code).client = x.client;   // join tells the page who joined
     const r = await callTool(code, 'join', args, signal, ctx);

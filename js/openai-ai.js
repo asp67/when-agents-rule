@@ -10775,8 +10775,17 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
     // resolution a no-op. Called when a match ends or a new one starts, so the
     // previous match's slow requests can't spend more quota or spawn stray units
     // into the next match's shared scene.
-    stop(seriesOpts = null) {
+    // startFailed (6 Dec): the arena's Start failed and its setup is shown again for another
+    // try. Its MCP seats stay joined and waiting for that try: an "over" told their harnesses
+    // the match was over and to stop playing, before it had begun (asp67: Hermes heard "The
+    // match is over. Stop playing" three times between joining and the season's first turn).
+    stop(seriesOpts = null, { startFailed = false } = {}) {
         this._stopped = true;
+        // The harnesses hear it once: a stopped manager is stopped again as the next match
+        // starts (game.js), and a second "over", sent then, reached a harness that had joined
+        // that next match. A failed start's manager tells them nothing, then or later.
+        const tellMcp = !this._mcpTold && !startFailed;
+        this._mcpTold = true;
         for (const c of this.aiControllers) {
             this.abortLanes(c, 'match stopped');
             // An MCP seat's harness is waiting on the hub: tell it the match is over, so
@@ -10785,7 +10794,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             // seat's first turn never registered one, and its harness heard nothing.
             // A seat asked for its final word has had the closing message, which ends the
             // match for it; a bare "over" after it would only cut that short.
-            if (c.model && c.model.provider === 'mcp' && c.model.mcpToken && !c._finalWordAsked) {
+            if (tellMcp && c.model && c.model.provider === 'mcp' && c.model.mcpToken && !c._finalWordAsked) {
                 const base = String(c.model.endpoint || 'http://127.0.0.1:8765');
                 const link = (this._mcpLinks && this._mcpLinks.get(base))
                     || (typeof WarMcpLink === 'function' ? WarMcpLink.shared(base) : null);

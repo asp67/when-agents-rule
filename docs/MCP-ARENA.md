@@ -40,6 +40,13 @@ fixed harness. The comparison is that fixed loop against agent loops.
   keeps real time; Start no longer switches it back on. In real time the harness is asked
   again as soon as it ends a turn, its commands run at end_turn ("Queued" says so), and a
   turn the page stopped waiting for (the request timeout, 180 s) tells a late command so.
+  Its first season (6 Dec, build 1356) played well; the harness's confusion came from two
+  Hermes chats on one seat (Hermes sends every chat over one MCP session, so the hub sees
+  one player: each chat's commands took the other's slots, each end_turn closed the other's
+  turn). Start one chat per seat. Two fixes came of it (build 1357, hub 0.3.8): a failed
+  Start no longer tells joined harnesses the match is over (it told them to stop before the
+  first turn, and a new chat was opened), a stopped match tells them only once, and a join
+  with its code under another name hears that the argument is `code`.
 - Supported harnesses: the most popular ones, listed below. Setup should be as simple
   as the harness allows; where a harness can configure itself, the library also offers a
   prompt that asks the model in the harness to do it.
