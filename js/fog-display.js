@@ -55,10 +55,20 @@
     // laid a near-black sheet over the frame (b1325, asp67's comparison with a rendered
     // town). For a spectator it is a lighter mist, still plainly not land in view. What
     // the fog HIDES is the same in both.
+    // b1345 (asp67: "in some places hard to tell what is revealed and what not"): the
+    // spectator's two tiers were one blue-grey at 150 and 72, and the land's own colours
+    // showed through the unscouted mist, so it read as dim land. Unscouted is a thicker,
+    // lighter cloud now; land seen and out of sight has no veil but is drawn in faded
+    // colour (OUT_OF_SIGHT, the renderer's uSight), so the three read apart: colour in
+    // sight, faded out of it, cloud where nobody has been.
     FogOfWarManager.FOG_TONES = {
         player: { unexplored: [46, 49, 56, 212], explored: [64, 68, 76, 110] },
-        spectator: { unexplored: [92, 101, 116, 150], explored: [96, 104, 118, 72] }
+        spectator: { unexplored: [104, 113, 128, 205], explored: [96, 104, 118, 0] }
     };
+    // How much colour the land out of sight loses, 0 to 1 (the renderer's uSight): the
+    // spectator's only; a player keeps the veil over what his seat no longer sees.
+    FogOfWarManager.OUT_OF_SIGHT = 0.72;
+    FogOfWarManager.sightFade = game => (game && game.spectatorMode ? FogOfWarManager.OUT_OF_SIGHT : 0);
     FogOfWarManager.fogTones = game => FogOfWarManager.FOG_TONES[game && game.spectatorMode ? 'spectator' : 'player'];
 
     const P = FogOfWarManager.prototype;
@@ -90,6 +100,14 @@
         this.fogDisplayCanvas.width = cells * 4;
         this.fogDisplayCanvas.height = cells * 4;
         this.fogDisplayCtx = this.fogDisplayCanvas.getContext('2d');
+        // Where the land is out of sight (b1345): opaque where no seat sees it now, feathered
+        // as the fog is, for the renderer to fade the land's colour by.
+        this.sightCanvas = document.createElement('canvas');
+        this.sightCanvas.width = this.sightCanvas.height = this.numTiles;
+        this.sightCtx = this.sightCanvas.getContext('2d');
+        this.sightDisplayCanvas = document.createElement('canvas');
+        this.sightDisplayCanvas.width = this.sightDisplayCanvas.height = this.fogDisplayCanvas.width / 2;   // a fade needs no sharper edge
+        this.sightDisplayCtx = this.sightDisplayCanvas.getContext('2d');
     };
 
     // The shore as a picture over the fog plane: opaque where the fog is to go. Made once
@@ -116,10 +134,12 @@
         const T = FogOfWarManager.fogTones(this.game);
         const imageData = this.fogCtx.createImageData(this.numTiles, this.numTiles);
         const data = imageData.data;
+        const sight = this.sightCtx && FogOfWarManager.sightFade(this.game) > 0 ? this.sightCtx.createImageData(this.numTiles, this.numTiles) : null;
 
         for (let i = 0; i < this.fogGrid.length; i++) {
             const idx = i * 4;
             const fogValue = this.fogGrid[i];
+            if (sight && fogValue < 2) sight.data.fill(255, idx, idx + 4);
 
             // GRADED mode, used when a caller knows a FRACTION rather than a tier —
             // the transcript analyzer only learns how much of each map tile a seat
@@ -146,13 +166,24 @@
         }
 
         this.fogCtx.putImageData(imageData, 0, 0);
+        this._feather(this.fogCanvas, this.fogDisplayCtx, this.fogDisplayCanvas.width, true);
+        if (sight) {
+            this.sightCtx.putImageData(sight, 0, 0);
+            this._feather(this.sightCanvas, this.sightDisplayCtx, this.sightDisplayCanvas.width, false);
+        }
+        this.fogDirty = true; // renderer re-uploads the display canvases next frame
+    };
+
+    // A grid canvas, one texel a fog cell, drawn soft onto a display canvas W across: the
+    // margin past the map, the blur, the margin ramped away and (rub) the shore rubbed out.
+    P._feather = function (src, d, W, rub) {
 
         // Feather: blur-upscale the cell grid onto the display canvas. One display
         // cell is 4px, so a ~3px blur bleeds roughly three quarters of a cell —
         // soft fog edges instead of hard tile stairsteps. ctx.filter is supported
         // in every current browser; if it ever isn't, the smoothed upscale alone
         // still softens the blocks.
-        const src = this.fogCanvas, sw = src.width, sh = src.height;
+        const sw = src.width, sh = src.height;
         const M = this._marginCells, S = this._scratchCanvas.width;
         const s = this._scratchCtx;
         // Compose grid + margin at cell resolution. The margin is the border row /
@@ -174,7 +205,6 @@
         s.drawImage(src, sw - 1, sh - 1, 1, 1, S - M, S - M, M, M);
         s.restore();
 
-        const d = this.fogDisplayCtx, W = this.fogDisplayCanvas.width;
         // The radius is stated in WORLD units and converted here, so changing
         // gridSize or the upscale can't silently change how soft the fog reads.
         // At a flat 3px it feathered barely 1.5 world units against a 15-unit
@@ -205,17 +235,16 @@
         ramp(0, W, 0, W - m, 0, W - m, W, m);         // bottom
         // ...and the fog is taken away along the shore (FogOfWarManager.SHORE), still by
         // 'destination-out': the shore's picture rubs out what lies under it.
-        const shore = this.shoreCanvas();
+        const shore = rub && this.shoreCanvas();
         if (shore) { d.imageSmoothingEnabled = true; d.drawImage(shore, 0, 0, W, W); }
         d.restore();
-
-        this.fogDirty = true; // renderer re-uploads the display canvas next frame
     };
 
     P.dropDisplay = function () {
         this.fogDisplayCanvas = null;
         this.fogCanvas = null;
         this._scratchCanvas = null;
+        this.sightCanvas = this.sightDisplayCanvas = null;
         this._shoreCanvas = null; this._shoreKey = null;
     };
 })();

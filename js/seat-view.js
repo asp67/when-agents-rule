@@ -55,6 +55,11 @@ class SeatView {
         f._scratchCtx = f._scratchCanvas.getContext('2d');
         f.fogDisplayCanvas = canvas(base.fogDisplayCanvas.width, base.fogDisplayCanvas.height);
         f.fogDisplayCtx = f.fogDisplayCanvas.getContext('2d');
+        f.sightCanvas = canvas(f.numTiles, f.numTiles);                       // land out of sight (b1345)
+        f.sightCtx = f.sightCanvas.getContext('2d');
+        const sw = base.sightDisplayCanvas ? base.sightDisplayCanvas.width : base.fogDisplayCanvas.width / 2;
+        f.sightDisplayCanvas = canvas(sw, sw);
+        f.sightDisplayCtx = f.sightDisplayCanvas.getContext('2d');
         return f;
     }
 
@@ -89,8 +94,8 @@ class SeatView {
         return true;
     }
 
-    // Translucent 0.62 fade for discovered enemy buildings out of current sight (reads as
-    // ~40% after the explored-fog veil is composited on top).
+    // Translucent 0.62 fade for discovered enemy buildings out of current sight (in the
+    // faded colours of the land out of sight, b1345).
     fadeOf(e, kind) {
         const ai = this.ai();
         if (!ai || !e || !this.on() || e.owner === ai.id) return null;

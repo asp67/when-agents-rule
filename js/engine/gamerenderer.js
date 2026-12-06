@@ -4138,11 +4138,25 @@
                     tex: this._fogTex, tint: this.WHITE, mist: true,   // drawn as drifting mist (step A8)
                     model: M().translation(0, 0.95, 0)
                 };
+                this._sightCanvas = null;
             } else if (fow.fogDirty) {
                 fow.fogDirty = false;
                 gl.bindTexture(gl.TEXTURE_2D, this._fogTex);
                 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this._fogCanvas);
+                if (this._sightTex && this._sightCanvas === fow.sightDisplayCanvas) {
+                    gl.bindTexture(gl.TEXTURE_2D, this._sightTex);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this._sightCanvas);
+                }
             }
+            // Land seen and now out of sight, as a map over the fog's square (b1345): the
+            // shader draws it in faded colour (uSight) where a spectator's fog has no veil.
+            this._sightFade = fow.sightDisplayCanvas && typeof FogOfWarManager !== 'undefined' ? FogOfWarManager.sightFade(this.game) : 0;
+            if (this._sightFade > 0 && this._sightCanvas !== fow.sightDisplayCanvas) {
+                this._sightCanvas = fow.sightDisplayCanvas;
+                if (this._sightTex) gl.deleteTexture(this._sightTex);
+                this._sightTex = GLCore.createTextureFromCanvas(gl, this._sightCanvas, { clamp: true, nomip: true });
+            }
+            this._sightSize = fow.displayWorldSize || fow.mapSize || 800;
         }
 
         animate(frameTime) {
@@ -4331,6 +4345,12 @@
             gl.activeTexture(gl.TEXTURE4);
             gl.bindTexture(gl.TEXTURE_2D,this._clutterVisibilityTex || this.tex.white);
             gl.uniform1i(this.prog.uniforms.uClutterVisibility,4);
+            // The land out of sight, faded (b1345): its map, one over the fog's span, how much.
+            const sightOn = this._sightFade > 0 && this._sightTex && this._sightCanvas;
+            gl.activeTexture(gl.TEXTURE6);
+            gl.bindTexture(gl.TEXTURE_2D, sightOn ? this._sightTex : this.tex.white);
+            gl.uniform1i(this.prog.uniforms.uSightMap, 6);
+            gl.uniform2f(this.prog.uniforms.uSight, sightOn ? 1 / this._sightSize : 0, sightOn ? this._sightFade : 0);
             gl.activeTexture(gl.TEXTURE0);
             gl.uniform1f(this.prog.uniforms.uAtmosphere,this.visualStyle === 'classic' ? 0 : 1);
             gl.uniformMatrix4fv(this.prog.uniforms.uLightMatrix,false,this._lightMatrix);

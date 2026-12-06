@@ -256,6 +256,8 @@
         uniform vec2 uGroundVary;
         uniform vec4 uSoil;
         uniform float uCloudShadow, uReliefStrength;
+        uniform sampler2D uSightMap;
+        uniform vec2 uSight;   // land out of sight (b1345): one over the fog's span, how much colour it loses; 0 off
         uniform float uBump;   // a building's patterned material: its texel, for relief (b1329); 0 none
         varying vec3 vNormal, vWorld;
         varying vec2 vUv;
@@ -586,6 +588,14 @@
             col = mix(vec3(dot(col,vec3(0.299,0.587,0.114))),col,uGrade.a)*uGrade.rgb;
             col = mix(legacy,col,uAtmosphere);
             col = mix(col,base,uUnlit);
+            // Land seen and now out of sight (b1345, asp67: "hard to tell what is revealed and
+            // what not"): no veil over it, its colour faded and a little darker, so in sight is
+            // colour, out of sight faded, and unscouted the mist. Not the mist itself, nor what
+            // is drawn unlit.
+            if (uSight.y > 0.0 && uMist < 0.5) {
+                float away = texture2D(uSightMap, vWorld.xz*uSight.x + 0.5).a*uSight.y*(1.0-uUnlit);
+                col = mix(col, vec3(dot(col,vec3(0.299,0.587,0.114))), away)*(1.0 - 0.16*away);
+            }
             // The air between (overhaul step A8): what lies beyond the point the camera
             // looks at fades toward the air's colour. Not what is drawn unlit -- a flame
             // or a marker is seen through it -- and not in Simple lighting.
