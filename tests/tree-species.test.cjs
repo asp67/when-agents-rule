@@ -100,13 +100,16 @@ test('every kind is drawn as itself: its style, its tint, snow where it lies, a 
     const [cy, cr] = top('cypress'), [oy, or] = top('olive'), [fy, fr] = top('tallpine'), [py, pr] = top('pine'), [ty, tr] = top('thorn'), [ay] = top('desert'), [ly, lr] = top('palm');
     assert.ok(cy > 6 && cr < 1 && oy < 3.6 && or > 1.6, 'cypress tall and slim, olive low and broad');
     assert.ok(fy > py + 0.8 && fr < pr * 0.9 && fr > pr * 0.7, 'the tall pine taller and a little slimmer than the pine, not a pole');
-    // ...and straight: its skirts sit almost square on the trunk. (The thin fir that stood here first looked crooked.)
+    // ...and straight: its levels of pads (b1351, eleven of them) sit almost square on the trunk.
+    // (The thin fir that stood here first looked crooked.)
+    const perLevel = W.EngineMesh.firTier(0).positions.length / 3;
     for (let v = 0; v < 4; v++) {
-        const m = W.EngineMesh.seasonalTree('tallpine', v, 'foliage'), n = m.positions.length / 3 / 5;
-        for (let tier = 0; tier < 5; tier++) {
+        const m = W.EngineMesh.seasonalTree('tallpine', v, 'foliage'), levels = m.positions.length / 3 / perLevel;
+        assert.equal(levels, 11);
+        for (let level = 0; level < levels; level++) {
             let sx = 0, sz = 0;
-            for (let i = tier * n; i < (tier + 1) * n; i++) { sx += m.positions[i * 3]; sz += m.positions[i * 3 + 2]; }
-            assert.ok(Math.hypot(sx / n, sz / n) < 0.07, 'variant ' + v + ', skirt ' + tier + ': ' + Math.hypot(sx / n, sz / n).toFixed(3) + ' off the trunk');
+            for (let i = level * perLevel; i < (level + 1) * perLevel; i++) { sx += m.positions[i * 3]; sz += m.positions[i * 3 + 2]; }
+            assert.ok(Math.hypot(sx / perLevel, sz / perLevel) < 0.12, 'variant ' + v + ', level ' + level + ': ' + Math.hypot(sx / perLevel, sz / perLevel).toFixed(3) + ' off the trunk');
         }
     }
     assert.ok(ty < ay && ly > ay && lr > 2.5 && tr > 1.5, 'the thorn low and flat, the palm tall with long fronds');

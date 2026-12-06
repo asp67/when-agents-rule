@@ -638,29 +638,95 @@
         return out;
     };
 
-    // A conifer's tier in needle sprays (b1348; b1349 after asp67: "the pines do not work at
-    // all"; b1350: "the placing and angle of the branches look weird"). Branches leave the
-    // trunk straight, at heights spread over the tier rather than in one whorl, and only
-    // their tips hang a little; low in the tree they slope down, high up they reach up, as a
-    // fir's do. A small dark core at the trunk that the branches cover. rise: the tier's
-    // place in the tree, 0 the lowest, 1 the top. Unit size as pineBough's (the rim radius 1
-    // at y -0.5, the tip at 0.5); its size is the caller's scale.
-    EngineMesh.firSlope = rise => -.42 + .48 * rise;
-    EngineMesh.firTier = (variant = 0, young = false, rise = .5) => {
-        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 17 + (young ? 5 : 9)), slope = EngineMesh.firSlope(rise);
-        const out = intoCell(EngineMesh.pineBough(variant, young ? 8 : 12), C.fill, [.34, .62, .34]);
-        for (let i = 1; i < out.positions.length; i += 3) out.positions[i] += .1;
-        const branch = (a, reach, root, tilt0, width, cell, steps) => {
-            const dx = Math.cos(a), dz = Math.sin(a), tilt = (rand() - .5) * .3, lean = slope + tilt0, hang = .1 + .12 * (1 - rise);
-            const spine = Array.from({ length: steps + 1 }, (_, t) => { const s = t / steps; return [dx * (.04 + s * reach), root + lean * s * reach - hang * s * s, dz * (.04 + s * reach)]; });
-            stripInto(out, cell, spine, spine.map(() => [-dz * width, tilt * width, dx * width]), () => norm3([dx * .35, 1, dz * .35]));
+    // A fir's branch level (b1351; asp67 on the branch cards of b1348-b1350: "the pine is a
+    // nightmare"; on five big solid skirts "not at all close", with photos of snow-laden
+    // spruces: many short levels up a narrow spire, each level split into drooping pads, a
+    // pillow of snow on each pad and dark needles hanging beneath it). One level: pads round
+    // the trunk, deep notches between them, each pad a little longer or shorter and hanging
+    // at its tip; needles along the slope (the atlas's extra cell), the underside in the dark
+    // fill, a dark spray hanging from each tip. rise: 0 the lowest level, 1 the top, whose
+    // collar draws up into the leader. Unit size as pineBough's (the hem about radius 1, the
+    // collar at y 0.5); its size is the caller's scale. firSnow lies on the same pads.
+    const FIR_PADS = 6, FIR_SIDES = 3, FIR_T = [0, .6, 1];
+    const firShape = (variant, young, rise) => {
+        const rand = cardRng(variant * 23 + (young ? 3 : 7)), N = young ? 4 : FIR_PADS, M = young ? 2 : FIR_SIDES;
+        const lobes = Array.from({ length: N }, (_, k) => ({ a: (k + (rand() - .5) * .6) / N * 6.283 + variant * 1.9, len: .72 + rand() * .4, droop: .55 + rand() * .9, snow: .65 + rand() * .7, cover: rand() }));
+        const lift = .8 * Math.pow(rise, 4), fall = .3;
+        // A point of the level at t (0 the collar, 1 the tip) and column c (M a pad).
+        const at = (t, c) => {
+            const k = Math.floor(c / M) % N, f = (c % M) / M, L0 = lobes[k], L1 = lobes[(k + 1) % N];
+            const a = L0.a + f * ((((L1.a - L0.a) % 6.283) + 6.283) % 6.283 || 6.283 / N);
+            const tip = Math.sqrt(.5 + .5 * Math.cos(f * 6.283)), w = (1 - Math.cos(f * Math.PI)) / 2, mix = q => L0[q] + (L1[q] - L0[q]) * w, len = mix('len'), droop = f < .5 ? L0.droop : L1.droop;
+            const R = .05 + Math.pow(t, 1.15) * (.5 + .5 * tip) * len;
+            const y = .5 + lift * Math.pow(1 - t, 3) - t * fall - t * t * .25 - t * t * t * .6 * tip * droop;   // a pad, hanging at its tip
+            return { p: [Math.cos(a) * R, y, Math.sin(a) * R], a, tip, snow: mix('snow'), cover: mix('cover') };
         };
-        const n = (young ? 7 : 13) + Math.round(rise * 2);
-        for (let k = 0; k < n; k++) {
-            const reach = 1.16 * (.86 + rand() * .22), root = .02 + ((k * 5) % n) / n * .4 + (rand() - .5) * .06;
-            branch((k + (rand() - .5) * .6) / n * 6.283 + variant, reach * (1 - root * .35), root, (rand() - .5) * .14, .48 * reach, k % 3 === 2 ? C.shade : C.lit, young ? 3 : 5);
+        return { N, M, cols: N * M, at, rand, spike: .3 * Math.pow(rise, 4) };
+    };
+    // A grid of corners (rows of {p, n, uv}) as triangles, each wound to face its normals.
+    const gridInto = (out, rows) => {
+        const base = out.positions.length / 3, W = rows[0].length;
+        for (const row of rows) for (const v of row) { out.positions.push(...v.p); out.normals.push(...v.n); out.uvs.push(...v.uv); }
+        for (let r = 0; r + 1 < rows.length; r++) for (let c = 0; c + 1 < W; c++) {
+            const q = [r * W + c, r * W + c + 1, (r + 1) * W + c + 1, (r + 1) * W + c], P = q.map(i => rows[Math.floor(i / W)][i % W]);
+            for (const [a, b, d] of [[0, 1, 2], [0, 2, 3]]) {
+                const f = cross3(P[b].p.map((v, i) => v - P[a].p[i]), P[d].p.map((v, i) => v - P[a].p[i]));
+                const n = [0, 1, 2].map(i => P[a].n[i] + P[b].n[i] + P[d].n[i]);
+                if (f[0] * n[0] + f[1] * n[1] + f[2] * n[2] >= 0) out.indices.push(base + q[a], base + q[b], base + q[d]);
+                else out.indices.push(base + q[a], base + q[d], base + q[b]);
+            }
         }
-        if (!young) for (let k = 0; k < 6; k++) branch((k + .5) / 6 * 6.283 + variant + .3, .6, .44, .05, .3, C.lit, 2);
+    };
+    // The skirt's normal at (t, c): across the slope and the lobe, turned up and out, and
+    // blended with the way out from the tier's middle, so a tier is lit as one body.
+    const firNormal = (S, t, c) => {
+        const e = .02, p = S.at(t, c).p, dt = S.at(Math.min(1, t + e), c).p.map((v, i) => v - S.at(Math.max(0, t - e), c).p[i]);
+        const dc = S.at(t, c + .25).p.map((v, i) => v - S.at(t, c - .25 + S.cols).p[i]);
+        let n = norm3(cross3(dc, dt)); if (n[0] * p[0] + n[1] * .5 + n[2] * p[2] < 0) n = n.map(v => -v);   // out and up (by y alone the steep leader flipped)
+        const o = norm3([p[0], p[1] + .4, p[2]]);
+        return norm3(n.map((v, i) => v * .6 + o[i] * .4));
+    };
+    EngineMesh.firTier = (variant = 0, young = false, rise = .5) => {
+        const C = EngineMesh.LEAF_CELLS, S = firShape(variant, young, rise), out = { positions: [], normals: [], uvs: [], indices: [] };
+        const T = young ? [0, .45, .8, 1] : FIR_T, cols = S.cols;
+        // u mirrored lobe by lobe (the painting tiles), v down the slope.
+        const u = c => { const x = (c / S.M) % 2; return x <= 1 ? x : 2 - x; };
+        gridInto(out, T.map(t => Array.from({ length: cols + 1 }, (_, c) => ({ p: S.at(t, c).p, n: firNormal(S, t, c), uv: cellUv(C.extra, u(c), t) }))));
+        // The underside, from the hem in to the trunk below the collar.
+        const under = [1, 0].map(t => Array.from({ length: cols + 1 }, (_, c) => {
+            const h = S.at(1, c).p, p = t ? h : [h[0] * .05, -.32, h[2] * .05];
+            return { p, n: norm3([h[0] * .3, -1, h[2] * .3]), uv: cellUv(C.fill, u(c), t ? .9 : .1) };
+        }));
+        gridInto(out, under);
+        // Dark, ragged needles hanging from under each pad, either side of its middle.
+        for (let k = 0; k < S.N; k++) for (const side of [-.22, .22]) {
+            const c = (k + side + S.N) % S.N * S.M, h = S.at(1, c), in0 = S.at(.8, c).p, d = norm3(h.p.map((v, i) => v - in0[i]));
+            const spine = [in0, h.p.map((v, i) => v + d[i] * .06 + (i === 1 ? -.2 : 0))];
+            const across = norm3([-Math.sin(h.a), 0, Math.cos(h.a)]).map(v => v * (young ? .15 : .12));
+            stripInto(out, C.shade, spine, spine.map(() => across), () => firNormal(S, .95, c));
+        }
+        return out;
+    };
+    // The snow on a fir's level (b1351, asp67's "puffy" caps; his photos: a thick pillow on
+    // every pad): a cap over the top of the pads nearly to their tips, deepest over the middle
+    // of each pad and thin in the notches between, its edge rolled down onto the needles. On
+    // the pads' tops only, so none is seen under the level above (the pads hide what lies
+    // beneath them).
+    EngineMesh.firSnow = (variant = 0, young = false, rise = .5) => {
+        const S = firShape(variant, young, rise), out = { positions: [], normals: [], uvs: [], indices: [] }, per = young ? 3 : 4, cols = S.N * per, sc = c => c * S.M / per;   // rounder than the pads: four columns a pad
+        const ph = variant * 1.7, reach = Array.from({ length: cols }, (_, c) => .5 + .3 * Math.sin(c * .9 + ph) + .2 * Math.sin(c * 2.3 + ph * 2));   // smooth, column to column (random ends twisted the cap)
+        const lump = c => .5 + .5 * Math.sin(c * 1.05 + variant) * Math.cos(c * .37 + variant * 1.3);
+        // [share of the cap's reach, lift, how far its normal turns out]: the rolled edge is lit
+        // as the rounded side of a pillow.
+        const ring = [[0, .05, 0], [.5, .17, 0], [.86, .15, .35], [1.04, .0, 1]];
+        gridInto(out, ring.map(([f, lift, turn]) => Array.from({ length: cols + 1 }, (_, c) => {
+            const cc = c % cols, end = Math.min(.96, .48 + (.38 + .12 * S.at(.5, sc(c)).cover) * S.at(.5, sc(c)).tip + .06 * reach[cc] + .04 * rise), t = S.spike + f * (end - S.spike);   // the leader stays green; the edge wavy but smooth (an edge that followed each tip made slivers)
+            const at = S.at(Math.min(1, t), sc(c)), p = at.p, n = firNormal(S, Math.min(1, t), sc(c));
+            const l = lift * (.4 + .6 * at.tip) * at.snow * (.85 + .4 * lump(cc) * Math.min(1, f * 1.6));   // each pad its own load of snow   // a pillow a pad; no lumps at the collar, where the columns crowd
+            const o = norm3([p[0], 0, p[2]]), edge = norm3(n.map((v, i) => v * (1 - turn * .6) + o[i] * turn * .9 - (i === 1 ? turn * .25 : 0)));
+            const up = norm3([p[0] * .5, 1, p[2] * .5]);   // lifted up and out, not along the pad's flank (that crossed neighbouring columns)
+            return { p: p.map((v, i) => v + up[i] * l), n: edge, uv: [c / cols, f] };
+        })));
         return out;
     };
 
@@ -747,21 +813,17 @@
             // instead of four. Its skirts sit almost square on the trunk: the sideways shift
             // that gives the broad pine its uneven outline made a slim tree look crooked
             // (the first version of this kind, a thin fir, did; asp67, 22 November).
-            const tall=style==='tallpine',tiers=tall?5:4;
+            const tall=style==='tallpine',levels=young?(tall?5:4):(tall?11:9);
             const height=tall?6.2+variant*.32:5.1+variant*.38,width=tall?1.3+(variant%3)*.12:1.6+(variant%3)*.18;
             branch([0,0,0],[0,height*.79,0],tall?.27:.29,.045);
-            for(let tier=0;tier<tiers;tier++) {
-                const y=1.65+tier*(height-2)/tiers,r=width*(1-tier*(tall?.17:.21)),h=1.9-tier*(tall?.15:.18);
-                const shift=tall?.25:1,ox=Math.sin(tier*2+variant)*.15*shift,oz=Math.cos(tier*2.7+variant)*.12*shift;
-                const rise=tier/(tiers-1);
-                add('firTier',[tier+variant,young,rise],'foliage',[ox,y,oz],[r,h,r*.87]);      // needle sprays (b1348)
-                // Snow rests on upper boughs, leaving dark needles visible below.
-                add('pineBough',[tier+variant,young?10:18],'snow',[ox+.03,y+h*.08,oz],[r*.24,h*.4,r*.87*.24]);   // in at the trunk: the branches carry their own (b1349; b1350 smaller, it showed as a white column)
-                if(!young)for(let j=0;j<3;j++){
-                    // Under a needle branch, along its slope, and short of its tip (b1350: bare sticks poked out).
-                    const a=j*2.094+tier+variant,tip=[ox+Math.cos(a)*r*.6,y+h*(.12+EngineMesh.firSlope(rise)*.6),oz+Math.sin(a)*r*.52];
-                    branch([0,y+h*.14,0],tip,.06,.015);
-                }
+            // b1351: many short levels of pads up a narrow spire (asp67's snow-laden spruces), not
+            // four or five big skirts. Each level a little offset (the broad pine's uneven outline;
+            // the tall one stays nearly square on its trunk, asp67, 22 November).
+            for(let level=0;level<levels;level++) {
+                const rise=level/(levels-1),jag=.88+.24*((level*7+variant*3)%5)/4,y=1.25+rise*(height-1.85),r=width*(1.04-rise*.82)*(rise>.95?1:jag),h=(young?1.4:.82)-rise*.3;   // levels a little longer or shorter: a ragged outline
+                const shift=tall?.25:1,ox=Math.sin(level*2+variant)*.1*shift,oz=Math.cos(level*2.7+variant)*.08*shift;
+                add('firTier',[level+variant,young,rise],'foliage',[ox,y,oz],[r,h,r*.87]);      // a level of pads (b1351)
+                add('firSnow',[level+variant,young,rise],'snow',[ox,y,oz],[r,h,r*.87]);         // its pillows of snow, on the same pads
             }
         } else if(style==='cypress') {
             // A short foot of trunk and one tall flame of foliage: the tallest tree of the summer land.

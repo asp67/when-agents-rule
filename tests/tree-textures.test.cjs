@@ -55,11 +55,23 @@ test('a crown is cards round a solid core: the core in the fill cell, the cards 
         const cells = {};
         for (let i = 0; i < m.uvs.length; i += 2) { const c = cellOf(C, m.uvs[i], m.uvs[i + 1]); assert.ok(c, name + ': a uv off the atlas'); cells[c] = (cells[c] || 0) + 1; }
         if (name === 'frond') { assert.deepEqual(Object.keys(cells), ['extra']); continue; }
+        // b1351: a fir's level is solid pads (extra), their dark undersides (fill) and the
+        // needles hanging beneath them (shade); the other crowns cards lit and shaded round a core.
+        if (name === 'fir' || name === 'young') { assert.ok(cells.extra > 0 && cells.fill > 0 && cells.shade > 0 && !cells.lit, name + ': ' + JSON.stringify(cells)); continue; }
         assert.ok(cells.fill > 0 && cells.lit > 0 && cells.shade > 0, name + ': ' + JSON.stringify(cells));
     }
     // b1350: a green frond takes the upper half of the cell, an old (yellowing) one the lower.
     const mid = (C.extra[1] + C.extra[3]) / 2, vs = m => Array.from(m.uvs).filter((_, i) => i % 2);
     assert.ok(vs(W.EngineMesh.palmFrond(1)).every(v => v <= mid + 1e-6) && vs(W.EngineMesh.palmFrond(2, true)).every(v => v >= mid - 1e-6), 'old fronds below');
+    // b1351: a fir's snow is a pillow on each pad's top only (never painted into the needles,
+    // where it lay under the level above).
+    assert.doesNotMatch(read('js/engine/texgen.js'), /needleSpray\([^)]*snow/, 'no snow painted on the sprays');
+    for (const rise of [0, .5, 1]) {
+        const cap = W.EngineMesh.firSnow(3, false, rise);
+        assert.equal(W.EngineMesh.auditWinding(cap), 0, 'snow cap, rise ' + rise);
+        let up = 0; for (let i = 1; i < cap.normals.length; i += 3) up += cap.normals[i];
+        assert.ok(up / (cap.normals.length / 3) > 0.3, 'the cap faces up (its rolled edge out; the top level steep at the leader)');
+    }
     // Same each time, different by variant.
     assert.deepEqual(Array.from(W.EngineMesh.leafCrown(1).positions), Array.from(meshes.oak.positions));
     assert.notDeepEqual(Array.from(W.EngineMesh.leafCrown(0).positions), Array.from(meshes.oak.positions));

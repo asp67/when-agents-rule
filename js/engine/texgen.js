@@ -1076,10 +1076,9 @@
     };
     // A conifer's spray, along +x from its foot to its tip: side shoots down both edges,
     // shorter toward the tip, thick with short needles, the young growth at the shoots' ends
-    // lighter. Snow (the winter land, b1349): one lie of it along the branch's back, widest
-    // over the middle and ragged at its edge, needles showing through; the edges and the tip
-    // stay green. (Snow needle by needle read as grit.)
-    const needleSpray = (ctx, x0, y0, S, base, rand, dark, snow) => {
+    // lighter. No snow (b1351): painted on the sprays it lay on every one, seen or buried; it
+    // lies in caps on the firs' skirts now (EngineMesh.firSnow).
+    const needleSpray = (ctx, x0, y0, S, base, rand, dark) => {
         const cy = y0 + S / 2, len = S * .93, foot = x0 + S * .03;
         ctx.lineCap = 'round';
         const needles = (ax, ay, bx, by, n, reach) => {
@@ -1107,24 +1106,6 @@
         for (const [ax, ay, bx, by] of shoots) { ctx.lineWidth = S * .008; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
         for (const [ax, ay, bx, by] of shoots) needles(ax, ay, bx, by, 20, S * .065);
         needles(foot, cy, foot + len, cy, 46, S * .07);
-        if (!snow) return;
-        const edge = [], n = 30;
-        for (const side of [-1, 1]) for (let k = 0; k <= n; k++) {
-            const q = side < 0 ? k / n : 1 - k / n, s = .03 + q * .8;
-            const half = S * (.2 - .13 * s) * Math.sin(Math.min(1, q * 5) * Math.PI / 2) * (.65 + rand() * .55);
-            edge.push([foot + s * len, cy + side * half]);
-        }
-        const g = ctx.createLinearGradient(0, cy - S * .2, 0, cy + S * .2), lit = 1 - dark * .22;
-        g.addColorStop(0, 'rgb(' + [224, 232, 242].map(v => clamp255(v * lit)).join(',') + ')');
-        g.addColorStop(.45, 'rgb(' + [246, 249, 252].map(v => clamp255(v * lit)).join(',') + ')');
-        g.addColorStop(1, 'rgb(' + [196, 208, 224].map(v => clamp255(v * lit)).join(',') + ')');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(...edge[0]); for (const p of edge) ctx.lineTo(...p); ctx.closePath(); ctx.fill();
-        // Needle tips through its edge.
-        for (let k = 0; k < 60; k++) {
-            const [x, y] = edge[Math.floor(rand() * edge.length)], a = (y < cy ? -1 : 1) * (.6 + rand() * .9);
-            ctx.strokeStyle = tone(base, .3 + rand() * .3, dark); ctx.lineWidth = Math.max(1, S * .01);
-            ctx.beginPath(); ctx.moveTo(x - Math.cos(a) * S * .03, y - Math.sin(a) * S * .03); ctx.lineTo(x + Math.cos(a) * S * .03, y + Math.sin(a) * S * .03); ctx.stroke();
-        }
     };
     // A palm's frond along +x (b1349): the midrib down the middle, and on each side long
     // narrow leaflets reaching to the edge, angled toward the tip, gaps between them (a closed
@@ -1162,10 +1143,20 @@
     };
     TexGen.needleAtlas = (theme, seed = 57, size = 512) => {
         const leafGreen = TREE_GREENS[theme] || TREE_GREENS.summer, base = [leafGreen[0] * .5, leafGreen[1] * .68, leafGreen[2] * .52];   // a fir is near black-green (b1349)
-        const c = canvas(size), ctx = c.getContext('2d'), snow = theme === 'winter';
-        inCell(ctx, size, CELLS.lit, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0, snow));
-        inCell(ctx, size, CELLS.shade, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 2), 1, snow));
-        inCell(ctx, size, CELLS.extra, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 3), .4, false));
+        const c = canvas(size), ctx = c.getContext('2d');
+        inCell(ctx, size, CELLS.lit, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0));
+        inCell(ctx, size, CELLS.shade, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 2), 1));
+        // A fir's skirt (b1351): needles laid down its slope, three tiles of them squeezed into
+        // the cell's height (the slope is about three times as long as a branch tip is wide),
+        // dark down to about where the hem of the tier above falls on it (so tier stands off
+        // from tier), lighter toward its own hem. No snow: it lies in caps.
+        const skirt = TexGen.needleCanopy(theme, seed + 5, 256);
+        inCell(ctx, size, CELLS.extra, (x, y, w, h) => {
+            for (let k = 0; k < 3; k++) ctx.drawImage(skirt, x, y + k * h / 3, w, h / 3 + 1);
+            const g = ctx.createLinearGradient(0, y, 0, y + h);
+            g.addColorStop(0, 'rgba(4,10,6,0.88)'); g.addColorStop(.42, 'rgba(4,10,6,0.8)'); g.addColorStop(.6, 'rgba(6,14,8,0.4)'); g.addColorStop(1, 'rgba(6,14,8,0.12)');
+            ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+        });
         fillCell(ctx, size, TexGen.needleCanopy(theme, seed, 256));
         return c;
     };
