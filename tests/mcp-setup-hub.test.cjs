@@ -91,3 +91,31 @@ test('no MCP seat, no note; a page served from elsewhere is told the server may 
     const i18n = fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8');
     for (const key of ['mcp.note.hubUp', 'mcp.note.hubUpV', 'mcp.note.hubDown', 'mcp.note.hubDownOrigin', 'mcp.note.hubRetry']) assert.equal(i18n.split("'" + key + "':").length - 1, 4, key);
 });
+
+// asp67, 6 Dec: "I do not want it to be turn based, but somehow, when I start the game, turn
+// based always is enabled." Turn-based is an MCP seat's default as the seat is chosen; it is
+// not forced again by another seat's change or by Start.
+test('turn-based is an MCP seat\'s default when the seat is chosen, and stays off once switched off', () => {
+    const { u } = page();
+    const info = [];
+    Object.assign(u, { saveSetup() {}, renderSetupOptions() {}, renderArenaSlots() {}, syncRoundTimeoutEnabled() {}, roundTimeoutSeconds() { return 180; }, showInfoMessage: m => info.push(m) });
+    // Library ids are numbers in the setup (setSlotControl takes the <select>'s value).
+    u._arenaConfig.models = [{ id: 1, provider: 'mcp', mcpToken: 'tok1', harness: 'claude-code' }, { id: 2, provider: 'mcp', mcpToken: 'tok2', harness: 'hermes' }, { id: 3, provider: 'openai', endpoint: 'http://x/v1' }];
+    u._arenaConfig.slots = [{ control: 3 }, { control: 'ki' }, { control: 'ki' }];
+    u._arenaConfig.turnBased = false;
+    u.setSlotControl(0, '1');                        // an MCP harness takes a seat
+    assert.equal(u._arenaConfig.turnBased, true, 'switched on');
+    assert.equal(u._arenaConfig.roundTimeoutSec, 180, 'with a 180 s round');
+    assert.equal(info.length, 1);
+    u.setTurnBased(false);                           // the user wants real time
+    u.setSlotControl(1, '3');                        // another seat changes: a library model
+    u.setSlotControl(0, '1');                        // the same seat chosen again: no change
+    assert.equal(u._arenaConfig.turnBased, false, 'stays off');
+    assert.equal(info.length, 1, 'and nothing is said');
+    u.setSlotControl(2, '2');                        // a second MCP seat is chosen: the default again
+    assert.equal(u._arenaConfig.turnBased, true);
+    // Start leaves it as it is set (js/game.js startArenaFromSetup).
+    const start = fs.readFileSync(path.join(root, 'js/game.js'), 'utf8');
+    const body = start.slice(start.indexOf('async startArenaFromSetup('), start.indexOf('this._arenaStarting = true;', start.indexOf('async startArenaFromSetup(')));
+    assert.ok(body.includes('arenaStartBlocked') && !body.includes('mcpEnsureTurnBased'), 'Start does not switch turn-based on');
+});

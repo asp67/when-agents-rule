@@ -6,8 +6,8 @@
 // everything after that (parsing, the round, the executor, the transcript) is shared.
 //
 // Commands do not run when the harness sends them. As for every seat in a turn-based
-// round, they run together when the round closes, and their results come with the seat's
-// next turn; the harness is told "queued" meanwhile.
+// round, they run together when the round closes; in real time, when the harness ends its
+// turn. Their results come with the seat's next turn; the harness is told "queued" meanwhile.
 class WarMcpLink {
     constructor(base = 'http://127.0.0.1:8765') {
         this.base = base.replace(/\/+$/, '');
@@ -163,9 +163,10 @@ class WarMcpLink {
             // Each answer ends with the next step (asp67: a harness that joined then sat idle).
             const left = this.maxCommands - t.counted;
             const next = left > 0 ? `You can give ${left} more, or call end_turn.` : 'Your next action: call end_turn.';
+            const when = t.realtime ? 'It runs when you call end_turn' : "It runs when the round closes, together with every other player's commands";
             this._send({ type: 'result', id: m.id, text: free
                 ? `OK - ${m.name} noted. Give your commands, or call end_turn.`
-                : `Queued (${t.counted}/${this.maxCommands}): ${m.name}. It runs when the round closes, together with every other player's commands; its result comes with your next turn. ${next}` });
+                : `Queued (${t.counted}/${this.maxCommands}): ${m.name}. ${when}; its result comes with your next turn. ${next}` });
             return;
         }
         if (m.type === 'final_word') {
@@ -182,12 +183,13 @@ class WarMcpLink {
     // One turn: send the seat its text, resolve with the harness's calls at end_turn.
     // `rules` (the seat's system prompt) goes with the seat's first turn, and to the hub
     // for get_rules. Aborting (a missed round, the match ending) tells the hub the turn
-    // is over and rejects as fetch would.
-    playTurn(token, turn, text, rules, signal, timing) {
+    // is over and rejects as fetch would. realtime: the match runs in real time, so the
+    // commands run as the harness ends its turn, not when a round closes (6 Dec).
+    playTurn(token, turn, text, rules, signal, timing, realtime = false) {
         return new Promise((resolve, reject) => {
             const prev = this.turns.get(token);
             if (prev) prev.reject(new Error('superseded by a newer turn'));
-            const t = { turn, calls: [], counted: 0, resolve, reject };
+            const t = { turn, calls: [], counted: 0, resolve, reject, realtime: !!realtime };
             this.turns.set(token, t);
             const st = this.state.get(token) || {};
             st.sentAt = Date.now();   // by time: a seat's turn number can repeat after a missed round

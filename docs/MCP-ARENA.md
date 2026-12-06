@@ -35,6 +35,11 @@ fixed harness. The comparison is that fixed loop against agent loops.
   26 Oct: "the longest turn that still makes sense; let's test it and see where we end").
   It stays a visible setting. Local models are often slower than harnesses, so the matches
   will tell which seats the limit actually binds.
+  A default, not a rule (asp67, 6 Dec, build 1353: DeepSeek beside Hermes in real time):
+  it is switched on as a seat is given to an MCP harness, and a user who switches it off
+  keeps real time; Start no longer switches it back on. In real time the harness is asked
+  again as soon as it ends a turn, its commands run at end_turn ("Queued" says so), and a
+  turn the page stopped waiting for (the request timeout, 180 s) tells a late command so.
 - Supported harnesses: the most popular ones, listed below. Setup should be as simple
   as the harness allows; where a harness can configure itself, the library also offers a
   prompt that asks the model in the harness to do it.
@@ -93,7 +98,7 @@ WAR arena page (browser) ──WebSocket─────┘     /page            
 
 ## How a harness plays
 
-The match runs turn-based (agents take minutes per turn; the world waits for every seat).
+The match runs turn-based by default (agents take minutes per turn; the world waits for every seat); in real time it does not wait.
 The hub offers these tools to the harness, generated from the same `ACTIONS` table and
 `defaultSystemPrompt()` as the library seats, so their texts cannot drift apart:
 

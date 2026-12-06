@@ -622,13 +622,15 @@
                 .map((slot, i) => this.seatReadiness(slot, i).cls === 'ok' ? null : t('ar.slot', { n: i + 1 }))
                 .filter(Boolean);
         },
-        // An MCP seat plays turn-based, with a 180 s round unless one was set.
-        mcpEnsureTurnBased() {
+        // An MCP seat plays turn-based by default, with a 180 s round unless one was set:
+        // switched on as seat i is given to an MCP harness. A default, not a rule (asp67,
+        // 6 Dec: DeepSeek and Hermes in real time): switched off again it stays off, and the
+        // arena starts as it is set. Real time asks the harness again as soon as it ends a turn.
+        mcpEnsureTurnBased(i) {
             if (this._setupMode === 'campaign') return;
             const models = this._arenaConfig.models || [];
-            const anyMcp = this.setupSlots().slice(0, this.setupSlotCount())
-                .some(s => s.control !== 'ki' && (models.find(x => x.id === s.control) || {}).provider === 'mcp');
-            if (!anyMcp) return;
+            const s = this.setupSlots()[i];
+            if (!s || s.control === 'ki' || (models.find(x => x.id === s.control) || {}).provider !== 'mcp') return;
             let changed = false;
             if (!this._arenaConfig.turnBased) { this._arenaConfig.turnBased = true; changed = true; }
             if (!(parseInt(this._arenaConfig.roundTimeoutSec, 10) > 0)) { this._arenaConfig.roundTimeoutSec = ROUND_SEC; changed = true; }

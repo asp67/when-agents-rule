@@ -2401,13 +2401,14 @@ class UIManager {
     setSlotControl(i, value) {
         const s = this.setupSlots()[i];
         if (!s) return;
+        const before = s.control;
         s.control = (value === 'ki') ? 'ki' : Number(value);
         // DERIVE-unless-edited: switching the controlling model never touches the
         // slot's prompt. A derived slot (null) keeps following the template — the
         // old behavior seeded a full template COPY here, which lit the ✎ edited
         // badge although nothing was edited. A real edit survives model changes.
         this.saveSetup();
-        if (typeof this.mcpEnsureTurnBased === 'function') this.mcpEnsureTurnBased();
+        if (s.control !== before && typeof this.mcpEnsureTurnBased === 'function') this.mcpEnsureTurnBased(i);
         this.renderArenaSlots(); // show/hide the per-slot prompt editor
     }
     // Line-based LCS diff (zero-dependency). Returns ops over the two texts:

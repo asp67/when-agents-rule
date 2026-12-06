@@ -30,7 +30,9 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 //        from a page lists its seat again. Harnesses hear when their page went away.
 // 0.3.6: join and get_rules say when the rules come: with the seat's first turn. Both said
 //        they return them, and before that turn the hub has none to return.
-const VERSION = '0.3.6';
+// 0.3.7: a real-time turn (no round) that closed before the harness's command arrived says
+//        so, not that "the round ran out".
+const VERSION = '0.3.7';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -393,6 +395,10 @@ function noTurn(s) {
     const c = s.closed;
     if (c) {
         const after = c.deliveredAt ? Math.round((Date.now() - c.deliveredAt) / 1000) : null;
+        // A real-time match has no round (0.3.7): its turn closes when the page stops waiting.
+        if (!c.roundMs) return textResult('Too late: your turn closed before this arrived, because the game stopped waiting for your end_turn'
+            + (after != null ? ` (this came ${after} s after the turn was handed to you)` : '')
+            + '. It was not run. ' + (s.pendingTurn ? 'Your next turn is waiting: call wait_for_turn now.' : NEXT_WAIT));
         return textResult(`Too late: your turn closed before this arrived, because the round ran out`
             + (c.roundMs ? ` (a round is ${Math.round(c.roundMs / 1000)} s` + (after != null ? `; this came ${after} s after the turn was handed to you)` : ')') : '')
             + '. It was not run. ' + (s.pendingTurn ? 'Your next turn is waiting: call wait_for_turn now, and answer within the round.' : NEXT_WAIT));

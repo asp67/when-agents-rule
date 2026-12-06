@@ -202,3 +202,83 @@ test('an MCP seat is asked the closing question through its harness, and its fin
     mgr.stop();
     assert.equal(overs, 0, 'no bare "over" after the closing message');
 });
+
+// asp67, 6 Dec: an MCP seat beside a library seat, in real time. Turn-based is an MCP
+// seat's default, no longer forced; real time must work and must not tell the harness
+// about rounds it does not have.
+async function hubMatch(t, token, seed) {
+    const { spawn } = require('node:child_process'), path = require('node:path');
+    const WarMcpLink = require('../js/mcp-link.js');
+    const hub = await new Promise((resolve, reject) => {
+        const p = spawn(process.execPath, [path.join(__dirname, '..', 'tools', 'mcp', 'war-mcp-hub.cjs'), '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = ''; p.stdout.on('data', c => { out += c; const mm = /127\.0\.0\.1:(\d+)/.exec(out); if (mm) resolve({ p, port: +mm[1] }); });
+        p.on('exit', code => reject(new Error('hub exited ' + code)));
+    });
+    t.after(() => hub.p.kill());
+    const base = 'http://127.0.0.1:' + hub.port;
+    const m = await createMatch({ kind: 'board', seed, seats: [
+        { civ: 'greek', age: 'bronze', buildings: [['town_center', -250, 0]], units: [['worker', -230, 0]] },
+        { civ: 'persian', age: 'bronze', buildings: [['town_center', 250, 0]] }] });
+    Object.assign(m.context, { AbortController, setTimeout, clearTimeout });
+    const mgr = m.game.openAIAIManager, c = m.controllers[0];
+    c.model = { provider: 'mcp', endpoint: base, mcpToken: token, model: 'scripted harness' };
+    const link = new WarMcpLink(base);
+    t.after(() => link.close());
+    mgr._mcpLinks = new Map([[base, link]]);
+    link.connect();
+    link.setSeats([{ token, seat: 1, name: 'scripted harness' }]);
+    await new Promise(r => setTimeout(r, 150));
+    let id = 1;
+    const mcp = async (method, params) => (await (await fetch(base + '/mcp/' + token, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: id++, method, params }) })).json()).result;
+    const tool = async (name, args = {}) => (await mcp('tools/call', { name, arguments: args })).content[0].text;
+    assert.match(await tool('join'), /joined as seat 1/);
+    return { m, mgr, c, link, tool };
+}
+
+test('real time: an MCP seat\'s commands run as its harness ends the turn, and it hears no word of rounds', { timeout: 20000 }, async t => {
+    const { m, mgr, c, tool } = await hubMatch(t, 'seat-token-rt000001', 'mcp-rt');
+    assert.equal(mgr.turnBased, false);
+    const food = c.aiPlayer.resources.food;
+    // One lane, as the game builds it for a seat it creates (the realm's seats have none),
+    // and the seat let go: the realm holds its seats paused and drives turns by hand.
+    c.seat = c; c.paused = false;
+    c.lanes = [Object.assign(Object.create(c), { laneNo: 0, busy: false, pendingLog: [] })];
+    // The real-time loop itself asks the seat: no round, the answer applied as it lands.
+    await mgr.update(16);
+    assert.equal(c.lanes[0].busy, true, 'the real-time loop sent the seat its turn');
+    const turn = await tool('wait_for_turn');
+    assert.match(turn, /^IT IS YOUR TURN\. Read the state/, 'no time-left line: there is no round');
+    assert.doesNotMatch(turn.slice(0, 300), /round/i);
+    const queued = await tool('train_unit', { unitType: 'worker', reason: 'rt' });
+    assert.match(queued, /^Queued \(1\/3\): train_unit\. It runs when you call end_turn; its result comes with your next turn\. You can give 2 more, or call end_turn\.$/);
+    assert.match(await tool('end_turn'), /Turn ended/);
+    for (let i = 0; i < 50 && !c.lastActionResult; i++) await new Promise(r => setTimeout(r, 20));
+    assert.match(String(c.lastActionResult), /^OK - Training worker at town_center/, 'the command ran with no round to close');
+    assert.ok(c.aiPlayer.resources.food < food, 'and was paid for');
+    assert.equal(c.lanes.every(l => !l.busy), true, 'the seat is free for its next turn');
+    void m;
+});
+
+test('turn-based: the harness still hears that its commands run when the round closes', { timeout: 20000 }, async t => {
+    const { mgr, c, tool } = await hubMatch(t, 'seat-token-tb000001', 'mcp-tb');
+    mgr.turnBased = true;
+    const answer = mgr.sendToOpenAI(c, mgr.buildGameStateJSON(c));
+    await tool('wait_for_turn');
+    assert.match(await tool('train_unit', { unitType: 'worker', reason: 'tb' }), /^Queued \(1\/3\): train_unit\. It runs when the round closes, together with every other player's commands; its result comes with your next turn\./);
+    await tool('end_turn');
+    await answer;
+});
+
+test('real time: a turn the game stopped waiting for tells a late command so, without a round', { timeout: 20000 }, async t => {
+    const { link, tool } = await hubMatch(t, 'seat-token-late0001', 'mcp-late');
+    const ctl = new AbortController();
+    const turn = link.playTurn('seat-token-late0001', 1, 'Game State JSON:\n{}', 'rules', ctl.signal, null, true).catch(e => e);
+    await tool('wait_for_turn');
+    ctl.abort();                       // requestAbortMs ran out: the page closes the turn
+    assert.equal((await turn).name, 'AbortError');
+    await new Promise(r => setTimeout(r, 100));
+    const late = await tool('train_unit', { unitType: 'worker', reason: 'late' });
+    assert.match(late, /^Too late: your turn closed before this arrived, because the game stopped waiting for your end_turn \(this came \d+ s after the turn was handed to you\)\. It was not run\./);
+    assert.doesNotMatch(late, /round/i);
+});

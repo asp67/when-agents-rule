@@ -5394,7 +5394,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const roundMs = this.turnBased ? this.roundTimeoutMs() : null;
         const timing = roundMs && this._roundStartedAt
             ? { roundMs, msLeft: Math.max(0, this._roundStartedAt + roundMs - Date.now()) } : null;
-        let calls = await link.playTurn(model.mcpToken, turnNo, text, systemPrompt, signal, timing);
+        let calls = await link.playTurn(model.mcpToken, turnNo, text, systemPrompt, signal, timing, !this.turnBased);
         if (!calls.some(c => c.name !== 'plan')) calls = calls.concat([{ name: 'wait', args: { reason: 'Ended the turn without a command.' } }]);
         const data = { choices: [{ index: 0, finish_reason: 'tool_calls', message: { role: 'assistant', content: null,
             tool_calls: calls.map((c, i) => ({ id: `mcp_${turnNo}_${i}`, type: 'function',

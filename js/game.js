@@ -249,7 +249,8 @@ class Game {
         if (!spec && this.ui && typeof this.ui.arenaStartBlocked === 'function') {
             const blocked = this.ui.arenaStartBlocked();
             if (blocked.length) { this.ui.showErrorMessage(t('ar.startBlocked', { seats: blocked.join(', ') })); return; }
-            if (typeof this.ui.mcpEnsureTurnBased === 'function') this.ui.mcpEnsureTurnBased();
+            // Turn-based is an MCP seat's default, set as the seat is chosen; the arena
+            // starts as it is set (asp67, 6 Dec: an MCP seat in real time).
         }
         this._arenaStarting = true;
         const cover=document.createElement('div');
