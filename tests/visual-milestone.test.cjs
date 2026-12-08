@@ -421,7 +421,8 @@ test('seasonal trees have finite outward geometry, varied silhouettes and bounde
   for(let i=0;i<20;i++){
    const res={type:'wood',x:i,z:0,amount:100},before={...res},e=r._resourceEntries(res,i);
    const tree=e.opaque.filter(p=>p.kind==='seasonalTree');   // beside it there may be undergrowth (build 1196)
-   assert.ok(tree.length>=1&&tree.length<=3&&e.opaque.length<=tree.length+4);assert.deepEqual(res,before);
+   const standing=e.opaque.filter(p=>!(p.stages&&p.stages[0]>0));   // the felled tree's parts come later (b1362)
+   assert.ok(tree.length>=1&&tree.length<=3&&standing.length<=tree.length+4);assert.deepEqual(res,before);
    if(e.opaque[0].buf.args[0]==='bare'){bare++;assert.equal(tree.length,1);}
   }
   assert.equal(bare,theme==='winter'?4:0);

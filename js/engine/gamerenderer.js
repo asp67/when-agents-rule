@@ -1316,6 +1316,7 @@
             if (res.type === 'wood') {
                 // Which kind of tree stands here (overhaul step A5): three a land, in stands.
                 const kind = this._treeSpecies(res, i), look = EngineRenderer.TREE_LOOK[kind];
+                const standing = [e.opaque.length, e.blended.length];
                 add('disc', [2.2, 14], 'shadow', TRS(res.x, 0.05, res.z, s * look.shade, 1, s * look.shade), true);
                 if (look.style) {
                     const style=look.style;
@@ -1345,8 +1346,13 @@
                     }
                     add('leafCrown',[i%4],'worldFoliage',crown);
                 }
+                // As it is used up (b1362, asp67) it is felled: the standing tree and its soft
+                // shadow go under 2/3 of it left, and its trunk lies beside its stump; under 1/3
+                // half the log is left. The stump stays until the node is empty.
+                for (const en of e.opaque.slice(standing[0]).concat(e.blended.slice(standing[1]))) en.stages = [0, 1];
+                this._felledTree(res, i, kind, s, add);
                 // Undergrowth: a low shrub or two at the foot of some trees. It is the tree's,
-                // and goes when the tree is felled.
+                // and goes when the node is used up.
                 const land = EngineRenderer.TREES[this._theme] ? this._theme : 'summer', under = EngineRenderer.UNDERGROWTH[land];
                 const lot = (i * 29 + 3) % 100;
                 if (lot < under.share * 100) for (let k = 0; k < 1 + (lot % 2); k++) {
@@ -1503,6 +1509,7 @@
                 const en = { buf: this._buf(kind, args), tex: this.tex[tex], model, kind, args, texName: tex };
                 if (tint) en.tint = tint;
                 (blend ? e.blended : e.opaque).push(en);
+                return en;
             };
             add('disc', [2.2, 14], 'shadow', TRS(y.x, 0.05, y.z, cs * look.shade, 1, cs * look.shade), true);
             if (look.style) {
@@ -1514,6 +1521,12 @@
                 add('cylinder', [0.13, 0.36, 2.0, 6], 'worldBark', TRS(y.x, 1.0 * cs, y.z, cs, cs, cs, y.rot));
                 add('leafCrown', [v, 'oakling'], 'worldFoliage', TRS(y.x, 2.75 * cs, y.z, 2.0 * cs, 1.35 * cs, 1.8 * cs, y.rot));
             }
+            // Cut down too (b1362, asp67: "so no treeling just vanishes"): from YOUNG_FELLED on,
+            // when its tree's log is half gone, a stump of its own size stands in its place.
+            const kind = this._treeSpecies(res, i), [radius, , stems] = EngineRenderer.FELLED[kind] || EngineRenderer.FELLED.oak;
+            for (const en of e.opaque.concat(e.blended)) en.stages = [0, EngineRenderer.YOUNG_FELLED];
+            this._stump(y.x, y.z, (stems ? radius * 1.6 : look.style ? radius * 1.12 : 0.36) * cs, 0.36 * cs, look.style === 'palm' ? 'palmBark' : 'worldBark', y.rot, add)
+                .stages = [EngineRenderer.YOUNG_FELLED, Infinity];
             return e;
         }
 
@@ -1532,6 +1545,66 @@
             // (In winter the third kind is the bare tree above, and the pine keeps the larger share.)
             const pick = field < (land === 'winter' ? 0.6 : 0.5) ? first : (field < 0.74 || land === 'winter') ? second : third;
             return ((i * 53 + 7) % 7) === 0 ? (pick === first ? second : first) : pick;
+        }
+
+        // A felled tree (b1362): a stump where it stood and its trunk lying beside it, the crown
+        // gone, a broken limb on it, from stage 1 (_resourceStage); from stage 2 half the log.
+        // Made of the fallen logs' parts (_groundScatter), as thick as this kind's own trunk and
+        // about as long (FELLED); a thorn leaves its three stems. In the batches a tree already
+        // has (bark, and in winter the snow of its crown): a new colour, such as pale cut faces,
+        // would be one more draw for every chunk of a forest, felled trees in it or not.
+        // It falls where it lies clearest of the other sites near it, by the node's index
+        // among equals, so a wood's logs do not all point one way nor through a neighbour.
+        _felledTree(res, i, kind, s, add) {
+            const m3 = M(), [radius, length, stems] = EngineRenderer.FELLED[kind] || EngineRenderer.FELLED.oak;
+            const r = radius * s, L = length * s, gap = 0.45 * s, tex = kind === 'palm' ? 'palmBark' : 'worldBark';
+            // Laid over (rz) and turned (ry), as the fallen logs are.
+            const TR = (x, y, z, sx, sy, sz, ry, rz) => {
+                let m = m3.translation(x, y, z);
+                if (ry) m = m3.multiply(m, m3.rotationY(ry));
+                if (rz) m = m3.multiply(m, m3.rotationZ(rz));
+                return m3.multiply(m, m3.scaling(sx, sy, sz));
+            };
+            const near = (this.terrain && this.terrain.resources || []).filter(o => o !== res && Math.abs(o.x - res.x) < L + 4 && Math.abs(o.z - res.z) < L + 4);
+            const clearance = a => {
+                const dx = Math.cos(a), dz = Math.sin(a);
+                let worst = Infinity;
+                for (const o of near) {
+                    const t = Math.max(0, Math.min(L + gap, (o.x - res.x) * dx + (o.z - res.z) * dz));
+                    worst = Math.min(worst, Math.hypot(o.x - res.x - dx * t, o.z - res.z - dz * t) - (o.type === 'wood' ? 0.6 : 2.2));
+                }
+                return worst;
+            };
+            let fall = (i * 2.399 + 1.1) % 6.283, best = clearance(fall);
+            for (let k = 1; k < 6 && best < 3; k++) { const a = fall + k * Math.PI / 3, c = clearance(a); if (c > best + 1e-6) { best = c; fall = a; } }
+            const dx = Math.cos(fall), dz = Math.sin(fall), turn = Math.atan2(dz, -dx);   // the cylinder's thick end to the stump
+            const snow = this._theme === 'winter', parts = [];
+            // A log from the stump out, of a length, its thick end to the stump.
+            const log = (len, off = 0, rr = r) => {
+                const cx = res.x + dx * (gap + len / 2) + off * dz, cz = res.z + dz * (gap + len / 2) - off * dx;
+                parts.push(add('cylinder', [0.86, 1, 1, 7], tex, TR(cx, rr * 0.92, cz, rr, len, rr, turn, Math.PI / 2)));
+                if (snow) { const en = add('box', [1, 1, 1], 'white', TR(cx, rr * 1.86, cz, len * 0.82, 0.07, rr * 1.1, turn)); en.tint = EngineRenderer.TREE_SNOW; parts.push(en); }
+            };
+            const at = (from, to, fn) => { const n = parts.length; fn(); for (const en of parts.slice(n)) en.stages = [from, to]; };
+            if (stems) {
+                // A thorn: three thin stems, side by side, a little apart.
+                at(1, 2, () => { for (let k = 0; k < stems; k++) log(L * (1 - k * 0.12), (k - 1) * r * 3, r); });
+                at(2, Infinity, () => { for (let k = 0; k < stems; k++) log(L * (1 - k * 0.12) / 2, (k - 1) * r * 3, r); });
+            } else {
+                at(1, 2, () => {
+                    log(L);
+                    // A broken limb on it, sticking up, as on the fallen logs.
+                    parts.push(add('cylinder', [0.6, 1, 1, 5], tex, TR(res.x + dx * (gap + L * 0.62), r * 1.5, res.z + dz * (gap + L * 0.62), 0.07 * s, 0.75 * s, 0.07 * s, turn + 1.2, 0.85)));
+                });
+                at(2, Infinity, () => log(L / 2));
+            }
+            at(1, Infinity, () => parts.push(this._stump(res.x, res.z, stems ? radius * 1.6 * s : r * 1.12, 0.42 * s, tex, (i * 1.7) % 6.283, add)));
+        }
+
+        // A stump: a short foot of trunk, a little wider at the ground. Returns its part.
+        _stump(x, z, r, h, tex, ry, add) {
+            const m3 = M();
+            return add('cylinder', [0.9, 1.12, 1, 7], tex, m3.multiply(m3.multiply(m3.translation(x, h / 2, z), m3.rotationY(ry)), m3.scaling(r, h, r)));
         }
 
         // Resource nodes are drawn in CHUNKS (b1082): every node in a 64-unit square merged
@@ -1687,13 +1760,14 @@
         // How far a site is used up (b1344, replacing the shrinking of overhaul step A5): an
         // outcrop of stone or gold loses its left third at OUTCROP_STAGES[0] of what it
         // started with left and its right at [1]; a berry bush loses a cluster of berries
-        // every BERRY_CLUSTERS-th. A tree is whole until it is felled. In steps, so a node is
+        // every BERRY_CLUSTERS-th. A tree is felled at the outcrop's thirds (b1362, _felledTree;
+        // it stood whole until the node was empty before). In steps, so a node is
         // rewritten a few times in its life and not with every load carried off. The share is
         // of what the node started with (its health, which the rules never change).
         // amount: what is drawn as left in it. The node's own, or what a seat last saw there
         // (a ghost in the model's view).
         _resourceStage(res, amount = res && res.amount) {
-            if (!res || res.type === 'wood' || !(res.health > 0) || !(amount > 0)) return 0;
+            if (!res || !(res.health > 0) || !(amount > 0)) return 0;
             const share = Math.min(1, amount / res.health);
             if (res.type === 'food') return EngineRenderer.BERRY_CLUSTERS - Math.ceil(share * EngineRenderer.BERRY_CLUSTERS);
             return EngineRenderer.OUTCROP_STAGES.filter(at => share < at).length;
@@ -1726,7 +1800,7 @@
                     if (mb.of) {   // a young tree: as its tree is, ghost and all
                         mb.want = mb.of.want && !mb.built;
                         mb.wantGhost = mb.want && mb.of.wantGhost;
-                        mb.wantStage = 0;
+                        mb.wantStage = mb.want ? mb.of.wantStage : 0;   // felled with it (b1362)
                         if (mb.want) want++;
                         if (mb.wantGhost) wantGhosts++;
                         continue;
@@ -4599,6 +4673,13 @@
     // under 2/3 of it left, its right under 1/3; a berry bush has eight clusters, one picked
     // every eighth; RUBBLE broken stones lie where each third of an outcrop stood.
     EngineRenderer.OUTCROP_STAGES = [2 / 3, 1 / 3];
+    // A felled tree (b1362, _felledTree): its log's radius and length at size 1, as thick as the
+    // kind's trunk and about as long; a thorn's is three stems. A young tree is a stump from
+    // YOUNG_FELLED on, when its tree's log is half gone. Snow lies on a log as on a crown.
+    EngineRenderer.FELLED = { oak: [0.36, 3.0], olive: [0.32, 2.4], cypress: [0.2, 2.6], pine: [0.28, 4.0], tallPine: [0.26, 5.0],
+        bare: [0.28, 3.2], acacia: [0.28, 3.2], palm: [0.22, 4.2], thorn: [0.08, 1.7, 3] };
+    EngineRenderer.TREE_SNOW = [.87, .92, .96];
+    EngineRenderer.YOUNG_FELLED = 2;
     EngineRenderer.BERRY_CLUSTERS = 8;
     EngineRenderer.RUBBLE = 4;
     // How solid a remembered resource node is drawn in the model's view (build 1311). Less

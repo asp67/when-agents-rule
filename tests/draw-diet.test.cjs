@@ -136,7 +136,9 @@ test('a forest chunk casts as one shape, and a felled tree leaves it too', () =>
     Object.assign(r, { gl, _resEntries: new WeakMap(), _theme: 'summer', _geo: new Map(), _cull: () => false, _buf: (kind, args) => ({ kind, args }) });
     r.tex = new Proxy({}, { get: (o, k) => (o[k] = o[k] || { name: k }) });
     const node = (x, z, type = 'wood') => ({ type, x, z, amount: 100, mesh: type === 'wood' ? { trunk: { visible: true }, leaves: { visible: true } } : { visible: true } });
-    const rs = []; for (let i = 0; i < 24; i++) rs.push(node(5 + (i % 6) * 4, 5 + Math.floor(i / 6) * 4));
+    // (Twenty trees: since b1362 a tree also holds its felled log, some 8 % more corners, and
+    // twenty-four of these took a chunk's caster past the 65,535 corners of one batch.)
+    const rs = []; for (let i = 0; i < 20; i++) rs.push(node(5 + (i % 5) * 4, 5 + Math.floor(i / 5) * 4));
     rs.push(node(30, 30, 'stone'), node(34, 30, 'gold'));
     r.terrain = { resources: rs };
     const frame = () => { const dl = { opaque: [], blended: [], casters: [] }; r._pushResourceChunks(dl); return dl; };
@@ -287,7 +289,7 @@ test('the scatter is kept as recipes and drawn through its chunks only', () => {
 // It was drawn smaller in steps. Now an outcrop of stone or gold loses its left third, which
 // lies as rubble, then its right; a berry bush loses a cluster of berries an eighth at a time
 // (asp67). A tree stays whole until it is felled.
-test('a stone, gold or food site loses parts in stages as it is used up; a tree stays whole until it is felled', () => {
+test('a stone, gold or food site loses parts in stages as it is used up; a tree is felled in stages too', () => {
     const { W, R } = load();
     const log = [];
     let cur = null;
@@ -300,10 +302,10 @@ test('a stone, gold or food site loses parts in stages as it is used up; a tree 
     const node = (type, x, z, amount) => ({ type, x, z, amount, health: amount, mesh: type === 'wood' ? { trunk: { visible: true }, leaves: { visible: true } } : { visible: true } });
     const stone = node('stone', 30, 30, 1000), gold = node('gold', 40, 30, 2000), food = node('food', 30, 40, 800), tree = node('wood', 40, 40, 300);
     r.terrain = { resources: [stone, gold, food, tree] };
-    // The stages: by the share of what the node started with, and never for wood.
+    // The stages: by the share of what the node started with; a tree's at the outcrop's thirds (b1362).
     assert.deepEqual([1, 0.67, 0.66, 0.34, 0.33, 0.001].map(share => r._resourceStage({ type: 'stone', amount: share * 1000, health: 1000 })), [0, 0, 1, 1, 2, 2]);
     assert.deepEqual([800, 701, 700, 401, 400, 101, 100, 1].map(a => r._resourceStage({ type: 'food', amount: a, health: 800 })), [0, 0, 1, 3, 4, 6, 7, 7]);
-    assert.equal(r._resourceStage({ type: 'wood', amount: 10, health: 300 }), 0);
+    assert.deepEqual([300, 201, 199, 101, 99, 1].map(a => r._resourceStage({ type: 'wood', amount: a, health: 300 })), [0, 0, 1, 1, 2, 2]);
     assert.equal(r._resourceStage({ type: 'stone', amount: 10 }), 0, 'a node that does not say what it started with is drawn as built');
     const frame = () => { const dl = { opaque: [], blended: [], casters: [] }; r._pushResourceChunks(dl); return dl; };
     frame();
@@ -331,13 +333,19 @@ test('a stone, gold or food site loses parts in stages as it is used up; a tree 
     assert.equal(log.length, 0, 'nothing more until the next stage');
     stone.amount = 200; frame();
     assert.ok(left.concat(right).every(isOff) && rubble.every(isOn), 'the middle stands among the rubble of both sides');
-    // Gold the same; the bush loses its clusters, the last first; the tree not, however little is left of it.
+    // Gold the same; the bush loses its clusters, the last first; the tree lies felled, half its log left.
     gold.amount = 400; food.amount = 450; tree.amount = 5; log.length = 0; frame();
-    assert.deepEqual([of(1).stage, of(2).stage, of(3).stage], [2, 3, 0]);
+    assert.deepEqual([of(1).stage, of(2).stage, of(3).stage], [2, 3, 2]);
+    const young = chunk.members.filter(m => m.of === of(3));
+    assert.ok(young.every(m => m.stage === 2), 'its young trees cut with it');
+    const felled = by(of(3), x => x.from === 1 && x.to === 2), half = by(of(3), x => x.from === 2), stump = by(of(3), x => x.from === 1 && x.to === Infinity);
+    assert.ok(by(of(3), x => x.from === 0 && x.to === 1).every(isOff) && felled.every(isOff), 'neither the tree nor its whole log');
+    assert.ok(half.length >= 2 && half.every(isOn) && stump.length === 2 && stump.every(isOn), 'half the log and the stump, in the picture and the shadow');
+    assert.ok(by(of(3), x => x.from == null).every(isOn), 'its undergrowth stays');
     const berries = by(of(2), x => x.to < Infinity && x.from === 0);
     assert.equal(berries.length, R.BERRY_CLUSTERS * 3 * 2, 'three berries a cluster, each in the picture and the shadow');
     for (const x of berries) assert.ok(x.to > 3 ? isOn(x) : isOff(x), 'cluster up to ' + x.to);
-    assert.equal(log.length, of(1).ranges.length + of(2).ranges.length);
+    assert.equal(log.length, of(1).ranges.length + of(2).ranges.length + of(3).ranges.length + young.reduce((n, m) => n + m.ranges.length, 0));
     // A replay that jumps back shows the node whole again; used up, it is gone as before.
     stone.amount = 1000; log.length = 0; frame();
     assert.equal(mb.stage, 0);

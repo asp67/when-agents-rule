@@ -70,12 +70,14 @@ test('every kind is drawn as itself: its style, its tint, snow where it lies, a 
         assert.equal(e.blended.length, 1);
         assert.ok(Math.abs(e.blended[0].model[0] - s * look.shade) < 1e-6, kind + ': the soft shadow at its foot');
         const parts = e.opaque.filter(p => p.kind === 'seasonalTree');
+        // (Standing: what stage 0 draws. The felled tree's parts come from stage 1, b1362.)
+        const standing = e.opaque.filter(p => !(p.stages && p.stages[0] > 0));
         if (kind === 'oak') {
             assert.equal(parts.length, 0);
             // b1349: trunk, flared foot, a limb into each of the crown's masses, the crown.
             const limbs = W.EngineMesh.oakMasses(2).length;
-            assert.deepEqual(Array.from(e.opaque, p => p.kind), ['cylinder', 'cylinder'].concat(Array(limbs).fill('cylinder'), ['leafCrown']));
-            assert.deepEqual(Array.from(e.opaque[2 + limbs].args), [2], 'the one fine crown, in leaf cards since b1348');
+            assert.deepEqual(Array.from(standing, p => p.kind), ['cylinder', 'cylinder'].concat(Array(limbs).fill('cylinder'), ['leafCrown']));
+            assert.deepEqual(Array.from(standing[2 + limbs].args), [2], 'the one fine crown, in leaf cards since b1348');
             continue;
         }
         assert.deepEqual(Array.from(parts, p => p.args[0]), Array.from(parts, () => look.style));
@@ -146,6 +148,51 @@ test('undergrowth: a shrub or two at the foot of some trees, in the land\'s colo
     for (const land of Object.keys(R.TREES)) assert.ok(new Set(R.TREES[land].filter(k => R.TREE_LOOK[k].foliage).map(tintOf)).size <= 2, land);
     assert.equal(new Set(R.TREES.winter.filter(k => R.TREE_LOOK[k].foliage).map(tintOf)).size, 1, 'winter: none more');
     for (const land of Object.keys(R.TREES)) { const t = R.UNDERGROWTH[land].tint; assert.ok(tints(land).includes(t ? Array.from(t).join() : 'none'), land); }
-    // It is among the tree's parts, so the chunk that fells the tree takes it along.
-    assert.match(read('js/engine/gamerenderer.js'), /It is the tree's,\s+\/\/ and goes when the tree is felled\./);
+    // It is among the tree's parts, so the chunk that empties the node takes it along; it stays
+    // by the stump while the tree lies felled (b1362).
+    assert.match(read('js/engine/gamerenderer.js'), /It is the tree's,\s+\/\/ and goes when the node is used up\./);
+    for (const land of Object.keys(R.TREES)) trees.forEach((t, i) => {
+        for (const p of renderer(R, land)._resourceEntries(t, i).opaque) if (p.kind === 'leafCrown' && p.args[1] === 'shrub') assert.equal(p.stages, undefined);
+    });
+});
+
+test('a felled tree (b1362): its stump where it stood, its trunk lying beside it, then half of it', () => {
+    const { W, R } = load();
+    assert.deepEqual(Array.from(R.OUTCROP_STAGES), [2 / 3, 1 / 3], 'felled at the outcrop\'s thirds (asp67: whole until 66 %, the trunk to 33 %, half of it to the end)');
+    // The log's corners in the world, to find its ends and its thick one.
+    const ends = en => { const p = W.EngineMesh[en.kind](...en.args).positions, m = en.model;
+        const at = (x, y, z) => [0, 1, 2].map(r => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+        return { thick: at(0, -0.5, 0), thin: at(0, 0.5, 0), corners: Array.from({ length: p.length / 3 }, (_, k) => at(p[3 * k], p[3 * k + 1], p[3 * k + 2])) }; };
+    for (const land of Object.keys(R.TREES)) for (const kind of R.TREES[land]) for (const i of [2, 7]) {
+        const r = renderer(R, land), [radius, length, stems] = R.FELLED[kind];
+        r._treeSpecies = () => kind;
+        const res = { type: 'wood', x: 40, z: -25, amount: 300, health: 300 }, neighbour = { type: 'wood', x: 44, z: -25, amount: 300, health: 300 };
+        r.terrain = { resources: [res, neighbour] };
+        const e = r._resourceEntries(res, i), s = 0.85 + ((i * 37) % 100) / 200;
+        const when = (a, b) => e.opaque.filter(p => p.stages && p.stages[0] === a && p.stages[1] === b);
+        // The tree and its soft shadow go at stage 1; the undergrowth stays.
+        assert.ok(e.blended.every(p => p.stages[0] === 0 && p.stages[1] === 1), kind + ': its shadow with it');
+        assert.ok(e.opaque.filter(p => !p.stages).every(p => p.args[1] === 'shrub' || p.texName === 'white'), kind + ': nothing else always');
+        const bark = kind === 'palm' ? 'palmBark' : 'worldBark', made = (p, args) => p.kind === 'cylinder' && p.args.join() === args;
+        const [stump] = when(1, Infinity), logs = when(1, 2).filter(p => made(p, '0.86,1,1,7')), half = when(2, Infinity).filter(p => made(p, '0.86,1,1,7'));
+        assert.ok(stump && made(stump, '0.9,1.12,1,7') && stump.texName === bark && stump.model[12] === 40 && stump.model[14] === -25 && stump.model[5] < 0.6, kind + ': a low stump where it stood');
+        assert.equal(logs.length, stems || 1, kind + ": its log (or a thorn's three stems)");
+        assert.equal(half.length, stems || 1, kind + ': half of it after');
+        assert.equal(when(1, 2).filter(p => made(p, '0.6,1,1,5')).length, stems ? 0 : 1, kind + ': a broken limb on the whole log');
+        assert.ok(logs.concat(half).every(p => p.texName === bark), kind + ': in its own bark');
+        for (const [log, share] of [[logs[0], 1], [half[0], 0.5]]) {
+            const { thick, thin, corners } = ends(log), len = Math.hypot(thin[0] - thick[0], thin[2] - thick[2]);
+            assert.ok(Math.abs(len - length * s * share) < 1e-6, kind + ': ' + len.toFixed(2) + ' long');
+            assert.ok(Math.abs(Math.hypot(log.model[0], log.model[1], log.model[2]) - radius * s) < 1e-6, kind + ': as thick as its trunk');
+            assert.ok(Math.hypot(thick[0] - 40, thick[2] + 25) < Math.hypot(thin[0] - 40, thin[2] + 25), kind + ': its butt to the stump');
+            assert.ok(Math.abs(thick[1] - thin[1]) < 1e-6 && corners.every(c => c[1] > -0.01 && c[1] < 2.2 * radius * s + 0.01), kind + ': lying on the ground');
+            // Clear of the neighbour 4 units east: it fell another way.
+            assert.ok(corners.every(c => Math.hypot(c[0] - 44, c[2] + 25) > 0.6), kind + ': not through the tree beside it');
+        }
+        // In the batches the tree already has: no draw more a chunk of forest.
+        const keys = p => p.texName + '|' + (p.tint ? Array.from(p.tint).join() : '');
+        const before = new Set(e.opaque.filter(p => !(p.stages && p.stages[0] > 0)).map(keys));
+        if (land === 'winter' && kind === 'bare') continue;   // (the bare tree has no snow of its own; the pines beside it have)
+        for (const p of e.opaque.filter(p => p.stages && p.stages[0] > 0)) assert.ok(before.has(keys(p)), kind + ': ' + keys(p));
+    }
 });

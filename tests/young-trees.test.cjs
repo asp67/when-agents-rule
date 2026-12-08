@@ -91,10 +91,17 @@ test('a young tree is its tree\'s kind, tint and snow, smaller, with a shadow of
         const keys = en => en.texName + '|' + (en.tint ? Array.from(en.tint).join() : '');
         const treeKeys = new Set(tree.opaque.map(keys));
         for (const en of e.opaque) assert.ok(treeKeys.has(keys(en)), kind + ': ' + keys(en) + ' is a batch the trees have');
-        if (!look.style) assert.deepEqual(Array.from(e.opaque, en => en.kind), ['cylinder', 'leafCrown'], 'the oak: a trunk and a coarse crown');
+        // Cut down when its tree's log is half gone (b1362, asp67: "so no treeling just vanishes"):
+        // standing until YOUNG_FELLED, its shadow with it, then a stump of its own size in its place.
+        const stump = e.opaque.filter(en => en.stages && en.stages[0] > 0), standing = e.opaque.filter(en => !stump.includes(en));
+        assert.equal(stump.length, 1, kind + ': one stump');
+        assert.deepEqual([stump[0].kind, stump[0].texName, ...stump[0].stages], ['cylinder', look.style === 'palm' ? 'palmBark' : 'worldBark', R.YOUNG_FELLED, Infinity]);
+        assert.ok(Math.abs(stump[0].model[12] - 42.5) < 1e-9 && stump[0].model[5] < 0.3 && stump[0].model[0] > 0.04, kind + ': low, where it stood');
+        assert.ok(standing.concat(e.blended).every(en => en.stages && en.stages[0] === 0 && en.stages[1] === R.YOUNG_FELLED), kind + ': it and its shadow until then');
+        if (!look.style) assert.deepEqual(Array.from(standing, en => en.kind), ['cylinder', 'leafCrown'], 'the oak: a trunk and a coarse crown');
         else {
-            assert.deepEqual(Array.from(e.opaque, en => en.args[0]), Array.from(e.opaque, () => look.style), kind);
-            assert.ok(e.opaque.every(en => en.args[3] === true), kind + ': built young');
+            assert.deepEqual(Array.from(standing, en => en.args[0]), Array.from(standing, () => look.style), kind);
+            assert.ok(standing.every(en => en.args[3] === true), kind + ': built young');
         }
     }
     // Built young, a heavy tree is a third to two fifths of the corners; a light one is as it was.
