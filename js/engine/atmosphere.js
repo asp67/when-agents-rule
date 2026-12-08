@@ -231,6 +231,9 @@
         #else
         precision mediump float;
         #endif
+        // The far ground's mottle (b1361): how strong, and how far its light clumps lean to straw.
+        #define FAR_GRAIN 1.0
+        #define FAR_STRAW 4.0
         uniform sampler2D uTex, uShadowMap, uCoast, uGroundDetail;
         uniform sampler2D uClutterVisibility;
         uniform float uClutterMapSize, uClutterFog, uPebbleGround, uGrayGravel, uGroundGain;
@@ -409,8 +412,24 @@
                 float cover=clamp(dot(vec4(base,1.0),uGroundCover),0.0,1.0);
                 groundCover=cover;
                 float grain=mix(a.g, a.r, cover)*0.85+mix(b.g,b.r,cover)*0.35;
-                float nearDetail=1.0-smoothstep(120.0,900.0,distance(uEye,vWorld));
+                float eyeDistance=distance(uEye,vWorld);
+                float nearDetail=1.0-smoothstep(120.0,900.0,eyeDistance);
                 base*=1.0+grain*nearDetail*(1.0-water);
+                // The far ground (b1361). Seen from afar the grain above is centimetres across and
+                // the mipmaps average it away (b1360 measured it at about one level of brightness
+                // in 255), so the same sheet is laid again 110 and 270 units wide: its fibre and
+                // grain become clumps a pixel or two across, a meadow's or bare earth's mottle,
+                // where the grass thins out (halfH 90 to 160) and on Low, which draws none. The
+                // lighter clumps of a meadow lean to straw, as the grass's paler tips do. A
+                // texture of the ground, not grass: it stands where no blade is drawn.
+                float farDetail=smoothstep(250.0,600.0,eyeDistance)*(1.0-water);
+                if(farDetail>0.0){
+                    vec2 fa=texture2D(uGroundDetail,mat2(0.6,-0.8,0.8,0.6)*vWorld.xz/110.0).rg-vec2(0.502);
+                    vec2 fb=texture2D(uGroundDetail,mat2(0.28,0.96,-0.96,0.28)*vWorld.xz/270.0).rg-vec2(0.502);
+                    float clumps=mix(fa.g,fa.r,cover)*FAR_GRAIN+mix(fb.g,fb.r,cover)*(FAR_GRAIN*0.5);
+                    base*=1.0+clumps*farDetail;
+                    base*=mix(vec3(1.0),vec3(1.04,1.02,0.90),clamp(clumps*FAR_STRAW,0.0,1.0)*cover*farDetail);
+                }
                 float patch=clamp((.5+.28*sin(vWorld.x*.047+vWorld.z*.023)+.22*sin(vWorld.z*.061-vWorld.x*.019)-.3)/.4,0.0,1.0);
                 float gravel=texture2D(uGroundDetail,vWorld.xz/16.0).b;
                 float dry=1.0-smoothstep(.45,.9,cover);
