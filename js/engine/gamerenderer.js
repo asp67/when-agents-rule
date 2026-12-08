@@ -4383,7 +4383,9 @@
             gl.activeTexture(gl.TEXTURE3);
             gl.bindTexture(gl.TEXTURE_2D,this.tex.groundDetail || this.tex.white);
             gl.uniform1i(this.prog.uniforms.uGroundDetail,3);
-            gl.uniform1f(this.prog.uniforms.uPebbleGround,this.graphicsQuality === 'cinematic' && this._theme !== 'winter' ? 1 : 0);
+            // The gravel painted into dry ground, on every tier since b1360 (High's alone before):
+            // it costs nothing more, the texel is read for the grain anyway.
+            gl.uniform1f(this.prog.uniforms.uPebbleGround,this._theme !== 'winter' ? 1 : 0);
             gl.uniform1f(this.prog.uniforms.uGrayGravel,this._theme === 'desert' ? 0 : 1);
             // Lit snow and sand came out of the tone curve at 0.97 and 0.96 in their
             // brightest channel -- past the top of the bloom's knee (0.78-0.96), so full

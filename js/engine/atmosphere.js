@@ -399,12 +399,17 @@
                 // longer magnifies a single map texel into a smooth colour blob.
                 // A second rotated scale breaks repetition; fade it in overview
                 // shots and underwater rather than producing distant shimmer.
+                // The fade ran 120-320 from the eye (b1360: to 900). The camera stands 5.7
+                // times the zoom away, so the grain began to go at halfH 21 and was gone by 56,
+                // short of where the grass thins (90): beyond it the ground was the map's
+                // colour alone, "clinically smooth" (asp67, 8 December 2026), and on Low, which
+                // draws no grass, from the default zoom on. The mipmaps keep it from shimmering.
                 vec2 a=texture2D(uGroundDetail,vWorld.xz/16.0).rg-vec2(0.502);
                 vec2 b=texture2D(uGroundDetail,mat2(0.8,0.6,-0.6,0.8)*vWorld.xz/39.0).rg-vec2(0.502);
                 float cover=clamp(dot(vec4(base,1.0),uGroundCover),0.0,1.0);
                 groundCover=cover;
                 float grain=mix(a.g, a.r, cover)*0.85+mix(b.g,b.r,cover)*0.35;
-                float nearDetail=1.0-smoothstep(120.0,320.0,distance(uEye,vWorld));
+                float nearDetail=1.0-smoothstep(120.0,900.0,distance(uEye,vWorld));
                 base*=1.0+grain*nearDetail*(1.0-water);
                 float patch=clamp((.5+.28*sin(vWorld.x*.047+vWorld.z*.023)+.22*sin(vWorld.z*.061-vWorld.x*.019)-.3)/.4,0.0,1.0);
                 float gravel=texture2D(uGroundDetail,vWorld.xz/16.0).b;
