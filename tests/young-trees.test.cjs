@@ -94,8 +94,11 @@ test('a young tree is its tree\'s kind, tint and snow, smaller, with a shadow of
         // Cut down when its tree's log is half gone (b1362, asp67: "so no treeling just vanishes"):
         // standing until YOUNG_FELLED, its shadow with it, then a stump of its own size in its place.
         const stump = e.opaque.filter(en => en.stages && en.stages[0] > 0), standing = e.opaque.filter(en => !stump.includes(en));
-        assert.equal(stump.length, 1, kind + ': one stump');
-        assert.deepEqual([stump[0].kind, stump[0].texName, ...stump[0].stages], ['cylinder', look.style === 'palm' ? 'palmBark' : 'worldBark', R.YOUNG_FELLED, Infinity]);
+        assert.equal(stump.length, 2, kind + ': one stump and its cut face');
+        const bark = look.style === 'palm' ? 'palmBark' : 'worldBark';
+        assert.deepEqual([stump[0].kind, stump[0].texName, ...stump[0].stages], ['cylinder', bark, R.YOUNG_FELLED, Infinity]);
+        assert.deepEqual([stump[1].kind, stump[1].texName, stump[1].grain, ...stump[1].stages], ['disc', bark, true, R.YOUNG_FELLED, Infinity], kind + ': its cut face, end grain in the bark');
+        assert.ok(stump[1].model[13] > stump[0].model[13] * 2 - 1e-9, kind + ': on top of it');
         assert.ok(Math.abs(stump[0].model[12] - 42.5) < 1e-9 && stump[0].model[5] < 0.3 && stump[0].model[0] > 0.04, kind + ': low, where it stood');
         assert.ok(standing.concat(e.blended).every(en => en.stages && en.stages[0] === 0 && en.stages[1] === R.YOUNG_FELLED), kind + ': it and its shadow until then');
         if (!look.style) assert.deepEqual(Array.from(standing, en => en.kind), ['cylinder', 'leafCrown'], 'the oak: a trunk and a coarse crown');

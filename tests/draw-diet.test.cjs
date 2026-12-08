@@ -340,7 +340,7 @@ test('a stone, gold or food site loses parts in stages as it is used up; a tree 
     assert.ok(young.every(m => m.stage === 2), 'its young trees cut with it');
     const felled = by(of(3), x => x.from === 1 && x.to === 2), half = by(of(3), x => x.from === 2), stump = by(of(3), x => x.from === 1 && x.to === Infinity);
     assert.ok(by(of(3), x => x.from === 0 && x.to === 1).every(isOff) && felled.every(isOff), 'neither the tree nor its whole log');
-    assert.ok(half.length >= 2 && half.every(isOn) && stump.length === 2 && stump.every(isOn), 'half the log and the stump, in the picture and the shadow');
+    assert.ok(half.length >= 2 && half.every(isOn) && stump.length === 4 && stump.every(isOn), 'half the log and the stump with its cut face, in the picture and the shadow');
     assert.ok(by(of(3), x => x.from == null).every(isOn), 'its undergrowth stays');
     const berries = by(of(2), x => x.to < Infinity && x.from === 0);
     assert.equal(berries.length, R.BERRY_CLUSTERS * 3 * 2, 'three berries a cluster, each in the picture and the shadow');

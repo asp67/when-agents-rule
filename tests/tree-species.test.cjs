@@ -180,6 +180,11 @@ test('a felled tree (b1362): its stump where it stood, its trunk lying beside it
         assert.equal(half.length, stems || 1, kind + ': half of it after');
         assert.equal(when(1, 2).filter(p => made(p, '0.6,1,1,5')).length, stems ? 0 : 1, kind + ': a broken limb on the whole log');
         assert.ok(logs.concat(half).every(p => p.texName === bark), kind + ': in its own bark');
+        // Pale cut faces (b1363): on the stump and at both ends of each log, end grain in the bark's own batch.
+        const faces = e.opaque.filter(p => p.kind === 'disc' && p.grain);
+        assert.equal(faces.length, 1 + 4 * (stems || 1), kind + ": the stump's and two a log, whole and half");
+        assert.ok(faces.every(p => p.texName === bark && !p.tint && p.stages && p.stages[0] >= 1), kind + ': bark, no tint of their own');
+        assert.ok(e.opaque.filter(p => p.kind === 'disc').every(p => p.grain), kind + ': no plain-coloured disc');
         for (const [log, share] of [[logs[0], 1], [half[0], 0.5]]) {
             const { thick, thin, corners } = ends(log), len = Math.hypot(thin[0] - thick[0], thin[2] - thick[2]);
             assert.ok(Math.abs(len - length * s * share) < 1e-6, kind + ': ' + len.toFixed(2) + ' long');
@@ -195,4 +200,27 @@ test('a felled tree (b1362): its stump where it stood, its trunk lying beside it
         if (land === 'winter' && kind === 'bare') continue;   // (the bare tree has no snow of its own; the pines beside it have)
         for (const p of e.opaque.filter(p => p.stages && p.stages[0] > 0)) assert.ok(before.has(keys(p)), kind + ': ' + keys(p));
     }
+});
+
+test('cut faces (b1363) are end grain in the bark batch: their V below -1, the forest bark marked 6.25 for the shader', () => {
+    const { W, R } = load();
+    assert.ok(R.FOREST_BARK > 6.2 && R.FOREST_BARK < 6.3, 'inside the wood class (3.5 to 6.5) and marked');
+    const r = Object.create(R.prototype), gl = { ARRAY_BUFFER: 1, bindBuffer() {}, bufferSubData() {}, deleteBuffer() {} };
+    W.GLCore.createMeshBuffers = (g, mesh) => ({ mesh, position: { data: Float32Array.from(mesh.positions) } });
+    W.GLCore.createShadowBuffers = (g, mesh) => ({ mesh, position: { data: Float32Array.from(mesh.positions) } });
+    Object.assign(r, { gl, _resEntries: new WeakMap(), _theme: 'summer', _geo: new Map(), _cull: () => false, _buf: (kind, args) => ({ kind, args }) });
+    r.tex = new Proxy({}, { get: (o, k) => (o[k] = o[k] || { name: k }) });
+    const rs = []; for (let i = 0; i < 12; i++) rs.push({ type: 'wood', x: 4 + (i % 4) * 6, z: 4 + Math.floor(i / 4) * 6, amount: 100, health: 300, mesh: { trunk: { visible: true }, leaves: { visible: true } } });
+    r.terrain = { resources: rs };
+    const dl = { opaque: [], blended: [], casters: [] }; r._pushResourceChunks(dl);
+    const bark = dl.opaque.filter(e => e.tex === r.tex.worldBark);
+    assert.equal(bark.length, 1, 'one bark batch');
+    assert.equal(bark[0].material, R.FOREST_BARK);
+    assert.ok(dl.opaque.filter(e => e.tex !== r.tex.worldBark && e.tex !== r.tex.palmBark).every(e => e.material == null), 'only the bark is marked');
+    // Its corners: the bark's own V in 0..1, the cut faces' in -3..-2, nothing between.
+    const v = bark[0].buf.mesh.uvs.filter((x, k) => k % 2);
+    assert.ok(v.some(x => x < -1) && v.every(x => (x >= -1e-6 && x <= 1 + 1e-6) || (x >= -3 - 1e-6 && x <= -2 + 1e-6)), 'bark and end grain, told apart');
+    // The shader paints it: the wood class's mark, and V below -1.
+    const fs = W.EngineAtmosphere.fragment;
+    assert.match(fs, /if \(uMaterial > 6\.2 && uMaterial < 6\.3 && vUv\.y < -1\.0\)/);
 });

@@ -356,6 +356,17 @@
                 t.a = min(1.0, t.a*(1.0 + 0.16*bank));
             }
             vec3 base = t.rgb * uTint * vInst.rgb;
+            // A felled tree's cut faces (b1363, EngineRenderer._cutFace): discs in the bark's own
+            // batch, so a chunk of forest draws no more, told apart by a V below -1. Pale wood
+            // with growth rings a little off round, the bark's grain in it, a rim of bark.
+            if (uMaterial > 6.2 && uMaterial < 6.3 && vUv.y < -1.0) {
+                vec2 c = vec2(vUv.x, vUv.y + 3.0) - 0.5;
+                float r = length(c) * 2.0, a = atan(c.y, c.x);
+                float rings = 0.5 + 0.5 * sin((r * (5.0 + 0.6 * sin(a * 3.0)) + 0.15 * sin(a * 5.0)) * 6.2832);
+                float grain = dot(t.rgb, vec3(0.299, 0.587, 0.114));
+                vec3 wood = vec3(0.86, 0.72, 0.52) * (0.84 + 0.12 * rings) * (0.88 + 0.3 * grain) * (1.0 - 0.18 * r * r);
+                base = mix(wood, base, smoothstep(0.80, 0.93, r));
+            }
             // The woods' leaves (b1330, look step 3): no two stands quite the same green. A field
             // over the world, about a tree across and a grove across, warms or deepens them. In
             // the shader, so a chunk of forest stays one draw a tint (worldFoliage is 7.25).

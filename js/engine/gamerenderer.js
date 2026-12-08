@@ -1525,8 +1525,8 @@
             // when its tree's log is half gone, a stump of its own size stands in its place.
             const kind = this._treeSpecies(res, i), [radius, , stems] = EngineRenderer.FELLED[kind] || EngineRenderer.FELLED.oak;
             for (const en of e.opaque.concat(e.blended)) en.stages = [0, EngineRenderer.YOUNG_FELLED];
-            this._stump(y.x, y.z, (stems ? radius * 1.6 : look.style ? radius * 1.12 : 0.36) * cs, 0.36 * cs, look.style === 'palm' ? 'palmBark' : 'worldBark', y.rot, add)
-                .stages = [EngineRenderer.YOUNG_FELLED, Infinity];
+            for (const en of this._stump(y.x, y.z, (stems ? radius * 1.6 : look.style ? radius * 1.12 : 0.36) * cs, 0.36 * cs, look.style === 'palm' ? 'palmBark' : 'worldBark', y.rot, add))
+                en.stages = [EngineRenderer.YOUNG_FELLED, Infinity];
             return e;
         }
 
@@ -1551,8 +1551,9 @@
         // gone, a broken limb on it, from stage 1 (_resourceStage); from stage 2 half the log.
         // Made of the fallen logs' parts (_groundScatter), as thick as this kind's own trunk and
         // about as long (FELLED); a thorn leaves its three stems. In the batches a tree already
-        // has (bark, and in winter the snow of its crown): a new colour, such as pale cut faces,
-        // would be one more draw for every chunk of a forest, felled trees in it or not.
+        // has (bark, and in winter the snow of its crown): a new colour would be one more draw
+        // for every chunk of a forest, felled trees in it or not. So the pale cut faces (_cutFace)
+        // are bark too, which the shader paints as end grain.
         // It falls where it lies clearest of the other sites near it, by the node's index
         // among equals, so a wood's logs do not all point one way nor through a neighbour.
         _felledTree(res, i, kind, s, add) {
@@ -1579,10 +1580,15 @@
             for (let k = 1; k < 6 && best < 3; k++) { const a = fall + k * Math.PI / 3, c = clearance(a); if (c > best + 1e-6) { best = c; fall = a; } }
             const dx = Math.cos(fall), dz = Math.sin(fall), turn = Math.atan2(dz, -dx);   // the cylinder's thick end to the stump
             const snow = this._theme === 'winter', parts = [];
-            // A log from the stump out, of a length, its thick end to the stump.
+            // A cut face across the log, at a distance from the stump, facing it (-1) or away (1).
+            const face = (along, off, y, rr, toward) => parts.push(this._cutFace(add, tex,
+                TR(res.x + dx * along + off * dz, y, res.z + dz * along - off * dx, rr * 0.94, 1, rr * 0.94, turn, toward * Math.PI / 2)));
+            // A log from the stump out, of a length, its thick end to the stump; both ends cut.
             const log = (len, off = 0, rr = r) => {
                 const cx = res.x + dx * (gap + len / 2) + off * dz, cz = res.z + dz * (gap + len / 2) - off * dx;
                 parts.push(add('cylinder', [0.86, 1, 1, 7], tex, TR(cx, rr * 0.92, cz, rr, len, rr, turn, Math.PI / 2)));
+                face(gap - 0.012, off, rr * 0.92, rr, -1);
+                face(gap + len + 0.012, off, rr * 0.92, rr * 0.86, 1);
                 if (snow) { const en = add('box', [1, 1, 1], 'white', TR(cx, rr * 1.86, cz, len * 0.82, 0.07, rr * 1.1, turn)); en.tint = EngineRenderer.TREE_SNOW; parts.push(en); }
             };
             const at = (from, to, fn) => { const n = parts.length; fn(); for (const en of parts.slice(n)) en.stages = [from, to]; };
@@ -1598,13 +1604,24 @@
                 });
                 at(2, Infinity, () => log(L / 2));
             }
-            at(1, Infinity, () => parts.push(this._stump(res.x, res.z, stems ? radius * 1.6 * s : r * 1.12, 0.42 * s, tex, (i * 1.7) % 6.283, add)));
+            at(1, Infinity, () => parts.push(...this._stump(res.x, res.z, stems ? radius * 1.6 * s : r * 1.12, 0.42 * s, tex, (i * 1.7) % 6.283, add)));
         }
 
-        // A stump: a short foot of trunk, a little wider at the ground. Returns its part.
+        // A stump: a short foot of trunk, a little wider at the ground, its cut face on top.
+        // Returns its parts.
         _stump(x, z, r, h, tex, ry, add) {
-            const m3 = M();
-            return add('cylinder', [0.9, 1.12, 1, 7], tex, m3.multiply(m3.multiply(m3.translation(x, h / 2, z), m3.rotationY(ry)), m3.scaling(r, h, r)));
+            const m3 = M(), at = (py, sx, sy) => m3.multiply(m3.multiply(m3.translation(x, py, z), m3.rotationY(ry)), m3.scaling(sx, sy, sx));
+            return [add('cylinder', [0.9, 1.12, 1, 7], tex, at(h / 2, r, h)), this._cutFace(add, tex, at(h + 0.012, r * 0.86, 1))];
+        }
+
+        // A cut face (b1363): a disc of the bark's own texture, its V moved below -1, which the
+        // shader takes for end grain in the bark of a forest's chunks (material 6.25): pale wood,
+        // growth rings, a rim of bark. In the bark's batch, so no draw more: a face in a plain
+        // colour of its own was one draw more for every chunk of a forest (b1363, measured).
+        _cutFace(add, tex, model) {
+            const en = add('disc', [1, 9], tex, model);
+            en.grain = true;
+            return en;
         }
 
         // Resource nodes are drawn in CHUNKS (b1082): every node in a 64-unit square merged
@@ -1656,9 +1673,15 @@
             const rs = this.terrain.resources, gl = this.gl;
             const src = this._resSrc || (this._resSrc = new Map());
             // flat: every corner reads one texel of the tint strip (see _propTintSlot).
-            const mesh = (kind, args, flat) => {
+            // grain: a cut face, its V moved below -1 (_cutFace).
+            const mesh = (kind, args, flat, grain) => {
                 const k = kind + ':' + args.join(',');
                 if (!src.has(k)) src.set(k, EngineMesh[kind](...args));
+                if (grain) {
+                    const kg = k + '@grain';
+                    if (!src.has(kg)) { const m = src.get(k); src.set(kg, { positions: m.positions, normals: m.normals, uvs: m.uvs.map((v, j) => j % 2 ? v - 3 : v), indices: m.indices }); }
+                    return src.get(kg);
+                }
                 if (flat == null) return src.get(k);
                 const kf = k + '@' + flat;
                 if (!src.has(kf)) {
@@ -1689,7 +1712,7 @@
                 const e = mb.entries || (mb.of ? this._youngTreeEntries(rs[mb.i], mb.i, mb.young)   // a prop brings its own
                     : this._resourceEntries(rs[mb.i], mb.i));
                 for (const [en, blend] of [...e.opaque.map(x => [x, false]), ...e.blended.map(x => [x, true])]) {
-                    const m = mesh(en.kind, en.args, en.flat);
+                    const m = mesh(en.kind, en.args, en.flat, en.grain);
                     place(en.texName + '|' + (en.tint ? en.tint.join(',') : '') + '|' + blend,
                         () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend }), mb, m, en.model, en.stages);
                     // (A part may say it casts nothing: a petal, a pebble.)
@@ -1707,6 +1730,8 @@
                 g.buf = g.caster ? GLCore.createShadowBuffers(gl, merged) : GLCore.createMeshBuffers(gl, merged);
                 g.entry = g.caster ? { buf: g.buf, model: one }
                     : { buf: g.buf, tex: g.tex, tint: g.tint || undefined, model: one, noShadow: !g.blend };
+                // A forest's bark: its cut faces are end grain (_cutFace, b1362).
+                if (!g.caster && (g.tex === this.tex.worldBark || g.tex === this.tex.palmBark)) g.entry.material = EngineRenderer.FOREST_BARK;
                 g.items = null;
             }
             c.groups = groups;
@@ -4679,6 +4704,9 @@
     EngineRenderer.FELLED = { oak: [0.36, 3.0], olive: [0.32, 2.4], cypress: [0.2, 2.6], pine: [0.28, 4.0], tallPine: [0.26, 5.0],
         bare: [0.28, 3.2], acacia: [0.28, 3.2], palm: [0.22, 4.2], thorn: [0.08, 1.7, 3] };
     EngineRenderer.TREE_SNOW = [.87, .92, .96];
+    // Cut faces (b1363, _cutFace): end grain in the bark's batch, whose material is FOREST_BARK
+    // (the wood class, 6, marked for the shader).
+    EngineRenderer.FOREST_BARK = 6.25;
     EngineRenderer.YOUNG_FELLED = 2;
     EngineRenderer.BERRY_CLUSTERS = 8;
     EngineRenderer.RUBBLE = 4;
