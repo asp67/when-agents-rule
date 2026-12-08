@@ -43,9 +43,53 @@ test('a point stands where its numbers say; a mean of several matches carries a 
     // What has no value on an axis is not drawn at zero: it is handed back to be named.
     assert.deepEqual(out.left.map(p => p.name), ['Gamma', 'Delta']);
     assert.equal((out.svg.match(/class="pt /g) || []).length, 2);
-    // Two points on the same spot: their labels do not lie on each other.
+    // Two points on the same spot: their labels do not lie on each other. The first takes the
+    // right side, the second the left (b1359: the other side comes before a line lower).
     const two = WarShare.scatter([{ name: 'One', x: 10, y: 50 }, { name: 'Two', x: 10, y: 50 }], box).svg;
-    assert.deepEqual([...two.matchAll(/<text x="[\d.]+" y="([\d.]+)" text-anchor="(?:start|end)" font-size="24" font-weight="600"/g)].map(m => m[1]), ['358.0', '388.0']);
+    assert.deepEqual([...two.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="(start|end)" font-size="24" font-weight="600"/g)].map(m => m.slice(1).join(' ')), ['659.3 358.0 start', '607.3 358.0 end']);
+});
+
+// The label boxes and the points of a drawn scatter, read back off the SVG. A box is estimated
+// the way share.js does it: 13 px a character of the name, 9.5 of the note with its space,
+// from 22 px above the baseline to 6 below.
+function labelsAndPoints(svg) {
+    const labels = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="(start|end)" font-size="24" font-weight="600"[^>]*>([^<]*)(?:<tspan[^>]*> ([^<]*)<\/tspan>)?<\/text>/g)].map(m => {
+        const x = +m[1], y = +m[2], wdt = m[4].length * 13 + (m[5] ? (m[5].length + 1) * 9.5 : 0);
+        return { name: m[4], x1: m[3] === 'start' ? x : x - wdt, x2: m[3] === 'start' ? x + wdt : x, top: y - 22, bottom: y + 6, anchor: x + (m[3] === 'start' ? -26 : 26) };
+    });
+    const points = [...svg.matchAll(/<circle class="pt is-raw" cx="([\d.]+)" cy="([\d.]+)"/g), ...svg.matchAll(/<path class="pt is-harness" d="M([\d.]+) ([\d.]+)/g)]
+        .map(m => m[0].includes('circle') ? { px: +m[1], py: +m[2] } : { px: +m[1], py: +m[2] + 18 });
+    return { labels, points };
+}
+const overlaps = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.top < b.bottom && b.top < a.bottom;
+
+test('labels of close points lie neither on each other nor on another point, near the right edge too (b1359)', () => {
+    // Three models close on a 0-1000 axis, one near the right edge: until b1358 the edge
+    // point's label turned left onto the middle point's right-side label.
+    const points = [
+        { name: 'Qwen4-35B loop Q4_K_M', x: 400, y: 69, ink: '#ff0000', note: '3 matches', lo: 60, hi: 75 },
+        { name: 'Qwen4-35B plain Q4_K_M', x: 462, y: 63, ink: '#00ff00', note: '3 matches', lo: 58, hi: 70 },
+        { name: 'Qwen4-35B loop Q2', x: 868, y: 72, ink: '#0000ff', harness: true }];
+    // The card's plot both wide (Season page) and narrow beside the order map (the board).
+    const heat = { title: 'Where', none: 'none', seats: [{ name: 'A', ink: '#ff0000', grid: WarShare.grid([{ x: 0, z: 0 }], 400, 4) }] };
+    for (const withHeat of [false, true]) {
+        const svg = WarShare.card({ title: 't', x: 'seconds', y: 'Index', points, heat: withHeat ? heat : null, legend: {} });
+        const { labels, points: pts } = labelsAndPoints(svg);
+        assert.equal(labels.length, 3, 'every point has its label');
+        assert.equal(pts.length, 3);
+        for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++)
+            assert.ok(!overlaps(labels[i], labels[j]), `${withHeat ? 'narrow' : 'wide'}: ${labels[i].name} lies on ${labels[j].name}`);
+        for (const l of labels) for (const p of pts) {
+            if (Math.abs(p.px - l.anchor) < 0.2) continue;          // its own point
+            assert.ok(!overlaps(l, { x1: p.px - 18, x2: p.px + 18, top: p.py - 18, bottom: p.py + 18 }), `${withHeat ? 'narrow' : 'wide'}: ${l.name} covers the point at ${p.px}`);
+        }
+        for (const l of labels) assert.ok(l.x1 >= 150 && l.x2 <= 150 + (withHeat ? 850 : 1370) && l.top >= 170 && l.bottom <= 170 + 560 + 6, `${l.name} stays inside the plot`);
+    }
+    // A crowd: twelve points in a tight cluster still give twelve labels, none on another.
+    const crowd = Array.from({ length: 12 }, (_, i) => ({ name: 'Model number ' + i, x: 400 + (i % 4) * 30, y: 50 + Math.floor(i / 4) * 6 }));
+    const { labels } = labelsAndPoints(WarShare.card({ title: 't', x: 's', y: 'I', points: crowd, legend: {} }));
+    assert.equal(labels.length, 12);
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) assert.ok(!overlaps(labels[i], labels[j]), `${labels[i].name} lies on ${labels[j].name}`);
 });
 
 test('the order map: a cell the brighter the more orders went there, and nothing outside the map', () => {

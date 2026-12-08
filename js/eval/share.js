@@ -74,16 +74,41 @@
             + `<text x="${f1(X(v))}" y="${y0 + h + 30}" text-anchor="middle" font-size="20" fill="${INK.axis}">${tickText(v)}</text>`;
         s += `<text x="${x0 + w / 2}" y="${y0 + h + 68}" text-anchor="middle" font-size="24" fill="${INK.soft}">${esc(xLabel)}</text>`
             + `<text transform="translate(${x0 - 74} ${y0 + h / 2}) rotate(-90)" text-anchor="middle" font-size="24" fill="${INK.soft}">${esc(yLabel)}</text>`;
-        // Labels: beside their point, to its left where the right edge is near, and pushed
-        // apart where two would lie on each other.
+        // Labels (b1359): a label tries its point's right side, then its left, then a line
+        // lower, a line higher, two lines lower and so on, and stands at the first spot where
+        // its box clears every other point and every label already placed, inside the plot.
+        // Until b1358 a label was pushed down only by an earlier label on the SAME side of its
+        // point, so a label turned left near the right edge could lie on a neighbour's
+        // right-side label, and any label could run across another point. The box is an
+        // estimate from the text's length (no DOM here): 13 px a character of the name at
+        // 24 px, 9.5 of the note at 18 px, from 22 px above the baseline to 6 below. A first
+        // round also keeps clear of other points' whiskers; where that finds no spot, a second
+        // round lets a label cross a whisker, and only where that fails too does the label
+        // take the old spot.
         const placed = on.map(p => ({ p, px: X(p.x), py: Y(p.y) })).sort((a, b) => a.py - b.py || a.px - b.px);
-        const labels = [];
+        const boxes = [], R = 18, wide = p => cut(p.name, 30).length * 13 + (p.note ? (String(p.note).length + 1) * 9.5 : 0);
+        const whiskerOf = o => o.p.lo != null && o.p.hi != null && o.p.hi > o.p.lo ? { top: Y(o.p.hi), bottom: Y(o.p.lo) } : null;
+        const spot = (q, wdt, whiskers) => {
+            for (let step = 0; step <= 8; step++) {
+                const ly = q.py + 8 + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * 30, top = ly - 22, bottom = ly + 6;
+                if (top < y0 || ly > y0 + h - 8) continue;
+                for (const leftSide of [false, true]) {
+                    const x1 = leftSide ? q.px - 26 - wdt : q.px + 26, x2 = leftSide ? q.px - 26 : q.px + 26 + wdt;
+                    if (x1 < x0 || x2 > x0 + w) continue;
+                    if (placed.some(o => o !== q && o.px + R > x1 && o.px - R < x2 && o.py + R > top && o.py - R < bottom)) continue;
+                    if (boxes.some(b => b.x1 < x2 && x1 < b.x2 && b.top < bottom && top < b.bottom)) continue;
+                    if (whiskers && placed.some(o => { const wk = o !== q && whiskerOf(o); return wk && o.px + 11 > x1 && o.px - 11 < x2 && wk.top - 2 < bottom && wk.bottom + 2 > top; })) continue;
+                    return { ly, leftSide, x1, x2, top, bottom };
+                }
+            }
+            return null;
+        };
         for (const q of placed) {
-            const leftSide = q.px > x0 + w - 300;
-            let ly = q.py + 8;
-            for (const o of labels) if (Math.abs(o.ly - ly) < 30 && Math.abs(o.px - q.px) < 320 && o.leftSide === leftSide) ly = o.ly + 30;
-            labels.push({ px: q.px, ly, leftSide });
-            q.ly = Math.min(y0 + h - 8, ly); q.leftSide = leftSide;
+            const wdt = wide(q.p);
+            const best = spot(q, wdt, true) || spot(q, wdt, false);
+            if (best) boxes.push(best);
+            q.ly = best ? best.ly : Math.min(y0 + h - 8, q.py + 8);
+            q.leftSide = best ? best.leftSide : q.px > x0 + w - 300;
         }
         for (const q of placed) {
             const p = q.p, ink = p.ink || '#cccccc', r = 15;
