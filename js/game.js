@@ -260,8 +260,9 @@ class Game {
         cover.append(crest,label);document.body.appendChild(cover);
         this._arenaCover=cover;
         try {
-            // Let the opaque cover paint before synchronous terrain generation.
-            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            // Let the opaque cover paint before synchronous terrain generation. Two frames,
+            // or not at all if the browser draws none (Game.nextFrame).
+            if (await Game.nextFrame()) await Game.nextFrame();
             return await this._startArenaFromSetup(spec);
         } catch (e) {
             console.error('[arena] start failed', e);
@@ -289,7 +290,8 @@ class Game {
         const renderer=this.renderer,started=performance.now();
         let frame=renderer._completedFrames || 0,stable=0;
         while(stable<3) {
-            await new Promise(resolve=>requestAnimationFrame(resolve));
+            // No frame in a second: the browser is drawing nothing, so there is no scene to settle.
+            if(!await Game.nextFrame(1000))return;
             if(performance.now()-started>15000) throw new Error('Scene preparation timed out.');
             if((renderer._completedFrames || 0)===frame)continue;
             frame=renderer._completedFrames;
@@ -454,7 +456,7 @@ class Game {
         // it paints before terrain generation blocks the thread.
         if (this._arenaCover && this.ui.renderArenaLineup) {
             this.ui.renderArenaLineup(this._arenaCover, setup, null, this.arenaSpec);
-            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            if (await Game.nextFrame()) await Game.nextFrame();
         }
         // Stone and gold are laid out ROTATIONALLY around the Town Centers, so the
         // generator needs the spawns before it runs (they are already computed above).
@@ -853,6 +855,7 @@ class Game {
 
     gameLoop(frameTime) {
         if (!this.gameStarted) return;
+        this._framesDrawn = (this._framesDrawn || 0) + 1; // the background driver steps in when these stop
         this.initBackgroundDriver(); // idempotent; first call spins up the worker
         // The renderer's own frame moves the world, before it draws (frameStep below).
         // A stand-in without one -- the bench realm -- is driven from here. Asked for
@@ -880,6 +883,22 @@ class Game {
         return (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
             ? performance.now() : Date.now();
     }
+
+    // A browser frame or the timeout, whichever comes first; resolves true if a frame came.
+    // A window that is minimized or covered can draw no frames at all while document.hidden
+    // stays false: waiting on requestAnimationFrame alone hung an arena start at "Preparing
+    // the arena..." for good (app browser pane, 9 Dec 2026).
+    static nextFrame(timeoutMs = 300) {
+        return new Promise(resolve => {
+            let done = false, timer = null;
+            const finish = drawn => { if (done) return; done = true; clearTimeout(timer); resolve(drawn); };
+            timer = setTimeout(() => finish(false), timeoutMs);
+            requestAnimationFrame(() => finish(true));
+        });
+    }
+
+    // How long without a drawn frame before the background driver runs the world.
+    static get FRAME_STALL_MS() { return 1000; }
 
     // One logic tick: advance the simulation by the real time elapsed since the
     // previous tick. Driven by requestAnimationFrame while the tab is visible and
@@ -1155,8 +1174,17 @@ class Game {
             const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
             this._bgWorker = new Worker(url);
             URL.revokeObjectURL(url);
+            // Hidden, or visible but drawing no frames (a minimized or covered window can
+            // report visible while the browser draws nothing: 9 Dec 2026, a match stood at
+            // turn 0). Both clocks share lastFrameTime, so nothing is simulated twice.
             this._bgWorker.onmessage = () => {
-                if (this.gameStarted && typeof document !== 'undefined' && document.hidden) this.tick();
+                if (!this.gameStarted || typeof document === 'undefined') return;
+                const now = Game.frameNow();
+                if (this._framesDrawn !== this._framesSeen || !this._frameSeenAt) {
+                    this._framesSeen = this._framesDrawn; this._frameSeenAt = now;
+                }
+                const stalled = now - this._frameSeenAt > Game.FRAME_STALL_MS;
+                if (document.hidden || stalled) this.tick();
             };
         } catch (e) {
             // e.g. blocked by CSP — the game still runs, it just pauses when hidden.
