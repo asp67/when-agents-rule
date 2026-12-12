@@ -471,6 +471,12 @@ test('all building families and cultural finishes have valid geometry; tent door
    assert.equal(s.EngineMesh.auditWinding(mesh),0,key);
   }
  }
+ for(const civ of ['roman','greek','egyptian','yamato','viking','maya','persian']){
+  const tent=s.EngineBuildings.parts('town_center',{civ,age:'stone'});
+  const rings=tent.filter(p=>p.kind==='cylinder'&&p.args[0]>3&&p.args[1]>3&&p.args[2]<1);
+  assert.ok(!rings.some(p=>p.tex==='awning'),civ);
+  assert.equal(rings.some(p=>p.tex==='cloth'&&p.team),civ==='persian',civ);
+ }
  for(const [type,r,h] of [['town_center',5.2,7.6],['house',2.6,4.3]]){
   const door=s.EngineBuildings.parts(type,{civ:'yamato',age:'stone'}).find(p=>p.tex==='white'&&p.tint?.[0]===.105);
   assert.ok(door);const slope=r*Math.cos(Math.PI/10)/h;

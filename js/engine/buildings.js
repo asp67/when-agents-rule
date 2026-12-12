@@ -381,14 +381,14 @@
     };
 
     // Teepee: hide cone + poles poking out the apex + door flap.
-    const teepee = (p, r, h, poles, band) => {
+    const teepee = (p, r, h, poles, band = false) => {
         // Join the hide at the door lintel. Its lower edge can follow the
         // hillside without pushing the separate door or trim through the cone.
         const lintel = h * .34, top = lintel + (band ? .45 : 0);
         const radius = y => r * (1 - y/h);
         part(p, 'cylinder', [radius(lintel), r, lintel, 10], 'leather', { y: lintel/2 });
         if (band) part(p, 'cylinder', [radius(top), radius(lintel), top-lintel, 10],
-            band === 'persian' ? 'cloth' : 'awning', { y: (lintel+top)/2, team: band === 'persian' });
+            'cloth', { y: (lintel+top)/2, team: true });
         part(p, 'cylinder', [0, radius(top), h-top, 10], 'leather', { y: (top+h)/2 });
         for (let i = 0; i < poles; i++) {
             const a = (i / poles) * Math.PI * 2 + 0.35;
@@ -431,7 +431,7 @@
             if ((age === 'bronze' || age === 'iron') && OWN_TOWN_CENTER[civ]) { OWN_TOWN_CENTER[civ](p, age); return p; }
             if (age === 'stone') {
                 // Big Teepee — near-universal; cultures show only a tiny marker.
-                teepee(p, 5.2, 7.6, 5, civ);
+                teepee(p, 5.2, 7.6, 5, civ === 'persian');
                 if (civ === 'egyptian') { // a votive gold pot by the flap
                     part(p, 'sphere', [1, 8, 6], 'gold', { x: 1.9, y: 0.24, z: 4.6, sx: 0.24, sy: 0.24, sz: 0.24 });
                 }
