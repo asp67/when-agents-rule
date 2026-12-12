@@ -132,7 +132,13 @@
     class Grass {
         constructor(renderer) {
             this.renderer = renderer; this.cache = new Map(); this.visibility = new Map();
-            this.cover = TexGen.grassCoverSampler(renderer._theme, TexGen.TERRAIN_SEED, TexGen.TERRAIN_WORLD);
+            const cover = TexGen.grassCoverSampler(renderer._theme, TexGen.TERRAIN_SEED, TexGen.TERRAIN_WORLD);
+            // Keep the original seed and candidate positions. Thin crests and
+            // fill shallow valleys a little without moving a resource node.
+            this.cover = renderer._land ? (x,z) => {
+                const h = renderer._land.at(x,z);
+                return Math.min(1, cover(x,z) * (1 + Math.min(1,h) * (.12 - .065*h)));
+            } : cover;
             // Without instancing (a WebGL 1 driver that lacks even the extension) there is
             // no grass: the tile-by-tile meshes are gone.
             this.can = !!GLCore.instancingOf(renderer.gl);

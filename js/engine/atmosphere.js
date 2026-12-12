@@ -175,6 +175,9 @@
         uniform float uClothTime;
         varying mediump float vGrassTip, vPebble, vGust;
         varying vec3 vNormal, vWorld;
+        #ifdef ROLLING_GROUND
+        varying mediump float vAltitude;
+        #endif
         varying vec2 vUv;
         varying float vDepth;
         varying vec4 vShadow;
@@ -243,7 +246,8 @@
             if (sown) vUv = stone ? vec2(-1.0, stoneShade) : local.xz / uInstanceWorld + 0.5;
             // Keep vWorld local to the ground for contact shading and lamps.
             #ifdef ROLLING_GROUND
-            world.y += landLift(world.xyz);
+            vAltitude = landLift(world.xyz);
+            world.y += vAltitude;
             #endif
             vec4 vp = uView * world;
             vDepth = -vp.z;
@@ -288,6 +292,9 @@
         uniform vec2 uSight;   // land out of sight (b1345): one over the fog's span, how much colour it loses; 0 off
         uniform float uBump;   // a building's patterned material: its texel, for relief (b1329); 0 none
         varying vec3 vNormal, vWorld;
+        #ifdef ROLLING_GROUND
+        varying mediump float vAltitude;
+        #endif
         varying vec2 vUv;
         varying float vDepth;
         varying vec4 vShadow;
@@ -489,6 +496,11 @@
                 }
             }
             #ifdef ROLLING_GROUND
+            // A restrained straw tint on crests matches the sparser grass there.
+            if (onGround) {
+                float dry = smoothstep(2.5,4.9,vAltitude);
+                base *= mix(vec3(1.0),vec3(1.065,1.012,.935),dry * groundCover * (1.0-water));
+            }
             // Let the real contour replace the old simulated slope shading.
             if (uMaterial > 0.5 && uMaterial < 1.5)
                 base *= 1.0 + 1.9 * clamp(dot(n.xz,uSunDir.xz),-0.085,0.085) * (1.0-water);

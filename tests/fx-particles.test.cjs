@@ -308,3 +308,27 @@ test('dust and chips take the hour\'s light; sparks and flames keep their own', 
     const src = read('js/engine/gamerenderer.js');
     assert.match(src, /this\._flatLight = EngineFx\.flatLight\(atmosphere, this\.sunDir\[1\], this\._noonLight\.light, rest\[1\], this\._flatLight \|\| \[1, 1, 1\]\);/);
 });
+
+test('ambient motes yield to event bursts at the pool limit', () => {
+    const {F}=fx(), p=new F.Particles(100);
+    for(let i=0;i<100;i++) p.emit({ambient:'dust',life:1});
+    assert.equal(p.n,90);
+    assert.equal(p.dropped.dust,10);
+    for(let i=0;i<10;i++) assert.ok(p.emit({life:1}));
+    assert.equal(p.emit({life:1}),false);
+    assert.equal(p.dropped.event,1);
+});
+
+test('near cavalry dust alternates rear hooves at ground contact only', () => {
+    const {F,scope}=fx(), p=new F.Particles(100);
+    scope.window.EngineUnits={TROT:{cycle:2.4,contact:.28}};
+    const ue={type:'cavalry',phase:0}, u={x:0,z:0,isMoving:true};
+    for(let i=1;i<=26;i++) {
+        ue.stride=u.z=i/10;
+        F.unitMotion(p,u,ue,{world:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,u.z,1],
+            moved:.1,level:2,theme:'summer',far:false});
+        assert.equal(p.n,Math.floor(i/12));
+    }
+    assert.ok(near(p.p[0],-.174) && near(p.p[16],.174));
+    assert.ok(near(p.p[2],1.2-.51+1.2*.28));
+});

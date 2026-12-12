@@ -147,6 +147,7 @@
     class Particles {
         constructor(max = 1400) {
             this.max = max; this.n = 0;
+            this.dropped = { dust:0, weather:0, event:0 };
             this.p = new Float32Array(max * FIELDS);
             this.lists = [new Float32Array(max * 8), new Float32Array(max * 8)];   // laid over, added
             this.counts = [0, 0];
@@ -166,7 +167,12 @@
         // o: x y z, vx vy vz (units a second), life (seconds), size and grow (its size at the
         // end, as a factor), tint, alpha, gravity, additive, drag (how fast it slows: 0 none).
         emit(o) {
-            if (this.n >= this.max) return false;
+            // Leave room for short-lived event cues even in a dense march.
+            const reserve = o.ambient ? Math.floor(this.max / 10) : 0;
+            if (this.n >= this.max - reserve) {
+                this.dropped[o.ambient || 'event']++;
+                return false;
+            }
             const j = this.n++ * FIELDS, p = this.p, t = o.tint || WHITE;
             p[j] = o.x; p[j + 1] = o.y; p[j + 2] = o.z;
             p[j + 3] = o.vx || 0; p[j + 4] = o.vy || 0; p[j + 5] = o.vz || 0;
@@ -337,11 +343,27 @@
             // Balanced: half the puffs.
             const every = (EngineFx.DUST_EVERY[kind] || 1.6) * (o.level > 1 ? 1 : 2) * (1 + (o.marching || 0) / 12);
             ue.dustWalk = (ue.dustWalk || 0) + o.moved;
-            if (ue.dustWalk >= every) {
+            // A rider's rear hoof contacts at each half stride. With a slow
+            // frame, place the puff back at the contact point, not at the body.
+            const trot = kind === 'cavalry' && !o.far && window.EngineUnits?.TROT;
+            let x = u.x, z = u.z, land = true;
+            if (trot) {
+                const half = trot.cycle / 2;
+                const d = ue.stride + (ue.phase || 0) * trot.cycle / (2*Math.PI);
+                const beat = Math.floor(d / half);
+                land = beat !== Math.floor((d-o.moved) / half);
+                const side = beat % 2 ? -.174 : .174;
+                const back = -.51 + half*trot.contact - (d-beat*half);
+                const m = o.world;
+                x = m[12] + side*m[0] + back*m[8];
+                z = m[14] + side*m[2] + back*m[10];
+            }
+            if (land && ue.dustWalk >= every) {
                 ue.dustWalk = 0;
                 const [tint, alpha] = EngineFx.GROUND_DUST[o.theme] || EngineFx.GROUND_DUST.summer;
-                P.emit({ x: u.x + rand(-0.3, 0.3), y: 0.15, z: u.z + rand(-0.3, 0.3), vx: rand(-0.3, 0.3), vy: rand(0.35, 0.8), vz: rand(-0.3, 0.3),
-                    life: rand(1.0, 1.7), size: (kind === 'engine' ? 3.4 : kind === 'cavalry' ? 2.8 : 2.2) * EngineFx.MARCH_DUST, grow: 2.3 * EngineFx.MARCH_DUST, tint, alpha, drag: 1 });
+                P.emit({ ambient:'dust', x: trot ? x : x + rand(-0.3, 0.3), y: trot ? .065 : .15,
+                    z: trot ? z : z + rand(-0.3, 0.3), vx: rand(-0.3, 0.3), vy: rand(0.35, 0.8), vz: rand(-0.3, 0.3),
+                    life: trot ? rand(.46,.79) : rand(1.0, 1.7), size: (kind === 'engine' ? 3.4 : trot ? 1.65 : kind === 'cavalry' ? 2.8 : 2.2) * EngineFx.MARCH_DUST, grow: 2.3 * EngineFx.MARCH_DUST, tint, alpha, drag: 1 });
             }
         }
         // Chips: a worker's tool comes down once in a swing (EngineUnits.pose, 'harvest': the
@@ -390,15 +412,15 @@
             const x = target.x + rand(-span, span), z = target.z + rand(-span, span);
             if (theme === 'winter') {
                 // Fine crisp drifting snowflakes (mote sprite shows ~1/3 of quad width)
-                if (P.emit({ x, y: rand(9, 21), z, vx: rand(1.4, 2.8), vy: rand(-2.6, -1.4), vz: rand(0.5, 1.5),
+                if (P.emit({ ambient: 'weather', x, y: rand(9, 21), z, vx: rand(1.4, 2.8), vy: rand(-2.6, -1.4), vz: rand(0.5, 1.5),
                     life: rand(3.2, 5.2), size: rand(0.24, 0.36), grow: 0.95, tint: [0.95, 0.98, 1.0], alpha: 0.62 })) emitted++;
             } else if (theme === 'desert') {
                 // Continuous wind-blown sand wisps skimming low across the dunes (no drag stall)
-                if (P.emit({ x: x - 10, y: rand(0.25, 1.9), z: z - 4, vx: rand(6.8, 11.5), vy: rand(0.06, 0.36), vz: rand(1.8, 3.8),
+                if (P.emit({ ambient: 'weather', x: x - 10, y: rand(0.25, 1.9), z: z - 4, vx: rand(6.8, 11.5), vy: rand(0.06, 0.36), vz: rand(1.8, 3.8),
                     life: rand(1.8, 3.0), size: rand(0.60, 1.10), grow: 1.35, tint: [0.98, 0.91, 0.74], alpha: 0.30 })) emitted++;
             } else {
                 // Summer night: small warm low-grass fireflies (non-additive so they stay crisp)
-                if (P.emit({ x, y: rand(0.35, 1.6), z, vx: rand(-0.4, 0.4), vy: rand(0.08, 0.28), vz: rand(-0.4, 0.4),
+                if (P.emit({ ambient: 'weather', x, y: rand(0.35, 1.6), z, vx: rand(-0.4, 0.4), vy: rand(0.08, 0.28), vz: rand(-0.4, 0.4),
                     life: rand(2.2, 3.8), size: rand(0.22, 0.32), grow: 0.75, tint: [0.96, 0.85, 0.36], alpha: 0.68 * Math.min(1, (night - 0.3) * 1.5) })) emitted++;
             }
         }
