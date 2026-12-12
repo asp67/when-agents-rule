@@ -64,7 +64,18 @@ class Realm {
         this.runtime = createRuntime(seed);
         this.presentation = {};
         this.rafQueue = [];
-        const context = vm.createContext(W.stageGlobals(this, { hidden }));
+        // Browser frame deadlines use the stepped clock. Wall-clock timers would
+        // make a busy host decide which side of Game.nextFrame wins.
+        this.timers = new Map();
+        let nextId = 0;
+        const context = vm.createContext({ ...W.stageGlobals(this, { hidden }),
+            setTimeout: (callback, delay = 0) => {
+                const id = ++nextId;
+                this.timers.set(id, { callback, due: this.runtime.now() + Math.max(0, delay) });
+                return id;
+            },
+            clearTimeout: id => this.timers.delete(id)
+        });
         vm.runInContext('globalThis.window = globalThis', context);
         // Whole files: browser start-up lives in js/boot.js, so nothing is cut.
         for (const file of ruleFiles(sources)) vm.runInContext(sources ? sources[file] : read(file), context, { filename: file });
@@ -79,6 +90,9 @@ class Realm {
 
     // The arena start path itself (Game._startArenaFromSetup), with a match spec.
     async startArena({ seats, seed, difficulty = 'easy', mapSize = 800 }) {
+        // A restart replaces the old browser loop, including its pending callbacks.
+        this.rafQueue.length = 0;
+        this.timers.clear();
         const setup = seats.map(s => (typeof s === 'string' ? { civ: s, type: 'ki' } : s));
         const started = this.game._startArenaFromSetup({ setup, seed, difficulty, mapSize, turnBased: false });
         let done = false, error = null;
@@ -115,6 +129,9 @@ class Realm {
     // (the game loop's tick).
     frame() {
         this.runtime.advance(this.frameMs);
+        const due = [...this.timers].filter(([, t]) => t.due <= this.runtime.now());
+        due.sort((a, b) => a[1].due - b[1].due);
+        for (const [id, timer] of due) if (this.timers.delete(id)) timer.callback();
         const queue = this.rafQueue.splice(0);
         queue.forEach(cb => cb());
     }

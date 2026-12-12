@@ -566,7 +566,8 @@ class Game {
         this.gameStarted = true; this.arenaEndedAt = null;
         if (this._arenaCover && this.ui.floatArenaLineup) this.ui.floatArenaLineup(this._arenaCover);
         this.sound?.matchStart();
-        // Start game loop
+        // Frame progress belongs to this match, even on a rematch in the same page.
+        this._framesDrawn = this._framesSeen = this._frameSeenAt = 0;
         this.lastFrameTime = Game.frameNow();
         this.wonderTimer = 0;
         this.wonderHeld = false;

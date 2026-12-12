@@ -53,3 +53,23 @@ test('a campaign after another match has its own opponents and no others', async
     assert.deepEqual(Array.from(g.aiManager.aiPlayers, a => a.civilization), ['maya']);
     assert.equal(g.aiManager.openAIControlled.size, 0);
 });
+
+test('frame deadlines obey the virtual clock and cancel after a drawn frame', async () => {
+    const { Realm } = require('../tools/bench/realm.cjs');
+    const page = new Realm({ frameMs: 16 });
+    const first = page.exec('Game.nextFrame(32)');
+    page.frame();
+    assert.equal(await first, true);
+    assert.equal(page.timers.size, 0);
+    const stalled = page.exec('Game.nextFrame(32)');
+    const late = page.rafQueue.splice(0);
+    page.frame();
+    assert.equal(page.timers.size, 1);
+    page.frame();
+    assert.equal(await stalled, false);
+    late.forEach(cb => cb());
+    assert.equal(page.timers.size, 0);
+    const resumed = page.exec('Game.nextFrame(32)');
+    page.frame();
+    assert.equal(await resumed, true);
+});
