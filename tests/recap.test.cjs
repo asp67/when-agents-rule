@@ -224,3 +224,33 @@ test('four models share one difficulty filter and highlights require comparable 
     matches[0].scale='older';
     assert.ok(results().columns[1].every(v=>v.mean===null));
 });
+
+test('series observations follow seat changes and sum opportunities only across the scored pairs',()=>{
+    const models=['North','South'].map((name,k)=>({name,history:[0,1,2].map(i=>({
+        round:i+1,seat:(i+k)%2,scores:{grounding:82,macro:73,spatial:65,tactical:60,strategy:70}
+    }))}));
+    const matches=[0,1,2].map(i=>({round:i+1,seats:[0,1].map(k=>({
+        seat:(i+k)%2,rank:k+1,decisions:20,stats:{
+            rated:i===0?10:90,okNonWait:k===1?10:i===0?8:90,
+            idleSum:k===0?1:0,idleTurns:i===0?5:15,
+            spatialOrders:8,spatialErrors:k,tacJudged:true,episodes:k?3:0,atOnce:k?1:0,destroyedEff:4
+        }
+    })).reverse()}));
+    matches[2].seats[0].warmup=true;
+    const render=()=>recap.series({escapeHtml:String},{pooled:{models},matches});
+    const html=render();
+    assert.match(html,/98 of 100 orders accepted \(98\.0%\)/);
+    assert.match(html,/20 of 100 orders accepted/);
+    assert.match(html,/Idle workers · 10\.0% across 20 turns/);
+    assert.match(html,/Location errors · 2 .*Orders with a location · 16/);
+    assert.match(html,/No raids/);
+    assert.match(html,/Responded promptly to 2 of 6 raids/);
+    assert.match(html,/Average finish · 1\.0 of 2/);
+    models[0].history[1].scores.grounding=null;
+    assert.match(render(),/8 of 10 orders accepted/);
+    delete matches[0].seats[0].stats.okNonWait;
+    matches[0].seats[1].stats.tacJudged=false;
+    matches[0].seats[1].stats.idleSum=22;
+    assert.doesNotMatch(render(),/wr-observed">[^<]*(orders accepted|raids|Idle workers)/);
+    assert.match(render(),/Location errors · 0/);
+});

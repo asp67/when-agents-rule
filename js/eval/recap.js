@@ -91,7 +91,7 @@
             title:'Head to head', all:'All models and turn history', left:'Left model', right:'Right model',
             axes:['Following rules','Economy & production','Scouting & navigation','Combat & response','Control over time'],
             scale:'WAR categories · 0–100. Higher scores are better. The figures under each bar show one part of the evidence.',
-            series:'Mean scores out of 100 for rounds both models played. Each round counts once. The figures below the bars count higher scores, excluding ties.',
+            series:'Each shared round counts once in the average score. “Ahead” counts higher scores. The extra line shows one part of play across those rounds when both models have records.',
             shared:'Shared rounds', led:'Ahead', early:'Early sample', unknown:'No comparable data',
             lead:'Power lead incl. ties', battles:'Battles', errors:'Recorded refusals', clear:'No rated orders refused', next:'Next turn, orders accepted', again:'Same issue again',
             reasons:['Insufficient resources','Building unavailable at this age','Unit unavailable at this age','Invalid map tile','No workers available to build','No workers available for farms','No workers to reassign','Target out of sight','Missing input','Unreadable command','Invalid reference','Requirement unmet'],
@@ -108,7 +108,7 @@
             title:'Direktvergleich', all:'Alle Modelle und Zugverlauf', left:'Modell links', right:'Modell rechts',
             axes:['Regeln einhalten','Wirtschaft & Produktion','Erkundung & Navigation','Kampf & Reaktion','Kontrolle im Spielverlauf'],
             scale:'WAR-Kategorien · 0–100. Höhere Werte sind besser. Unter jedem Balken steht eine der zugrunde liegenden Beobachtungen.',
-            series:'Durchschnittliche Punktzahl von 100 in gemeinsamen Runden. Jede Runde zählt einmal. Unter den Balken steht, wie oft das Modell vorn lag. Gleichstände zählen für keine Seite.',
+            series:'Jede gemeinsame Runde zählt einmal für den Mittelwert. „Vorn“ zählt höhere Punktzahlen. Die zusätzliche Zeile zeigt ein Beispiel aus diesen Runden, wenn für beide Modelle Daten vorliegen.',
             shared:'Gemeinsame Runden', led:'Vorn', early:'Wenig Daten', unknown:'Keine Vergleichsdaten',
             lead:'Stärkste Partei inkl. Gleichstand', battles:'Gefechte', errors:'Abgelehnte Befehle', clear:'Kein gewerteter Befehl abgelehnt', next:'Im Folgezug angenommen', again:'Gleicher Fehler erneut',
             reasons:['Ressourcen fehlen','Gebäude in diesem Zeitalter nicht verfügbar','Einheit in diesem Zeitalter nicht verfügbar','Ungültiges Kartenfeld','Keine Arbeiter zum Bauen verfügbar','Keine Arbeiter für Felder verfügbar','Keine Arbeiter zum Umverteilen','Ziel außer Sicht','Fehlende Angabe','Unlesbarer Befehl','Ungültiger Verweis','Voraussetzung fehlt'],
@@ -125,7 +125,7 @@
             title:'Comparación directa', all:'Todos los modelos e historial de turnos', left:'Modelo izquierdo', right:'Modelo derecho',
             axes:['Cumplimiento de reglas','Economía y producción','Exploración y navegación','Combate y reacción','Control durante la partida'],
             scale:'Categorías WAR · 0–100. Más puntos es mejor. Cada barra muestra un ejemplo de los datos utilizados.',
-            series:'Puntuaciones medias sobre 100 en rondas compartidas. Cada ronda cuenta una vez. Debajo se indica cuántas veces quedó por delante cada modelo, sin contar empates.',
+            series:'Cada ronda compartida cuenta una vez en la media. Se indica en cuántas obtuvo más puntos cada modelo. La línea adicional muestra un aspecto del juego cuando hay datos de ambos modelos.',
             shared:'Rondas compartidas', led:'Por delante', early:'Pocos datos', unknown:'Sin datos comparables',
             lead:'Liderazgo en poder con empates', battles:'Batallas', errors:'Órdenes rechazadas', clear:'Ninguna orden evaluada fue rechazada', next:'Órdenes aceptadas en el siguiente turno', again:'Se repitió el problema',
             reasons:['Recursos insuficientes','Edificio no disponible en esta edad','Unidad no disponible en esta edad','Casilla no válida','Sin trabajadores para construir','Sin trabajadores para granjas','Sin trabajadores para reasignar','Objetivo fuera de vista','Falta un parámetro','Orden ilegible','Referencia no válida','Requisito incumplido'],
@@ -142,7 +142,7 @@
             title:'直接对比', all:'所有模型和回合记录', left:'左侧模型', right:'右侧模型',
             axes:['遵守规则','经济和生产','侦察和导航','战斗和应对','全局控制'],
             scale:'WAR 分项得分为 0–100 分，越高越好。条形图下方显示一项相关实测数据。',
-            series:'仅统计双方共同参与的对局，满分 100 分，每局权重相同。下方显示各模型得分领先的局数，不计平局。',
+            series:'平均分中每局权重相同。“领先”表示得分更高的局数。双方都有记录时，附加行会显示这些对局中的一项实际表现。',
             shared:'共同对局', led:'领先', early:'数据较少', unknown:'无可比数据',
             lead:'实力领先（含并列）', battles:'战斗次数', errors:'被拒绝的指令', clear:'没有被拒绝的已评分指令', next:'下一回合接受的非等待指令', again:'同一问题再次出现',
             reasons:['资源不足','当前时代无法建造此建筑','当前时代无法训练此单位','地图格无效','没有工人可供建造','没有工人可供耕作','没有工人可供调配','目标不在视野内','缺少参数','无法解析指令','引用无效','未满足条件'],
@@ -154,6 +154,10 @@
     // Explanations stay with their values when the selected pair or language changes.
     const guidance={
         en:{
+            observed:{
+                facts:["{0} of {1} orders accepted ({2})", "Idle workers · {2} across {1} turns", "Location errors · {0} | Orders with a location · {1}", "Responded promptly to {0} of {1} raids", "Average finish · {0} of {1}"],
+                notes:["Counts rated orders across these rounds. Waits and contested orders are excluded.", "Average share of idle workers across observed turns. Lower is better.", "The game counts location errors and orders that use a location separately. They cover different actions.", "A response counts on the decision that revealed the raid or the next one. Raids depend on the opponents.", "First place is best. The score also considers power during play."]
+            },
             group:{"high": "Highest", "low": "Lowest", "places": "First-place finishes out of matches with a recorded placement.", "mean": "{0} averaged {1} out of 100. Scored matches · {2}.", "note": "Scores are averages out of 100. Highlights compare models only when the same matches count for everyone. Hover, tap or focus a score for details.", "schedule": "Seat rotation and finishes", "place": "Place", "seat": "Seat", "short": ["Rules", "Economy", "Scouting", "Combat", "Control"]},
             metrics:["Accepted orders divided by rated orders. Waiting and timing conflicts are excluded.", "Largest share of the map explored at any point in the match.", "Average share of workers idle at observed turns. Lower is better.", "Raids answered immediately out of all raids shown to the model.", "Typical reply time is the median. One in ten responses took about the second value or longer. The server affects both times.", "Output tokens spent per valid order. A lower value means less generated text per order.", "Power at the end of the match. The model with the most power can still lose."],
             model:'Model', map:'Map seed', how:'Scores run from 0 to 100. Higher is better. Hover, tap or focus an underlined value for an explanation.',
@@ -181,6 +185,10 @@
             by:'by', range:'{0} to {1}', overall:'Entire series'
         },
         de:{
+            observed:{
+                facts:["{0} von {1} Befehlen angenommen ({2})", "Untätige Arbeiter · {2} über {1} Züge", "Ortsfehler · {0} | Befehle mit Ortsangabe · {1}", "Auf {0} von {1} Überfällen rasch reagiert", "Mittlerer Platz · {0} von {1}"],
+                notes:["Alle gewerteten Befehle dieser Runden. Warten und umkämpfte Aktionen zählen nicht.", "Mittlerer Anteil untätiger Arbeiter über alle beobachteten Züge. Weniger ist besser.", "Die Zähler für Ortsfehler und Befehle mit Ortsangabe erfassen unterschiedliche Aktionen.", "Eine Reaktion zählt im Zug, in dem der Überfall sichtbar wurde, oder im nächsten. Die Zahl der Überfälle hängt vom Gegner ab.", "Platz eins ist der beste. Auch die Stärke im Spielverlauf fließt in die Wertung ein."]
+            },
             group:{"high": "Höchster", "low": "Niedrigster", "places": "Erste Plätze als Anteil der Partien mit bekannter Platzierung.", "mean": "{0} erreichte im Mittel {1} von 100 Punkten in {2} gewerteten Partien.", "note": "Durchschnittswerte von 100 Punkten. Höchst- und Tiefstwerte sind nur markiert, wenn für alle dieselben Partien zählen. Für Details Werte antippen oder fokussieren.", "schedule": "Startplätze und Platzierungen", "place": "Platz", "seat": "Startplatz", "short": ["Regeln", "Wirtschaft", "Erkundung", "Kampf", "Kontrolle"]},
             metrics:["Angenommene Befehle geteilt durch bewertete Befehle. Warten und Zeitkonflikte zählen nicht.", "Größter Anteil der Karte, der im Spiel erkundet wurde.", "Mittlerer Anteil untätiger Arbeiter bei beobachteten Zügen. Weniger ist besser.", "Sofort beantwortete Überfälle im Verhältnis zu allen dem Modell gezeigten Überfällen.", "Typische Antwortzeit als Median. Jede zehnte Antwort dauerte etwa so lange wie der zweite Wert oder länger. Der Server beeinflusst beide Zeiten.", "Ausgabetokens pro gültigem Befehl. Ein kleinerer Wert bedeutet weniger erzeugten Text pro Befehl.", "Macht am Spielende. Auch das stärkste Modell kann verlieren."],
             model:'Modell',map:'Karten-Seed',how:'0 bis 100 Punkte. Mehr ist besser. Für Erklärungen unterstrichene Werte mit der Maus berühren, antippen oder per Tab auswählen.',
@@ -208,6 +216,10 @@
             by:'mit',range:'{0} bis {1}',overall:'Gesamte Serie'
         },
         es:{
+            observed:{
+                facts:["{0} de {1} órdenes aceptadas ({2})", "Trabajadores inactivos · {2} en {1} turnos", "Errores de ubicación · {0} | Órdenes con ubicación · {1}", "Respuesta rápida a {0} de {1} incursiones", "Posición media · {0} de {1}"],
+                notes:["Suma las órdenes evaluadas de estas rondas. Excluye esperas y órdenes disputadas.", "Proporción media de trabajadores inactivos en los turnos observados. Cuanto menos, mejor.", "Los errores de ubicación y las órdenes con ubicación se cuentan por separado porque abarcan acciones distintas.", "Cuenta una respuesta en el turno en que se detectó la incursión o en el siguiente. Las incursiones dependen de los rivales.", "El primer puesto es el mejor. La puntuación también tiene en cuenta el poder a lo largo de la partida."]
+            },
             group:{"high": "Máximo", "low": "Mínimo", "places": "Primeros puestos entre las partidas con clasificación registrada.", "mean": "{0} promedió {1} de 100 puntos en {2} partidas puntuadas.", "note": "Medias sobre 100. Se resaltan los extremos solo si se comparan las mismas partidas para todos. Toca o enfoca un valor para ver los detalles.", "schedule": "Posiciones iniciales y resultados", "place": "Puesto", "seat": "Posición", "short": ["Reglas", "Economía", "Exploración", "Combate", "Control"]},
             metrics:["Órdenes aceptadas entre las evaluadas. No cuentan las esperas ni los conflictos de tiempo.", "Mayor porcentaje del mapa explorado en la partida.", "Porcentaje medio de trabajadores inactivos en los turnos observados. Cuanto menos, mejor.", "Incursiones atendidas de inmediato frente al total mostrado al modelo.", "Tiempo típico de respuesta según la mediana. Una de cada diez respuestas tardó al menos el segundo valor aproximadamente. El servidor influye en ambos.", "Tokens de salida por orden válida. Un valor bajo indica menos texto generado por orden.", "Poder al terminar la partida. El modelo con más poder puede perder."],
             model:'Modelo',map:'Semilla',how:'De 0 a 100 puntos. Más es mejor. Pasa el cursor, toca o enfoca un valor subrayado para ver su explicación.',
@@ -235,6 +247,10 @@
             by:'por',range:'{0} a {1}',overall:'Toda la serie'
         },
         zh:{
+            observed:{
+                facts:["{1} 条指令中有 {0} 条获准（{2}）", "{1} 回合内平均闲置工人占比 {2}", "位置错误 {0} 次 | 位置指令 {1} 条", "{1} 次袭击中及时应对 {0} 次", "平均名次 · 第 {0} 名，共 {1} 名"],
+                notes:["统计这些对局的全部计分指令，排除等待和冲突指令。", "各观测回合的闲置工人比例平均值，越低越好。", "位置错误和位置指令分别统计，涵盖的行动类型不同。", "发现袭击时或下一次决策时作出反应即为及时应对。袭击次数取决于对手。", "第一名最好。得分也考虑对局过程中的实力。"]
+            },
             group:{"high": "最高", "low": "最低", "places": "获得第一名的次数与有排名记录的对局数。", "mean": "{0} 在 {2} 场有效对局中的平均分为 {1}，满分 100。", "note": "显示平均分，满分 100。仅当所有模型采用相同对局时标出最高和最低分。悬停、点按或聚焦分数可查看详情。", "schedule": "席位轮换和最终排名", "place": "名次", "seat": "席位", "short": ["规则", "经济", "侦察", "战斗", "控制"]},
             metrics:["接受指令占被评估指令的比例，不包括等待和时序冲突。", "本场比赛中探索地图的最高比例。", "观测回合中闲置工人的平均占比，越低越好。", "模型看到的突袭中立即应对的次数与总次数。", "典型响应时间为中位数。约十分之一的响应耗时达到或超过第二个数值。两者均受服务器影响。", "每条有效指令的输出词元数，越少表示生成文本越短。", "比赛结束时的实力。实力最强的模型也可能输掉比赛。"],
             model:'模型',map:'地图种子',how:'满分 100 分，越高越好。悬停、点按或用键盘聚焦带下划线的数值可查看解释。',
@@ -523,6 +539,43 @@
             c.axes.map((k,i)=>'<th scope="col">'+hint(k,help().axes[i])+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></details>';
     }
 
+    // Each indicator describes the exact rounds behind one category average.
+    // Keep only the public counters needed by the recap, never the transcript.
+    function recordedFacts(stats,rank,seatCount) {
+        const s=stats || {};
+        const count=v=>Number.isSafeInteger(v) && v>=0;
+        const ratio=(n,d)=>count(n) && count(d) && n<=d && d>0 ? [n,d] : null;
+        return {
+            grounding:ratio(s.okNonWait,s.rated),
+            macro:Number.isFinite(s.idleSum) && count(s.idleTurns) && s.idleTurns>0 &&
+                s.idleSum>=0 && s.idleSum<=s.idleTurns ? [s.idleSum,s.idleTurns] : null,
+            // Location errors and spatial orders use different action lists in the ledger.
+            spatial:count(s.spatialErrors) && count(s.spatialOrders) && s.spatialOrders>0 ?
+                [s.spatialErrors,s.spatialOrders] : null,
+            tactical:s.tacJudged===true && count(s.atOnce) && count(s.episodes) && s.atOnce<=s.episodes ?
+                [s.atOnce,s.episodes] : null,
+            strategy:rank && seatCount>=2 && rank<=seatCount ? [rank,seatCount] : null
+        };
+    }
+
+    function observation(history,key) {
+        const rows=history.map(h=>h.observed?.[key]);
+        if (!rows.length || rows.some(r=>!r)) return null;
+        const n=rows.reduce((sum,r)=>sum+r[0],0), d=rows.reduce((sum,r)=>sum+r[1],0);
+        const t=help().observed, i=axes.indexOf(key);
+        if (key==='strategy' && rows.some(r=>r[1]!==rows[0][1])) return null;
+        const value=key==='strategy' ? (n/rows.length).toFixed(1) : null;
+        const text=key==='tactical' && !d ? labels()[11] :
+            fill(t.facts[i],value??n,key==='strategy'?rows[0][1]:d,d?percent(100*n/d):'');
+        return {text,tip:text+'. '+t.notes[i]};
+    }
+
+    function sharedObservations(pair,key) {
+        const rounds=pair.shared.filter(row=>row.every(h=>number(h.scores?.[key])!=null));
+        const facts=[0,1].map(j=>observation(rounds.map(row=>row[j]),key));
+        return facts.every(Boolean) ? facts : null;
+    }
+
     function comparison(a,b,isSeries,difficulty) {
         const c=lang(), w=labels(), pair=isSeries ? paired(a,b,difficulty) : null;
         if (pair?.mixed) return '<p>'+c.mixed+'</p>'+roundTable(pair,a,b);
@@ -540,15 +593,18 @@
             const r=pair?.rows[i], values=r ? r.values : [a.scores[i],b.scores[i]];
             const [x,y]=values.map(tenth);
             const gap=x==null || y==null ? null : Math.round((x-y)*10)/10;
+            const observed=r && r.n ? sharedObservations(pair,key) : null;
             const side=j=>{
                 const v=j ? y : x;
                 const note=r ? (r.n ? c.led+' · '+r.leads[j]+' / '+r.n : null) : facts[j][i];
                 const h=help(), name=j?b.name:a.name;
                 const text=v==null ? h.missing : r ? fill(h.score,name,v.toFixed(1),r.leads[j],r.n) :
                     fill(h.single,name,v.toFixed(1));
-                return '<div class="wr-side"'+explain(text+' '+h.axes[i])+'><div class="wr-scale"><b>'+(v==null ? '–' : v.toFixed(1))+
+                const detail=observed ? '<div class="wr-observed">'+observed[j].text+'</div>' : '';
+                const tip=text+' '+(observed ? observed[j].tip+' ' : '')+h.axes[i];
+                return '<div class="wr-side"'+explain(tip)+'><div class="wr-scale"><b>'+(v==null ? '–' : v.toFixed(1))+
                     '</b><span><i style="width:'+Math.min(100,Math.max(0,v||0))+'%"></i></span></div><small>'+
-                    (v==null ? w[24] : note || '–')+'</small></div>';
+                    (v==null ? w[24] : note || '–')+'</small>'+detail+'</div>';
             };
             const delta = caution ? c.early : gap==null ? c.unknown : gap===0 ? c.tie :
                 (gap>0 ? '◀ ' : '')+Math.abs(gap).toFixed(1)+' '+c.gap+(gap<0 ? ' ▶' : '');
@@ -609,7 +665,8 @@
             const cells=columns.map((col,i)=>{
                 const {mean,n,mark}=col[j];
                 const value=n?mean.toFixed(1):'—';
-                const tip=mixed?c.mixed:n?fill(t.mean,m.name,value,n)+' '+h.axes[i]:h.missing;
+                const fact=n && observation(m.history.filter(r=>Number.isFinite(r.scores[axes[i]])),axes[i]);
+                const tip=mixed?c.mixed:n?fill(t.mean,m.name,value,n)+' '+(fact?fact.tip+' ':'')+h.axes[i]:h.missing;
                 const tag=mark?'<em>'+t[mark]+'</em>':'';
                 return '<td><span class="wr-metric '+mark+'"'+explain(tip)+'><small>'+t.short[i]+'</small>'+value+tag+'</span></td>';
             }).join('');
@@ -748,7 +805,8 @@
             const setupId=m?.comparable===true && typeof m.setupId==='string' ? m.setupId : null;
             const place=h?.rank ?? s?.rank;
             const rank=Number.isSafeInteger(place) && place>0 ? place : null;
-            return {round,scores,rank,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty,seatCount,setupId};
+            const observed=recordedFacts(st,rank,seatCount);
+            return {round,scores,rank,observed,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty,seatCount,setupId};
         };
         return models.map(s=>({name:s.name || s.model || '?',
             history:Array.isArray(s.history) ? s.history.map(entry) : []}));

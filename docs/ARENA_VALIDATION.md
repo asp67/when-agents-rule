@@ -21,6 +21,12 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, benchmark presets, balanced rotations, paired map intervals, separate seed count and exclusions for missing evidence or assistance in new runs | Add held-out scenarios and explicit runtime metadata. |
 
+## Reading the evidence in build 1383
+
+Select two models in a series. Each category shows a recorded observation under both bars when the data cover every round used for that comparison. Change difficulty or switch models and check the counts. The overview tips use each individual model’s scored rounds, which can differ from the shared rounds.
+
+Orders and raids are counted across the included games. Worker idleness averages the idle fraction over observed turns. The location counters cover different types of actions and are shown separately. A prompt raid response means a response on the decision that revealed a raid or the following decision. A model that faced no raids had no chance to respond. Average finish uses recorded placements in games of the same size, with first place best. These details explain part of play and leave the scoring formulas unchanged.
+
 ## Comparing three or four models in build 1382
 
 Open a series recap and switch between all difficulties, Summer, Winter and Desert. Both the overview and the head-to-head comparison follow that choice. The numbered badge shows the starting seat in the first displayed match. Expand **Seat rotation and finishes** for the seat, civilization and placement in each round.
