@@ -202,3 +202,25 @@ test('comparison help identifies the models, scores, map and missing evidence in
     matches[0].difficulty='hard';
     assert.match(render(),/<option value="">All difficulties<\/option>/);
 });
+
+test('four models share one difficulty filter and highlights require comparable rounds',()=>{
+    const models=Array.from({length:4},(_,j)=>({name:'Model '+j,history:Array.from({length:12},(_,i)=>({
+        round:i+1,seat:(i+j)%4,rank:1+(i+j)%4,scores:{macro:20+10*j+Math.floor(i/4),grounding:70}
+    }))}));
+    const matches=Array.from({length:12},(_,i)=>({round:i+1,difficulty:['easy','medium','hard'][Math.floor(i/4)],
+        scale:'v4',seats:Array.from({length:4},(_,seat)=>({seat,decisions:10}))}));
+    const results=difficulty=>recap.groupResults(recap.seriesModels(models,matches),difficulty);
+    const {rounds,entries,columns}=results('hard');
+    assert.deepEqual(rounds.map(h=>h.round),[9,10,11,12]);
+    assert.deepEqual(entries.map(m=>[m.firsts,m.ranked]),[[1,4],[1,4],[1,4],[1,4]]);
+    assert.equal(columns[1][3].mean,52);
+    assert.deepEqual(columns[1].map(v=>v.mark),['low','','','high']);
+    assert.ok(columns[0].every(v=>!v.mark));
+    const html=recap.series({escapeHtml:String},{pooled:{models},matches});
+    for (const name of ['wr-levels','wr-group','wr-places','wr-choice']) assert.ok(html.includes(name),name);
+    models[0].history[9].scores.macro=null;
+    assert.ok(results('hard').columns[1].every(v=>!v.mark));
+    assert.equal(results('easy').columns[1][3].mark,'high');
+    matches[0].scale='older';
+    assert.ok(results().columns[1].every(v=>v.mean===null));
+});

@@ -154,6 +154,7 @@
     // Explanations stay with their values when the selected pair or language changes.
     const guidance={
         en:{
+            group:{"high": "Highest", "low": "Lowest", "places": "First-place finishes out of matches with a recorded placement.", "mean": "{0} averaged {1} out of 100. Scored matches · {2}.", "note": "Scores are averages out of 100. Highlights compare models only when the same matches count for everyone. Hover, tap or focus a score for details.", "schedule": "Seat rotation and finishes", "place": "Place", "seat": "Seat", "short": ["Rules", "Economy", "Scouting", "Combat", "Control"]},
             metrics:["Accepted orders divided by rated orders. Waiting and timing conflicts are excluded.", "Largest share of the map explored at any point in the match.", "Average share of workers idle at observed turns. Lower is better.", "Raids answered immediately out of all raids shown to the model.", "Typical reply time is the median. One in ten responses took about the second value or longer. The server affects both times.", "Output tokens spent per valid order. A lower value means less generated text per order.", "Power at the end of the match. The model with the most power can still lose."],
             model:'Model', map:'Map seed', how:'Scores run from 0 to 100. Higher is better. Hover, tap or focus an underlined value for an explanation.',
             axes:['How often orders respect the game rules. Invalid targets and repeated mistakes cost extra. Waiting earns no credit.',
@@ -180,6 +181,7 @@
             by:'by', range:'{0} to {1}', overall:'Entire series'
         },
         de:{
+            group:{"high": "Höchster", "low": "Niedrigster", "places": "Erste Plätze als Anteil der Partien mit bekannter Platzierung.", "mean": "{0} erreichte im Mittel {1} von 100 Punkten in {2} gewerteten Partien.", "note": "Durchschnittswerte von 100 Punkten. Höchst- und Tiefstwerte sind nur markiert, wenn für alle dieselben Partien zählen. Für Details Werte antippen oder fokussieren.", "schedule": "Startplätze und Platzierungen", "place": "Platz", "seat": "Startplatz", "short": ["Regeln", "Wirtschaft", "Erkundung", "Kampf", "Kontrolle"]},
             metrics:["Angenommene Befehle geteilt durch bewertete Befehle. Warten und Zeitkonflikte zählen nicht.", "Größter Anteil der Karte, der im Spiel erkundet wurde.", "Mittlerer Anteil untätiger Arbeiter bei beobachteten Zügen. Weniger ist besser.", "Sofort beantwortete Überfälle im Verhältnis zu allen dem Modell gezeigten Überfällen.", "Typische Antwortzeit als Median. Jede zehnte Antwort dauerte etwa so lange wie der zweite Wert oder länger. Der Server beeinflusst beide Zeiten.", "Ausgabetokens pro gültigem Befehl. Ein kleinerer Wert bedeutet weniger erzeugten Text pro Befehl.", "Macht am Spielende. Auch das stärkste Modell kann verlieren."],
             model:'Modell',map:'Karten-Seed',how:'0 bis 100 Punkte. Mehr ist besser. Für Erklärungen unterstrichene Werte mit der Maus berühren, antippen oder per Tab auswählen.',
             axes:['Wie gut Befehle die Spielregeln einhalten. Ungültige Ziele und wiederholte Fehler kosten mehr. Warten gibt keine Punkte.',
@@ -206,6 +208,7 @@
             by:'mit',range:'{0} bis {1}',overall:'Gesamte Serie'
         },
         es:{
+            group:{"high": "Máximo", "low": "Mínimo", "places": "Primeros puestos entre las partidas con clasificación registrada.", "mean": "{0} promedió {1} de 100 puntos en {2} partidas puntuadas.", "note": "Medias sobre 100. Se resaltan los extremos solo si se comparan las mismas partidas para todos. Toca o enfoca un valor para ver los detalles.", "schedule": "Posiciones iniciales y resultados", "place": "Puesto", "seat": "Posición", "short": ["Reglas", "Economía", "Exploración", "Combate", "Control"]},
             metrics:["Órdenes aceptadas entre las evaluadas. No cuentan las esperas ni los conflictos de tiempo.", "Mayor porcentaje del mapa explorado en la partida.", "Porcentaje medio de trabajadores inactivos en los turnos observados. Cuanto menos, mejor.", "Incursiones atendidas de inmediato frente al total mostrado al modelo.", "Tiempo típico de respuesta según la mediana. Una de cada diez respuestas tardó al menos el segundo valor aproximadamente. El servidor influye en ambos.", "Tokens de salida por orden válida. Un valor bajo indica menos texto generado por orden.", "Poder al terminar la partida. El modelo con más poder puede perder."],
             model:'Modelo',map:'Semilla',how:'De 0 a 100 puntos. Más es mejor. Pasa el cursor, toca o enfoca un valor subrayado para ver su explicación.',
             axes:['Si las órdenes cumplen las reglas. Los objetivos inválidos y errores repetidos pesan más. Esperar no da puntos.',
@@ -232,6 +235,7 @@
             by:'por',range:'{0} a {1}',overall:'Toda la serie'
         },
         zh:{
+            group:{"high": "最高", "low": "最低", "places": "获得第一名的次数与有排名记录的对局数。", "mean": "{0} 在 {2} 场有效对局中的平均分为 {1}，满分 100。", "note": "显示平均分，满分 100。仅当所有模型采用相同对局时标出最高和最低分。悬停、点按或聚焦分数可查看详情。", "schedule": "席位轮换和最终排名", "place": "名次", "seat": "席位", "short": ["规则", "经济", "侦察", "战斗", "控制"]},
             metrics:["接受指令占被评估指令的比例，不包括等待和时序冲突。", "本场比赛中探索地图的最高比例。", "观测回合中闲置工人的平均占比，越低越好。", "模型看到的突袭中立即应对的次数与总次数。", "典型响应时间为中位数。约十分之一的响应耗时达到或超过第二个数值。两者均受服务器影响。", "每条有效指令的输出词元数，越少表示生成文本越短。", "比赛结束时的实力。实力最强的模型也可能输掉比赛。"],
             model:'模型',map:'地图种子',how:'满分 100 分，越高越好。悬停、点按或用键盘聚焦带下划线的数值可查看解释。',
             axes:['指令遵守规则的情况。无效目标和重复错误扣分更多，等待不得分。','发展聚落、安排工人、利用资源和生产机会的能力。','探索地图、发现对手以及选择位置的准确性。','战果与自身损失的对比，以及应对突袭和敌方奇观的表现。','整场比赛的实力占比和最终排名。'],
@@ -449,16 +453,20 @@
         const c=lang(), w=c.evidence;
         const hasInterval=data.rows.some(r=>r.interval);
         const h=help(), ci=h.ci;
+        const short=[left,right].some(m=>String(m.name).length>22);
+        const display=m=>short?h.model+(m===left?' A':' B'):m.name;
+        const legend=short?'<div class="wr-legend">'+[left,right].map((m,i)=>
+            '<strong class="wr-h'+i+'">'+display(m)+' · '+escape(m.name)+'</strong>').join('')+'</div>':'';
         const headers=data.blocks.map(b=>'<th scope="col">'+(data.byMap ?
             hint(h.map+' · '+escape(b.seed),h.seed) : c.terrain[b.level])+'</th>').join('');
-        const endpoint=v=>v===0 ? '0' : (v>0?left.name:right.name)+' +'+Math.abs(v).toFixed(1);
+        const endpoint=v=>v===0 ? '0' : display(v>0?left:right)+' +'+Math.abs(v).toFixed(1);
         function cell(gap,block,key) {
             if (gap==null) return '<td>'+hint('—',h.skipped)+'</td>';
             const v=tenth(gap), winner=v>0?left:right, other=v>0?right:left;
             const mean=j=>(block.rounds.reduce((sum,r)=>sum+r[j].scores[key],0)/block.rounds.length).toFixed(1);
             const detail=fill(h.block,block.rounds.length,data.byMap?block.seed:c.terrain[block.level],
                 left.name,mean(0),right.name,mean(1));
-            const label=v===0 ? c.tie : '<strong class="wr-h'+(v>0?0:1)+'">'+escape(winner.name)+
+            const label=v===0 ? c.tie : '<strong class="wr-h'+(v>0?0:1)+'">'+escape(display(winner))+
                 '</strong> '+h.by+' '+Math.abs(v).toFixed(1)+' '+c.gap;
             const why=v===0 ? h.tie : fill(h.gap,winner.name,other.name,Math.abs(v).toFixed(1));
             return '<td>'+hint(label,why+' '+detail)+'</td>';
@@ -467,7 +475,7 @@
             let range=hint('—',h.noCI);
             if (interval) {
                 const side=interval.lo>0 ? 0 : interval.hi<0 ? 1 : null;
-                const label=side==null ? w[6] : '<strong class="wr-h'+side+'">'+w[7]+' '+escape(side?right.name:left.name)+'</strong>';
+                const label=side==null ? w[6] : '<strong class="wr-h'+side+'">'+w[7]+' '+escape(display(side?right:left))+'</strong>';
                 const bounds=side==null ? fill(h.range,endpoint(interval.lo),endpoint(interval.hi)) :
                     fill(h.range,Math.min(Math.abs(interval.lo),Math.abs(interval.hi)).toFixed(1),
                         Math.max(Math.abs(interval.lo),Math.abs(interval.hi)).toFixed(1))+' '+c.gap;
@@ -479,7 +487,7 @@
                 (hasInterval?'<td>'+range+'</td>':'')+'</tr>';
         }).join('');
         return '<details class="wr-evidence" open><summary>'+w[0]+'</summary>'+
-            '<p>'+h.intro+'</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+w[2]+'</th>'+headers+
+            legend+'<p>'+h.intro+'</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+w[2]+'</th>'+headers+
             (hasInterval?'<th scope="col">'+hint(w[3],ci)+'</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
             (data.byMap?'<p>'+(hasInterval?w[4]:w[5])+'</p>':'')+'</details>';
     }
@@ -555,31 +563,129 @@
             (isSeries || (!a.example && !b.example) ? '' : '<div class="wr-inspect"><strong>'+c.inspect+'</strong><div>'+refusal(a)+refusal(b)+'</div></div>');
     }
 
+    // Each player contributes at most one observation per round. Preserve the
+    // distinction between a missing score and a zero, even in older reports.
+    function groupResults(models,difficulty) {
+        const rounds=new Map(), scales=new Set();
+        const entries=models.map(model=>{
+            const byRound=new Map();
+            for (const h of model.history) {
+                if (!Number.isSafeInteger(h.round) || h.round<1) continue;
+                byRound.set(h.round,byRound.has(h.round)?null:h);
+            }
+            const history=[...byRound.values()].filter(h=>h && (!difficulty || h.difficulty===difficulty));
+            for (const h of history) {
+                rounds.set(h.round,h);
+                if (h.scale) scales.add(h.scale);
+            }
+            const ranked=history.filter(h=>h.rank!=null);
+            return {name:model.name,byRound,history,firsts:ranked.filter(h=>h.rank===1).length,ranked:ranked.length};
+        });
+        const mixed=scales.size>1;
+        const columns=axes.map(key=>{
+            const values=entries.map(({history})=>{
+                const valid=mixed?[]:history.filter(h=>Number.isFinite(h.scores[key]));
+                const mean=valid.length?tenth(valid.reduce((sum,h)=>sum+h.scores[key],0)/valid.length):null;
+                return {mean,ids:valid.map(h=>h.round).sort((a,b)=>a-b).join(','),n:valid.length};
+            });
+            // A high or low label would be misleading across different subsets.
+            const same=values.every(v=>v.n && v.ids===values[0].ids);
+            const means=values.map(v=>v.mean);
+            const hi=Math.max(...means), lo=Math.min(...means);
+            for (const v of values) v.mark=!same || hi===lo?'':v.mean===hi?'high':v.mean===lo?'low':'';
+            return values;
+        });
+        return {entries,columns,mixed,rounds:[...rounds.values()].sort((a,b)=>a.round-b.round)};
+    }
+
+    function groupTable(models,difficulty) {
+        const {entries,columns,mixed,rounds}=groupResults(models,difficulty);
+        const h=help(), t=h.group, c=lang(), w=labels();
+        const head='<tr><th scope="col">'+t.seat+' · '+h.model+'</th><th scope="col">'+hint(w[19],t.places)+'</th>'+
+            c.axes.map((title,i)=>'<th scope="col">'+hint(title,h.axes[i])+'</th>').join('')+'</tr>';
+        const first=rounds[0]?.round;
+        const body=entries.map((m,j)=>{
+            const place=m.ranked?m.firsts+' / '+m.ranked:'—';
+            const cells=columns.map((col,i)=>{
+                const {mean,n,mark}=col[j];
+                const value=n?mean.toFixed(1):'—';
+                const tip=mixed?c.mixed:n?fill(t.mean,m.name,value,n)+' '+h.axes[i]:h.missing;
+                const tag=mark?'<em>'+t[mark]+'</em>':'';
+                return '<td><span class="wr-metric '+mark+'"'+explain(tip)+'><small>'+t.short[i]+'</small>'+value+tag+'</span></td>';
+            }).join('');
+            const start=m.byRound.get(first)?.seat;
+            const badge=Number.isInteger(start) && start>=0 && start<entries.length ?
+                '<span class="wr-start"'+explain(t.seat+' '+(start+1)+' · '+c.round+' '+first)+'>'+String(start+1).padStart(2,'0')+'</span>' : '';
+            return '<tr><th scope="row"><div>'+badge+escape(m.name)+'</div></th><td><small>'+w[19]+'</small>'+hint(place,t.places)+'</td>'+cells+'</tr>';
+        }).join('');
+        const matches=rounds.map(h=>{
+            const level=h.difficulty?c.terrain[h.difficulty]:'';
+            const cells=entries.map(m=>{
+                const r=m.byRound.get(h.round);
+                if (!r) return '<td>—</td>';
+                const seat=Number.isSafeInteger(r.seat)?'#'+(r.seat+1):'—';
+                return '<td><b>'+t.place+' '+(r.rank??'—')+'</b><small>'+t.seat+' '+seat+' · '+escape(r.civ||'—')+'</small></td>';
+            }).join('');
+            return '<tr><th scope="row">'+h.round+' · '+level+'<small>'+escape(h.seed??'—')+'</small></th>'+cells+'</tr>';
+        }).join('');
+        return '<table class="wr-group"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>'+
+            '<p>'+(mixed?c.mixed:t.note)+'</p><details class="wr-places"><summary>'+t.schedule+' · '+rounds.length+'</summary>'+
+            '<div class="wr-scroll" tabindex="0"><table><thead><tr><th scope="col">'+c.round+'</th>'+
+            entries.map(m=>'<th scope="col">'+escape(m.name)+'</th>').join('')+'</tr></thead><tbody>'+matches+'</tbody></table></div></details>';
+    }
+
     function duel(models,isSeries=false) {
         if(models.length<2) return '';
         const c=lang();
         const levels=isSeries ? Object.keys(c.terrain).filter(k=>models.some(s=>s.history.some(h=>h.difficulty===k))) : [];
-        const filter=levels.length>1 ? '<label class="wr-filter">'+c.filter+'<select><option value="">'+c.allLevels+'</option>'+
+        const group=isSeries && models.length>=3;
+        const buttons=group && levels.length>1 ? '<div class="wr-levels">'+['',...levels].map(k=>
+            '<button type="button" data-level="'+k+'" aria-pressed="'+(!k)+'">'+(c.terrain[k]||c.allLevels)+'</button>').join('')+'</div>' : '';
+        const filter=!group && levels.length>1 ? '<label class="wr-filter">'+c.filter+'<select><option value="">'+c.allLevels+'</option>'+
             levels.map(k=>'<option value="'+k+'">'+c.terrain[k]+'</option>').join('')+'</select></label>' : '';
         const picker=j=>'<label>'+help().model+' '+(j?'B':'A')+'<select aria-label="'+(j ? c.right : c.left)+'">'+models.map((s,i)=>
-            '<option value="'+i+'"'+(i===j?' selected':'')+'>'+escape((!isSeries && s.rank ? '#'+s.rank+' · ' : '')+s.name)+'</option>').join('')+'</select></label>';
+            '<option value="'+i+'"'+(i===j?' selected':'')+'>'+escape((!isSeries && s.rank ? '#'+s.rank+' · ' : '')+s.name)+'</option>').join('')+'</select>'+
+            '<span class="wr-choice" aria-hidden="true">'+escape((!isSeries && models[j].rank?'#'+models[j].rank+' · ':'')+models[j].name)+'</span></label>';
         return '<div class="wr-duel" data-models="'+escape(JSON.stringify(models))+'" data-series="'+Number(isSeries)+'">'+
+            buttons+(group?'<div class="wr-overview" aria-live="polite">'+groupTable(models)+'</div>':'')+
             '<div class="wr-pick">'+picker(0)+'<strong>'+c.title+'</strong>'+picker(1)+'</div>'+filter+
             '<p class="wr-guide">'+help().how+'</p>'+
             '<div class="wr-panel" aria-live="polite">'+comparison(models[0],models[1],isSeries)+'</div>'+
             '<p>'+ (isSeries ? c.series : c.scale+' '+labels()[17])+'</p></div>';
     }
 
+    function updateComparison(host,changed) {
+        const picks=host.querySelectorAll('.wr-pick select');
+        const models=JSON.parse(host.dataset.models);
+        const level=host.querySelector('.wr-levels [aria-pressed="true"]')?.dataset.level || host.querySelector('.wr-filter select')?.value;
+        if (changed) {
+            const other=picks[0]===changed ? picks[1] : picks[0];
+            if (changed.value===other.value) other.selectedIndex=Number(changed.dataset.previous ?? (changed===picks[0]?0:1));
+            for (const p of picks) {
+                p.dataset.previous=p.value;
+                p.nextElementSibling.textContent=p.selectedOptions[0].textContent;
+            }
+        } else {
+            const overview=host.querySelector('.wr-overview');
+            if (overview) {
+                const open=overview.querySelector('details').open;
+                overview.innerHTML=groupTable(models,level);
+                overview.querySelector('details').open=open;
+            }
+        }
+        host.querySelector('.wr-panel').innerHTML=comparison(models[picks[0].value],models[picks[1].value],host.dataset.series==='1',level);
+    }
+
     root.document?.addEventListener?.('change',event=>{
         const el=event.target;
-        if (!el.matches?.('.wr-pick select, .wr-filter select')) return;
-        const host=el.closest('.wr-duel'), picks=host.querySelectorAll('.wr-pick select');
-        const models=JSON.parse(host.dataset.models);
-        const other=picks[0]===el ? picks[1] : picks[0];
-        if (el.value===other.value) other.selectedIndex=Number(el.dataset.previous ?? (el===picks[0]?0:1));
-        for (const p of picks) p.dataset.previous=p.value;
-        host.querySelector('.wr-panel').innerHTML=comparison(models[picks[0].value],models[picks[1].value],host.dataset.series==='1',host.querySelector('.wr-filter select')?.value);
+        if (el.matches?.('.wr-pick select, .wr-filter select')) updateComparison(el.closest('.wr-duel'),el.matches('.wr-pick select')?el:null);
     });
+    root.document?.addEventListener?.('click',event=>{
+        const el=event.target.closest?.('.wr-levels button');
+        if (!el) return;
+        for (const b of el.parentNode.children) b.setAttribute('aria-pressed',String(b===el));
+        updateComparison(el.closest('.wr-duel'));
+    },true); // the full-screen board stops click propagation at its boundary
 
     function html(ui, ledger) {
         const d = match(ledger);
@@ -640,7 +746,9 @@
             const difficulty=['easy','medium','hard'].includes(m?.difficulty) ? m.difficulty : null;
             const seatCount=s && new Set(m.seats.map(p=>p?.seat)).size===m.seats.length ? m.seats.length : null;
             const setupId=m?.comparable===true && typeof m.setupId==='string' ? m.setupId : null;
-            return {round,scores,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty,seatCount,setupId};
+            const place=h?.rank ?? s?.rank;
+            const rank=Number.isSafeInteger(place) && place>0 ? place : null;
+            return {round,scores,rank,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty,seatCount,setupId};
         };
         return models.map(s=>({name:s.name || s.model || '?',
             history:Array.isArray(s.history) ? s.history.map(entry) : []}));
@@ -651,6 +759,10 @@
         if (!p || !p.models?.length) return '';
         const w = labels(), esc = x => ui.escapeHtml(String(x ?? '—'));
         const models=seriesModels(p.models,payload?.matches);
+        if (models.length>=3) {
+            const start=m=>m.history.find(h=>h.round===1)?.seat;
+            if (models.every(m=>Number.isInteger(start(m)))) models.sort((a,b)=>start(a)-start(b));
+        }
         const panel=models.filter(m=>m.history.length).length>=2 ? duel(models,true) : '';
         return '<section class="war-recap"><h3>'+w[18]+'</h3>'+panel+'<h4>'+help().overall+'</h4><div class="wr-facts">'+p.models.map(s=>{
             const c=s.counts;
@@ -659,7 +771,7 @@
                 '<small>'+w[7]+' · '+(c?.rated ? esc(c.okNonWait)+' / '+esc(c.rated):'—')+'</small></div>';
         }).join('')+'</div><p>'+w[21]+'</p></section>';
     }
-    const api = {match,html,series,paired,seriesModels,rotationEvidence};
+    const api = {match,html,series,paired,seriesModels,rotationEvidence,groupResults};
     if (typeof module !== 'undefined' && module.exports) module.exports=api;
     else root.WarRecap=api;
 })(globalThis);

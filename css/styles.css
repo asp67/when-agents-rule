@@ -3702,17 +3702,21 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
     display:block; font-size:12px; text-transform:uppercase; letter-spacing:1.3px;
     color:#e7dbc3; text-align:center;
 }
-.wr-pick label {display:grid;min-width:0;gap:4px;color:var(--a);font:600 13px/1.35 system-ui;}
+.wr-pick label {display:flex;flex-direction:column;position:relative;align-self:stretch;min-width:0;gap:4px;color:var(--a);font:600 13px/1.35 system-ui;}
 .wr-pick label:last-child {color:var(--b);text-align:right;}
-.wr-pick label select {width:100%;}
-.wr-pick select {
-    max-width:100%; min-width:0; border-radius:4px; background:#242c27; border:1px solid #ffffff30;
-    border-inline-start:4px solid; padding:9px 12px; color:var(--a); font:600 16px/1.35 system-ui,sans-serif;
-    cursor:pointer; text-overflow:ellipsis; color-scheme:dark;
+/* A transparent native select keeps keyboard and touch behavior while its
+   visible label can wrap long model names. */
+.wr-pick select {position:absolute;inset:auto 0 0;width:100%;height:calc(100% - 21px);opacity:0;cursor:pointer;color-scheme:dark;}
+.wr-choice {
+    flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;
+    background:#242c27;border:1px solid #ffffff30;border-inline-start:4px solid currentColor;
+    border-radius:4px;padding:9px 12px;font-size:16px;text-align:left;overflow-wrap:anywhere;
 }
+.wr-choice::after {content:'';flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}
+.wr-pick label:last-child .wr-choice {border-inline-start:1px solid #ffffff30;border-inline-end:4px solid currentColor;}
+.wr-pick label:focus-within .wr-choice,.wr-pick label:hover .wr-choice {outline:1px solid #f3d09d;outline-offset:2px;}
 .wr-filter {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:12px auto;font-size:14px;}
 .wr-filter select {color:#edd29b;background:#202923;border:1px solid #ffffff3d;border-radius:4px;padding:5px 10px;font:inherit;}
-.wr-pick label:last-child select {color:var(--b);border-inline-start:1px solid #ffffff30;border-inline-end:4px solid;}
 .wr-pick select:focus-visible,.war-recap :is(summary,button):focus-visible {outline:2px solid #fff2c7;outline-offset:3px;}
 .wr-axis {padding:9px 0 7px;border-bottom:1px solid #ffffff16;}
 .wr-key {text-align:center;font-size:15px;font-weight:600;overflow-wrap:anywhere;}
@@ -3790,8 +3794,7 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 @container (max-width:760px) {
     .wr-pick,.wr-axis {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;}
     .wr-pick strong,.wr-key {grid-column:1/-1;grid-row:1;}
-    .wr-pick select {font-size:15px;padding:8px;}
-    .wr-pick label:last-child select {text-align:right;}
+    .wr-choice {font-size:15px;padding:8px;}
     .wr-side {overflow-wrap:anywhere;}
     .wr-side small {font-size:12px;}
     .wr-key small {display:inline;margin-left:10px;}
@@ -3820,4 +3823,48 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
     .war-recap table { table-layout:auto; }
     .war-recap th { min-width:145px; }
     .war-recap th[scope=row] { position:sticky; left:0; background:#202721; min-width:114px; }
+}
+
+/* Series overview. The detailed board beneath it keeps its pooled statistics. */
+.wr-duel .wr-levels {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;}
+.wr-duel .wr-levels button {margin:0;padding:7px 13px;color:#e6eadf;border:1px solid #49594a;border-radius:5px;background:#1a231d;font-size:14px;}
+.wr-duel .wr-levels button[aria-pressed=true] {background:#334439;color:#fff4d8;border-color:#96ab92;}
+.wr-levels button[data-level]:not([data-level=""])::before {content:'';display:inline-block;background:var(--level);width:8px;height:8px;border-radius:50%;margin-right:7px;}
+.wr-levels [data-level=easy] {--level:#c3de97;}
+.wr-levels [data-level=medium] {--level:#addbfa;}
+.wr-levels [data-level=hard] {--level:#edb27e;}
+.wr-overview {margin:0 0 12px;}
+.wr-overview .wr-group {background:#1b241e;table-layout:fixed;border-radius:8px;overflow:hidden;}
+.wr-overview .wr-group :is(th,td) {text-align:center;min-width:0;padding:6px 4px;vertical-align:middle;border-color:#384339;}
+.wr-overview .wr-group thead {background:#28352b;color:#c7cdbf;font-size:13px;}
+.wr-overview .wr-group th:first-child {text-align:left;width:29%;padding:12px 14px;}
+.wr-overview .wr-group th[scope=row] {color:#eee9d9;font-weight:600;}
+.wr-group th div {display:flex;align-items:center;gap:10px;}
+.wr-group .wr-start {display:grid;place-items:center;flex:none;width:26px;height:26px;border:1px solid currentColor;border-radius:50%;font:600 12px system-ui;color:#79cfc5;}
+.wr-group tr:nth-child(2) .wr-start {color:#e7c68c;}
+.wr-group tr:nth-child(3) .wr-start {color:#c3aae9;}
+.wr-group tr:nth-child(4) .wr-start {color:#9dc6f6;}
+.wr-overview .wr-group :is(td,th):nth-child(2) {color:#ead3a1;width:9%;}
+.wr-overview .wr-metric {
+    display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:54px;
+    font-weight:600;font-size:17px;background:#ffffff05;line-height:1.2;gap:4px;
+}
+.wr-metric.high {background:#235342;color:#8fefc7;}
+.wr-metric.low {background:#492e25;color:#ffb397;}
+.wr-metric em {font:650 10px/1.2 system-ui;text-transform:uppercase;letter-spacing:.03em;}
+.wr-group small {display:none;}
+.wr-overview .wr-places {padding:8px 0;border-block:1px solid #ffffff26;margin-top:12px;}
+.wr-overview .wr-places table {min-width:750px;}
+.wr-legend strong {max-width:100%;}
+@container (max-width:760px) {
+    .wr-overview .wr-group {display:block;}
+    .wr-overview .wr-group tbody {display:block;}
+    .wr-overview .wr-group thead {position:absolute;width:1px;overflow:hidden;clip-path:inset(50%);}
+    .wr-overview .wr-group tr {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid #384339;}
+    .wr-overview .wr-group :is(td,th) {border:none;padding:4px 2px;position:static;background:transparent;}
+    .wr-overview .wr-group th:first-child {grid-column:span 4;width:auto;align-self:center;}
+    .wr-overview .wr-group :is(td,th):nth-child(2) {width:auto;align-self:center;}
+    .wr-overview .wr-group small {display:block;font-size:11px;line-height:1.2;margin:0;}
+    .wr-overview .wr-metric {justify-content:start;padding:5px 0;font-size:14px;min-height:65px;}
+    .wr-metric em {font-size:9px;}
 }
