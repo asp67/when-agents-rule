@@ -21,6 +21,12 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, benchmark presets, balanced rotations, paired map intervals, separate seed count and exclusions for missing evidence or assistance in new runs | Add held-out scenarios and explicit runtime metadata. |
 
+## Reading comparisons in build 1381
+
+The two selectors identify Model A and Model B. Hover, tap or tab to a dotted label or score for an explanation. Press Escape to dismiss the tip. In the series view, the large score is the average for the rounds with two usable scores in that category. The fraction counts rounds in which that model scored higher. Tied rounds count in the denominator.
+
+The rotation table names the model ahead and shows its lead in points. Its tip gives both averages and the number of rounds. When an interval lies on one side of zero the range is the size of the named model’s lead. When it crosses zero the endpoints name the two possible leaders. Reversing the selectors changes the order of the scores and preserves the actual leader. A dash never implies a zero score.
+
 ## Benchmark presets and rotation evidence in build 1380
 
 The two arena shortcuts update the editable setup. **3 maps** applies three seeds at the chosen difficulty. **3 difficulties** applies the one-seed full rotation below. Both give models 180 seconds per turn, with at most five seconds of world time per turn. Rule-only games still run continuously. The controls retain the roster, civilizations, prompts, difficulty, map size and any entered seed. A blank seed becomes `war-01`. Use fixed civilizations and the same model configurations when repeating a series. **Undo preset** restores the affected fields from before the first shortcut in this session.

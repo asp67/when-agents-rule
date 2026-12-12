@@ -81,8 +81,8 @@
     const seconds = v => v == null ? '—' : (v/1000).toFixed(1)+' s';
     const copy = {
         en: {
-            evidence:["Does the lead hold up?", "Each map or difficulty shows the average point gap after both models played every seat. A dash means some scores or seats were missing.", "Score gap", "Approx. 95% interval", "Each map counts once. If the interval includes zero, the lead is unclear. With few maps these estimates are fragile. A dash means the gap was incomplete or showed too little variation to estimate uncertainty.", "An interval needs at least three maps with matching verified settings, complete rotations and measurable variation.", "Unclear", "Favors"],
-            filter:'Head-to-head', all:'All difficulties', terrain:{easy:'Summer',medium:'Winter',hard:'Desert'},
+            evidence:["Does the lead hold up?", "Each map or difficulty shows the average point gap after both models played every seat. A dash means some scores or seats were missing.", "Score gap", "Approx. 95% interval", "Each map counts once. If the range includes a tie, the lead is unclear. With few maps these estimates are fragile. A dash means the gap was incomplete or showed too little variation to estimate uncertainty.", "An interval needs at least three maps with matching verified settings, complete rotations and measurable variation.", "Unclear", "Favors"],
+            filter:'Head-to-head', allLevels:'All difficulties', terrain:{easy:'Summer',medium:'Winter',hard:'Desert'},
             observed:['Higher order acceptance rate','Lower share of idle workers','Explored more of the map','Led or tied for power more often'],
             vs:'vs', edge:'Largest average lead', trace:'Compare individual rounds', round:'Round', setup:'Seat & civilization', maps:'Different map seeds', missingSeed:'Seed history incomplete',
             single:'One map seed. Results may differ on other maps.',
@@ -99,7 +99,7 @@
         },
         de: {
             evidence:["Bleibt der Vorsprung bestehen?", "Jede Spalte zeigt den mittleren Punktabstand, nachdem beide Modelle jeden Platz gespielt haben. Ein Strich steht für fehlende Werte oder Plätze.", "Punktabstand", "Ca. 95%-Intervall", "Jede Karte zählt einmal. Enthält das Intervall die Null, bleibt die Führung offen. Bei wenigen Karten ist die Schätzung unsicher. Ein Strich bedeutet fehlende Werte oder zu wenig Streuung.", "Ein Intervall benötigt mindestens drei Karten mit gleichen geprüften Einstellungen, vollständigen Rotationen und messbarer Streuung.", "Unklar", "Vorteil für"],
-            filter:'Direktvergleich', all:'Alle Stufen', terrain:{easy:'Sommer',medium:'Winter',hard:'Wüste'},
+            filter:'Direktvergleich', allLevels:'Alle Stufen', terrain:{easy:'Sommer',medium:'Winter',hard:'Wüste'},
             observed:['Höhere Annahmequote','Geringerer Anteil untätiger Arbeiter','Mehr von der Karte erkundet','Häufiger allein oder gemeinsam an der Spitze der Machtwertung'],
             vs:'zu', edge:'Größter mittlerer Vorsprung', trace:'Einzelne Runden vergleichen', round:'Runde', setup:'Platz & Zivilisation', maps:'Verschiedene Karten-Seeds', missingSeed:'Karten-Seeds unvollständig',
             single:'Ein Karten-Seed. Ob der Vorsprung auf anderen Karten bestehen bleibt, ist offen.',
@@ -116,7 +116,7 @@
         },
         es: {
             evidence:["¿Se mantiene la ventaja?", "Cada columna muestra la diferencia media de puntos tras jugar ambos modelos en cada posición. Una raya indica que faltan puntuaciones o posiciones.", "Diferencia", "Intervalo aprox. del 95 %", "Cada mapa cuenta una vez. Si el intervalo incluye el cero, la ventaja es incierta. Con pocos mapas la estimación es frágil. Una raya indica datos incompletos o variación insuficiente.", "El intervalo requiere al menos tres mapas con ajustes verificados idénticos, rotaciones completas y variación medible.", "Sin claridad", "Favorece a"],
-            filter:'Comparación directa', all:'Todas las dificultades', terrain:{easy:'Verano',medium:'Invierno',hard:'Desierto'},
+            filter:'Comparación directa', allLevels:'Todas las dificultades', terrain:{easy:'Verano',medium:'Invierno',hard:'Desierto'},
             observed:['Mayor tasa de aceptación','Menor proporción de trabajadores inactivos','Exploró más terreno','Lideró en poder con más frecuencia, incluidos los empates'],
             vs:'frente a', edge:'Mayor ventaja media', trace:'Comparar rondas individuales', round:'Ronda', setup:'Puesto y civilización', maps:'Semillas de mapa distintas', missingSeed:'Faltan semillas de mapa',
             single:'Solo se usó una semilla. No sabemos si la ventaja se mantiene en otros mapas.',
@@ -133,7 +133,7 @@
         },
         zh: {
             evidence:["领先优势稳定吗？", "双方都轮换所有席位后，每列显示平均分差。横线表示分数或席位不完整。", "分差", "约 95% 区间", "每张地图只计一次。若区间包含零，则领先优势不明确。地图较少时，估计不稳定。横线表示数据不完整或差异波动过小。", "估算区间需要至少三张地图，设置相同且经过验证，席位轮换完整，分差存在可测的波动。", "尚不明确", "倾向于"],
-            filter:'两两比较', all:'全部难度', terrain:{easy:'夏季',medium:'冬季',hard:'沙漠'},
+            filter:'两两比较', allLevels:'全部难度', terrain:{easy:'夏季',medium:'冬季',hard:'沙漠'},
             observed:['指令通过率更高','闲置工人的比例更低','探索了更多地图区域','实力领先或并列第一的时间占比更高'],
             vs:'对比', edge:'平均领先幅度最大', trace:'逐局比较', round:'局次', setup:'座位与文明', maps:'不同的地图种子数', missingSeed:'地图种子记录不完整',
             single:'只使用了一个地图种子，无法判断换地图后能否保持优势。',
@@ -151,6 +151,171 @@
     };
     const lang = () => copy[typeof getUiLang === 'function' ? getUiLang() : 'en'] || copy.en;
     const escape = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    // Explanations stay with their values when the selected pair or language changes.
+    const guidance={
+        en:{
+            metrics:["Accepted orders divided by rated orders. Waiting and timing conflicts are excluded.", "Largest share of the map explored at any point in the match.", "Average share of workers idle at observed turns. Lower is better.", "Raids answered immediately out of all raids shown to the model.", "Typical reply time is the median. One in ten responses took about the second value or longer. The server affects both times.", "Output tokens spent per valid order. A lower value means less generated text per order.", "Power at the end of the match. The model with the most power can still lose."],
+            model:'Model', map:'Map seed', how:'Scores run from 0 to 100. Higher is better. Hover, tap or focus an underlined value for an explanation.',
+            axes:['How often orders respect the game rules. Invalid targets and repeated mistakes cost extra. Waiting earns no credit.',
+                'How well the model develops its settlement, keeps workers busy and uses resources and production opportunities.',
+                'How much terrain the model uncovers, which rivals it finds and how accurately it chooses locations.',
+                'How much the model destroys compared with what it loses, and how it responds to raids and rival Wonders.',
+                'How much power the model holds throughout the match and where it finishes.'],
+            score:'{0} averaged {1} out of 100. It scored higher in {2} of {3} rounds with scores for both models. Ties count for neither model.',
+            single:'{0} scored {1} out of 100. The figure below gives one part of the evidence.',
+            gap:'{0} led {1} by {2} points.', tie:'The displayed scores are equal.',
+            shared:'Rounds where both models played. Each category uses only rounds where both have a usable score.',
+            missing:'A score is missing or there was too little evidence. This does not count as zero.',
+            skipped:'A complete set of scores for every starting seat is missing. Check the individual rounds below.',
+            seed:'A seed identifies the map layout. Both models took turns in the same starting positions.',
+            block:'Average scores over {0} rounds on {1}. {2} scored {3} and {4} scored {5}.',
+            round:'Round {0}. {1} scored {2} and {3} scored {4} out of 100.',
+            intro:'Each cell names the model with the higher average and its lead in points. A dash means the rotation lacks usable scores.',
+            ci:'The approximate 95% confidence interval estimates how large the average lead could be. Each map counts once. If either model could lead, both names appear.',
+            unsure:'The range includes zero. These maps do not establish which model leads.',
+            noCI:'An interval needs complete scores on at least three comparable maps and some variation in the gap.',
+            lineup:'The number is the starting seat. The civilization stays with that seat while models rotate.',
+            record:'First places out of matches played, then finishing positions in round order. Orders accepted counts valid orders out of those rated. Waits are excluded.',
+            best:'The category with this model’s largest average lead. The fraction counts rounds it led in that category.',
+            by:'by', range:'{0} to {1}', overall:'Entire series'
+        },
+        de:{
+            metrics:["Angenommene Befehle geteilt durch bewertete Befehle. Warten und Zeitkonflikte zählen nicht.", "Größter Anteil der Karte, der im Spiel erkundet wurde.", "Mittlerer Anteil untätiger Arbeiter bei beobachteten Zügen. Weniger ist besser.", "Sofort beantwortete Überfälle im Verhältnis zu allen dem Modell gezeigten Überfällen.", "Typische Antwortzeit als Median. Jede zehnte Antwort dauerte etwa so lange wie der zweite Wert oder länger. Der Server beeinflusst beide Zeiten.", "Ausgabetokens pro gültigem Befehl. Ein kleinerer Wert bedeutet weniger erzeugten Text pro Befehl.", "Macht am Spielende. Auch das stärkste Modell kann verlieren."],
+            model:'Modell',map:'Karten-Seed',how:'0 bis 100 Punkte. Mehr ist besser. Für Erklärungen unterstrichene Werte mit der Maus berühren, antippen oder per Tab auswählen.',
+            axes:['Wie gut Befehle die Spielregeln einhalten. Ungültige Ziele und wiederholte Fehler kosten mehr. Warten gibt keine Punkte.',
+                'Wie gut das Modell die Siedlung ausbaut, Arbeiter beschäftigt und Ressourcen und Produktionsmöglichkeiten nutzt.',
+                'Wie viel Gelände das Modell erkundet, welche Gegner es findet und wie präzise es Orte auswählt.',
+                'Schaden im Verhältnis zu eigenen Verlusten und Reaktionen auf Überfälle und gegnerische Weltwunder.',
+                'Machtanteil im Spielverlauf und Platzierung am Ende.'],
+            score:'{0} erreichte im Mittel {1} von 100 Punkten und lag in {2} von {3} gemeinsam gewerteten Partien vorn. Gleichstände zählen für keinen Spieler.',
+            single:'{0} erreichte {1} von 100 Punkten. Darunter steht ein Teil der Bewertungsgrundlage.',
+            gap:'{0} lag {2} Punkte vor {1}.',tie:'Die angezeigten Werte sind gleich.',
+            shared:'Partien, an denen beide Modelle teilnahmen. Pro Kategorie zählen nur Partien mit zwei verwertbaren Werten.',
+            missing:'Der Wert fehlt oder die Daten reichen nicht aus. Das zählt nicht als null Punkte.',
+            skipped:'Für mindestens einen Startplatz fehlen verwertbare Werte. Die Einzelpartien stehen weiter unten.',
+            seed:'Der Seed bestimmt das Kartenlayout. Beide Modelle wechseln sich auf denselben Startplätzen ab.',
+            block:'Mittelwerte aus {0} Partien auf {1}. {2} erreichte {3} Punkte, {4} erreichte {5}.',
+            round:'Partie {0}. {1} erreichte {2} und {3} erreichte {4} von 100 Punkten.',
+            intro:'Jede Zelle nennt das im Mittel führende Modell und seinen Vorsprung in Punkten. Ein Strich bedeutet, dass Werte für die Rotation fehlen.',
+            ci:'Das ungefähre 95%-Konfidenzintervall schätzt, wie groß der mittlere Vorsprung sein könnte. Jede Karte zählt einmal. Wenn beide Modelle vorn liegen könnten, erscheinen beide Namen.',
+            unsure:'Der Bereich enthält null. Auf diesen Karten bleibt offen, welches Modell vorn liegt.',
+            noCI:'Ein Intervall braucht vollständige Werte auf mindestens drei vergleichbaren Karten und messbare Streuung.',
+            lineup:'Die Zahl bezeichnet den Startplatz. Beim Modellwechsel bleibt die Zivilisation am Platz.',
+            record:'Erste Plätze von allen Partien, dann die Platzierungen in Spielreihenfolge. Angenommene Befehle im Verhältnis zu den gewerteten Befehlen, ohne Warten.',
+            best:'Kategorie mit dem größten mittleren Vorsprung dieses Modells. Der Bruch zählt die Partien mit Führung in dieser Kategorie.',
+            by:'mit',range:'{0} bis {1}',overall:'Gesamte Serie'
+        },
+        es:{
+            metrics:["Órdenes aceptadas entre las evaluadas. No cuentan las esperas ni los conflictos de tiempo.", "Mayor porcentaje del mapa explorado en la partida.", "Porcentaje medio de trabajadores inactivos en los turnos observados. Cuanto menos, mejor.", "Incursiones atendidas de inmediato frente al total mostrado al modelo.", "Tiempo típico de respuesta según la mediana. Una de cada diez respuestas tardó al menos el segundo valor aproximadamente. El servidor influye en ambos.", "Tokens de salida por orden válida. Un valor bajo indica menos texto generado por orden.", "Poder al terminar la partida. El modelo con más poder puede perder."],
+            model:'Modelo',map:'Semilla',how:'De 0 a 100 puntos. Más es mejor. Pasa el cursor, toca o enfoca un valor subrayado para ver su explicación.',
+            axes:['Si las órdenes cumplen las reglas. Los objetivos inválidos y errores repetidos pesan más. Esperar no da puntos.',
+                'Desarrollo del asentamiento, empleo de trabajadores, gasto de recursos y uso de la capacidad de producción.',
+                'Terreno explorado, rivales descubiertos y precisión al elegir ubicaciones.',
+                'Daños frente a pérdidas y reacción a incursiones y maravillas rivales.',
+                'Cuota de poder a lo largo de la partida y posición final.'],
+            score:'{0} obtuvo una media de {1} sobre 100. Superó al rival en {2} de {3} partidas con puntuación para ambos. Los empates no cuentan a favor de nadie.',
+            single:'{0} obtuvo {1} de 100 puntos. Debajo se muestra una parte de la evidencia.',
+            gap:'{0} superó a {1} por {2} puntos.',tie:'Las puntuaciones mostradas son iguales.',
+            shared:'Partidas en las que jugaron ambos modelos. Cada categoría solo usa partidas con dos puntuaciones válidas.',
+            missing:'Falta la puntuación o hay pocos datos. No cuenta como cero.',
+            skipped:'Faltan datos de alguna posición inicial. Consulta las partidas individuales más abajo.',
+            seed:'La semilla determina el mapa. Ambos modelos se turnan en las mismas posiciones iniciales.',
+            block:'Medias de {0} partidas en {1}. {2} obtuvo {3} y {4} obtuvo {5}.',
+            round:'Partida {0}. {1} obtuvo {2} y {3} obtuvo {4} sobre 100.',
+            intro:'Cada celda indica qué modelo obtuvo la mejor media y por cuántos puntos. Una raya indica que faltan datos.',
+            ci:'El intervalo de confianza aproximado del 95 % estima la ventaja media posible. Cada mapa cuenta una vez. Si ambos modelos podrían ir por delante, aparecen los dos nombres.',
+            unsure:'El intervalo incluye el cero. No se puede determinar quién lleva ventaja.',
+            noCI:'Se necesitan datos completos de al menos tres mapas comparables y variación en las diferencias.',
+            lineup:'El número indica la posición inicial. La civilización permanece en ella al rotar los modelos.',
+            record:'Primeros puestos de todas las partidas, luego posiciones finales en orden. Órdenes aceptadas de todas las evaluadas, sin esperas.',
+            best:'Categoría con la mayor ventaja media del modelo. La fracción indica las partidas en las que superó al rival.',
+            by:'por',range:'{0} a {1}',overall:'Toda la serie'
+        },
+        zh:{
+            metrics:["接受指令占被评估指令的比例，不包括等待和时序冲突。", "本场比赛中探索地图的最高比例。", "观测回合中闲置工人的平均占比，越低越好。", "模型看到的突袭中立即应对的次数与总次数。", "典型响应时间为中位数。约十分之一的响应耗时达到或超过第二个数值。两者均受服务器影响。", "每条有效指令的输出词元数，越少表示生成文本越短。", "比赛结束时的实力。实力最强的模型也可能输掉比赛。"],
+            model:'模型',map:'地图种子',how:'满分 100 分，越高越好。悬停、点按或用键盘聚焦带下划线的数值可查看解释。',
+            axes:['指令遵守规则的情况。无效目标和重复错误扣分更多，等待不得分。','发展聚落、安排工人、利用资源和生产机会的能力。','探索地图、发现对手以及选择位置的准确性。','战果与自身损失的对比，以及应对突袭和敌方奇观的表现。','整场比赛的实力占比和最终排名。'],
+            score:'{0} 平均得分为 {1}，满分 100。在双方均有有效得分的 {3} 局中领先 {2} 局。平局双方均不计领先。',
+            single:'{0} 得分为 {1}，满分 100。下方显示部分依据。',
+            gap:'{0} 领先 {1} 共 {2} 分。',tie:'显示分数相同。',
+            shared:'双方共同参赛的对局。每个类别只统计双方均有有效得分的对局。',
+            missing:'缺少得分或证据不足，不计作零分。',skipped:'部分起始席位缺少有效得分。请查看下方每局详情。',
+            seed:'种子决定地图布局。两个模型轮流使用相同的起始位置。',
+            block:'{1} 共 {0} 局的平均分。{2} 得 {3} 分，{4} 得 {5} 分。',round:'第 {0} 局。{1} 得 {2} 分，{3} 得 {4} 分，满分 100。',
+            intro:'单元格显示平均分较高的模型及领先分数。横线表示轮换数据不完整。',
+            ci:'近似 95% 置信区间用于估计平均领先幅度。每张地图只计一次。若双方都有可能领先，将显示双方名称。',
+            unsure:'区间包含零，无法明确哪个模型领先。',noCI:'估算区间需要至少三张可比地图的完整得分，且分差有波动。',
+            lineup:'数字为初始席位。模型轮换时，文明保持在原席位。',
+            record:'第一名次数与总局数，随后依次列出每局排名。已接受指令占被评估指令的比例，不含等待。',
+            best:'该模型平均领先最多的类别。分数表示在该类别中领先的局数与有效局数。',
+            by:'领先',range:'{0} 至 {1}',overall:'整个系列'
+        }
+    };
+    const help=()=>guidance[typeof getUiLang==='function'?getUiLang():'en'] || guidance.en;
+    const fill=(text,...args)=>text.replace(/\{(\d+)\}/g,(_,n)=>args[n]);
+    const explain=text=>' tabindex="0" role="button" aria-description="'+escape(text)+'" data-wr-help';
+    const hint=(content,text)=>'<span'+explain(text)+'>'+content+'</span>';
+
+    // Mount outside the scrolling board so a cell near an edge stays readable.
+    function installHelp(doc) {
+        let target, bubble, pinned=false;
+        const find=el=>el?.closest?.('[data-wr-help]');
+        function close() {
+            bubble?.remove();
+            bubble=target=null;
+            pinned=false;
+        }
+        function show(el,lock=false) {
+            if (!el || (pinned && !lock)) return;
+            close();
+            target=el;
+            pinned=lock;
+            bubble=doc.createElement('div');
+            bubble.className='wr-tooltip';
+            bubble.setAttribute('role','tooltip');
+            bubble.textContent=el.getAttribute('aria-description');
+            doc.body.append(bubble);
+            position();
+        }
+        function position() {
+            if (!target) return;
+            if (!target.isConnected) return close();
+            const box=target.getBoundingClientRect(), tip=bubble.getBoundingClientRect();
+            const w=doc.documentElement.clientWidth, h=doc.documentElement.clientHeight;
+            if (box.bottom<=0 || box.top>=h || box.right<=0 || box.left>=w) return close();
+            const x=Math.min(w-tip.width-10,box.left+(box.width-tip.width)/2);
+            const y=box.bottom+tip.height+18<h ? box.bottom+8 : box.top-tip.height-8;
+            bubble.style.left=Math.max(10,x)+'px';
+            bubble.style.top=Math.max(10,Math.min(h-tip.height-10,y))+'px';
+        }
+        doc.addEventListener('pointerover',e=>{
+            const el=find(e.target);
+            if (el && target!==el && e.pointerType!=='touch') show(el);
+        });
+        doc.addEventListener('pointerout',e=>{
+            if (!pinned && target && target===find(e.target) && target!==find(e.relatedTarget)) close();
+        });
+        doc.addEventListener('focusin',e=>{ if (find(e.target)) show(find(e.target)); });
+        doc.addEventListener('focusout',e=>{ if (target===e.target) close(); });
+        doc.addEventListener('click',e=>{
+            const el=find(e.target);
+            if (el && !(pinned && target===el)) show(el,true);
+            else close();
+        },true);
+        doc.addEventListener('keydown',e=>{
+            if (target && e.key==='Escape') {
+                close();
+                e.stopPropagation();
+            } else if (find(e.target) && (e.key==='Enter'||e.key===' ')) {
+                e.preventDefault();
+                find(e.target).click();
+            }
+        },true);
+        doc.addEventListener('scroll',position,true);
+        doc.defaultView?.addEventListener('resize',close);
+    }
+    if (root.document?.addEventListener) installHelp(root.document);
+
     const reasons = ['cannotAfford','buildingNeedsAge','unitNeedsAge','exploreBadTile','noWorkersBuild',
         'noWorkersForFarms','assignFromEmpty','targetOutOfSight','missingParam','unparsedCall'];
 
@@ -225,7 +390,7 @@
             const title=pair ? c.axes[i] : c.observed[i];
             const detail=pair ? c.edge+' · +'+(gap/10).toFixed(1)+' '+c.gap+' · '+c.led+' '+row.leads[j]+' / '+row.n
                 : percent(j?y:x)+' '+c.vs+' '+percent(j?x:y);
-            return '<div class="wr-h'+j+'"><small>'+escape(j?b.name:a.name)+'</small><strong>'+title+
+            return '<div class="wr-h'+j+'"'+explain(pair?help().best+' '+help().axes[i]:[help().metrics[0],help().metrics[2],help().metrics[1],help().axes[4]][i])+'><small>'+escape(j?b.name:a.name)+'</small><strong>'+title+
                 '</strong><span>'+detail+'</span></div>';
         }).join('')+'</div>';
     }
@@ -283,27 +448,39 @@
         if (!data) return '';
         const c=lang(), w=c.evidence;
         const hasInterval=data.rows.some(r=>r.interval);
-        const headers=data.blocks.map(b=>'<th scope="col">'+escape(data.byMap?b.seed:c.terrain[b.level])+'</th>').join('');
-        const signed=v=>(v>0?'+':'')+v.toFixed(1);
-        const cell=gap=>{
-            if (gap==null) return '<td>—</td>';
-            const v=tenth(gap);
-            return '<td>'+(v===0 ? c.tie : '<strong class="wr-h'+(v>0?0:1)+'">'+signed(v)+'</strong>')+'</td>';
-        };
+        const h=help(), ci=h.ci;
+        const headers=data.blocks.map(b=>'<th scope="col">'+(data.byMap ?
+            hint(h.map+' · '+escape(b.seed),h.seed) : c.terrain[b.level])+'</th>').join('');
+        const endpoint=v=>v===0 ? '0' : (v>0?left.name:right.name)+' +'+Math.abs(v).toFixed(1);
+        function cell(gap,block,key) {
+            if (gap==null) return '<td>'+hint('—',h.skipped)+'</td>';
+            const v=tenth(gap), winner=v>0?left:right, other=v>0?right:left;
+            const mean=j=>(block.rounds.reduce((sum,r)=>sum+r[j].scores[key],0)/block.rounds.length).toFixed(1);
+            const detail=fill(h.block,block.rounds.length,data.byMap?block.seed:c.terrain[block.level],
+                left.name,mean(0),right.name,mean(1));
+            const label=v===0 ? c.tie : '<strong class="wr-h'+(v>0?0:1)+'">'+escape(winner.name)+
+                '</strong> '+h.by+' '+Math.abs(v).toFixed(1)+' '+c.gap;
+            const why=v===0 ? h.tie : fill(h.gap,winner.name,other.name,Math.abs(v).toFixed(1));
+            return '<td>'+hint(label,why+' '+detail)+'</td>';
+        }
         const rows=data.rows.map(({gaps,interval},i)=>{
-            let range='—';
+            let range=hint('—',h.noCI);
             if (interval) {
                 const side=interval.lo>0 ? 0 : interval.hi<0 ? 1 : null;
                 const label=side==null ? w[6] : '<strong class="wr-h'+side+'">'+w[7]+' '+escape(side?right.name:left.name)+'</strong>';
-                range=label+'<small>'+signed(interval.lo)+' … '+signed(interval.hi)+'</small>';
+                const bounds=side==null ? fill(h.range,endpoint(interval.lo),endpoint(interval.hi)) :
+                    fill(h.range,Math.min(Math.abs(interval.lo),Math.abs(interval.hi)).toFixed(1),
+                        Math.max(Math.abs(interval.lo),Math.abs(interval.hi)).toFixed(1))+' '+c.gap;
+                const direction=side==null ? h.unsure : w[7]+' '+(side?right.name:left.name)+'.';
+                range=hint(label+'<small>'+escape(bounds)+'</small>',direction+' '+ci);
             }
-            return '<tr><th scope="row">'+c.axes[i]+'</th>'+gaps.map(cell).join('')+
+            return '<tr><th scope="row">'+hint(c.axes[i],h.axes[i])+'</th>'+
+                gaps.map((gap,j)=>cell(gap,data.blocks[j],axes[i])).join('')+
                 (hasInterval?'<td>'+range+'</td>':'')+'</tr>';
         }).join('');
         return '<details class="wr-evidence" open><summary>'+w[0]+'</summary>'+
-            '<div class="wr-legend"><strong class="wr-h0">+ '+escape(left.name)+'</strong><strong class="wr-h1">− '+escape(right.name)+'</strong></div>'+
-            '<p>'+w[1]+'</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+w[2]+'</th>'+headers+
-            (hasInterval?'<th scope="col">'+w[3]+'</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+            '<p>'+h.intro+'</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+w[2]+'</th>'+headers+
+            (hasInterval?'<th scope="col">'+hint(w[3],ci)+'</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
             (data.byMap?'<p>'+(hasInterval?w[4]:w[5])+'</p>':'')+'</details>';
     }
 
@@ -316,10 +493,11 @@
             else seeds.add(a.seed);
         }
         const scope=missing ? c.missingSeed : seeds.size===1 ? c.single : c.maps+' · '+seeds.size;
-        const cell=(x,y)=>{
+        const cell=(x,y,round)=>{
             const val=(v,win,side)=>v==null ? '–' : win ? '<b class="wr-h'+side+'">'+v.toFixed(1)+'</b>' : v.toFixed(1);
             const both=x!=null && y!=null;
-            return '<td>'+val(x,both && x>y,0)+' / '+val(y,both && y>x,1)+'</td>';
+            const text=fill(help().round,round,left.name,x?.toFixed(1)??'—',right.name,y?.toFixed(1)??'—');
+            return '<td>'+hint(val(x,both && x>y,0)+' / '+val(y,both && y>x,1),both?text:help().missing)+'</td>';
         };
         const setup=(h,i)=>'<span class="wr-h'+i+'">'+
             (Number.isSafeInteger(h.seat) && h.seat>=0 ? '#'+(h.seat+1)+' ' : '')+escape(h.civ || '–')+'</span>';
@@ -329,12 +507,12 @@
             ? '<small class="wr-seed">'+c.terrain[a.difficulty]+'</small>' : '';
         const body=pair.shared.map(([a,b])=>'<tr><th scope="row">'+a.round+levelLabel(a,b)+seedLabel(a,b)+'</th><td class="wr-layout">'+
             setup(a,0)+setup(b,1)+'</td>'+
-            axes.map(k=>cell(tenth(a.scores?.[k]),tenth(b.scores?.[k]))).join('')+'</tr>').join('');
+            axes.map(k=>cell(tenth(a.scores?.[k]),tenth(b.scores?.[k]),a.round)).join('')+'</tr>').join('');
         const legend='<div class="wr-legend"><strong class="wr-h0">'+escape(left.name)+
             '</strong><strong class="wr-h1">'+escape(right.name)+'</strong></div>';
         return '<p>'+scope+'</p><details class="wr-rounds"><summary>'+c.trace+'</summary>'+legend+'<p>'+c.traceHelp+
-            '</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+c.round+'</th><th scope="col">'+c.setup+'</th>'+
-            c.axes.map(k=>'<th scope="col">'+k+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></details>';
+            '</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+c.round+'</th><th scope="col">'+hint(c.setup,help().lineup)+'</th>'+
+            c.axes.map((k,i)=>'<th scope="col">'+hint(k,help().axes[i])+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></details>';
     }
 
     function comparison(a,b,isSeries,difficulty) {
@@ -357,16 +535,22 @@
             const side=j=>{
                 const v=j ? y : x;
                 const note=r ? (r.n ? c.led+' · '+r.leads[j]+' / '+r.n : null) : facts[j][i];
-                return '<div class="wr-side"><div class="wr-scale"><b>'+(v==null ? '–' : v.toFixed(1))+
+                const h=help(), name=j?b.name:a.name;
+                const text=v==null ? h.missing : r ? fill(h.score,name,v.toFixed(1),r.leads[j],r.n) :
+                    fill(h.single,name,v.toFixed(1));
+                return '<div class="wr-side"'+explain(text+' '+h.axes[i])+'><div class="wr-scale"><b>'+(v==null ? '–' : v.toFixed(1))+
                     '</b><span><i style="width:'+Math.min(100,Math.max(0,v||0))+'%"></i></span></div><small>'+
                     (v==null ? w[24] : note || '–')+'</small></div>';
             };
             const delta = caution ? c.early : gap==null ? c.unknown : gap===0 ? c.tie :
                 (gap>0 ? '◀ ' : '')+Math.abs(gap).toFixed(1)+' '+c.gap+(gap<0 ? ' ▶' : '');
-            return '<div class="wr-axis">'+side(0)+'<div class="wr-key">'+c.axes[i]+
+            const h=help();
+            const info=caution ? c.muted : gap==null ? h.missing : gap===0 ? h.tie :
+                fill(h.gap,gap>0?a.name:b.name,gap>0?b.name:a.name,Math.abs(gap).toFixed(1));
+            return '<div class="wr-axis">'+side(0)+'<div class="wr-key"'+explain(h.axes[i]+' '+info)+'>'+c.axes[i]+
                 '<small>'+delta+'</small></div>'+side(1)+'</div>';
         });
-        return highlights(a,b,pair)+(pair ? '<p>'+c.shared+' · '+pair.rounds+'</p>' : '')+rows.join('')+
+        return highlights(a,b,pair)+(pair ? '<p>'+hint(c.shared+' · '+pair.rounds,help().shared)+'</p>' : '')+rows.join('')+
             (pair ? rotationTable(pair,a,b)+roundTable(pair,a,b) : '')+
             (isSeries || (!a.example && !b.example) ? '' : '<div class="wr-inspect"><strong>'+c.inspect+'</strong><div>'+refusal(a)+refusal(b)+'</div></div>');
     }
@@ -375,12 +559,13 @@
         if(models.length<2) return '';
         const c=lang();
         const levels=isSeries ? Object.keys(c.terrain).filter(k=>models.some(s=>s.history.some(h=>h.difficulty===k))) : [];
-        const filter=levels.length>1 ? '<label class="wr-filter">'+c.filter+'<select><option value="">'+c.all+'</option>'+
+        const filter=levels.length>1 ? '<label class="wr-filter">'+c.filter+'<select><option value="">'+c.allLevels+'</option>'+
             levels.map(k=>'<option value="'+k+'">'+c.terrain[k]+'</option>').join('')+'</select></label>' : '';
-        const picker=j=>'<select aria-label="'+(j ? c.right : c.left)+'">'+models.map((s,i)=>
-            '<option value="'+i+'"'+(i===j?' selected':'')+'>'+escape((!isSeries && s.rank ? '#'+s.rank+' · ' : '')+s.name)+'</option>').join('')+'</select>';
+        const picker=j=>'<label>'+help().model+' '+(j?'B':'A')+'<select aria-label="'+(j ? c.right : c.left)+'">'+models.map((s,i)=>
+            '<option value="'+i+'"'+(i===j?' selected':'')+'>'+escape((!isSeries && s.rank ? '#'+s.rank+' · ' : '')+s.name)+'</option>').join('')+'</select></label>';
         return '<div class="wr-duel" data-models="'+escape(JSON.stringify(models))+'" data-series="'+Number(isSeries)+'">'+
             '<div class="wr-pick">'+picker(0)+'<strong>'+c.title+'</strong>'+picker(1)+'</div>'+filter+
+            '<p class="wr-guide">'+help().how+'</p>'+
             '<div class="wr-panel" aria-live="polite">'+comparison(models[0],models[1],isSeries)+'</div>'+
             '<p>'+ (isSeries ? c.series : c.scale+' '+labels()[17])+'</p></div>';
     }
@@ -402,15 +587,20 @@
         const w = labels(), esc = v => ui.escapeHtml(String(v ?? '—'));
         const name = s => esc(s.name);
         const hero = d.winner ? (d.outcome === 'wonder' ? w[2] : w[1])+' · '+name(d.winner) : w[23];
-        const facts = [];
-        function fact(label, s, value) {
-            if (s) facts.push('<div><small>'+label+'</small><strong>'+name(s)+'</strong><b>'+value(s)+'</b></div>');
+        const facts = [], metrics=help().metrics;
+        const tips=new Map([w[7],w[8],w[9],w[10],w[12],w[13],w[14]].map((label,i)=>[label,metrics[i]]));
+        function fact(label, s, value, tip) {
+            if (s) facts.push('<div'+explain(tip)+'><small>'+label+'</small><strong>'+name(s)+'</strong><b>'+value(s)+'</b></div>');
         }
-        if (d.power && d.winner && d.power !== d.winner) fact(w[3],d.power,s=>s.power);
-        else fact(w[6],d.explored,s=>percent(s.coverage));
-        fact(w[4],d.accuracy,s=>percent(s.rate)+' · '+s.ok+'/'+s.rated);
-        fact(w[5],d.fast,s=>seconds(s.median));
-        const row = (label,fn) => '<tr><th scope="row">'+label+'</th>'+d.seats.map(s=>'<td>'+fn(s)+'</td>').join('')+'</tr>';
+        if (d.power && d.winner && d.power !== d.winner) fact(w[3],d.power,s=>s.power,metrics[6]);
+        else fact(w[6],d.explored,s=>percent(s.coverage),metrics[1]);
+        fact(w[4],d.accuracy,s=>percent(s.rate)+' · '+s.ok+'/'+s.rated,metrics[0]);
+        fact(w[5],d.fast,s=>seconds(s.median),metrics[4]);
+        const row = (label,fn) => {
+            const tip=tips.get(label);
+            const cell=content=>tip ? hint(content,tip) : content;
+            return '<tr><th scope="row">'+cell(label)+'</th>'+d.seats.map(s=>'<td>'+cell(fn(s))+'</td>').join('')+'</tr>';
+        };
         const bar = v => v == null ? '—' : '<meter min="0" max="100" value="'+v+'"></meter> '+percent(v);
         const turn = (s,k,label) => '<button type="button" data-seat="'+s.seat+'" data-turn="'+k+'" onclick="game.ui.openRecapTurn(Number(this.dataset.seat),Number(this.dataset.turn))">'+label+' '+k+'</button>';
         const evidence = s => {
@@ -462,9 +652,9 @@
         const w = labels(), esc = x => ui.escapeHtml(String(x ?? '—'));
         const models=seriesModels(p.models,payload?.matches);
         const panel=models.filter(m=>m.history.length).length>=2 ? duel(models,true) : '';
-        return '<section class="war-recap"><h3>'+w[18]+'</h3>'+panel+'<div class="wr-facts">'+p.models.map(s=>{
+        return '<section class="war-recap"><h3>'+w[18]+'</h3>'+panel+'<h4>'+help().overall+'</h4><div class="wr-facts">'+p.models.map(s=>{
             const c=s.counts;
-            return '<div><strong>'+esc(s.name || s.model)+'</strong><b>'+w[19]+' '+esc(s.firsts)+' / '+esc(s.matches)+'</b>'+
+            return '<div'+explain(help().record)+'><strong>'+esc(s.name || s.model)+'</strong><b>'+w[19]+' '+esc(s.firsts)+' / '+esc(s.matches)+'</b>'+
                 '<small>'+w[20]+' · '+(Array.isArray(s.places)?s.places.map(place=>esc(typeof place === 'number' ? place : place?.rank)).join(' → '):'—')+'</small>'+
                 '<small>'+w[7]+' · '+(c?.rated ? esc(c.okNonWait)+' / '+esc(c.rated):'—')+'</small></div>';
         }).join('')+'</div><p>'+w[21]+'</p></section>';

@@ -181,3 +181,24 @@ test('rotation evidence measures paired gaps across maps, without counting seats
     matches[0].scale='older';
     assert.equal(evidence(),null);
 });
+
+test('comparison help identifies the models, scores, map and missing evidence in the displayed order',()=>{
+    const models=['Oak <A>','Pine'].map((name,k)=>({name,history:Array.from({length:6},(_,i)=>({
+        round:i+1,seat:(i+k)%2,scores:{macro:k?80:60,spatial:k?null:30}
+    }))}));
+    const matches=Array.from({length:6},(_,i)=>({round:i+1,difficulty:'easy',mapSeed:'Meadow '+Math.floor(i/2),
+        seats:[{seat:0,decisions:10},{seat:1,decisions:10}]}));
+    const render=()=>recap.series({escapeHtml:s=>String(s).replaceAll('<','&lt;')},{pooled:{models},matches});
+    const html=render();
+    assert.match(html,/Model A<select/);
+    assert.match(html,/Model B<select/);
+    assert.match(html,/Pine averaged 80.0 out of 100.*higher in 6 of 6/);
+    assert.match(html,/Pine led Oak &lt;A&gt; by 20.0 points.*2 rounds on Meadow 0/);
+    assert.match(html,/Pine<\/strong> by 20.0 pts/);
+    assert.match(html,/role="button" aria-description="A complete set of scores/);
+    assert.doesNotMatch(html,/<A>|aria-description="undefined/);
+    models.reverse();
+    assert.match(render(),/Pine scored 80.0 and Oak &lt;A&gt; scored 60.0/);
+    matches[0].difficulty='hard';
+    assert.match(render(),/<option value="">All difficulties<\/option>/);
+});
