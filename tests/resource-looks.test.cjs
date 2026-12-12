@@ -63,13 +63,13 @@ test('stone and gold are rocky outcrops: tall sharp blades leaning together, the
         assert.equal(e.blended.length, 1, 'its shadow');
         // In thirds, which go as it is used up (b1344), and rubble for where each stood.
         const thirds = e.opaque.filter(en => en.kind === 'outcrop'), rubble = e.opaque.filter(en => en.kind === 'crag');
-        assert.deepEqual(Array.from(thirds, en => en.args.join()), ['left', 'middle', 'right'].map(x => (i % 4) + ',' + x));
+        assert.deepEqual(Array.from(thirds, en => en.args.join()), ['left', 'middle', 'right'].map(x => (i % 4) + ',' + x + ',' + (type === 'gold')));
         assert.deepEqual(Array.from(thirds, en => en.stages ? Array.from(en.stages).join() : 'always'), ['0,1', 'always', '0,2']);
         assert.equal(rubble.length, 2 * R.RUBBLE);
         assert.deepEqual(Array.from(rubble, en => en.stages[0]), [...Array(R.RUBBLE).fill(1), ...Array(R.RUBBLE).fill(2)]);
         assert.ok(e.opaque.every(en => en.texName === (type === 'gold' ? 'worldOre' : 'nodeStone') && en.model.every(Number.isFinite)));
         assert.ok(thirds.every(en => en.model === thirds[0].model), 'one outcrop');
-        const en = { kind: 'outcrop', args: [i % 4], model: thirds[0].model }, c = corners(W, en), ys = c.map(p => p[1]);
+        const en = { kind: 'outcrop', args: [i % 4, undefined, type==='gold'], model: thirds[0].model }, c = corners(W, en), ys = c.map(p => p[1]);
         // The rubble lies on the ground on its side of the outcrop: small, low, a little sunk.
         const across = p => (p[0] - en.model[12]) * en.model[0] + (p[2] - en.model[14]) * en.model[2];   // along its row
         for (const rb of rubble) {
@@ -84,11 +84,11 @@ test('stone and gold are rocky outcrops: tall sharp blades leaning together, the
         const reach = Math.max(...c.map(p => Math.hypot(p[0] + 40, p[2] - 12)));
         assert.ok(reach > 1.6 && reach < 2.6, 'reach ' + reach.toFixed(2));
     }
-    for (let v = 0; v < 4; v++) {
-        const m = W.EngineMesh.outcrop(v), t = m.indices.length / 3, P = m.positions;
+    for (const ore of [false,true]) for (let v = 0; v < 4; v++) {
+        const m = W.EngineMesh.outcrop(v,undefined,ore), t = m.indices.length / 3, P = m.positions;
         assert.ok(t >= 200 && t <= 400, v + ': ' + t + ' triangles');
         // Its thirds are the whole of it, shard for shard.
-        const parts = ['left', 'middle', 'right'].map(x => W.EngineMesh.outcrop(v, x));
+        const parts = ['left', 'middle', 'right'].map(x => W.EngineMesh.outcrop(v, x, ore));
         assert.equal(parts.reduce((n, p) => n + p.indices.length, 0), m.indices.length);
         assert.deepEqual([].concat(...parts.map(p => Array.from(p.positions))).sort(), Array.from(P).sort());
         assert.ok(parts.every(p => p.indices.length > 0));
@@ -114,4 +114,32 @@ test('gold runs in veins through dark rock, and stone has fissures; the shore ke
     // A vein is a ridge of warped noise: thin lines, not the patches of old.
     assert.match(tex, /const ridge=n=>1-Math\.abs\(n\*2-1\);/);
     assert.doesNotMatch(tex, /kind==='ore'/, 'the old ore patches are gone');
+});
+
+test('leaf fans and construction stages stay inside the mesh budgets',()=>{
+    const {W,R}=load();
+    for(let i=0;i<4;i++){
+        const bush=W.EngineMesh.berryClump(i);
+        assert.equal(W.EngineMesh.auditWinding(bush),0);
+        assert.equal(bush.indices.length/3,60);
+        assert.deepEqual(bush,W.EngineMesh.berryClump(i));
+        const cut=W.EngineMesh.outcrop(i,'middle',false), ore=W.EngineMesh.outcrop(i,'middle',true);
+        assert.notDeepEqual(cut.positions,ore.positions);
+    }
+    W.GLCore.createMeshBuffers=(_,mesh)=>mesh;
+    W.GLCore.createShadowBuffers=(_,mesh)=>mesh;
+    const r=Object.create(R.prototype);
+    for(const [w,h] of [[7,1.2],[7,4.5],[7,8.9],[12,8.6]]){
+        const p=W.EngineBuildings.site(w,w,h), key=w+'|'+h;
+        assert.equal(p[2].kind,'siteWalls');
+        const shell=W.EngineMesh.siteWalls(...p[2].args);
+        assert.ok(shell.uvs.every(Number.isFinite));
+        assert.equal(W.EngineMesh.auditWinding(shell),0);
+        const frame=p.filter((_,i)=>i!==2);
+        const groups=r._buildingBatches(key,frame);
+        assert.ok(groups.length<=5);
+        assert.equal(r._buildingBatches(key,frame),groups);
+        assert.equal(r._buildingCaster(key,frame).length,1);
+        assert.equal(frame.filter(part=>part.team).length,1);
+    }
 });

@@ -402,6 +402,18 @@
         const doorH=lintel, centerY=doorH/2, centerZ=(h-centerY)*slope+.035;
         part(p,'box',[r*.32,doorH/Math.cos(tilt),.045],'white',
             {y:centerY,z:centerZ,rx:tilt,tint:[.105,.083,.061]});
+        // Sewn panel joins run along the ten corners of the hide. Split at
+        // the lintel like the hide itself, so the seams meet on sloping sites.
+        for (let k=0;k<10;k++) {
+            const a=k*Math.PI/5, sa=Math.sin(a), ca=Math.cos(a);
+            for (const [lo,hi] of [[0,lintel],[top,h*.965]]) {
+                const mid=(lo+hi)/2, reach=radius(mid)+.012;
+                part(p,'box',[.046,(hi-lo)*Math.hypot(1,r/h),.035],'bark',{
+                    x:ca*reach,y:mid,z:sa*reach,ry:Math.PI/2-a,rx:-Math.atan(r/h),visualOnly:true});
+            }
+            if(k%2===0) part(p,'cylinder',[.062,.085,.38,5],'bark',{
+                x:ca*(r+.05),y:.16,z:sa*(r+.05),visualOnly:true});
+        }
         // Folded hide edges run down the same sloping surface.
         for(const side of [-1,1])part(p,'box',[r*.055,doorH/Math.cos(tilt),.065],'leather',
             {x:side*r*.185,y:centerY,z:centerZ+.035,rx:tilt,visualOnly:true,tint:[1.28,1.14,.9]});
@@ -1409,6 +1421,48 @@
     builders.market = builders.academy;
 
     // A building's parts (empty array for unknown types — callers stay safe).
+    // Dress the existing Roman structures without growing their footprint.
+    // Reuse the wall and door materials to keep the details in the same batches.
+    function romanDetails(type,out,palette) {
+        const box=(tex,x,y,z,w,h,d,rx=0)=>part(out,'box',[w,h,d],tex,{
+            x,y,z,rx,visualOnly:true,tint:tex==='masonry'?palette.wall:null
+        });
+        if(type==='house') {
+            // Join the suspended balcony to the joists and put a rail across it.
+            for(const x of [-1.57,-1.05,-.52,0,.52,1.05,1.57])
+                box('bark',x,2.88,2.62,.075,.65,.075);
+            box('wood',0,3.22,2.62,3.34,.1,.115);
+            for(const sign of [-1,1]){
+                box('wood',sign*1.57,3.22,2.26,.105,.1,.72);
+                box('bark',sign*1.46,2.37,2.27,.14,.12,.87);
+                box('bark',sign*1.46,2.08,2.19,.115,.115,.85,Math.PI/4);
+            }
+            box('masonry',0,.085,2.34,1.48,.17,.57);
+        } else if(type==='town_center') {
+            // Projecting stone copings and shuttered openings break up the plaster.
+            const tower=(x,z,r,h)=>{
+                box('masonry',x,h-.15,z,2*r+.18,.22,2*r+.18);
+                box('masonry',x,.98,z,2*r+.12,.55,2*r+.12);
+                for(const sign of [-1,1]){
+                    box('bark',x,h-.86,z+sign*r,.34,.68,.065);
+                    box('bark',x+sign*r,h-.86,z,.065,.68,.34);
+                    box('masonry',x,h-1.22,z+sign*r,.52,.11,.17);
+                    box('masonry',x+sign*r,h-1.22,z,.17,.11,.52);
+                }
+            };
+            for(const sign of [-1,1]){
+                for(const face of [-1,1])tower(sign*4.4,face*4.4,.9,4.9);
+                tower(sign*1.55,4.4,.75,4.6);
+                box('masonry',sign*4.4,3.17,0,.77,.17,7);
+                box('masonry',sign*4.4,.92,0,.8,.45,7);
+                for(const z of [-2,0,2])box('masonry',sign*4.7,1.9,z,.29,2.45,.38);
+            }
+            for(let i=0;i<3;i++)box('masonry',0,.115+i*.23,5.75-i*.34,1.76-i*.1,.23,1.42-i*.34);
+            for(const y of [1.12,2.17])box('wood',0,y,4.78,1.48,.125,.095);
+            box('wood',0,1.65,4.77,.075,1.88,.08);
+        }
+    }
+
     EngineBuildings.parts = (type, opts) => {
         const b = builders[type], options = opts || {};
         const parts = b ? b(options) : [];
@@ -1521,6 +1575,7 @@
             }
         }
         if(palette&&tier>=2)EngineBuildings.carpentry(type,parts,details,palette,options.civ);
+        if(options.civ==='roman' && options.age==='iron') romanDetails(type,details,palette);
         parts.push(...details);
         if (options.civ !== 'greek' || tier < 2) return parts;
         // Refine existing architecture. Decorative parts are excluded from the
@@ -1701,21 +1756,37 @@
     // The Wonders: monuments, which the trims of build 1214 leave as they were.
     EngineBuildings.MONUMENTS = ['wonder', 'pyramid', 'akropolis', 'firetemple', 'shrine', 'colosseum', 'longhall', 'el_castillo'];
 
-    // Generic construction site sized to a footprint: plinth, a unit-height
-    // shell box the RENDERER scales to h·progress (part index 2 — the growth
-    // preview reaches the real final height), scaffold poles + crossbeams
-    // sized to h.
+    // The foundation and timberwork are shared by sites of the same size.
+    // Only the open shell (part 2) grows as work progresses.
     EngineBuildings.site = (w, d, h = 4) => {
         const p = [];
-        shadow(p, Math.max(w, d) * 0.7);
-        part(p, 'frustum', [w, d, w - 0.6, d - 0.6, 0.5], 'masonry');
-        part(p, 'box', [w - 1.2, 1, d - 1.2], 'plaster', { y: 1 }); // shell (renderer-scaled)
-        const px = w / 2 - 0.35, pz = d / 2 - 0.35;
-        const ph = h + 0.7;
-        [[-px, -pz], [px, -pz], [px, pz], [-px, pz]].forEach(([x, z]) =>
-            part(p, 'cylinder', [0.11, 0.13, ph, 5], 'bark', { x, y: ph / 2, z }));
-        part(p, 'box', [w, 0.14, 0.14], 'wood', { y: ph - 0.15, z: pz });
-        part(p, 'box', [w, 0.14, 0.14], 'wood', { y: ph - 0.15, z: -pz });
+        shadow(p, Math.max(w, d) * .7);
+        part(p, 'frustum', [w, d, w - .6, d - .6, .5], 'masonry');
+        part(p, 'siteWalls', [w - 2, d - 2, h], 'masonry');
+        const px = w/2 - .35, pz = d/2 - .35, high = h + .72, deck = .5 + h*.55;
+        const beam = (x,y,z,a,b,c,rx=0,rz=0) =>
+            part(p,'box',[a,b,c],'wood',{x,y,z,rx,rz});
+        for (const sign of [-1,1]) {
+            for (const x of (sign > 0 ? [-px,-.92,.92,px] : [-px,0,px]))
+                part(p,'cylinder',[.095,.13,high,6],'bark',{x,y:high/2,z:sign*pz});
+            beam(0,high-.28,sign*pz,w,.16,.17);
+            beam(sign*px,high-.5,0,.16,.16,d);
+            // Two planks across the scaffold and a diagonal brace in each side.
+            for (const off of [.06,.43]) beam(0,deck,sign*(pz-off),w,.13,.34);
+            beam(sign*px,deck-.18,0,.2,.19,d);
+            const dy=deck-.7;
+            beam(sign*(px+.1),.5+dy/2,0,.14,.15,Math.hypot(dy,2*pz),-sign*Math.atan2(dy,2*pz));
+            beam(sign*px*.5,deck*.5+.15,-pz-.09,Math.hypot(px,deck-.3),.15,.12,0,sign*Math.atan2(deck-.3,px));
+        }
+        // A ladder leans against the staging, leaving the central doorway open.
+        const x=-px*.64, height=deck+.32, run=.92;
+        for (const side of [-1,1])
+            beam(x+side*.4,height/2,pz+run/2,.095,Math.hypot(height,run),.11,-Math.atan2(run,height));
+        const steps=Math.ceil(height/.42);
+        for(let i=1;i<steps;i++) beam(x,height*i/steps,pz+run*(1-i/steps)+.06,.87,.08,.105);
+        // Keep ownership readable on one hanging cloth, leaving the masonry neutral.
+        part(p,'box',[.86,1.1,.07],'cloth',{x:px*.67,y:high-.78,z:pz+.13,team:true});
+        for (let i=0;i<3;i++) beam(px*.72,.115+i*.21,pz+.45,1.48-.12*i,.2,.62);
         return p;
     };
 

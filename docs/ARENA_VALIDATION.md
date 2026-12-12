@@ -21,6 +21,15 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
 
+## Building and resource checks in build 1369
+
+- In the Roman replay at 60:10, inspect the two sites beside the amphitheatre. The scaffold, platform, ladder and pennant share five static material batches including the contact shadow. The masonry walls rise separately with progress. The building still uses the original construction rules.
+- In Explore civilizations, inspect the Roman Iron Age town centre and the balcony on the house. The tower openings, gate steps and balcony rails are decorative. The other civilizations share the site changes, the Stone Age tent seams and the woven door runners. Their later architecture remains a separate pass.
+- Compare a stone node with a gold node in summer, winter and desert. Stone has wider shoulders. Ore has pointed peaks, a darker ground colour and gold seams. The remaining centre stays in place through both depletion stages. Bushes keep eight groups of three berries and 720 triangles in summer. The forest renderer reuses the resource chunk index when placing fallen logs.
+- The local gallery at `C:\workspace\WAR-Review.html` compares the two builds using the same poses. The construction, town and resource studies are staged in the game engine. The replay tab uses the recorded match.
+
+In the same 1280 × 720 Roman replay view on an RTX 5080, build 1368 drew 2,062,744 triangles in 1,079 calls and 1369 drew 2,067,698 in 1,061. After the test suite finished, two passes per version with 90 warm-up frames and 160 samples each gave median frame times of 3.5 and 3.5 ms for 1368 and 3.7 and 3.4 ms for 1369. The corresponding 95th percentiles were 4.2 and 4.0 ms, then 4.3 and 3.7 ms. The runs used film lighting, cinematic quality, a fixed camera and a synchronizing pixel read. Initial measurements during the test suite were more variable. These results cover one view on one device.
+
 ## Ground checks in build 1367
 
 The height field is visual. Movement, paths, sight, construction eligibility and scores still use the simulation plane. The 800 and 1200 maps use the same height encoding, up to 8.16 world units with grades below 16%. The ground, shadows and screen picking sample the same triangles.

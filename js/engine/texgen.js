@@ -551,6 +551,24 @@
 
     // Cloth: light woven fabric, deliberately near-white — team color arrives at
     // draw time via the uTint uniform multiplying this base (the team-color mask).
+    // A woven doorway runner, tinted by the existing team colour.
+    TexGen.runner = () => {
+        const c=TexGen.cloth(155,128), ctx=c.getContext('2d');
+        ctx.strokeStyle='rgba(55,39,23,.64)';
+        ctx.lineWidth=4;
+        ctx.strokeRect(7,4,114,120);
+        ctx.lineWidth=2;
+        ctx.strokeRect(14,8,100,112);
+        for (const y of [26,64,102]) {
+            ctx.beginPath();
+            ctx.moveTo(64,y-15);ctx.lineTo(96,y);ctx.lineTo(64,y+15);ctx.lineTo(32,y);
+            ctx.closePath();ctx.stroke();
+            ctx.fillStyle='rgba(70,50,32,.48)';
+            ctx.fillRect(59,y-3,10,6);
+        }
+        return c;
+    };
+
     TexGen.cloth = (seed = 13, size = 64) => {
         const rand = TexGen.rng(seed);
         const c = canvas(size), ctx = c.getContext('2d');
@@ -1224,23 +1242,25 @@
         const warp=TexGen.noiseSampler(4,rand), veinA=TexGen.noiseSampler(3,rand), veinB=TexGen.noiseSampler(5,rand), fleck=TexGen.noiseSampler(48,rand);
         const host=gold?(theme==='winter'?[120,121,124]:theme==='desert'?[134,116,96]:[116,110,100])
             :(theme==='winter'?[128,131,136]:theme==='desert'?[180,162,132]:[160,157,148]);
-        const quartz=[214,206,186], metal=[250,196,58], deep=[190,128,24];
+        const quartz=[218,190,126], metal=[255,217,72], deep=[225,141,16];
         const c=canvas(size),ctx=c.getContext('2d'),img=ctx.createImageData(size,size);
         const ridge=n=>1-Math.abs(n*2-1);
         for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
             const u=x/size,v=y/size,b=broad(u,v),m=medium(u,v),f=fine(u,v);
-            const w=warp(u,v)-.5, wu=u+w*.22, wv=v+(warp(v,u)-.5)*.22;
+            // Broken mineral seams with a fine, irregular edge over the broad fault.
+            const w=warp(u,v)-.5, wu=u+w*.24+(m-.5)*.084, wv=v+(warp(v,u)-.5)*.22+(f-.5)*.029;
             const ra=ridge(veinA(wu,wv)), rb=ridge(veinB(wu,wv));
-            const q=Math.max(smooth(.90,.94,ra),smooth(.925,.955,rb)*.7);
-            const au=Math.max(smooth(.925,.965,ra),smooth(.945,.975,rb)*.9)*(.7+.3*smooth(.35,.65,fleck(u,v)));
-            const tone=(b-.5)*(gold?28:40)+(m-.5)*(gold?10:16)+(f-.5)*6, i=(y*size+x)*4;
+            const q=Math.max(smooth(.88,.94,ra),smooth(.92,.97,rb)*.7);
+            const au=Math.max(smooth(.902,.954,ra),smooth(.946,.98,rb)*.94)*(.58+.42*smooth(.25,.58,fleck(u,v)));
+            const layer=Math.sin((v*6+u+warp(u,v)*.42)*Math.PI*2);
+            const tone=(b-.5)*42+(m-.5)*22+(f-.5)*12+layer*7, i=(y*size+x)*4;
             if(!gold) {
                 const crack=Math.max(smooth(.95,.985,ra),smooth(.965,.99,rb)*.8)*(.55+.45*fleck(u,v));
-                for(let ch=0;ch<3;ch++) img.data[i+ch]=clamp255((host[ch]+tone)*(1-crack*.5));
+                for(let ch=0;ch<3;ch++) img.data[i+ch]=clamp255((host[ch]+tone)*(1-crack*.37));
                 img.data[i+3]=255; continue;
             }
             for(let ch=0;ch<3;ch++) {
-                let col=host[ch]+tone;
+                let col=host[ch]*.85+tone;
                 col+=(quartz[ch]+tone*.4-col)*q*.85;
                 col+=(metal[ch]+(deep[ch]-metal[ch])*f-col)*au;
                 img.data[i+ch]=clamp255(col);

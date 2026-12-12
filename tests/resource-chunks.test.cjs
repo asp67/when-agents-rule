@@ -231,3 +231,20 @@ test('a unit seen from far away is one still mesh per material, with every verte
     assert.ok(!far.some(f => f.palette && (f.team || f.blend)), 'the seat colour and the shadow keep their own');
     assert.equal(r._unitFarModel('k', 'infantry'), far, 'built once per model');
 });
+
+test('tree fall search matches a full scan across chunk edges and skips decorative saplings',()=>{
+    const {R}=load(), r=Object.create(R.prototype);
+    const rs=[];
+    for(const x of [-66,-64,-63,-4,0,62,64,69,75,170])for(const z of [-65,-63,0,64]){
+        rs.push({x,z,type:x%2?'wood':'stone',amount:x>0?0:100});
+    }
+    r.terrain={resources:rs};
+    r._resEntries=new WeakMap();
+    r._youngTrees=()=>new Map([[0,[{x:-65,z:-65}]]]);
+    r._resourceChunks();
+    for(const res of rs)for(const d of [4,7.25,11]){
+        const expected=rs.filter(o=>o!==res&&Math.abs(o.x-res.x)<d&&Math.abs(o.z-res.z)<d);
+        const ids=items=>Array.from(items,o=>rs.indexOf(o)).sort((a,b)=>a-b);
+        assert.deepEqual(ids(r._fallNeighbours(res,d)),ids(expected));
+    }
+});

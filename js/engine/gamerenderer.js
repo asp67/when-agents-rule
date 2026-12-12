@@ -388,6 +388,7 @@
                 shadow: T(TexGen.shadowBlob(), { clamp: true }),
                 mote: T(TexGen.softMote(), { clamp: true }),
                 cloth: T(TexGen.cloth(155)),
+                runner: T(TexGen.runner()),
                 skin: T(TexGen.skin(166)),
                 hairBlack: T(TexGen.solid(25,22,23)),
                 hairBrown: T(TexGen.solid(65,39,25)),
@@ -1428,9 +1429,9 @@
                 // on the ground, then its right; the middle stands until it is empty. `stages`:
                 // the stages of _resourceStage a part is drawn at, from (and up to, not with).
                 const tex = gold ? 'worldOre' : 'nodeStone', model = TRS(res.x, -sink(h) * 0.3, res.z, w, h, d, rot), v = i % 4;
-                add('outcrop', [v, 'left'], tex, model).stages = [0, 1];
-                add('outcrop', [v, 'middle'], tex, model);
-                add('outcrop', [v, 'right'], tex, model).stages = [0, 2];
+                add('outcrop', [v, 'left', gold], tex, model).stages = [0, 1];
+                add('outcrop', [v, 'middle', gold], tex, model);
+                add('outcrop', [v, 'right', gold], tex, model).stages = [0, 2];
                 // The rubble: small broken stones where the third stood, a few of them lying
                 // out from it. Placed across the outcrop as it stands, but each its own size.
                 const q = k => ((i * 71 + k * 43) % 100) / 100;
@@ -1464,9 +1465,9 @@
                 clumps.push([Math.sin(a) * d, Math.cos(a) * d, r, r * 0.8]);
             }
             const lift = ([, , r, h]) => h * 0.78 - sk;   // a clump's centre: a fifth of it in the ground
-            for (const cl of clumps) {
+            for (const [index,cl] of clumps.entries()) {
                 const [dx, dz, r, h] = cl, y = lift(cl);
-                add('sphere', [1, 7, 5], 'berries', TRS(res.x + dx, y, res.z + dz, r, h, r, rot));
+                add('berryClump', [(i+index)%4], 'berries', TRS(res.x + dx, y, res.z + dz, r, h, r, rot));
                 if (winter) {
                     add('sphere', [1, 9, 5], 'white', TRS(res.x + dx, y + h * 0.74, res.z + dz, r * 0.7, h * 0.34, r * 0.7, rot)).tint = [.87, .92, .96];
                 }
@@ -1474,12 +1475,14 @@
             // The berries: eight clusters of three, half in the leaves, below the snow in winter.
             for (let c = 0; c < EngineRenderer.BERRY_CLUSTERS; c++) {
                 const cl = clumps[c % clumps.length], [dx, dz, r, h] = cl, y = lift(cl);
-                const az = rot + c * 2.4 + q(c + 9), el = winter ? 0.12 + q(c + 12) * 0.35 : 0.3 + q(c + 12) * 0.75;
+                // Place fruit on the exposed side of each lobe, away from the core.
+                const az = cl===clumps[0] ? rot+c*.8 : Math.atan2(dx,dz)+(c<4?-.5:.5);
+                const el = (winter ? .15 : cl===clumps[0] ? .86 : .43) + q(c+12)*.28;
                 const ce = Math.cos(el), se = Math.sin(el), sa = Math.sin(az), ca = Math.cos(az);
-                const px = res.x + dx + ce * sa * r, py = y + se * h, pz = res.z + dz + ce * ca * r;
+                const px = res.x + dx + ce * sa * r*.94, py = y + se * h*.94, pz = res.z + dz + ce * ca * r*.94;
                 for (let b = 0; b < 3; b++) {
                     const ang = c * 1.3 + b * 2.094, o = (b ? 0.15 : 0.03) * S, ou = Math.cos(ang) * o, ov = Math.sin(ang) * o;
-                    const br = (0.095 + q(c * 3 + b + 20) * 0.035) * S;
+                    const br = (0.108 + q(c * 3 + b + 20) * 0.034) * S;
                     // Along the clump's surface: sideways (ca, 0, -sa) and up it (-se sa, ce, -se ca).
                     // Picked a cluster at a time as the bush is used up (b1344): the last first.
                     add('sphere', [1, 5, 3], 'berry', TRS(px + ca * ou - se * sa * ov, py + ce * ov, pz - sa * ou - se * ca * ov, br, br, br, az)).stages = [0, EngineRenderer.BERRY_CLUSTERS - c];
@@ -1598,6 +1601,24 @@
             return ((i * 53 + 7) % 7) === 0 ? (pick === first ? second : first) : pick;
         }
 
+        // A tree can reach only nearby nodes. Reuse the renderer's spatial
+        // index, excluding decorative saplings. Hidden and exhausted nodes still
+        // count, just as in the original full scan. This is purely visual.
+        _fallNeighbours(res,reach) {
+            const rs=this.terrain?.resources || [], chunks=this._resChunks;
+            const inside=o=>o!==res && Math.abs(o.x-res.x)<reach && Math.abs(o.z-res.z)<reach;
+            if (!chunks || chunks.rs!==rs || chunks.n!==rs.length || chunks.gen!==this._resEntries)
+                return rs.filter(inside);
+            const cell=x=>Math.floor(x/EngineRenderer.RES_CHUNK), near=[];
+            for(let x=cell(res.x-reach);x<=cell(res.x+reach);x++)
+                for(let z=cell(res.z-reach);z<=cell(res.z+reach);z++){
+                    const block=chunks.byKey.get(x+','+z);
+                    if(block) for(const m of block.members)
+                        if(!m.young && inside(rs[m.i])) near.push(rs[m.i]);
+                }
+            return near;
+        }
+
         // A felled tree (b1362): a stump where it stood and its trunk lying beside it, the crown
         // gone, a broken limb on it, from stage 1 (_resourceStage); from stage 2 half the log.
         // Made of the fallen logs' parts (_groundScatter), as thick as this kind's own trunk and
@@ -1617,7 +1638,7 @@
                 if (rz) m = m3.multiply(m, m3.rotationZ(rz));
                 return m3.multiply(m, m3.scaling(sx, sy, sz));
             };
-            const near = (this.terrain && this.terrain.resources || []).filter(o => o !== res && Math.abs(o.x - res.x) < L + 4 && Math.abs(o.z - res.z) < L + 4);
+            const near = this._fallNeighbours(res,L+4);
             const clearance = a => {
                 const dx = Math.cos(a), dz = Math.sin(a);
                 let worst = Infinity;
@@ -1705,7 +1726,7 @@
                 // Its young trees right after it: they are shown when it is (see _pushResourceChunks).
                 for (const y of young.get(i) || []) { c.members.push({ i, x: y.x, z: y.z, shown: false, stage: 0, ranges: [], of: mb, young: y }); c.young = true; }
             }
-            this._resChunks = { rs, n: rs.length, gen: this._resEntries, list };
+            this._resChunks = { rs, n: rs.length, gen: this._resEntries, list, byKey };
             return this._resChunks;
         }
 
@@ -2443,7 +2464,7 @@
                     // here, not in the rules' rotationY.
                     m3.rotationY(building._drawRY != null ? building._drawRY : (building.rotationY || 0))),
                 m3.scaling(bs, bs, bs));
-            let parts, shellIdx = -1, modelKey = null;
+            let parts, siteKey, modelKey = null;
             if (building.underConstruction) {
                 // The rising shell previews the FINAL height — it used to top out
                 // at waist height while the progress said 100%, which read as the
@@ -2455,7 +2476,7 @@
                 const foot = (building.isWonder ? 12 : 7);
                 const h = building.isWonder ? 8.6 : (H[building.type] || 5);
                 parts = EngineBuildings.site(foot, foot, h);
-                shellIdx = 2; // the shell box — grows to full height with progress
+                siteKey = `site|${foot}|${h}`;
                 building._shellH = h;
             } else {
                 // Wonders resolve by their real type (pyramid / akropolis /
@@ -2489,15 +2510,21 @@
                     (g.blend ? eb.blended : eb.opaque).push(entry);
                 }
                 eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world, foundation }));
-            } else parts.forEach((p, i) => {
-                const entry = {
-                    buf: this._buf(p.kind, p.args), tex: this.tex[p.tex],
-                    tint: p.team ? tint : (p.tint || this.WHITE), // authored cultural finishes; flags retain player colors
-                    model: m3.multiply(world, p.m), base: p.m
-                };
-                if (i === shellIdx) { entry.tint = tint; eb.shell = entry; }
-                (p.blend ? eb.blended : eb.opaque).push(entry);
-            });
+            } else {
+                // All static timber, braces and planks share material batches and
+                // one shadow caster. The growing walls keep a separate transform.
+                const foundation = this._land ? this._land.at(building.x,building.z) : -1;
+                const frame = parts.filter((_,i)=>i!==2), shell=parts[2];
+                for (const g of this._buildingBatches(siteKey,frame)) {
+                    const entry={buf:g.buf,tex:this.tex[g.texName],tint:g.team?tint:this.WHITE,
+                        noShadow:true,model:world,foundation};
+                    (g.blend ? eb.blended : eb.opaque).push(entry);
+                }
+                eb.casters=this._buildingCaster(siteKey,frame).map(buf=>({buf,model:world,foundation}));
+                eb.shell={buf:this._buf(shell.kind,shell.args),tex:this.tex[shell.tex],
+                    tint:this.WHITE,model:world,foundation};
+                eb.opaque.push(eb.shell);
+            }
             // a team-color banner post at the corner so ownership reads at a glance
             if (!building.underConstruction) {
                 // Plant the post clear of the ACTUAL mesh. The old flat 3.4 (5.4 for
@@ -2567,7 +2594,7 @@
                     const rz = building.isWonder ? 6.8 : 5.1;
                     const rw = building.isWonder ? 2.2 : 1.7;
                     eb.opaque.push({
-                        buf: this._buf('box', [rw, 0.05, 3.8]), tex: this.tex.cloth, tint, noShadow: true,   // it lies flat on the ground
+                        buf: this._buf('box', [rw, 0.05, 3.8]), tex: this.tex.runner, tint, noShadow: true,   // it lies flat on the ground
                         model: m3.multiply(world, m3.translation(0, 0.08, rz))
                     });
                 }
@@ -3575,7 +3602,7 @@
                     }
                 }
                 if (b.underConstruction && eb.shell) {
-                    // Unit-height shell box grown from the plinth to pct of the
+                    // Unit-height walls grown from the plinth to pct of the
                     // final building height (b._shellH, set in _composeBuilding).
                     const pct = Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000));
                     const hNow = Math.max(0.15, (b._shellH || 4) * pct);

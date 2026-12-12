@@ -220,6 +220,27 @@
         return { positions, normals, uvs, indices };
     };
 
+    // A compact core and nine pointed leaves. The same 60 triangles per
+    // clump as the old sphere, including the foliage around the silhouette.
+    EngineMesh.berryClump = (variant=0) => {
+        const mesh=EngineMesh.sphere(1,7,4);
+        const {positions,normals,uvs,indices}=mesh;
+        for(let i=0;i<9;i++){
+            const angle=i*2.4+variant*.83, c=Math.cos(angle), s=Math.sin(angle);
+            const el=.16+i*.128, ce=Math.cos(el), se=Math.sin(el);
+            const start=positions.length/3;
+            // Each leaf springs from inside the crown, folding along its midrib.
+            for(const [r,t,u,v] of [[.72,0,.5,1],[.96,-.21,0,.5],[1.13,0,.5,0],[.96,.21,1,.5]]){
+                const x=r*ce-(r-.9)*se*.86, y=r*se+(r-.9)*ce*.86;
+                positions.push(c*x-s*t,y,s*x+c*t);
+                normals.push(c*ce,se,s*ce);
+                uvs.push(u*.26+i*.08,v*.33+.17);
+            }
+            indices.push(start,start+1,start+2,start,start+2,start+3);
+        }
+        return mesh;
+    };
+
     // Lat-long sphere; opts.jitter (0..~0.5) displaces vertices radially with a
     // seeded rng — squash/stretch via model scale turns it into boulders,
     // canopies and bushes. Shared vertices keep the jitter watertight.
@@ -382,7 +403,7 @@
     // section (b1344): 'left', 'middle' or 'right' -- only the shards standing in that third
     // across (x < -1/3, between, > 1/3), so a node can lose its sides as it is used up; left
     // out, all of it. The same shards either way: the thirds add up to the whole.
-    EngineMesh.outcrop = (variant = 0, section) => {
+    EngineMesh.outcrop = (variant = 0, section, ore = false) => {
         let seed = 9301 + variant * 4973;
         const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
         const out = { positions: [], normals: [], uvs: [], indices: [] };
@@ -394,11 +415,12 @@
             n = n.map(v => v / l);
             const mid = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3);
             if ((mid[0] - inside[0]) * n[0] + (mid[1] - inside[1]) * n[1] + (mid[2] - inside[2]) * n[2] < 0) { n = n.map(v => -v); [b, c] = [c, b]; }
-            const hl = Math.hypot(n[0], n[2]), tu = hl > 1e-4 ? [n[2] / hl, 0, -n[0] / hl] : [1, 0, 0];
+            // Project once in outcrop space. Fissures now continue over
+            // adjacent faces and stay in place when a side is mined away.
             const base = out.positions.length / 3;
             for (const p of [a, b, c]) {
                 out.positions.push(p[0], p[1], p[2]); out.normals.push(n[0], n[1], n[2]);
-                out.uvs.push((p[0] * tu[0] + p[2] * tu[2]) * 0.55, (hl > 1e-4 ? p[1] : p[2]) * 0.55);
+                out.uvs.push(.57*p[0]+.36*p[2]+.12*p[1], .64*p[1]-.23*p[2]+variant*.21);
             }
             out.indices.push(base, base + 1, base + 2);
         };
@@ -428,10 +450,11 @@
                 }
                 return pts;
             };
-            const rings = [ring(-0.18, 1.12, [0, 0]), ring(h * 0.4, 0.9, [lean[0] * h * 0.4, lean[1] * h * 0.4]), ring(h * 0.72, 0.58, [lean[0] * h * 0.72, lean[1] * h * 0.72])];
+            const rings = [ring(-0.18, 1.12, [0, 0]), ring(h * 0.4, 0.9, [lean[0] * h * 0.4, lean[1] * h * 0.4]), ring(h * (ore ? .68 : .775), ore ? .51 : .77, [lean[0] * h * 0.72, lean[1] * h * 0.72])];
             const tx = cx + lean[0] * h, tz = cz + lean[1] * h;
             // A peak, or a short ridge along the row: blades, not cones.
-            const ridge = rnd() < 0.5, rl = r * 0.35;
+            // Slab-like stone has wide shoulders. Ore breaks into narrower points.
+            const ridge = rnd() < (ore ? .35 : .88), rl = r * (ore ? .29 : .39);
             const peaks = ridge ? [[tx - rl, h * 0.97, tz + (rnd() - 0.5) * 0.06], [tx + rl, h, tz]] : [[tx, h, tz]];
             for (let q = 0; q < 2; q++) {
                 const lo = rings[q], hi = rings[q + 1], inside = [cx + lean[0] * h * (q * 0.35 + 0.15), h * (q * 0.4 + 0.2), cz + lean[1] * h * (q * 0.35 + 0.15)];
@@ -544,6 +567,26 @@
         }
         if(out.positions.length/3>65535) throw new Error('Unit batch exceeds WebGL 1 index range');
         return out;
+    };
+
+    // Walls in a unit-high frame, scaled from the plinth by build progress.
+    // Keep an open interior and a break for the door even in the overhead view.
+    EngineMesh.siteWalls = (w,d,h) => {
+        const panels=[], t=.38, door=1.5, side=(w-door)/2;
+        const panel=(width,depth,x,z)=>panels.push({
+            kind:'box', args:[width,1,depth], m:window.M3D.translation(x,0,z)
+        });
+        panel(w,t,0,(t-d)/2);
+        for(const sign of [-1,1]){
+            panel(t,d-2*t,sign*(w-t)/2,0);
+            panel(side,t,sign*(w-side)/2,(d-t)/2);
+        }
+        // Use the half-built height for the wall texture so courses are
+        // close to those of the plinth during the middle of construction.
+        const mesh=EngineMesh.mergeParts(panels,EngineMesh.TEX_METRES.masonry);
+        for(let i=0;i<mesh.positions.length/3;i++) if(!mesh.normals[3*i+1])
+            mesh.uvs[i*2+1] *= h*.5;
+        return mesh;
     };
 
     // The same bake for meshes already built, each through its own matrix (b1082): the
