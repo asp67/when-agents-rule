@@ -122,3 +122,27 @@ test('the fixed per-turn prompt stays under its token tripwires', () => {
     assert.ok(system <= budget.systemPromptTokens, `system prompt ~${system} tokens > ${budget.systemPromptTokens}`);
     assert.ok(tools <= budget.toolSchemaTokens, `tool schemas ~${tools} tokens > ${budget.toolSchemaTokens}`);
 });
+
+test('experiment fingerprints keep repeats together and split conditions without exposing credentials', () => {
+    const {W} = context();
+    const header = { difficulty:'easy', mapSeed:'map1', mapSize:800, turnBased:true, roundTimeoutMs:30000,
+        players:[{seat:0,id:'a',civ:'greek',name:'Blue',model:'small',settings:{language:'en',maxTokens:400,auth:'SECRET'}}] };
+    const contract = { coreHash:'core',harnessHash:'h',rulesId:'classic',seats:[{playerId:'a',familyHash:'f'}] };
+    const make = h => W.experiment(h,contract,'v4.1');
+    const ex = make(header);
+    assert.ok(Object.isFrozen(ex));
+    assert.ok(!JSON.stringify(ex).includes('SECRET'));
+    const legacy = W.seat(header,contract,'a');
+    contract.experiment=ex;
+    const c=W.seat(header,contract,'a');
+    assert.ok(c.setupId && !W.comparable(c,legacy));
+    assert.equal(make({...header,mapSeed:'map2'}).setupId,ex.setupId);
+    for(const delta of [{difficulty:'hard'},{roundTimeoutMs:5000},{mapSize:1200},{turnBased:false}]){
+        assert.notEqual(make({...header,...delta}).setupId,ex.setupId);
+        assert.equal(W.seat({...header,...delta},contract,'a'),null);
+    }
+    header.players[0].name='Changed display label';
+    assert.equal(make(header).setupId,ex.setupId);
+    header.players[0].settings.maxTokens++;
+    assert.notEqual(make(header).setupId,ex.setupId);
+});

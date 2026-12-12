@@ -3259,6 +3259,9 @@ class OpenAIAIManager {
                           coreHash, contractIdentical: false }));
         const record = { type: 'contract', schema: WarConditions.SCHEMA, rulesId: WarConditions.RULES_ID,
                          coreHash, harnessHash, coreFiles: WarConditions.CORE_FILES, seats, anchors, texts };
+        if (this.transcripts.matchMeta && typeof WarEval !== 'undefined') {
+            record.experiment = WarConditions.experiment(this.transcripts.matchMeta, record, WarEval.SCALE);
+        }
         this.contract = record;
         this.transcripts.addHeaderLine(record);
         return record;

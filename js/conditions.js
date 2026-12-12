@@ -65,12 +65,46 @@ const WarConditions = {
         };
     },
 
+    // Declared comparison context. Keep the seed as the paired observation ID,
+    // separate from the setup shared across seeds. A rotation of the same
+    // configurations among fixed civilization slots preserves the setup.
+    experiment(header, contract, scale) {
+        const players = (Array.isArray(header.players) ? header.players.filter(Boolean) : []).sort((a,b) => a.seat-b.seat);
+        const configs = players.map(p => {
+            const s = p.settings;
+            if (!s) return null;
+            // Do not fingerprint mutable display names or measured preflight speed.
+            const { provider, servedBy, language, maxTokens, contextBudget, minimizeTokens,
+                toolFallback, harnessExternal, harness, extraBody, maxCommands, temperature,
+                topP, reasoningEffort, parallelism } = s;
+            return WarConditions.hash({model:p.model, provider, servedBy, language, maxTokens,
+                contextBudget, minimizeTokens, toolFallback, harnessExternal, harness,
+                extraBody, maxCommands, temperature, topP, reasoningEffort, parallelism});
+        });
+        const { difficulty, mapSize, spawnLayout, mode, roundTimeoutMs, simSpeed,
+            normalSimSpeed, wonderRequired, wonderPace, promptVersion, preset } = header;
+        const setup = { schema:'war-experiment/1', scale, protocol:WarConditions.protocolOf(header),
+            rules:contract.rulesId, core:contract.coreHash, harness:contract.harnessHash,
+            difficulty, mapSize, spawnLayout, mode, roundTimeoutMs, simSpeed, normalSimSpeed,
+            wonderRequired, wonderPace, promptVersion, preset,
+            layout:players.map(p => p.civ || p.civilization || null),
+            configs:configs.slice().sort(), families:contract.seats.map(s=>s?.familyHash).sort() };
+        return Object.freeze({schema:setup.schema, scale, setupId:WarConditions.hash(setup),
+            seed:header.mapSeed ?? null, configs:Object.freeze(configs),
+            missing:configs.filter(c => !c).length});
+    },
+
     // One seat's conditions, from the header and the contract record. null parts stay
     // null, and a seat with any null part is comparable with nothing.
     seat(header, contract, playerId) {
-        const s = contract && (contract.seats || []).find(x => x.playerId === playerId);
+        const s = contract && Array.isArray(contract.seats) && contract.seats.find(x => x && x.playerId === playerId);
         if (!s) return null;
-        return { coreHash: contract.coreHash || null, familyHash: s.familyHash || null,
+        const experiment = contract.experiment;
+        if (experiment && (experiment.schema !== 'war-experiment/1' || !header ||
+                WarConditions.experiment(header,contract,experiment.scale).setupId !== experiment.setupId ||
+                experiment.seed !== (header.mapSeed ?? null))) return null;
+        return { ...(experiment ? { setupId:experiment.setupId } : {}),
+                 coreHash: contract.coreHash || null, familyHash: s.familyHash || null,
                  rulesId: contract.rulesId || null, protocol: WarConditions.protocolOf(header) };
     },
     complete(c) { return !!(c && c.coreHash && c.familyHash && c.rulesId && c.protocol); },
@@ -79,6 +113,6 @@ const WarConditions = {
     comparable(a, b) {
         return WarConditions.complete(a) && WarConditions.complete(b)
             && a.coreHash === b.coreHash && a.familyHash === b.familyHash
-            && a.rulesId === b.rulesId && a.protocol === b.protocol;
+            && a.rulesId === b.rulesId && a.protocol === b.protocol && a.setupId === b.setupId;
     },
 };

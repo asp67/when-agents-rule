@@ -165,6 +165,7 @@ class SeasonPage {
         }).join('');
         return `<section class="season-group">
             <h3>${this.esc(t('season.conditions'))} <code>${this.esc(g.id)}</code><small>${this.esc(t('season.groupMeta', { protocol: g.protocol || '?', builds: g.builds.join(', ') || '–', scale: g.scale || '?', n: g.matches }))}</small></h3>
+            <p class="season-note">${this.esc(t('season.seedCount', { n: g.seeds || 0 }))}</p>
             <div class="season-scroll"><table class="season-table"><thead>${this.head()}</thead><tbody>${rows}</tbody></table></div>
             <p class="season-verdict">${this.esc(verdict)}</p>${mixed}
             ${h2h ? `<h4>${this.esc(t('season.headToHead'))}</h4><ul class="season-list">${h2h}</ul>` : ''}

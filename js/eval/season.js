@@ -103,17 +103,25 @@
         if (!header || !profile || !Array.isArray(profile.seats)) return null;
         const ranking = (results && Array.isArray(results.ranking)) ? results.ranking : [];
         const players = Array.isArray(header.players) ? header.players : [];
+        // Preserve the original four-field IDs on legacy records. A new run
+        // with assistance or missing intervention logs stays descriptive only.
+        const ex = contract && contract.experiment;
+        const assisted = !!ex && profile.seats.some(p => p.harness?.intervened || p.harness?.adapted);
+        const incomplete = !!ex && (ex.scale !== profile.scale || ex.seed == null || !header.difficulty ||
+            !header.mapSize || profile.seats.some(p => !p.harness?.recorded ||
+                !players.find(x => x && x.id === p.id)?.settings));
         const seats = profile.seats.map(p => {
             const row = ranking.find(r => r.playerId === p.id) || {};
             const c = conditions ? conditions.seat(header, contract, p.id) : null;
             const set = (players.find(x => x && x.id === p.id) || {}).settings;
             const via = !set || typeof set !== 'object' ? null : !set.harnessExternal ? 'raw' : 'harness' + (set.harness && set.harness !== 'other' ? ':' + set.harness : '');
             return seatOf(p, { via, rank: row.rank, of: ranking.length || null, winner: row.isWinner,
-                cond: conditions ? conditions.id(c) : null, protocol: conditions ? conditions.protocolOf(header) : null,
+                cond: conditions && !assisted && !incomplete ? conditions.id(c) : null, protocol: conditions ? conditions.protocolOf(header) : null,
                 core: contract && contract.coreHash ? String(contract.coreHash).slice(0, 12) : null });
         });
         if (!seats.length) return null;
-        return { v: 1, scale: profile.scale || null, matchId: header.matchId || null, at: header.startedAt || null,
+        return { v: 1, ...(ex ? { setupId:ex.setupId, assisted, incomplete } : {}),
+            scale: profile.scale || null, matchId: header.matchId || null, at: header.startedAt || null,
             build: header.build == null ? null : header.build, promptVersion: header.promptVersion || null,
             mapSeed: header.mapSeed == null ? null : String(header.mapSeed), mapSize: header.mapSize || null,
             duration: (results && results.duration) || null, outcome: (results && results.outcome) || null,
@@ -258,6 +266,7 @@
                 continue;
             }
             out.push({ id: g.id, scale: g.scale, protocol: g.protocol, core: g.core, builds: [...g.builds].sort((a, b) => a - b), prompts: [...g.prompts].sort(),
+                seeds: new Set(list.map(m => m.e.mapSeed).filter(s => s != null)).size,
                 matches: g.in.size, models: rows, leaders, headToHead: [...meets.values()], swaps });
         }
         // The groups with the most to compare first.

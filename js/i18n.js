@@ -17,6 +17,7 @@ const I18N_MODEL_LANG_NAME = {
 
 const I18N = {
     en: {
+        'season.seedCount': 'Distinct recorded map seeds • {n}. Repeats on one map share the same starting conditions.',
         'common.play': 'Play',
         'common.tutorial': 'Tutorial',
         'common.back': 'Back', 'an.backResults': '← Results',
@@ -809,6 +810,7 @@ const I18N = {
     },
 
     de: {
+        'season.seedCount': 'Verschiedene erfasste Karten-Seeds • {n}. Wiederholungen auf einer Karte teilen die Startbedingungen.',
         'common.play': 'Spielen',
         'common.tutorial': 'Tutorial',
         'common.back': 'Zurück', 'an.backResults': '← Ergebnisse',
@@ -1594,6 +1596,7 @@ const I18N = {
     },
 
     es: {
+        'season.seedCount': 'Semillas de mapa registradas distintas • {n}. Las repeticiones en un mapa comparten las condiciones iniciales.',
         'common.play': 'Jugar',
         'common.tutorial': 'Tutorial',
         'common.back': 'Volver', 'an.backResults': '← Resultados',
@@ -2376,6 +2379,7 @@ const I18N = {
     },
 
     zh: {
+        'season.seedCount': '已记录的不同地图种子 • {n}。同一地图上的重复对局具有相同的初始条件。',
         'common.play': '开始游戏',
         'common.tutorial': '教程',
         'common.back': '返回', 'an.backResults': '← 结果',
