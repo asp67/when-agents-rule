@@ -44,7 +44,8 @@ test('Greek decorative details retain existing measured structural footprints',(
         assert.ok(parts.some(p=>p.visualOnly),type);
         const expected=r._meshFootprint(parts.filter(p=>!p.visualOnly),type+':structural');
         const actual=r._meshFootprint(parts,type+':all');
-        assert.deepEqual(actual,expected);
+        for (const axis of ['ex','ey','ez']) assert.equal(actual[axis],expected[axis]);
+        assert.ok(actual.top>=actual.ey, 'the reveal includes decorative trim');
         for(const p of parts) {
             assert.ok(Array.from(p.m).every(Number.isFinite));
             const mesh=s.EngineMesh[p.kind](...p.args);
@@ -697,6 +698,10 @@ test('scaffold planks rest on beams and both ladder rails reach the front edge',
     const { EngineBuildings } = context();
     for (const [w, d, h] of [[7,7,1.2], [7,7,4.5], [12,12,8.6], [8,10,8.9]]) {
         const boxes = EngineBuildings.site(w,d,h).filter(p => p.kind === 'box');
+        if (h < 2) {
+            assert.ok(!boxes.some(p=>p.args[1]===.13),'no raised platform on a low field');
+            continue;
+        }
         const plank = boxes.find(p => p.args[1] === .13 && p.m[14] > d/2 - .5);
         const supports = boxes.filter(p => p.args[1] === .19);
         const rails = boxes.filter(p => p.args[0] === .095);
@@ -727,4 +732,58 @@ test('Roman entrance treads rise inward and finish flush with the plinth', () =>
         y = p.m[13] + p.args[1]/2;
     }
     assert.ok(Math.abs(y - base.args[4]) < 1e-5);
+});
+
+test('intent legs rise once, cruise level above ridges and land at the next ring', () => {
+    const r=Object.create(context().EngineRenderer.prototype);
+    for(const span of [2,17,93,260]) {
+        r._land={step:2.5,at:x=>1+2*x/span+Math.max(0, 4-Math.abs(x-span/2)*.2)};
+        const y=r._intentRoute(0,0,1,0,span), mid=y(span/2);
+        assert.ok(Math.abs(y(0)-r._land.at(0)-.16)<1e-8);
+        assert.ok(Math.abs(y(span)-r._land.at(span)-.16)<1e-8);
+        for(let i=1;i<=200;i++) {
+            const x=span*i/200;
+            assert.ok(y(x)>r._land.at(x));
+            if (i>=65 && i<=135) assert.equal(y(x),mid);
+            const delta=y(x)-y(span*(i-1)/200);
+            assert.ok(i<=100 ? delta>=-1e-8 : delta<=1e-8);
+        }
+    }
+});
+
+test('level building lots share terrain, picking and packed heights and leave no trace on removal', () => {
+    const s=context();
+    for(const size of [800,1200]) {
+        const land=s.EngineMesh.settledGround(size*1.25,size);
+        const {n,step,at,bytes,ceiling}=land, original=bytes.slice();
+        const pads=[{x:-63,z:98,ex:3,ez:3.1},{x:-53,z:96,ex:3.2,ez:3.2},
+            {x:-70,z:88,ex:3.3,ez:3.3},{x:80,z:-40,ex:7,ez:6}];
+        const far=at(-156,99);
+        assert.ok(land.grade(pads).length>0);
+        const snapshot=bytes.slice();
+        for(const {x,z,ex,ez} of pads) {
+            for(const a of [-1,0,1]) for(const b of [-1,0,1])
+                assert.ok(Math.abs(at(x+a*ex,z+b*ez)-at(x,z))<1e-6);
+            const t=land.hit([x-20,20+at(x,z),z-10],1,-1,.5);
+            assert.ok(Math.abs(t-20)<1e-6);
+        }
+        assert.equal(at(-156,99),far);
+        assert.ok(Math.abs(at(-63,98)-at(-53,96))<.4,'nearby lots do not form a cliff');
+        for(let x=-85;x<-40;x+=.71) for(let z=70;z<110;z+=.73) {
+            const u=x/step+n/2,v=z/step+n/2,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j;
+            const k=4*(j*n+i),[a,b,c,d]=bytes.subarray(k,k+4);
+            const shader=(f+g<=1 ? a*(1-f-g)+b*f+c*g : d*(f+g-1)+c*(1-f)+b*(1-g))*ceiling/255;
+            assert.ok(Math.abs(at(x,z)-shader)<1e-6);
+        }
+        assert.equal(land.grade(pads.slice().reverse()).length,0);
+        assert.deepEqual(bytes,snapshot);
+        land.grade([]);
+        assert.deepEqual(bytes,original);
+        const left=land.tile(0,0,50).mesh, right=land.tile(50,0,50).mesh;
+        for(let j=0;j<=50;j++){
+            const l=(j*51+50)*3, r=j*51*3;
+            assert.deepEqual(left.positions.slice(l,l+3),right.positions.slice(r,r+3));
+            assert.deepEqual(left.normals.slice(l,l+3),right.normals.slice(r,r+3));
+        }
+    }
 });

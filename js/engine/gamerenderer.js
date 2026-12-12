@@ -305,6 +305,8 @@
             const S = this.shadowProg.uniforms;
             if (this._land) this._bindLand(S);
             gl.uniform1f(S.uSkin, 0);
+            let buildHeight = 0;
+            gl.uniform1f(S.uBuildHeight, 0);
             for (const obj of this._dl.opaque) {
                 if (obj === this._ground || obj === this._sea || obj.noShadow) continue;
                 gl.uniformMatrix4fv(S.uModel,false,obj.model);
@@ -318,6 +320,10 @@
             // and so does a unit, its limbs moved by the same bones as in the picture.
             let skinned = false, foundation = -1;
             for (const obj of this._dl.casters || []) {
+                if (buildHeight !== (obj.buildHeight || 0)) {
+                    buildHeight = obj.buildHeight || 0;
+                    gl.uniform1f(S.uBuildHeight, buildHeight);
+                }
                 if (this._land && foundation !== (obj.foundation ?? -1)) {
                     foundation = obj.foundation ?? -1;
                     gl.uniform1f(S.uFoundation, foundation);
@@ -467,9 +473,9 @@
         // frame.
         _meshFootprint(parts, key) {
             if (this._footprint.has(key)) return this._footprint.get(key);
-            let ex = 0, ez = 0, ey = 0;
+            let ex = 0, ez = 0, ey = 0, front = 0, top = 0;
             for (const p of parts) {
-                if (p.blend || p.tex === 'shadow' || p.visualOnly) continue; // the contact shadow isn't structure
+                if (p.blend || p.tex === 'shadow') continue;
                 const gen = EngineMesh[p.kind];
                 if (!gen) continue;
                 const P = gen(...p.args).positions;
@@ -477,14 +483,18 @@
                 for (let i = 0; i < P.length; i += 3) {
                     const x = P[i], y = P[i + 1], z = P[i + 2];
                     const wx = Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]);
-                    const wz = Math.abs(m[2] * x + m[6] * y + m[10] * z + m[14]);
+                    const depth = m[2] * x + m[6] * y + m[10] * z + m[14];
+                    const wz = Math.abs(depth);
                     const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
+                    top = Math.max(top, wy);
+                    if (wy < .32 && Math.abs(m[12]) <= .9) front = Math.max(front, depth);
+                    if (p.visualOnly) continue;
                     if (wx > ex) ex = wx;
                     if (wz > ez) ez = wz;
                     if (wy > ey) ey = wy;
                 }
             }
-            const fp = { ex, ez, ey };
+            const fp = { ex, ez, ey, front: front || ez, top };
             this._footprint.set(key, fp);
             return fp;
         }
@@ -876,10 +886,11 @@
         _prepareLand(terrain) {
             const gl = this.gl;
             if (this._land) {
-                GLCore.deleteMeshBuffers(gl, this._ground.buf);
+                for (const tile of this._land.tiles) GLCore.deleteMeshBuffers(gl, tile.buf);
                 gl.deleteTexture(this._land.texture);
             }
-            const { n, step, mesh, bytes, at, hit, ceiling } = EngineMesh.rollingGround(TexGen.TERRAIN_WORLD, terrain.size || TexGen.MAP_SIZE);
+            const land = EngineMesh.settledGround(TexGen.TERRAIN_WORLD, terrain.size || TexGen.MAP_SIZE);
+            const { n, step, bytes } = land;
             const texture = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, texture);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -887,9 +898,60 @@
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-            this._land = { n, step, at, hit, texture, ceiling };
+            // Each tile stays within 16-bit indices, even on the large map.
+            land.tiles = [];
+            land.texture = texture;
+            land.pads = [];
+            const width = n % 50 === 0 ? 50 : land.baseN;
+            for (let j=0;j<n;j+=width) for (let i=0;i<n;i+=width) {
+                const {mesh,x,z} = land.tile(i,j,width);
+                land.tiles.push({i,j,width,x,z,radius:width*step*.72+land.ceiling,
+                    buf:GLCore.createMeshBuffers(gl,mesh), noShadow:true,
+                    tex:this.tex.terrain, model:M().identity(), material:1});
+            }
+            this._land = land;
             this._fogEntry = null;
-            return GLCore.createMeshBuffers(gl, mesh);
+        }
+
+        _syncFoundations() {
+            const land = this._land;
+            if (!land?.grade) return;
+            // Do not reveal hidden construction in a player's landscape. A site
+            // and its completed building share a footprint, including rotation.
+            let count = 0, dirty = false;
+            for (const b of this.buildings) {
+                const fp = b._grassFootprint;
+                if (!fp || !b._engine || b.health<=0 || b.mesh?.visible===false ||
+                    b.type==='trebuchet' || b.type==='trebuchet_advanced' ||
+                    (this.entityHidden && this.entityHidden(b,'building'))) continue;
+                const prev = land.pads[count];
+                if (!prev || prev.x!==b.x || prev.z!==b.z || prev.ex!==fp.ex || prev.ez!==fp.ez) {
+                    land.pads[count] = {x:b.x,z:b.z,ex:fp.ex,ez:fp.ez};
+                    dirty = true;
+                }
+                count++;
+            }
+            if (!dirty && count===land.pads.length) return;
+            land.pads.length=count;
+            const changed = land.grade(land.pads);
+            if (!changed.length) return;
+            const gl=this.gl, n=land.n;
+            gl.bindTexture(gl.TEXTURE_2D,land.texture);
+            gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,land.bytes);
+            for (const {i,j,width,buf} of land.tiles) {
+                if (!changed.some(k=>Math.abs(k%(n+1)-i-width/2)<=width/2+1 &&
+                    Math.abs(Math.floor(k/(n+1))-j-width/2)<=width/2+1)) continue;
+                const normals=land.scratch || (land.scratch=new Float32Array(3*(width+1)**2));
+                land.normals(i,j,width,normals);
+                gl.bindBuffer(gl.ARRAY_BUFFER,buf.normal);
+                gl.bufferSubData(gl.ARRAY_BUFFER,0,normals);
+            }
+            // Neighbouring lots may now share a single grade.
+            for (const b of this.buildings) if (b._engine) {
+                const h=land.at(b.x,b.z), eb=b._engine;
+                for (const group of [eb.opaque,eb.blended,eb.casters])
+                    for (const part of group || []) if (part.foundation!=null) part.foundation=h;
+            }
         }
 
         _bindLand(uniforms) {
@@ -911,8 +973,9 @@
             const theme = terrain.difficulty === 'medium' ? 'winter'
                 : (terrain.difficulty === 'hard' ? 'desert' : 'summer');
             this._buildTextures(theme);
-            this._ground = {
-                buf: this._rolling ? this._prepareLand(terrain) : this._buf('gridPlane', [TexGen.TERRAIN_WORLD, 1, 1]),
+            if (this._rolling) this._prepareLand(terrain);
+            this._ground = this._rolling ? null : {
+                buf: this._buf('gridPlane', [TexGen.TERRAIN_WORLD, 1, 1]),
                 tex: this.tex.terrain, model: M().identity(), material: 1
             };
             // Open sea under everything, far past anything the camera can reach, so
@@ -2450,6 +2513,12 @@
             return out;
         }
 
+        _setBuildHeight(b, eb) {
+            const progress = Math.max(0, Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000)));
+            const height = .04 + progress * eb.height;
+            for (const entry of eb.structure) entry.buildHeight = height;
+        }
+
         _composeBuilding(building) {
             const m3 = M();
             const civ = (typeof getCivilization === 'function') ? getCivilization(building.civilization) : null;
@@ -2464,66 +2533,48 @@
                     // here, not in the rules' rotationY.
                     m3.rotationY(building._drawRY != null ? building._drawRY : (building.rotationY || 0))),
                 m3.scaling(bs, bs, bs));
-            let parts, siteKey, modelKey = null;
-            if (building.underConstruction) {
-                // The rising shell previews the FINAL height — it used to top out
-                // at waist height while the progress said 100%, which read as the
-                // build finishing at a third of the promised size.
-                const H = {
-                    town_center: 7.9, house: 4.5, barracks: 5.6, stable: 4.5,
-                    archery_range: 4.6, academy: 5.1, market: 5.1, farm: 1.2, tower: 8.9, temple: 6
-                };
-                const foot = (building.isWonder ? 12 : 7);
-                const h = building.isWonder ? 8.6 : (H[building.type] || 5);
-                parts = EngineBuildings.site(foot, foot, h);
-                siteKey = `site|${foot}|${h}`;
-                building._shellH = h;
-            } else {
-                // Wonders resolve by their real type (pyramid / akropolis /
-                // firetemple / shrine — each has its own builder now); anything
-                // unknown falls back to the generic wonder or a house.
-                const known = EngineBuildings.TYPES.indexOf(building.type) >= 0;
-                const type = known ? building.type : (building.isWonder ? 'wonder' : 'house');
-                parts = EngineBuildings.parts(type, { age: building.age, civ: building.civilization });
-                modelKey = `${type}|${building.age}|${building.civilization}`;
-            }
-            const eb = { opaque: [], blended: [], shell: null, world, bs, teamTint: tint };
-            const grassFoot = this._meshFootprint(parts, `${building.type}|${building.age}|${building.civilization}|${!!building.underConstruction}`);
+            const known = EngineBuildings.TYPES.includes(building.type);
+            const type = known ? building.type : (building.isWonder ? 'wonder' : 'house');
+            const parts = EngineBuildings.parts(type, { age: building.age, civ: building.civilization });
+            const modelKey = `${type}|${building.age}|${building.civilization}`;
+            const eb = { opaque: [], blended: [], world, bs, teamTint: tint };
+            const grassFoot = this._meshFootprint(parts, modelKey);
             const ca = Math.abs(Math.cos(building.rotationY || 0)), sa = Math.abs(Math.sin(building.rotationY || 0));
             building._grassFootprint = { ex: (grassFoot.ex*ca + grassFoot.ez*sa)*bs + 1,
                 ez: (grassFoot.ex*sa + grassFoot.ez*ca)*bs + 1 };
             // Where a fire can sit: inside the walls, below the roof line (Cinematic).
             building._fireBox = { ex: (grassFoot.ex*ca + grassFoot.ez*sa)*bs, ez: (grassFoot.ex*sa + grassFoot.ez*ca)*bs,
                 ey: (grassFoot.ey || 4)*bs };
-            if (modelKey) {
-                // A finished building is drawn in BATCHES (b1078): its parts merged into one
-                // mesh per material, as units are, cached per model. Each part used to be its
-                // own draw call, twice a frame with the shadow pass, and the Colosseum alone
-                // has 225 of them.
-                const foundation = this._land ? this._land.at(building.x, building.z) : -1;
-                for (const g of this._buildingBatches(modelKey, parts)) {
-                    // noShadow: the batches are drawn for their materials; the shadow is the caster's.
-                    const entry = { buf: g.buf, tex: this.tex[g.texName], tint: g.team ? tint : (g.tint || this.WHITE),
-                        model: world, base: m3.identity(), noShadow: true, foundation };
-                    // Relief on the patterned materials, laid at their size in the world (b1329).
-                    if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
-                    (g.blend ? eb.blended : eb.opaque).push(entry);
+            // A finished building is drawn in BATCHES (b1078): its parts merged into one
+            // mesh per material, as units are, cached per model. Each part used to be its
+            // own draw call, twice a frame with the shadow pass, and the Colosseum alone
+            // has 225 of them.
+            const foundation = this._land ? this._land.at(building.x, building.z) : -1;
+            for (const g of this._buildingBatches(modelKey, parts)) {
+                // noShadow: the batches are drawn for their materials; the shadow is the caster's.
+                const entry = { buf: g.buf, tex: this.tex[g.texName], tint: g.team ? tint : (g.tint || this.WHITE),
+                    model: world, base: m3.identity(), noShadow: true, foundation };
+                // Relief on the patterned materials, laid at their size in the world (b1329).
+                if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
+                (g.blend ? eb.blended : eb.opaque).push(entry);
+            }
+            eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world, foundation }));
+            if (building.underConstruction) {
+                // Both passes clip the same cached final geometry. No mesh
+                // rebuilding, vertical scaling or texture stretching per tick.
+                eb.structure = [...eb.opaque, ...eb.blended, ...eb.casters];
+                eb.height = grassFoot.top * bs;
+                this._setBuildHeight(building, eb);
+                const w = Math.max(5, 2 * grassFoot.ex + 1.4);
+                const d = Math.max(5, 2 * grassFoot.ez + 1.4);
+                const h = Math.max(.5, grassFoot.ey);
+                const frame = EngineBuildings.site(w, d, h, building.age || 'stone');
+                const siteKey = 'site|' + modelKey;
+                for (const g of this._buildingBatches(siteKey, frame)) {
+                    eb.opaque.push({buf:g.buf,tex:this.tex[g.texName],tint:g.team?tint:this.WHITE,
+                        noShadow:true,model:world,foundation});
                 }
-                eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world, foundation }));
-            } else {
-                // All static timber, braces and planks share material batches and
-                // one shadow caster. The growing walls keep a separate transform.
-                const foundation = this._land ? this._land.at(building.x,building.z) : -1;
-                const frame = parts.filter((_,i)=>i!==2), shell=parts[2];
-                for (const g of this._buildingBatches(siteKey,frame)) {
-                    const entry={buf:g.buf,tex:this.tex[g.texName],tint:g.team?tint:this.WHITE,
-                        noShadow:true,model:world,foundation};
-                    (g.blend ? eb.blended : eb.opaque).push(entry);
-                }
-                eb.casters=this._buildingCaster(siteKey,frame).map(buf=>({buf,model:world,foundation}));
-                eb.shell={buf:this._buf(shell.kind,shell.args),tex:this.tex[shell.tex],
-                    tint:this.WHITE,model:world,foundation};
-                eb.opaque.push(eb.shell);
+                for (const buf of this._buildingCaster(siteKey, frame)) eb.casters.push({buf,model:world,foundation});
             }
             // a team-color banner post at the corner so ownership reads at a glance
             if (!building.underConstruction) {
@@ -2586,16 +2637,15 @@
                 eb.flagAnchor=m3.multiply(world,m3.translation(offX+.025,2.25+offY,offZ));
                 eb.flagParts=[{entry:eb.opaque[eb.opaque.length-1],local:m3.translation(.425,0,0)}];
                 // The badge is printed into this same fabric, on both faces.
-                // …and a team-color runner out the FRONT door: the walls are
-                // near-symmetric in the early ages, so this ground strip is the
-                // orientation cue that reads at any zoom. Long enough (z 3.2→7)
-                // to emerge past every civ's front wall; plinths hide the rest.
+                // Count the visible length from the entry, including plinths
+                // and steps. On a town centre most of the old strip was buried.
                 if (building.type !== 'farm' && !trebK) {
-                    const rz = building.isWonder ? 6.8 : 5.1;
+                    const rz = building.type === 'town_center' ? fp.front + 1.88 : building.isWonder ? 6.8 : 5.1;
                     const rw = building.isWonder ? 2.2 : 1.7;
                     eb.opaque.push({
-                        buf: this._buf('box', [rw, 0.05, 3.8]), tex: this.tex.runner, tint, noShadow: true,   // it lies flat on the ground
-                        model: m3.multiply(world, m3.translation(0, 0.08, rz))
+                        // Small facets follow the transition from the pad to the hillside.
+                        buf: this._buf('gridPlane', [1, 8, 1]), tex: this.tex.runner, tint, noShadow: true,
+                        model: m3.multiply(world, m3.multiply(m3.translation(0,.085,rz),m3.scaling(rw,1,3.8)))
                     });
                 }
             }
@@ -2644,12 +2694,6 @@
                         _fade: 0.62
                     };
                     this._composeBuilding(ent);
-                    if (uc && ent._engine && ent._engine.shell) {
-                        const m3 = M();
-                        const hNow = Math.max(0.15, (ent._shellH || 4) * pct);
-                        ent._engine.shell.model = m3.multiply(ent._engine.world,
-                            m3.multiply(m3.translation(0, 0.5 + hNow / 2, 0), m3.scaling(1, hNow, 1)));
-                    }
                 } else {
                     const uDef = typeof getUnitDefFor === 'function' ? getUnitDefFor(civId, g.type) : null;
                     const unitType = (uDef && uDef.unitType) || (g.type === 'worker' ? 'worker' : 'infantry');
@@ -2736,7 +2780,7 @@
             // A unit falls in the pose it had: its bones' matrices are copied, once for all its batches.
             const pose = eb.boneMats ? eb.boneMats.slice() : null;
             const entries = (eb.drawn || eb.entries || eb.opaque || []).map(e => ({
-                buf: e.buf, tex: e.tex, tint: e.tint, model: e.model, bones: e.bones ? pose : null
+                buf: e.buf, tex: e.tex, tint: e.tint, model: e.model, bones: e.bones ? pose : null, buildHeight: e.buildHeight
             }));
             this._ghosts.push({ entries, px: entity.x, pz: entity.z, kind, t: 0, dur: kind === 'unit' ? 0.9 : 1.25 });
         }
@@ -3424,6 +3468,26 @@
             for (const b of this.buildings) if (b._engine) this._composeBuilding(b);
         }
 
+        // One absolute altitude per leg. The cubic ends join the straight
+        // middle with zero slope and curvature. Sample at most half a cell
+        // apart so a ridge between the endpoints also contributes clearance.
+        _intentRoute(x,z,ux,uz,span) {
+            const land = this._land;
+            const ground = s => land ? land.at(x+ux*s,z+uz*s) : 0;
+            const start = ground(0), end = ground(span);
+            let peak = Math.max(start,end);
+            if (land) {
+                const count = Math.ceil(2*span/land.step);
+                for (let i=1;i<count;i++) peak = Math.max(peak,ground(span*i/count));
+            }
+            const ramp = Math.min(28,span*.31);
+            const level = peak + Math.min(10, Math.max(1.8,span*.092));
+            return s => {
+                const u = Math.max(0,1-Math.min(s,span-s)/ramp);
+                return .16 + level + ((s < span/2 ? start : end)-level)*u*u*u;
+            };
+        }
+
         // Builds the lists one picture is drawn from. With a second picture (secondView) it
         // runs twice in a frame, once per camera, and the world must not move twice: what
         // ages on its own (falling ghosts, dust, shots in flight, rings) ages in the main
@@ -3433,7 +3497,7 @@
             const m3 = M();
             // fm: this frame's scratch matrices (M3D.scratch), for what goes into the draw
             // lists and is gone after the draw. m3 still makes the ones that are kept: a
-            // flag's and a shell's (a falling building's ghost holds on to them), the
+            // flag's (a falling building's ghost holds on to it), the
             // damage rings'. A unit's own are written into storage the unit keeps.
             const fm = this._fm || (this._fm = m3.scratch());
             const dl = this._dl;
@@ -3462,6 +3526,8 @@
 
             if (this._sea) dl.opaque.push(this._sea);      // under the island, out to the horizon
             if (this._ground) dl.opaque.push(this._ground);
+            if (this._land?.tiles) for (const tile of this._land.tiles)
+                if (!this._cull(tile.x,tile.z,tile.radius)) dl.opaque.push(tile);
 
             // shoreline foam: pulse (old sea rhythm: sin(t/1100ms)) + slow drift
             // Since build 1205 the foam is the water's own, drawn by its shader and moving
@@ -3601,21 +3667,14 @@
                         }
                     }
                 }
-                if (b.underConstruction && eb.shell) {
-                    // Unit-height walls grown from the plinth to pct of the
-                    // final building height (b._shellH, set in _composeBuilding).
-                    const pct = Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000));
-                    const hNow = Math.max(0.15, (b._shellH || 4) * pct);
-                    eb.shell.model = m3.multiply(eb.world,
-                        m3.multiply(m3.translation(0, 0.5 + hNow / 2, 0), m3.scaling(1, hNow, 1)));
-                }
+                if (eb.structure) this._setBuildHeight(b, eb);
                 const flash = b._flashUntil && now < b._flashUntil;
                 // Same persistent fade as units: a remembered position renders
                 // translucent through the blended pass, since alpha in the opaque
                 // pass has nothing to blend against.
                 if (bFade != null && bFade < 1) {
                     for (const en of eb.opaque) dl.blended.push({ ...en, alpha: bFade });
-                    for (const en of eb.blended) dl.blended.push({ buf: en.buf, tex: en.tex, tint: en.tint, model: en.model, foundation: en.foundation, alpha: bFade });
+                    for (const en of eb.blended) dl.blended.push({ ...en, alpha: bFade });
                 } else {
                 for (const en of eb.opaque) dl.opaque.push(flash ? { ...en, tint: FLASH } : en);
                 for (const en of eb.blended) dl.blended.push(en);
@@ -3867,7 +3926,7 @@
                     const alpha = ent._fade != null ? ent._fade : 0.4;
                     if (kind === 'building') {
                         for (const en of ge.opaque) dl.blended.push({ ...en, alpha });
-                        for (const en of ge.blended) dl.blended.push({ buf: en.buf, tex: en.tex, tint: en.tint, model: en.model, alpha });
+                        for (const en of ge.blended) dl.blended.push({ ...en, alpha });
                     } else {
                         const pose = ge.static ? { mats: this._siegePose(ent, ge), bob: 0 } : EngineUnits.pose(ge.type, 'idle', 0, ge.phase || 0, { strike: null, stride: 0, m3: fm });
                         const world = fm.translation(ent.x, pose.bob, ent.z);
@@ -3920,7 +3979,11 @@
                         fm.multiply(fm.scaling(1 - 0.2 * k, Math.max(0.06, 1 - k), 1 - 0.2 * k), fm.translation(-g.px, 0, -g.pz)));
                 }
                 for (const e of g.entries) {
-                    dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, alpha: 1 - k, model: fm.multiply(A, e.model), bones: e.bones || null });
+                    // A collapsing site must not suddenly acquire its missing roof.
+                    const buildHeight = e.buildHeight ? A[5]*e.buildHeight + A[13] : 0;
+                    if (e.buildHeight && buildHeight <= 0) continue;
+                    dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, alpha: 1 - k,
+                        model: fm.multiply(A, e.model), bones: e.bones || null, buildHeight });
                 }
             }
 
@@ -3989,13 +4052,14 @@
             }
 
             // Intent marks (review #11 + G4 diegetic 3D telemetry): only drawn when Intent is ON.
-            // Accepted orders get depth-tested 3D parabolic command arcs + traveling pulse orb;
+            // Accepted orders get depth-tested level command arcs + traveling pulse orb;
             // refused orders get semantic verdict color (amber contended, crimson hallucination/slip)
             // with fractured ground dashes and a raised X decal.
             const marks = !inset && this.intentMarks ? this.intentMarks() : null;   // the orders are read in the main picture
             if (marks && marks.length) {
                 const bar = this._buf('box', [1, 1, 1]);
-                const flat = (x, y, z, yaw, pitch, len, wid, tint, alpha, additive) => dl.blended.push({
+                const flat = (x, y, z, yaw, pitch, len, wid, tint, alpha, additive, foundation = -1) => dl.blended.push({
+                    foundation,
                     buf: bar, tex: this.tex.white, tint, alpha, additive: !!additive,
                     model: fm.multiply(fm.translation(x, y, z), fm.multiply(fm.rotationY(yaw),
                         pitch ? fm.multiply(fm.rotationX(pitch), fm.scaling(wid, 0.05, len)) : fm.scaling(wid, 0.03, len)))
@@ -4047,26 +4111,27 @@
                         const dx = leg.b.x - leg.a.x, dz = leg.b.z - leg.a.z, dist = Math.hypot(dx, dz);
                         if (dist < leg.padA + leg.padB + 0.8) continue;
                         const ux = dx / dist, uz = dz / dist, yaw = Math.atan2(ux, uz);
-                        const start = leg.padA, end = dist - leg.padB, span = Math.max(1, end - start);
-                        const arcH = mk.refused ? 0 : Math.min(16, Math.max(1.8, dist * 0.13));
-                        const step = mk.refused ? 2.8 : 2.4, dash = mk.refused ? 1.15 : 1.5;
-                        for (let s = start; s + dash <= end; s += step) {
-                            const mid = s + dash * 0.5, u = (mid - start) / span;
+                        const start = leg.padA, end = dist - leg.padB, span = end - start;
+                        const route = mk.refused ? null : this._intentRoute(leg.a.x+ux*start,leg.a.z+uz*start,ux,uz,span);
+                        const count = mk.refused ? Math.max(1,Math.round(span/2.8)) : Math.max(6,Math.ceil(span/2.2));
+                        const dash = mk.refused ? Math.min(span,1.15) : span/count*.7;
+                        for (let j=0;j<count;j++) {
+                            const s = count === 1 ? (span-dash)/2 : (span-dash)*j/(count-1);
+                            const mid = start + s + dash/2;
                             const px = leg.a.x + ux * mid, pz = leg.a.z + uz * mid;
                             if (this._cull(px, pz, 3)) continue;
-                            const py = 0.16 + 4 * arcH * u * (1 - u);
-                            const dy = arcH > 0 ? 4 * arcH * (1 - 2 * u) / span : 0;
-                            const pitch = arcH > 0 ? -Math.atan(dy) : 0;
-                            flat(px, py, pz, yaw, pitch, dash, mk.refused ? 0.24 : 0.22, tint, mk.alpha * (mk.refused ? 0.82 : 0.9), !mk.refused);
+                            const a = route ? route(s) : .16, b = route ? route(s+dash) : .16;
+                            flat(px,(a+b)/2,pz,yaw,-Math.atan2(b-a,dash),Math.hypot(dash,b-a),
+                                mk.refused ? .24 : .27,tint,mk.alpha*(mk.refused ? .82 : .9),!mk.refused,route ? -2 : -1);
                         }
                         // Continuous traveling pulse orb across the full leg chain
                         if (pulsePhase >= li && pulsePhase < li + 1) {
                             const u = pulsePhase - li;
                             const s = start + u * span, px = leg.a.x + ux * s, pz = leg.a.z + uz * s;
                             if (!this._cull(px, pz, 3)) {
-                                const py = 0.22 + 4 * arcH * u * (1 - u);
+                                const py = route(u*span) + .06;
                                 dl.blended.push({ buf: quad, tex: this.tex.mote, tint: [Math.min(1, tint[0] + 0.3), Math.min(1, tint[1] + 0.3), Math.min(1, tint[2] + 0.3)],
-                                    alpha: mk.alpha * 0.9, additive: true,
+                                    alpha: mk.alpha * 0.9, additive: true, foundation: -2,
                                     model: fm.multiply(fm.multiply(fm.translation(px, py, pz), bb), fm.scaling(1.3, 1.3, 1)) });
                             }
                         }
@@ -4332,7 +4397,7 @@
                 // than being cut off at the coast — the plane has to match.
                 const size = fow.displayWorldSize || fow.mapSize || 800;
                 this._fogEntry = {
-                    buf: this._buf('gridPlane', [size, this._land ? this._land.n : 1, 1]),
+                    buf: this._buf('gridPlane', [size, this._land ? Math.min(240,this._land.baseN*2) : 1, 1]),
                     tex: this._fogTex, tint: this.WHITE, mist: true,   // drawn as drifting mist (step A8)
                     model: M().translation(0, 0.95, 0)
                 };
@@ -4389,6 +4454,7 @@
             const deltaTime = Math.max(0, Math.min(0.1, (stamp - this._lastTime) / 1000));
             this._lastTime = stamp;
 
+            this._syncFoundations();
             this.updateCamera(deltaTime * 1000);
 
             // spectator action camera: ease toward the director's subject
@@ -4591,11 +4657,16 @@
             // when switching to cinematic?"). It now fades out as the real shadows fade in, and
             // once it is gone it is not drawn at all (EngineRenderer.DISC_UNDER_SHADOW).
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
-            let foundation = -1;
+            let foundation = -1, buildHeight = 0;
+            gl.uniform1f(U.uBuildHeight, 0);
             const draw = (list, unlit) => {
                 let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump, both = false;
                 for (const obj of list) {
                     if (discShow <= 0 && obj.tex === disc) continue;
+                    if (buildHeight !== (obj.buildHeight || 0)) {
+                        buildHeight = obj.buildHeight || 0;
+                        gl.uniform1f(U.uBuildHeight, buildHeight);
+                    }
                     if (this._land && foundation !== (obj.foundation ?? -1)) {
                         foundation = obj.foundation ?? -1;
                         gl.uniform1f(U.uFoundation, foundation);

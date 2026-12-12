@@ -159,16 +159,45 @@ test('leaf fans and construction stages stay inside the mesh budgets',()=>{
     W.GLCore.createShadowBuffers=(_,mesh)=>mesh;
     const r=Object.create(R.prototype);
     for(const [w,h] of [[7,1.2],[7,4.5],[7,8.9],[12,8.6]]){
-        const p=W.EngineBuildings.site(w,w,h), key=w+'|'+h;
-        assert.equal(p[2].kind,'siteWalls');
-        const shell=W.EngineMesh.siteWalls(...p[2].args);
-        assert.ok(shell.uvs.every(Number.isFinite));
-        assert.equal(W.EngineMesh.auditWinding(shell),0);
-        const frame=p.filter((_,i)=>i!==2);
+        const frame=W.EngineBuildings.site(w,w,h), key=w+'|'+h;
+        assert.ok(!frame.some(part=>part.tex==='masonry'), 'temporary works contain no masonry');
+        for(const part of frame) {
+            const mesh=W.EngineMesh[part.kind](...part.args);
+            assert.ok(mesh.uvs.every(Number.isFinite));
+            assert.equal(W.EngineMesh.auditWinding(mesh),0);
+        }
         const groups=r._buildingBatches(key,frame);
         assert.ok(groups.length<=5);
         assert.equal(r._buildingBatches(key,frame),groups);
         assert.equal(r._buildingCaster(key,frame).length,1);
         assert.equal(frame.filter(part=>part.team).length,1);
+    }
+});
+
+test('sites reveal the actual cached age and civilization model with matching shadows', () => {
+    const {W,R}=load();
+    W.GLCore.createMeshBuffers=(_,mesh)=>mesh;
+    W.GLCore.createShadowBuffers=(_,mesh)=>mesh;
+    const r=Object.assign(renderer(R,'summer'),{_footprint:new Map(),_tintOf:()=>[1,0,0]});
+    for (const [type,civilization,age] of [['house','greek','stone'],['house','yamato','neolithic'],
+        ['town_center','roman','bronze'],['house','roman','iron'],['colosseum','roman','iron']]) {
+        const b={x:4,z:9,type,civilization,age,underConstruction:true,buildProgress:20,buildTime:100};
+        r._composeBuilding(b);
+        const eb=b._engine, key=[type,age,civilization].join('|');
+        const batches=r._buildingBatches(key,W.EngineBuildings.parts(type,{age,civ:civilization}));
+        for(const batch of batches) assert.ok(eb.structure.some(e=>e.buf===batch.buf));
+        assert.ok(eb.casters.some(c=>eb.structure.includes(c)));
+        const y=eb.structure[0].buildHeight;
+        b.buildProgress=85;
+        r._setBuildHeight(b,eb);
+        assert.ok(eb.structure.every(e=>e.buildHeight>y && e.buildHeight===eb.structure[0].buildHeight && e.model===eb.world));
+        assert.ok(eb.casters.some(c=>c.buildHeight===undefined),'staging is never clipped');
+        r._ghosts=[];
+        r._ghostFrom(b,'building');
+        assert.ok(r._ghosts[0].entries.some(e=>e.buildHeight===eb.structure[0].buildHeight));
+        if (age==='stone'||age==='neolithic') {
+            assert.ok(!eb.opaque.some(e=>e.tex===r.tex.masonry));
+            assert.ok(!W.EngineBuildings.site(7,7,5,age).some(p=>p.tex==='masonry'));
+        }
     }
 });

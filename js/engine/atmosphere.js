@@ -141,6 +141,8 @@
         }
         // Level upper floors of finished buildings. Only the base follows the slope.
         float landLift(vec3 p) {
+            // Intent routes already carry absolute world heights.
+            if (uFoundation < -1.5) return 0.0;
             float h = elevation(p.xz);
             return uFoundation < 0.0 ? h : mix(h, uFoundation, smoothstep(0.0,1.5,p.y));
         }
@@ -288,6 +290,7 @@
         uniform vec2 uGroundVary;
         uniform vec4 uSoil;
         uniform float uCloudShadow, uReliefStrength;
+        uniform float uBuildHeight;
         uniform sampler2D uSightMap;
         uniform vec2 uSight;   // land out of sight (b1345): one over the fog's span, how much colour it loses; 0 off
         uniform float uBump;   // a building's patterned material: its texel, for relief (b1329); 0 none
@@ -351,6 +354,7 @@
             return mix(1.0, lit/weightSum, uShadowStrength*edge);
         }
         void main() {
+            if (uBuildHeight > 0.0 && vWorld.y > uBuildHeight) discard;
             if (uVegetation > 0.5 && uClutterFog > 0.5) {
                 vec2 fogUv = vWorld.xz / uClutterMapSize + 0.5;
                 if (min(fogUv.x,fogUv.y) < 0.0 || max(fogUv.x,fogUv.y) > 1.0
@@ -700,10 +704,12 @@
         uniform mat4 uLightMatrix, uModel;
         uniform mat4 uBones[13];
         uniform float uSkin;
+        varying mediump float vBuildY;
         void main() {
             vec4 local = vec4(aPosition,1.0);
             if (uSkin > 0.5) local = uBones[int(aBone + 0.5)] * local;
             vec4 world = uModel * local;
+            vBuildY = world.y;
             #ifdef ROLLING_GROUND
             world.y += landLift(world.xyz);
             #endif
@@ -715,7 +721,10 @@
         #else
         precision mediump float;
         #endif
+        varying mediump float vBuildY;
+        uniform float uBuildHeight;
         void main() {
+            if (uBuildHeight > 0.0 && vBuildY > uBuildHeight) discard;
             // The far plane must not wrap back to encoded zero.
             #ifdef GL_FRAGMENT_PRECISION_HIGH
             float depth = min(gl_FragCoord.z,1.0-1.0/65025.0);

@@ -109,10 +109,11 @@ test('what outlives the frame is not made of scratch', () => {
     const s = src('gamerenderer');
     const body = s.slice(s.indexOf('        _assembleFrame(tSec, dt, bb) {'), s.indexOf('        renderFrame(frameTime) {'));
     assert.match(body, /const fm = this\._fm \|\| \(this\._fm = m3\.scratch\(\)\);/);
-    // A flag, a rising shell and the damage rings are held past the frame (a ghost, a list).
+    // A flag, the construction height and the damage rings are held past the frame (a ghost, a list).
     assert.match(body, /const flag=m3\.multiply\(eb\.flagAnchor,m3\.rotationY\(angle\)\);/);
     assert.match(body, /p\.entry\.model=m3\.multiply\(flag,p\.local\)/);
-    assert.match(body, /eb\.shell\.model = m3\.multiply\(eb\.world,\s+m3\.multiply\(m3\.translation/);
+    assert.match(body, /if \(eb\.structure\) this\._setBuildHeight\(b, eb\)/);
+    assert.doesNotMatch(body, /eb\.shell\.model/);
     assert.match(body, /this\._ringEntries\.push\(\{[^\n]+\n\s+model: m3\.multiply\(m3\.translation/);
     assert.match(body, /EngineFx\.rubble\(r, ambientTime, \{ m3, bb/);
     // Nothing is assigned a scratch matrix: scratch only ever goes into a list being pushed or a local.

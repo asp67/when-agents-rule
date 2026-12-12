@@ -1767,16 +1767,25 @@
     // The Wonders: monuments, which the trims of build 1214 leave as they were.
     EngineBuildings.MONUMENTS = ['wonder', 'pyramid', 'akropolis', 'firetemple', 'shrine', 'colosseum', 'longhall', 'el_castillo'];
 
-    // The foundation and timberwork are shared by sites of the same size.
-    // Only the open shell (part 2) grows as work progresses.
-    EngineBuildings.site = (w, d, h = 4) => {
+    // Temporary equipment only. The structure is the finished model revealed
+    // from the ground up by the renderer, including its own footing and doorway.
+    EngineBuildings.site = (w, d, h = 4, age = 'iron') => {
         const p = [];
-        shadow(p, Math.max(w, d) * .7);
-        part(p, 'frustum', [w, d, w - .6, d - .6, .5], 'masonry');
-        part(p, 'siteWalls', [w - 2, d - 2, h], 'masonry');
         const px = w/2 - .35, pz = d/2 - .35, high = h + .72, deck = .5 + h*.55;
         const beam = (x,y,z,a,b,c,rx=0,rz=0) =>
             part(p,'box',[a,b,c],'wood',{x,y,z,rx,rz});
+        // Shelters are erected with poles, hides and loose timber. A field
+        // or other low structure also needs no raised staging.
+        if (age === 'stone' || age === 'neolithic' || h < 2) {
+            for (const side of [-1,1]) {
+                for (const z of [-pz,pz])
+                    part(p,'cylinder',[.065,.105,1.3,6],'bark',{x:side*px,y:.65,z});
+                for (let i=0;i<3;i++)
+                    part(p,'cylinder',[.085,.11,1.9,6],'bark',{x:side*(px-.18*i),y:.11,z:pz+.42,rx:Math.PI/2});
+            }
+            part(p,'box',[.62,.45,.05],'cloth',{x:px-.29,y:1.04,z:pz,team:true});
+            return p;
+        }
         for (const sign of [-1,1]) {
             for (const x of (sign > 0 ? [-px,-.92,.92,px] : [-px,0,px]))
                 part(p,'cylinder',[.095,.13,high,6],'bark',{x,y:high/2,z:sign*pz});

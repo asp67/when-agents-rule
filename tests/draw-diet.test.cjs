@@ -66,11 +66,12 @@ test('a finished building: batches for the picture, a caster for the shadow, its
     // The batches say they cast nothing; the caster carries the building's own matrix.
     // (Between them, since b1329, the relief of a patterned material: entry.bump.)
     assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true, foundation \};\s+\/\/[^\n]*\n\s+if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, model: world, foundation \}\)\);/);
-    // A site's fixed frame shares its shadow. The moving shell still casts separately.
-    const site = s.slice(s.indexOf('const frame = parts.filter'), s.indexOf('// a team-color banner post'));
+    // Temporary works share a caster. The clipped structure uses the final model's own caster.
+    const site = s.slice(s.indexOf('const frame = EngineBuildings.site'), s.indexOf('// a team-color banner post'));
     assert.match(site, /_buildingBatches\(siteKey,\s*frame\)/);
     assert.match(site, /_buildingCaster\(siteKey,\s*frame\)/);
-    assert.match(site, /eb\.opaque\.push\(eb\.shell\)/);
+    assert.match(s, /eb\.structure = \[\.\.\.eb\.opaque, \.\.\.eb\.blended, \.\.\.eb\.casters\]/);
+    assert.match(s, /for \(const entry of eb\.structure\) entry\.buildHeight = height/);
     // In the frame: a caster goes with the building when it is drawn solid, not when it is a remembered, faded one.
     assert.match(s, /for \(const en of eb\.opaque\) dl\.opaque\.push\(flash \? \{ \.\.\.en, tint: FLASH \} : en\);\s+for \(const en of eb\.blended\) dl\.blended\.push\(en\);\s+if \(eb\.casters\) for \(const en of eb\.casters\) dl\.casters\.push\(en\);/);
     const faded = s.slice(s.indexOf('if (b._fade != null && b._fade < 1) {'), s.indexOf('for (const en of eb.opaque) dl.opaque.push(flash'));

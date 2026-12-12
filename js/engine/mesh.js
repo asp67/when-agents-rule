@@ -72,9 +72,14 @@
                 ? heights[a]*(1-f-g) + heights[a+1]*f + heights[a+row]*g
                 : heights[a+row+1]*(f+g-1) + heights[a+1]*(1-g) + heights[a+row]*(1-f));
         };
+        return { n, step, mesh, bytes, at, hit: groundRay(at,step,ceiling), ceiling };
+    };
+
+    function groundRay(at,step,ceiling) {
+        const {min,max,abs} = Math;
         // Walk only the ray segment inside the height range. A triangle boundary
         // occurs at an integer grid x, z or x+z. Within it the gap is linear.
-        function hit(eye, dx, dy, dz) {
+        return function hit(eye, dx, dy, dz) {
             const end = -eye[1] / dy;
             let t = max(0, (ceiling - eye[1]) / dy);
             const gap = u => eye[1] + dy*u - at(eye[0]+dx*u, eye[2]+dz*u);
@@ -93,8 +98,127 @@
                 t = b; a = h;
             }
             return t;
+        };
+    }
+
+    // Subdivide the original triangles so a house can have a level floor
+    // without levelling a whole hillside. Only the renderer owns this grid.
+    EngineMesh.settledGround = (size, mapSize) => {
+        const base = EngineMesh.rollingGround(size,mapSize);
+        const n = base.n*4, row = n+1, step = size/n, ceiling = base.ceiling, unit = ceiling/255;
+        const original = new Uint8Array(row*row), bytes = new Uint8Array(n*n*4);
+        const coord = i => (i-n/2)*step;
+        for (let j=0;j<=n;j++) for (let i=0;i<=n;i++)
+            original[j*row+i] = Math.round(base.at(coord(i),coord(j))/unit);
+        const heights = original.slice();
+        const pack = (i,j) => {
+            const k = (j*n+i)*4, a = j*row+i;
+            bytes[k]=heights[a]; bytes[k+1]=heights[a+1];
+            bytes[k+2]=heights[a+row]; bytes[k+3]=heights[a+row+1];
+        };
+        for (let j=0;j<n;j++) for (let i=0;i<n;i++) pack(i,j);
+        const at = (x,z) => {
+            const u=x/step+n/2, v=z/step+n/2;
+            if (u<=0 || v<=0 || u>=n || v>=n) return 0;
+            const i=Math.floor(u), j=Math.floor(v), a=j*row+i, f=u-i, g=v-j;
+            return unit*(f+g<=1 ? heights[a]*(1-f-g)+heights[a+1]*f+heights[a+row]*g
+                : heights[a+row+1]*(f+g-1)+heights[a+1]*(1-g)+heights[a+row]*(1-f));
+        };
+
+        // Pads sharing a grid vertex have one common grade. The eased skirt
+        // changes only nearby samples, always starting from the untouched map.
+        let previous = new Set();
+        function grade(pads) {
+            const bounds = pads.map(({x,z,ex,ez}) => ({
+                i0:Math.floor((x-ex)/step)+n/2, i1:Math.ceil((x+ex)/step)+n/2,
+                j0:Math.floor((z-ez)/step)+n/2, j1:Math.ceil((z+ez)/step)+n/2,
+                height:base.at(x,z)/unit
+            }));
+            const groups = bounds.map(p=>[p]);
+            for (let a=0;a<groups.length;a++) {
+                for (let b=a+1;b<groups.length;b++) {
+                    if (groups[a].some(p=>groups[b].some(q=>p.i0<=q.i1 && q.i0<=p.i1 && p.j0<=q.j1 && q.j0<=p.j1))) {
+                        groups[a].push(...groups.splice(b,1)[0]);
+                        b=a;
+                    }
+                }
+            }
+            // Limit the step between neighbours to what the intervening
+            // strip can absorb. Keep each lot level, even on a busy street.
+            const levels = groups.map(group=>group.reduce((sum,p)=>sum+p.height,0)/group.length);
+            const neighbours = [];
+            for (let a=0;a<groups.length;a++) for (let b=a+1;b<groups.length;b++) {
+                let gap=Infinity;
+                for (const p of groups[a]) for (const q of groups[b]) {
+                    const x=Math.max(0,p.i0-q.i1,q.i0-p.i1), z=Math.max(0,p.j0-q.j1,q.j0-p.j1);
+                    gap=Math.min(gap,Math.hypot(x,z));
+                }
+                if (gap<12) neighbours.push({a,b,limit:gap*step*.14/unit});
+            }
+            for (let pass=0;pass<6;pass++) for (const {a,b,limit} of neighbours) {
+                const diff=levels[b]-levels[a];
+                const shift=Math.sign(diff)*Math.max(0,Math.abs(diff)-limit)/2;
+                levels[a]+=shift; levels[b]-=shift;
+            }
+            const edits = new Map();
+            for (const [index,group] of groups.entries()) {
+                const h = Math.round(levels[index]);
+                for (const p of group) {
+                    const skirt = Math.max(6, p.i1-p.i0, p.j1-p.j0);
+                    for(let j=Math.max(1,p.j0-skirt);j<=Math.min(n-1,p.j1+skirt);j++)
+                        for(let i=Math.max(1,p.i0-skirt);i<=Math.min(n-1,p.i1+skirt);i++) {
+                            const t = Math.hypot(Math.max(0,p.i0-i,i-p.i1),Math.max(0,p.j0-j,j-p.j1))/skirt;
+                            if (t>=1) continue;
+                            const k=j*row+i, w=1-t*t*(3-2*t);
+                            const e=edits.get(k) || {sum:0,weight:0,blend:0};
+                            // A flat footprint takes priority over nearby skirts.
+                            if (w===1) { e.sum=h; e.weight=1; e.blend=1; }
+                            else if (e.blend<1) {
+                                const weight=w/t;
+                                e.sum+=h*weight; e.weight+=weight; e.blend=Math.max(e.blend,w);
+                            }
+                            edits.set(k,e);
+                        }
+                }
+            }
+            const changed = [];
+            for (const k of edits.keys()) previous.add(k);
+            for (const k of previous) {
+                const e=edits.get(k);
+                const h=e ? Math.round(original[k]+(e.sum/e.weight-original[k])*e.blend) : original[k];
+                if (heights[k]===h) continue;
+                heights[k]=h;
+                const i=k%row, j=Math.floor(k/row);
+                pack(i,j); pack(i-1,j); pack(i,j-1); pack(i-1,j-1);
+                changed.push(k);
+            }
+            previous = new Set(edits.keys());
+            return changed;
         }
-        return { n, step, mesh, bytes, at, hit, ceiling };
+
+        // Tiles keep the indices within WebGL 1's unsigned-short range. They
+        // share border samples and UVs, including across a freshly graded site.
+        function normals(i0,j0,width,out) {
+            let k=0;
+            for(let j=j0;j<=j0+width;j++) for(let i=i0;i<=i0+width;i++) {
+                const a=j*row+i;
+                out[k++] = i && i<n ? (heights[a-1]-heights[a+1])*unit/(2*step) : 0;
+                out[k++] = 1;
+                out[k++] = j && j<n ? (heights[a-row]-heights[a+row])*unit/(2*step) : 0;
+            }
+        }
+        function tile(i0,j0,width) {
+            const mesh=EngineMesh.gridPlane(width*step,width,1);
+            const x=coord(i0+width/2), z=coord(j0+width/2);
+            for(let k=0;k<mesh.positions.length;k+=3) {
+                mesh.positions[k]+=x; mesh.positions[k+2]+=z;
+                mesh.uvs[2*k/3]=mesh.positions[k]/size+.5;
+                mesh.uvs[2*k/3+1]=mesh.positions[k+2]/size+.5;
+            }
+            normals(i0,j0,width,mesh.normals);
+            return {mesh,x,z};
+        }
+        return {n,step,ceiling,at,hit:groundRay(at,step,ceiling),grade,tile,normals,bytes,baseN:base.n};
     };
 
     // Axis-aligned box centred at the origin; every face gets the full [0,1] UV
@@ -570,26 +694,6 @@
         }
         if(out.positions.length/3>65535) throw new Error('Unit batch exceeds WebGL 1 index range');
         return out;
-    };
-
-    // Walls in a unit-high frame, scaled from the plinth by build progress.
-    // Keep an open interior and a break for the door even in the overhead view.
-    EngineMesh.siteWalls = (w,d,h) => {
-        const panels=[], t=.38, door=1.5, side=(w-door)/2;
-        const panel=(width,depth,x,z)=>panels.push({
-            kind:'box', args:[width,1,depth], m:window.M3D.translation(x,0,z)
-        });
-        panel(w,t,0,(t-d)/2);
-        for(const sign of [-1,1]){
-            panel(t,d-2*t,sign*(w-t)/2,0);
-            panel(side,t,sign*(w-side)/2,(d-t)/2);
-        }
-        // Use the half-built height for the wall texture so courses are
-        // close to those of the plinth during the middle of construction.
-        const mesh=EngineMesh.mergeParts(panels,EngineMesh.TEX_METRES.masonry);
-        for(let i=0;i<mesh.positions.length/3;i++) if(!mesh.normals[3*i+1])
-            mesh.uvs[i*2+1] *= h*.5;
-        return mesh;
     };
 
     // The same bake for meshes already built, each through its own matrix (b1082): the
