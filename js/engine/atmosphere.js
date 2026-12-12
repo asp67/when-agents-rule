@@ -126,16 +126,16 @@
             right,up,worldTexel,depthPerTexel:worldTexel/999 };
     };
     // One nearest-neighbour lookup, including on batched trees and grass.
-    // Inserted only on the opt-in renderer, so older GPUs retain the flat path.
+    // Older GPUs and the explicit flat mode compile without vertex texture reads.
     const landHeight = `
         #ifdef ROLLING_GROUND
         uniform highp sampler2D uLand;
-        uniform vec2 uLandGrid;
+        uniform vec3 uLandGrid; // width, reciprocal cell size, maximum height
         uniform float uFoundation;
         float elevation(vec2 xz) {
             vec2 p = xz * uLandGrid.y + 0.5 * uLandGrid.x;
             vec2 f = fract(p);
-            vec4 h = texture2D(uLand, (floor(p)+0.5)/uLandGrid.x) * 5.1;
+            vec4 h = texture2D(uLand, (floor(p)+0.5)/uLandGrid.x) * uLandGrid.z;
             return f.x+f.y <= 1.0 ? dot(h.rgb,vec3(1.0-f.x-f.y,f))
                 : dot(h.abg,vec3(f.x+f.y-1.0,1.0-f.x,1.0-f.y));
         }
@@ -496,14 +496,16 @@
                 }
             }
             #ifdef ROLLING_GROUND
-            // A restrained straw tint on crests matches the sparser grass there.
+            // The grass and soil share a cooler valley floor and drier ridges.
+            // Fade to the original palette on the beach, where height is zero.
             if (onGround) {
-                float dry = smoothstep(2.5,4.9,vAltitude);
-                base *= mix(vec3(1.0),vec3(1.065,1.012,.935),dry * groundCover * (1.0-water));
+                float dry = smoothstep(1.0,7.3,vAltitude);
+                vec3 tint = mix(vec3(.79,.90,.94),vec3(1.16,1.08,.88),dry);
+                base *= mix(vec3(1.0), tint, smoothstep(0.0,1.0,vAltitude)*groundCover*(1.0-water));
             }
-            // Let the real contour replace the old simulated slope shading.
+            // Emphasise the sun-facing slopes from the actual mesh normals.
             if (uMaterial > 0.5 && uMaterial < 1.5)
-                base *= 1.0 + 1.9 * clamp(dot(n.xz,uSunDir.xz),-0.085,0.085) * (1.0-water);
+                base *= 1.0 + 3.2 * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water);
             #endif
             float sun = max(dot(n,uSunDir),0.0);
             vec3 legacy = base*(uAmbient + uSunColor*sun);

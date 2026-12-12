@@ -6,8 +6,8 @@ This local branch starts at main commit a2fa158. It contains an initial implemen
 
 Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links below use only the local server. Press Ctrl+C in the terminal to stop it.
 
-- [Replay with hills](http://127.0.0.1:8097/?match=match-20261205-185945&relief=1) and [the flat control](http://127.0.0.1:8097/?match=match-20261205-185945). Use the same timestamp and camera. Try 60:01.
-- [Greek showcase](http://127.0.0.1:8097/?showcase=1&civ=greek&age=iron&relief=1). Inspect the horse profile and try the other civilizations. The terrain option requires vertex texture support. Omit the option for flat ground.
+- [Replay with hills](http://127.0.0.1:8097/?match=match-20261205-185945) and [the flat control](http://127.0.0.1:8097/?match=match-20261205-185945&relief=0). Use Watch at 01:10 and zoom in on the Roman camp. Drag vertically with the middle mouse button to lower the camera and look across the ridge behind the tents. The full-island overhead shot makes small hills hard to see.
+- [Greek showcase](http://127.0.0.1:8097/?showcase=1&civ=greek&age=iron). Inspect the horse profile and try the other civilizations. Since 1367, relief is on by default wherever WebGL supports vertex textures. Use `relief=0` for the flat control. Older `relief=1` links also show the new hills.
 - Open Comparison in the replay. The recorded winner is Qwen4. Looped leads on final power and acceptance, Stock has the shortest median reply. Expand a failed-order cell and open a turn or its successor. The analyzer shows the seat's own record. The original technical board remains below the recap.
 
 ## What to compare
@@ -15,11 +15,17 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Area | Implemented | Further checks and next work |
 | --- | --- | --- |
 | Models | Painted mouths for beardless faces, procedural mounts, articulated trot, contact dust | Check turns, stops, rein and saddle fit. Add secondary rider, mane and tail motion and distance meshes. |
-| Ground | Optional broad relief, aligned camera, picking, shadows and fog, grass density and colour | Compare integrated GPU frame times across zoom levels, water, night, mobile and all themes. Watch tall structures and close shots for deformation. |
+| Ground | Rolling terrain by default with a level coast, aligned camera, picking, labels, shadows and fog, grass density and colour | Compare integrated GPU frame times across zoom levels, water, night, mobile and all themes. Watch tall structures and close shots for deformation. |
 | Effects and towns | Ambient particle reservation and drop counters, stable upper floors on completed buildings | Profile construction detail, staged depletion, architecture, fire sockets, smoke, and transitions in crowded settlements. |
 | Simulation | Stepped test timers, rematch reset, exact visibility spans, separation rejection | Validate archived replay compatibility, large maps, border crowds and additional runtime targets. |
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
+
+## Ground checks in build 1367
+
+The height field is visual. Movement, paths, sight, construction eligibility and scores still use the simulation plane. The 800 and 1200 maps use the same height encoding, up to 8.16 world units with grades below 16%. The ground, shadows and screen picking sample the same triangles.
+
+In local Chrome on an RTX 5080, the Roman town at 60:10 and 1280 × 720 took median frame times of 8.1 and 8.8 ms flat, 7.9 and 8.3 ms rolling. These were two alternating passes per mode with cinematic quality, film lighting, 40 warm-up frames, 60 measured frames and a synchronizing pixel read per frame. The visible geometry changes slightly with the terrain. This single scene does not establish a speedup or predict performance on other GPUs.
 
 ## Interpreting results
 

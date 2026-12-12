@@ -596,7 +596,8 @@ test('horse joints connect at the bend and the ankle through an entire stride',(
 test('rolling ground shares its triangles with packed height samples and stops before the beach',()=>{
     const s=context();
     for(const size of [800,1200]) {
-        const {n,step,at,mesh,bytes}=s.EngineMesh.rollingGround(size*1.25,size);
+        const {n,step,at,mesh,bytes,ceiling}=s.EngineMesh.rollingGround(size*1.25,size);
+        const unit=ceiling/255;
         assert.equal(mesh.indices.length,6*n*n);
         assert.ok((n+1)**2<=65536);
         let peak=0;
@@ -605,11 +606,15 @@ test('rolling ground shares its triangles with packed height samples and stops b
             const [a,b,c,d]=bytes.subarray(k,k+4);
             peak=Math.max(peak,a);
             if(Math.max(Math.abs(x),Math.abs(z))>=size/2)assert.equal(a,0);
-            assert.ok(Math.abs(at(x+.2*step,z+.3*step)-.02*(.5*a+.2*b+.3*c))<1e-8);
-            assert.ok(Math.abs(at(x+.8*step,z+.7*step)-.02*(.5*d+.3*b+.2*c))<1e-8);
-            assert.ok(.02*Math.max(Math.hypot(b-a,c-a),Math.hypot(d-b,d-c))/step < .16);
+            assert.ok(Math.abs(at(x+.2*step,z+.3*step)-unit*(.5*a+.2*b+.3*c))<1e-8);
+            assert.ok(Math.abs(at(x+.8*step,z+.7*step)-unit*(.5*d+.3*b+.2*c))<1e-8);
+            assert.ok(unit*Math.max(Math.hypot(b-a,c-a),Math.hypot(d-b,d-c))/step < .16);
         }
-        assert.ok(peak>210);
+        assert.ok(peak*unit>7.5 && peak*unit<8.2);
+        // Relief must also be present inland within a spectator camera's field.
+        const patch=[];
+        for(let x=-70;x<=70;x+=10)for(let z=-70;z<=70;z+=10)patch.push(at(x,z));
+        assert.ok(Math.max(...patch)-Math.min(...patch)>4);
     }
     assert.match(s.EngineAtmosphere.vertex,/vAltitude = landLift\(world\.xyz\);\s+world\.y \+= vAltitude;/);
     assert.match(s.EngineAtmosphere.shadowVertex,/world\.y \+= landLift\(world\.xyz\)/);
@@ -633,4 +638,24 @@ test('screen picking lands on the same triangle as projection on both map sizes'
             }
         }
     }
+});
+
+test('a low camera clears the hillside and keeps its target centred',()=>{
+    const s=context(),r=Object.create(s.EngineRenderer.prototype);
+    const land=s.EngineMesh.rollingGround(1000,800);
+    Object.assign(r,{terrain:{size:800},_land:land,W:1600,H:900,
+        canvas:{clientWidth:1600,clientHeight:900},_pitch:Math.PI/36,_halfH:5});
+    let raised=0;
+    for(let x=-320;x<=320;x+=40)for(let z=-320;z<=320;z+=40){
+        r.cameraTarget={x,z};
+        for(const yaw of [0,1.3,2.7,4.2]){
+            r._yaw=yaw;
+            const cam=r._computeCam(), [a,y,b]=cam.eye;
+            assert.ok(y>=land.at(a,b)+.5-1e-6);
+            const p=r.worldToScreen(x,0,z);
+            assert.ok(Math.hypot(p.x-800,p.y-450)<.01);
+            if(-cam.dir[1]>Math.sin(r._pitch)+1e-5)raised++;
+        }
+    }
+    assert.ok(raised>0);
 });

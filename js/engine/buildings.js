@@ -381,8 +381,15 @@
     };
 
     // Teepee: hide cone + poles poking out the apex + door flap.
-    const teepee = (p, r, h, poles) => {
-        part(p, 'cylinder', [0, r, h, 10], 'leather', { y: h / 2 });
+    const teepee = (p, r, h, poles, band) => {
+        // Join the hide at the door lintel. Its lower edge can follow the
+        // hillside without pushing the separate door or trim through the cone.
+        const lintel = h * .34, top = lintel + (band ? .45 : 0);
+        const radius = y => r * (1 - y/h);
+        part(p, 'cylinder', [radius(lintel), r, lintel, 10], 'leather', { y: lintel/2 });
+        if (band) part(p, 'cylinder', [radius(top), radius(lintel), top-lintel, 10],
+            band === 'persian' ? 'cloth' : 'awning', { y: (lintel+top)/2, team: band === 'persian' });
+        part(p, 'cylinder', [0, radius(top), h-top, 10], 'leather', { y: (top+h)/2 });
         for (let i = 0; i < poles; i++) {
             const a = (i / poles) * Math.PI * 2 + 0.35;
             part(p, 'cylinder', [0.05, 0.05, h * 0.32, 4], 'bark', {
@@ -392,7 +399,7 @@
         }
         // The +Z cone facet slopes inward: fit the entrance to that plane.
         const slope=r*Math.cos(Math.PI/10)/h, tilt=-Math.atan(slope);
-        const doorH=h*.34, centerY=doorH/2, centerZ=(h-centerY)*slope+.035;
+        const doorH=lintel, centerY=doorH/2, centerZ=(h-centerY)*slope+.035;
         part(p,'box',[r*.32,doorH/Math.cos(tilt),.045],'white',
             {y:centerY,z:centerZ,rx:tilt,tint:[.105,.083,.061]});
         // Folded hide edges run down the same sloping surface.
@@ -424,9 +431,7 @@
             if ((age === 'bronze' || age === 'iron') && OWN_TOWN_CENTER[civ]) { OWN_TOWN_CENTER[civ](p, age); return p; }
             if (age === 'stone') {
                 // Big Teepee — near-universal; cultures show only a tiny marker.
-                teepee(p, 5.2, 7.6, 5);
-                part(p, 'cylinder', [4.35, 4.7, 0.9, 10], civ === 'persian' ? 'cloth' : 'awning',
-                    { y: 0.75, team: civ === 'persian' }); // Persia dyes the band its own color
+                teepee(p, 5.2, 7.6, 5, civ);
                 if (civ === 'egyptian') { // a votive gold pot by the flap
                     part(p, 'sphere', [1, 8, 6], 'gold', { x: 1.9, y: 0.24, z: 4.6, sx: 0.24, sy: 0.24, sz: 0.24 });
                 }

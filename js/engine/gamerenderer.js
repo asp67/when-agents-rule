@@ -128,7 +128,7 @@
                 updateProjectionMatrix: () => {}
             };
 
-            this._rolling = new URLSearchParams(window.location.search).get('relief') === '1'
+            this._rolling = new URLSearchParams(window.location.search).get('relief') !== '0'
                 && this.gl.getParameter(this.gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0;
             const prefix = this._rolling ? '#define ROLLING_GROUND\n' : '';
             this.prog = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.vertex, prefix + EngineAtmosphere.fragment);
@@ -602,7 +602,19 @@
             const dist = this._halfH / tanHalf;
             const FAR = dist + 2200;
             const lift = this._land ? this._land.at(this.cameraTarget.x, this.cameraTarget.z) : 0;
-            const cam = m3.dimetricView(this.cameraTarget.x, this.cameraTarget.z, dist, this._yaw, this._pitch, (this._lookY || 0) + lift);
+            const targetY = (this._lookY || 0) + lift;
+            let cam = m3.dimetricView(this.cameraTarget.x, this.cameraTarget.z, dist, this._yaw, this._pitch, targetY);
+            // At grazing angles a ridge behind the subject can swallow the camera.
+            // Raise only the eye, keeping the focus and the user's tilt setting.
+            if (this._land && cam.eye[1] < this._land.ceiling + .5) {
+                const floor = this._land.at(cam.eye[0], cam.eye[2]) + .5;
+                if (cam.eye[1] < floor) {
+                    cam.eye[1] = floor;
+                    const target = [this.cameraTarget.x, targetY, this.cameraTarget.z];
+                    cam.view = m3.lookAt(cam.eye, target, [0, 1, 0]);
+                    cam.dir = m3.normalize(target.map((v, i) => v - cam.eye[i]));
+                }
+            }
             const v = cam.view;
             this._cam = {
                 view: v, eye: cam.eye, dir: cam.dir,
@@ -866,7 +878,7 @@
                 GLCore.deleteMeshBuffers(gl, this._ground.buf);
                 gl.deleteTexture(this._land.texture);
             }
-            const { n, step, mesh, bytes, at, hit } = EngineMesh.rollingGround(TexGen.TERRAIN_WORLD, terrain.size || TexGen.MAP_SIZE);
+            const { n, step, mesh, bytes, at, hit, ceiling } = EngineMesh.rollingGround(TexGen.TERRAIN_WORLD, terrain.size || TexGen.MAP_SIZE);
             const texture = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, texture);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -874,7 +886,7 @@
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
-            this._land = { n, step, at, hit, texture };
+            this._land = { n, step, at, hit, texture, ceiling };
             this._fogEntry = null;
             return GLCore.createMeshBuffers(gl, mesh);
         }
@@ -885,7 +897,7 @@
             gl.bindTexture(gl.TEXTURE_2D, land.texture);
             gl.uniform1i(uniforms.uLand, 7);
             gl.uniform1f(uniforms.uFoundation, -1);
-            gl.uniform2f(uniforms.uLandGrid, land.n, 1 / land.step);
+            gl.uniform3f(uniforms.uLandGrid, land.n, 1 / land.step, land.ceiling);
             gl.activeTexture(gl.TEXTURE0);
         }
 
@@ -3411,10 +3423,12 @@
             const ringBuf = this._buf('disc', [1, 22]);
             const pushBar = (x, y, z, w, pct, tint) => {
                 const anchor = fm.multiply(fm.translation(x, y, z), bb);
-                dl.bars.push({ buf: quad, tex: this.tex.white, tint: [0.06, 0.07, 0.09], model: fm.multiply(anchor, fm.scaling(w, 0.22, 1)) });
+                // Both halves of a screen-facing bar share one ground anchor.
+                const foundation = this._land ? this._land.at(x,z) : -1;
+                dl.bars.push({ foundation, buf: quad, tex: this.tex.white, tint: [0.06, 0.07, 0.09], model: fm.multiply(anchor, fm.scaling(w, 0.22, 1)) });
                 const fw = (w - 0.08) * Math.max(0.02, Math.min(1, pct));
                 dl.bars.push({
-                    buf: quad, tex: this.tex.white, tint,
+                    foundation, buf: quad, tex: this.tex.white, tint,
                     model: fm.multiply(anchor, fm.multiply(fm.translation(-((w - 0.08) - fw) / 2, 0, 0.01), fm.scaling(fw, 0.14, 1)))
                 });
             };
@@ -3613,7 +3627,7 @@
                 if (b.type === 'town_center' && !b.underConstruction) {
                     const bt = this._bannerFor(b);
                     if (bt) dl.bars.push({
-                        buf: quad, tex: bt, tint: this.WHITE,
+                        buf: quad, tex: bt, tint: this.WHITE, foundation: this._land ? this._land.at(b.x,b.z) : -1,
                         model: fm.multiply(fm.multiply(fm.translation(b.x, by + 2.4, b.z), bb), fm.scaling(7.5, 1.9, 1))
                     });
                 }
@@ -3804,7 +3818,7 @@
                         stone: [0.62, 0.62, 0.66], gold: [1, 0.80, 0.20]
                     }[u.carryingResourceType] || this.WHITE;
                     dl.bars.push({
-                        buf: quad, tex: this.tex.white, tint: cc,
+                        buf: quad, tex: this.tex.white, tint: cc, foundation: this._land ? this._land.at(u.x,u.z) : -1,
                         model: fm.multiply(
                             fm.multiply(fm.translation(u.x, 2.3 + Math.sin(tSec * 3 + ue.phase) * 0.07, u.z), bb),
                             fm.multiply(fm.rotationZ(Math.PI / 4), fm.scaling(0.4, 0.4, 1)))

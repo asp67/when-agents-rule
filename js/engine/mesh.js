@@ -27,9 +27,10 @@
     };
 
     // Visual relief only. Keep the simulation's x,z plane and its exact coast.
-    // Each RGBA texel holds the four corners of one grid square, in 2 cm steps.
+    // Each RGBA texel holds the four corners of one grid square, in 3.2 cm steps.
     // CPU picking and both vertex shaders use the same b-c diagonal as gridPlane.
     EngineMesh.rollingGround = (size, mapSize) => {
+        const heightStep = .032, ceiling = 255 * heightStep;
         const n = Math.min(240, 2 * Math.round(size / 20)), step = size / n;
         const mesh = EngineMesh.gridPlane(size, n, 1);
         const row = n + 1, bytes = new Uint8Array(4 * n * n);
@@ -38,20 +39,28 @@
         for (let i = 0; i < heights.length; i++) {
             const x = mesh.positions[i * 3], z = mesh.positions[i * 3 + 2];
             // Broad swells broken up by shorter ridges, tapering to a level beach.
-            const bank = min(1, max(0, (mapSize / 2 - 12 - max(abs(x), abs(z))) / 76));
-            const h = 2.45 + 1.16 * sin(x*.031 + z*.022 + .65*sin(z*.047))
-                + .86 * cos(z*.047 - x*.017 + .48*cos(x*.042))
-                + .38 * sin(x*.072 - z*.063) + .21 * cos(x*.094 + z*.059);
+            const bank = min(1, max(0, (mapSize / 2 - 12 - max(abs(x), abs(z))) / 90));
+            const u = x * 1.1, v = z * 1.1;
+            const h = 2.45 + 1.25 * sin(u*.031 + v*.022 + .55*sin(v*.047))
+                + .91 * cos(v*.047 - u*.017 + .43*cos(u*.042))
+                + .29 * sin(u*.072 - v*.063) + .14 * cos(u*.094 + v*.059);
             heights[i] = min(255, max(0, Math.round(50 * h * bank*bank*(3 - 2*bank))));
         }
+        // Trim only steep ridges. Two passes bound the rise along either axis
+        // to 11.2%, keeping both triangles below 16% without raising the beach.
+        const rise = Math.floor(.112 * step / heightStep);
+        for (let i = row + 1; i < heights.length; i++)
+            heights[i] = min(heights[i], min(heights[i-1], heights[i-row]) + rise);
+        for (let i = heights.length - row - 2; i >= 0; i--)
+            heights[i] = min(heights[i], min(heights[i+1], heights[i+row]) + rise);
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
             const a = j * row + i, k = 4 * (j * n + i);
             bytes[k] = heights[a]; bytes[k+1] = heights[a+1];
             bytes[k+2] = heights[a+row]; bytes[k+3] = heights[a+row+1];
             // Smooth normals for the light, planar triangles for contact.
             if (i && j) {
-                mesh.normals[a*3] = (heights[a-1] - heights[a+1]) * .01 / step;
-                mesh.normals[a*3+2] = (heights[a-row] - heights[a+row]) * .01 / step;
+                mesh.normals[a*3] = (heights[a-1] - heights[a+1]) * heightStep / (2 * step);
+                mesh.normals[a*3+2] = (heights[a-row] - heights[a+row]) * heightStep / (2 * step);
             }
         }
         const at = (x,z) => {
@@ -59,7 +68,7 @@
             if (u <= 0 || v <= 0 || u >= n || v >= n) return 0;
             const i = Math.floor(u), j = Math.floor(v), a = j * row + i;
             const f = u-i, g = v-j;
-            return .02 * (f+g <= 1
+            return heightStep * (f+g <= 1
                 ? heights[a]*(1-f-g) + heights[a+1]*f + heights[a+row]*g
                 : heights[a+row+1]*(f+g-1) + heights[a+1]*(1-g) + heights[a+row]*(1-f));
         };
@@ -67,7 +76,7 @@
         // occurs at an integer grid x, z or x+z. Within it the gap is linear.
         function hit(eye, dx, dy, dz) {
             const end = -eye[1] / dy;
-            let t = max(0, (5.1 - eye[1]) / dy);
+            let t = max(0, (ceiling - eye[1]) / dy);
             const gap = u => eye[1] + dy*u - at(eye[0]+dx*u, eye[2]+dz*u);
             const crossing = (p,d) => {
                 if (abs(d) < 1e-10) return Infinity;
@@ -85,7 +94,7 @@
             }
             return t;
         }
-        return { n, step, mesh, bytes, at, hit };
+        return { n, step, mesh, bytes, at, hit, ceiling };
     };
 
     // Axis-aligned box centred at the origin; every face gets the full [0,1] UV
