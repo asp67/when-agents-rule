@@ -948,7 +948,7 @@
         const pillarLegendTip = DIMS.map(k => t('eval.' + k)).join(' · ');
         const roundRows = matches.map((match, ri) => {
             const rNum = match.round != null ? match.round : (ri + 1);
-            const meta = [match.duration, match.outcome].filter(Boolean).join(' · ');
+            const meta = [match.mapSeed != null ? t('series.mapSeed') + ' ' + match.mapSeed : null, match.duration, match.outcome].filter(Boolean).join(' · ');
             return row('bb-round-row', `<b>${esc(t('series.matchLabel', { r: rNum }))}</b><small>${esc(meta)}</small>`, (m, a) => {
                 const r = a.rounds[ri];
                 if (!r) return '<span class="bb-round-cell">–</span>';
@@ -985,7 +985,7 @@
         const scale = (payload && payload.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.1';
         const close = `<button type="button" class="bf-close" onclick="game.ui.toggleBenchFull(false)" title="${esc(t('bench.b.close'))}" aria-label="${esc(t('bench.b.close'))}">✕</button>`;
         const pills = `<span class="bf-pill is-series">${esc(t('series.boardPill', { r: done, n: total }))}</span>`
-            + `<span class="bf-pill">Seed ${esc(seed)}</span>`
+            + `<span class="bf-pill">${esc(t(payload?.schedule?.some(r => r.map > 1) ? 'series.baseSeed' : 'series.mapSeed'))} ${esc(seed)}</span>`
             + `<span class="bf-pill">${esc(scale)}</span>`;
         return `<div class="bf-box" onclick="event.stopPropagation()"><div class="bf-head"><b>${esc(t('series.boardTitle'))}</b>${pills}${close}</div>`
             + `<div class="bf-body">${typeof WarRecap === 'undefined' ? '' : WarRecap.series(this, payload)}${this.benchSeriesBoardHtml(payload)}</div></div>`;

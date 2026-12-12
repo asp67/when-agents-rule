@@ -271,6 +271,80 @@ test('WarSeason.poolSeries pools raw counts across rounds & computes order-indep
     assert.deepEqual(Array.from(a.seats), [0, 1]);
 });
 
+test('each multi-map schedule gives every participant each seat and civ on every map', async () => {
+    for (const count of [2, 3, 4]) for (const maps of [2, 3]) {
+        const ui = Object.create(UIManager.prototype);
+        ui._arenaConfig = { count };
+        ui.renderArenaSlots = ui.saveSetup = () => {};
+        ui.setSetupSeriesCount('maps' + maps);
+        const total = count * maps;
+        assert.equal(ui.setupSeriesCount(), total);
+        assert.ok(ui.mcpPlayLine({ harness: 'claude-code', mcpToken: 'secret' }).includes(total + '-match'));
+        const schedule = ui.setupSeriesSchedule('pear');
+        const baseSetup = Array.from({ length: count }, (_, i) => ({
+            type: 'llm', civ: 'c' + i, connection: { id: 'same', mcpToken: 'secret' + i }
+        }));
+        const original = JSON.stringify(baseSetup);
+        const series = { seed: 'pear', baseSetup, schedule, round: 1, total, matches: [] };
+        ui.game = {
+            arenaSpec: { setup: UIManager.rotateSeriesSetup(baseSetup, 0), seed: 'pear' }, arenaSeries: series,
+            startArenaFromSetup(spec) { this.arenaSpec = spec; this.arenaSeries = spec.series; }
+        };
+        // Changing the draft cannot change a running series.
+        ui.setSetupSeriesCount('1');
+        const seen = new Set();
+        for (let i = 0; i < total; i++) {
+            const spec = ui.game.arenaSpec, map = Math.floor(i / count) + 1;
+            assert.equal(spec.seed, map === 1 ? 'pear' : 'pear-map' + map);
+            assert.equal(ui.game.arenaSeries.round, i + 1);
+            spec.setup.forEach((s, seat) => {
+                const player = (seat + count - i % count) % count;
+                assert.equal(s.civ, 'c' + seat);
+                assert.equal(s.connection.mcpToken, 'secret' + player);
+                assert.equal(s.seriesKey, UIManager.seriesKeyOf(baseSetup[player], player));
+                seen.add([spec.seed, s.seriesKey, seat].join('/'));
+            });
+            await ui.startNextSeriesMatch();
+        }
+        assert.equal(seen.size, total * count);
+        assert.equal(JSON.stringify(baseSetup), original);
+        assert.equal(ui.game.arenaSeries.round, total);
+        assert.equal(series.seed, 'pear');
+        const prior = uiSb.WarSeason;
+        try {
+            uiSb.WarSeason = WarSeason;
+            ui.publicResults = () => [];
+            ui.evalLedger = () => null;
+            ui.recordSeriesMatch({ reports: baseSetup.map((s, seat) => ({ ai: { seat }, model: 'X', isLLM: true })) });
+            const report = ui.buildSeriesReportPayload();
+            assert.equal(report.matches[0].mapSeed, 'pear-map' + maps);
+            assert.equal(report.pooled.models.length, count);
+            assert.equal(new Set(report.pooled.models.map(m => m.name)).size, count);
+            assert.equal(report.matches[0].seats[0].name, 'X · #2');
+            assert.equal(report.seed, 'pear');
+            assert.equal(report.completedMatches, 1);
+            assert.deepEqual(report.schedule, schedule);
+            assert.doesNotMatch(JSON.stringify(report), /secret/);
+        } finally { uiSb.WarSeason = prior; }
+    }
+});
+
+test('legacy series stay on one seed, seat counts resize balanced series, campaigns stay single', () => {
+    const ui = Object.create(UIManager.prototype);
+    ui._arenaConfig = { count: 3, seriesCount: 4 };
+    assert.equal(ui.seriesChoice(), '4');
+    assert.deepEqual(Array.from(ui.setupSeriesSchedule('a'), r => r.mapSeed), ['a', 'a', 'a', 'a']);
+    ui._arenaConfig.seriesMaps = 2;
+    assert.equal(ui.setupSeriesCount(), 6);
+    ui._arenaConfig.count = 2;
+    assert.equal(ui.setupSeriesCount(), 4);
+    assert.deepEqual(Array.from(ui.setupSeriesSchedule('a'), r => r.mapSeed), ['a', 'a', 'a-map2', 'a-map2']);
+    assert.ok(ui.setupSeriesSchedule(null).every(r => r.mapSeed === null));
+    ui._setupMode = 'campaign';
+    assert.equal(ui.setupSeriesCount(), 1);
+    assert.equal(ui.seriesChoice(), '1');
+});
+
 test('UIManager.rotateSeriesSetup shifts all seats & civs across rounds and mcpPlayLine reflects series count', () => {
     const base = [
         { type: 'llm', civ: 'greek', connection: { id: 'm1', name: 'Claude', mcpToken: 'seat-aaa11111' } },

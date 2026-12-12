@@ -251,7 +251,7 @@ class SeasonPage {
             <span class="season-count">${this.esc(t('season.count', { n: table.matches, kept }))}</span>
         </div>`;
         const seriesBanner = this.lastSeries
-            ? `<div class="season-series-bar"><span>📊 ${this.esc(this.lastSeries.file)} · ${this.esc(t('series.boardPill', { r: this.lastSeries.payload.completedMatches || (this.lastSeries.payload.matches || []).length, n: this.lastSeries.payload.totalMatches || (this.lastSeries.payload.matches || []).length }))} · Seed ${this.esc(this.lastSeries.payload.seed ?? '–')}</span>`
+            ? `<div class="season-series-bar"><span>📊 ${this.esc(this.lastSeries.file)} · ${this.esc(t('series.boardPill', { r: this.lastSeries.payload.completedMatches || (this.lastSeries.payload.matches || []).length, n: this.lastSeries.payload.totalMatches || (this.lastSeries.payload.matches || []).length }))} · ${this.esc(t(this.lastSeries.payload.schedule?.some(r => r.map > 1) ? 'series.baseSeed' : 'series.mapSeed'))} ${this.esc(this.lastSeries.payload.seed ?? '–')}</span>`
               + `<button type="button" class="menu-btn" onclick="game.ui.seasonPage().openLoadedSeries()">${this.esc(t('series.openBoard'))}</button></div>`
             : '';
         const note = this.note ? `<p class="season-note">${this.esc(this.note)}</p>` : '';

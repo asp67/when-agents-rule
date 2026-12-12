@@ -729,7 +729,7 @@ class UIManager {
         if (seedEl) seedEl.value = (campaign ? this._campaignConfig.seed : this._arenaConfig.seed) || '';
         const serEl = document.getElementById('setupSeriesCount');
         if (serEl) {
-            serEl.value = String(this.setupSeriesCount());
+            serEl.value = this.seriesChoice();
             const field = serEl.closest('.arena-field');
             if (field) field.style.display = campaign ? 'none' : '';
         }
@@ -836,6 +836,7 @@ class UIManager {
     setSetupSeed(v) {
         const cfg = this._setupMode === 'campaign' ? this._campaignConfig : this._arenaConfig;
         if (cfg) { cfg.seed = String(v || '').trim(); this.saveSetup(); }
+        this.renderSeriesPlan();
     }
 
     // The active mode's map seed, or null for a random map.
@@ -845,21 +846,71 @@ class UIManager {
         return s || null;
     }
 
-    // Multi-match Arena Series count (1..4). Fixed map seed with rotated seats & civs.
+    // Fixed-length runs keep the original single seed. Multi-map runs always
+    // finish a complete rotation before moving to the next layout.
+    setupSeriesMaps() {
+        const n = this._arenaConfig?.seriesMaps;
+        return this._setupMode !== 'campaign' && (n === 2 || n === 3) ? n : 1;
+    }
     setupSeriesCount() {
         if (this._setupMode === 'campaign') return 1;
-        const n = parseInt(this._arenaConfig && this._arenaConfig.seriesCount, 10);
+        const maps = this.setupSeriesMaps();
+        if (maps > 1) return maps * this.setupSlotCount();
+        const n = parseInt(this._arenaConfig?.seriesCount, 10);
         return (isFinite(n) && n >= 1 && n <= 4) ? n : 1;
+    }
+    seriesChoice() {
+        return this.setupSeriesMaps() > 1 ? 'maps' + this.setupSeriesMaps() : String(this.setupSeriesCount());
     }
     setSetupSeriesCount(v) {
         if (!this._arenaConfig) return;
-        const n = Math.min(4, Math.max(1, parseInt(v, 10) || 1));
-        this._arenaConfig.seriesCount = n;
-        const el = document.getElementById('setupSeriesCount');
-        if (el && el.value !== String(n)) el.value = String(n);
+        this._arenaConfig.seriesMaps = v === 'maps2' ? 2 : v === 'maps3' ? 3 : 1;
+        this._arenaConfig.seriesCount = Math.min(4, Math.max(1, parseInt(v, 10) || 1));
         this.saveSetup();
-        // Refresh seat rows so MCP copy-start-prompt buttons immediately reflect single vs N-match series.
-        if (typeof this.renderArenaSlots === 'function') this.renderArenaSlots();
+        // Also refresh the MCP prompts and hub registration with the new total.
+        this.renderArenaSlots();
+    }
+
+    setupSeriesSchedule(seed) {
+        const seats = this.setupSlotCount(), multi = this.setupSeriesMaps() > 1;
+        return Array.from({ length: this.setupSeriesCount() }, (_, i) => {
+            const map = multi ? 1 + Math.floor(i / seats) : 1;
+            const mapSeed = map === 1 || seed == null ? seed : seed + '-map' + map;
+            return { round: i + 1, map, mapSeed, rotation: i % seats };
+        });
+    }
+
+    renderSeriesPlan() {
+        const plan = document.getElementById('arenaSeriesPlan');
+        if (!plan) return;
+        const total = this.setupSeriesCount();
+        plan.hidden = total < 2;
+        if (this._setupMode === 'campaign') return;
+        const seats = this.setupSlotCount(), maps = this.setupSeriesMaps();
+        const select = document.getElementById('setupSeriesCount');
+        for (const n of [2, 3]) {
+            const opt = select.querySelector('option[value="maps' + n + '"]');
+            opt.textContent = t('ar.seriesMaps', { maps: n, n: n * seats });
+        }
+        select.value = this.seriesChoice();
+        if (plan.hidden) return;
+        const schedule = this.setupSeriesSchedule(this.setupSeed());
+        const esc = s => this.escapeHtml(String(s));
+        const players = Array.from({ length: seats }, (_, i) => i);
+        const rows = Array.from({ length: maps }, (_, m) => {
+            const block = schedule.filter(r => r.map === m + 1);
+            const first = block[0], last = block[block.length - 1];
+            const seed = first.mapSeed ?? t('ar.seriesAuto', { n: first.map });
+            const paths = players.map(i =>
+                `<td data-label="${esc(t('ar.seriesPlayer', { n: i + 1 }))}">${block.map(r => (i + r.rotation) % seats + 1).join(' → ')}</td>`);
+            return `<tr><th scope="row" data-label="${esc(t('ar.fSeries'))}">${first.round}–${last.round}</th><td>${esc(seed)}</td>${paths.join('')}</tr>`;
+        });
+        const balanced = total % seats === 0;
+        plan.classList.toggle('is-partial', !balanced);
+        plan.innerHTML = `<p><b>${esc(t('ar.seriesTotal', { n: total }))}</b> ${esc(t(balanced ? 'ar.seriesEven' : 'ar.seriesPartial'))}</p>
+            <div class="series-plan-scroll"><table><thead><tr><th>${esc(t('ar.fSeries'))}</th><th>${esc(t('series.mapSeed'))}</th>
+            ${players.map(i => `<th>${esc(t('ar.seriesPlayer', { n: i + 1 }))}</th>`).join('')}</tr></thead>
+            <tbody>${rows.join('')}</tbody></table></div>`;
     }
 
     // Auto-save every completed arena match's transcript (.jsonl), enabled by default.
@@ -1880,6 +1931,7 @@ class UIManager {
     }
 
     renderArenaSlots() {
+        this.renderSeriesPlan();
         const list = document.getElementById('arenaSlotsList');
         if (!list) return;
         const civNames = this.civNames();
@@ -2819,10 +2871,9 @@ class UIManager {
     // Stable participant identifier across rotated seats & civs in a multi-match Arena Series.
     static seriesKeyOf(entry, baseIdx) {
         if (entry && entry.seriesKey) return entry.seriesKey;
-        if (entry && entry.type === 'llm') {
-            const c = entry.connection || {};
-            return 'llm:' + (c.mcpToken || c.id || c.name || c.model || baseIdx);
-        }
+        // The same library entry can play twice. Keep the two participants
+        // distinct and keep connection details (especially MCP tokens) private.
+        if (entry && entry.type === 'llm') return 'llm:' + baseIdx;
         return 'ki:' + ((entry && entry.profile) || 'standard') + ':' + baseIdx;
     }
 
@@ -6905,13 +6956,15 @@ class UIManager {
     recordSeriesMatch(summary, rec) {
         const series = this.game && this.game.arenaSeries;
         if (!series || !summary) return;
+        const mapSeed = rec?.matchMeta?.mapSeed ?? this.game.arenaSpec?.seed
+            ?? series.schedule?.[series.round - 1]?.mapSeed ?? series.seed ?? null;
         const setup = (this.game.arenaSpec && this.game.arenaSpec.setup) || [];
         const results = this.publicResults(summary);
         const profile = summary.profile || null;
         let entry = null;
         if (profile && typeof WarSeason !== 'undefined') {
             entry = WarSeason.entryFrom({
-                header: (rec && rec.matchMeta) || { matchId: 'series-r' + series.round, mapSeed: series.seed, players: [] },
+                header: (rec && rec.matchMeta) || { matchId: 'series-r' + series.round, mapSeed, players: [] },
                 contract: (this.game.openAIAIManager && this.game.openAIAIManager.contract) || null,
                 results, profile, activity: rec?.ledger?.profile?.()?.seats, source: 'series'
             }, { conditions: typeof WarConditions !== 'undefined' ? WarConditions : null });
@@ -6973,11 +7026,19 @@ class UIManager {
                 eff
             };
         });
+        // Players may have identical display names. Use their original slot
+        // numbers so the labels follow them as they change seats.
+        const names = seats.map(s => s.name);
+        seats.forEach((s, i) => {
+            if (names.indexOf(s.name) === names.lastIndexOf(s.name)) return;
+            const start = series.baseSetup?.findIndex((slot, j) => UIManager.seriesKeyOf(slot, j) === s.seriesKey);
+            if (start >= 0) s.name = names[i] + ' · #' + (start + 1);
+        });
         series.matches = (series.matches || []).filter(m => m.round !== series.round);
         series.matches.push({
             round: series.round,
             matchId: (rec && rec.matchMeta && rec.matchMeta.matchId) || ('series-' + series.round),
-            mapSeed: rec?.matchMeta?.mapSeed ?? series.seed ?? null,
+            mapSeed,
             scale: entry?.scale ?? null,
             duration: summary.durStr || null,
             outcome: summary.reason || null,
@@ -7064,7 +7125,7 @@ class UIManager {
             <div class="series-head">
                 <h3>${esc(t(titleKey, { r: done, n: series.total }))}</h3>
             </div>
-            <p class="series-meta">${esc(t('series.meta', { seed: series.seed }))}</p>
+            <p class="series-meta">${esc(series.schedule?.some(r => r.map > 1) ? t('series.multiMeta', { seed: series.seed }) : t('series.meta', { seed: series.seed }))}</p>
             <div class="series-table-wrap">
                 <table class="series-table">
                     <thead><tr>
@@ -7134,13 +7195,14 @@ class UIManager {
         if (!series || !spec || series.stopped || series.round >= series.total) return;
         this.clearSeriesTimer();
         const nextRound = series.round + 1;
-        const nextSetup = UIManager.rotateSeriesSetup(series.baseSetup, nextRound - 1);
+        const planned = series.schedule?.[nextRound - 1];
+        const nextSetup = UIManager.rotateSeriesSetup(series.baseSetup, planned?.rotation ?? nextRound - 1);
         const rec = this.game.openAIAIManager && this.game.openAIAIManager.transcripts;
         try { if (rec) await rec.purge(); } catch (e) { /* starting anyway */ }
         const nextSeries = Object.assign({}, series, { round: nextRound });
         return this.game.startArenaFromSetup(Object.assign({}, spec, {
             setup: nextSetup,
-            seed: series.seed,
+            seed: planned?.mapSeed ?? series.seed,
             simSpeed: this.game.simSpeed,
             series: nextSeries
         }));
@@ -7153,6 +7215,7 @@ class UIManager {
             kind: 'war-series-report/1',
             scale: typeof WarEval !== 'undefined' ? WarEval.SCALE : null,
             seed: series.seed,
+            schedule: series.schedule?.map(({ round, map, mapSeed, rotation }) => ({ round, map, mapSeed, rotation })),
             totalMatches: series.total,
             completedMatches: (series.matches || []).length,
             pooled: WarSeason.poolSeries(series.matches || []),

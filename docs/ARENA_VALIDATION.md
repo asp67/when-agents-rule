@@ -19,7 +19,17 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Effects and towns | Ambient particle reservation and drop counters, stable upper floors on completed buildings | Profile construction detail, staged depletion, architecture, fire sockets, smoke, and transitions in crowded settlements. |
 | Simulation | Stepped test timers, rematch reset, exact visibility spans, separation rejection | Validate archived replay compatibility, large maps, border crowds and additional runtime targets. |
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
-| Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
+| Experiment design | A declared setup fingerprint, balanced multi-map schedules, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, paired intervals, held-out scenarios, and explicit runtime metadata. |
+
+## Balanced series in build 1378
+
+In Arena participants, choose two or three maps under **Series matches**. Each map gets one match per participant. Three players on two maps play six matches. The table shows the starting seat of each participant in each match. Each civilization stays with its seat. Random civilizations are drawn once at launch. Choose explicit civilizations if the same lineup should be used in a later series.
+
+The first map uses the entered seed or a seed generated at launch. Subsequent layouts append `-map2` and `-map3`. The report keeps the first seed, the full planned schedule and the matches actually recorded. The round comparison labels each seed when several are present. A stopped series can have an incomplete rotation. One to four fixed matches still use a single map, with a warning when some players would visit some seats more often than others.
+
+A complete rotation balances exposure to seat and civilization combinations. It cannot separate civilization effects from seat effects, cover every opponent arrangement, or establish that a lead will persist on unseen maps. Treat repeated matches on the same map as related observations. The launch change in `js/game.js` changes the rules fingerprint, so the Season view groups earlier builds separately.
+
+To check the schedule, run `node --test tests/eval-v41-series.test.cjs tests/recap.test.cjs`. For a browser check, use three rule-based seats with seed `orchard` and two maps. Confirm that the opening positions repeat through round three and change in round four. The first participant should occupy seats 1, 2 and 3 on both maps.
 
 ## Match and series comparisons in build 1377
 

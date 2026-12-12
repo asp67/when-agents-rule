@@ -112,7 +112,10 @@ test('round evidence is joined by round and seat, excludes priors, and keeps zer
     const render=()=>recap.series({escapeHtml:String},{pooled:{models},matches});
     assert.match(render(),/One map seed/);
     assert.match(render(),/#2 &lt;B&gt;/);
-    matches[1].mapSeed='second';
+    assert.doesNotMatch(render(),/wr-seed/);
+    matches[1].mapSeed='<second>';
+    assert.match(render(),/class="wr-seed">0</);
+    assert.match(render(),/class="wr-seed">&lt;second&gt;</);
     assert.match(render(),/Different map seeds · 2/);
     matches[1].mapSeed=null;
     assert.match(render(),/Seed history incomplete/);

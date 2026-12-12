@@ -384,7 +384,7 @@ class Game {
         // match is reproducible and every transcript carries the seed that made it.
         const incomingSeries = (spec && spec.series && spec.series.total > 1) ? spec.series : null;
         const freshSeriesTotal = (!spec && this.ui && typeof this.ui.setupSeriesCount === 'function') ? this.ui.setupSeriesCount() : 1;
-        const lockedSeed = incomingSeries ? incomingSeries.seed
+        const lockedSeed = incomingSeries ? (incomingSeries.schedule?.[incomingSeries.round - 1]?.mapSeed ?? incomingSeries.seed)
             : ((spec && spec.seed) || (this.ui.setupSeed && this.ui.setupSeed()) || Game.mintSeed());
         this.terrain.seed = lockedSeed;
         this.mapSeed = this.terrain.seed;
@@ -397,6 +397,8 @@ class Game {
             this.arenaSeries = {
                 id: 'series-' + Date.now(),
                 seed: lockedSeed,
+                // Freeze the plan after minting the root seed, before any match runs.
+                schedule: this.ui.setupSeriesSchedule?.(lockedSeed),
                 total: freshSeriesTotal,
                 round: 1,
                 baseSetup: stamped,

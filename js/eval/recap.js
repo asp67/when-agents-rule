@@ -233,7 +233,9 @@
         };
         const setup=(h,i)=>'<span class="wr-h'+i+'">'+
             (Number.isSafeInteger(h.seat) && h.seat>=0 ? '#'+(h.seat+1)+' ' : '')+escape(h.civ || '–')+'</span>';
-        const body=pair.shared.map(([a,b])=>'<tr><th scope="row">'+a.round+'</th><td class="wr-layout">'+
+        const seedLabel=(a,b)=>seeds.size>1 && a.seed!=null && a.seed===b.seed
+            ? '<small class="wr-seed">'+escape(a.seed)+'</small>' : '';
+        const body=pair.shared.map(([a,b])=>'<tr><th scope="row">'+a.round+seedLabel(a,b)+'</th><td class="wr-layout">'+
             setup(a,0)+setup(b,1)+'</td>'+
             axes.map(k=>cell(tenth(a.scores?.[k]),tenth(b.scores?.[k]))).join('')+'</tr>').join('');
         const legend='<div class="wr-legend"><strong class="wr-h0">'+escape(left.name)+
