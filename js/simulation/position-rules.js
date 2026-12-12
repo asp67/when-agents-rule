@@ -47,6 +47,9 @@ var WarPositionRules = Object.freeze({
                 const a = units[i], b = units[j];
                 if (a.owner !== b.owner) continue; // an enemy is not a wall
                 const dx = b.x - a.x, dz = b.z - a.z;
+                // Reject distant pairs without changing contact order or push arithmetic.
+                if (dx >= SEPARATION_DIST || dx <= -SEPARATION_DIST ||
+                    dz >= SEPARATION_DIST || dz <= -SEPARATION_DIST) continue;
                 const dist = Math.sqrt(dx * dx + dz * dz);
                 if (dist < SEPARATION_DIST && dist > 0.01) {
                     const push = (SEPARATION_DIST - dist) * SEPARATION_FORCE * sepK;

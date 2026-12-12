@@ -69,22 +69,30 @@ class FogOfWarManager {
     revealInto(grid, x, z, range, value) {
         if (!grid) return;
         const { gx, gz } = this.getGridCoords(x, z);
-        const gridRange = Math.ceil(range / this.gridSize);
-
-        for (let dx = -gridRange; dx <= gridRange; dx++) {
-            for (let dz = -gridRange; dz <= gridRange; dz++) {
-                const nx = gx + dx;
-                const nz = gz + dz;
-
-                if (nx < 0 || nx >= this.numTiles || nz < 0 || nz >= this.numTiles) continue;
-
-                // Check if within range
-                const dist = Math.sqrt(dx * dx + dz * dz) * this.gridSize;
-                if (dist > range) continue;
-
-                const idx = nz * this.numTiles + nx;
-                if (grid[idx] < value) grid[idx] = value;
+        // A circle covers the same run of columns on each row wherever it
+        // moves. Keep the original distance comparison at fractional edges.
+        if (this._spanSize !== this.gridSize || !this._visionSpans) {
+            this._spanSize = this.gridSize;
+            this._visionSpans = new Map();
+        }
+        let spans = this._visionSpans.get(range);
+        if (!spans) {
+            const r = Math.ceil(range / this.gridSize);
+            spans = [];
+            for (let dz = -r; dz <= r; dz++) {
+                let w = r;
+                while (w >= 0 && Math.sqrt(w*w + dz*dz) * this.gridSize > range) w--;
+                if (w >= 0) spans.push(dz, w);
             }
+            this._visionSpans.set(range, spans);
+        }
+        const n = this.numTiles;
+        for (let i = 0; i < spans.length; i += 2) {
+            const z0 = gz + spans[i], width = spans[i+1];
+            if (z0 < 0 || z0 >= n) continue;
+            const start = z0*n + Math.max(0, gx-width);
+            const end = z0*n + Math.min(n-1, gx+width);
+            for (let k = start; k <= end; k++) if (grid[k] < value) grid[k] = value;
         }
     }
 
