@@ -523,7 +523,10 @@
 
     const timelineOf = o => ({ samples: Array.isArray(o.samples) ? o.samples : [], ages: Array.isArray(o.ages) ? o.ages : [] });
     const resultsOf = o => ({
-        ranking: (Array.isArray(o.ranking) ? o.ranking : []).map(r => ({ id: r.playerId, rank: num(r.rank), winner: !!r.isWinner })),
+        outcome: o.outcome || null,
+        ranking: (Array.isArray(o.ranking) ? o.ranking : []).map(r => ({
+            id: r.playerId, rank: num(r.rank), winner: !!r.isWinner, power: num(r.power)
+        })),
         profile: o.profile && typeof o.profile === 'object' ? o.profile : null
     });
 

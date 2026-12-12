@@ -3647,3 +3647,25 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
     text-decoration: underline dotted rgba(221, 211, 180, 0.55);
     text-underline-offset: 3px;
 }
+
+/* Evidence from the recorded match, above the detailed comparison board. */
+.war-recap { color:#f3ecdc; text-align:left; font:15px/1.45 system-ui,sans-serif; padding:16px 0; min-width:0; }
+.war-recap h3 { font:normal clamp(22px,2.1vw,32px)/1.2 Georgia,serif; color:#ffe2a0; margin:4px 0 16px; overflow-wrap:anywhere; }
+.war-recap small,.war-recap p { display:block; font-size:13px; font-weight:400; color:#c3cabe; margin:3px 0; }
+.war-recap>small { letter-spacing:1.6px; text-transform:uppercase; }
+.wr-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:12px; }
+.wr-facts>div { padding:9px 14px; border-left:3px solid #d6b170; background:#fff1cf0b; overflow-wrap:anywhere; }
+.wr-facts b { display:block; color:#afe0c6; font-variant-numeric:tabular-nums; }
+.wr-scroll { overflow-x:auto; margin:14px 0; }
+.war-recap table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:left; font-size:14px; }
+.war-recap th,.war-recap td { padding:7px 10px; border-bottom:1px solid #ffffff20; vertical-align:top; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.war-recap th[scope=row] { color:#ebd5ac; font-weight:500; }
+.war-recap meter { width:42%; max-width:110px; height:12px; accent-color:#87c5a3; }
+.war-recap meter::-webkit-meter-optimum-value { background:#87c5a3; }
+.war-recap button,.war-recap summary { color:#ffdf9a; font:inherit; cursor:pointer; padding:4px; }
+.war-recap button { background:#fcce810d; border:1px solid #fcce8140; margin:2px; border-radius:4px; }
+@media (max-width:800px) {
+    .war-recap table { table-layout:auto; }
+    .war-recap th { min-width:145px; }
+    .war-recap th[scope=row] { position:sticky; left:0; background:#202721; min-width:114px; }
+}

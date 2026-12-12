@@ -255,6 +255,17 @@
         return !!(rec && rec.hasData && rec.hasData());
     };
 
+    const recap = (ui, ledger) => typeof WarRecap === 'undefined' ? '' : WarRecap.html(ui, ledger);
+    P.openRecapTurn = async function (seat, turn) {
+        if (this._benchFull) this.toggleBenchFull(false);
+        if (!this.benchInAnalyzer()) await this.watchInAnalyzer();
+        if (!this.benchInAnalyzer()) return;
+        this.anStopPlay();
+        this.analyzer.filter = 'all';
+        this.anSetLayout('read');
+        this.anApplyMoment({ seat: seat + 1, turn });
+    };
+
     P.updateSummaryProfile = function () {
         const el = document.getElementById('summaryProfile'), sum = document.getElementById('arenaSummaryScreen');
         if (!el || !sum) return;
@@ -266,7 +277,7 @@
         const sig = [ledger.lines + '.' + ledger.rev, typeof getUiLang === 'function' ? getUiLang() : '', ev ? ev.key + ev.id : '', link, this._shareAxis || ''].join(':');
         if (sig === this._sumProfileSig) return;
         this._sumProfileSig = sig;
-        el.innerHTML = this.benchHtml(ledger, { link }).right
+        el.innerHTML = recap(this, ledger) + this.benchHtml(ledger, { link }).right
             + `<button type="button" class="summary-board-btn" onclick="game.ui.toggleBenchFull(true)">${this.escapeHtml(t('bench.b.fullBtn'))}</button>`
             + `<p class="summary-profile-note">${this.escapeHtml(t('sum.profileNote'))}</p>`
             + this.benchShareHtml(ledger);
@@ -663,7 +674,7 @@
         const pills = `<span class="bf-pill">${esc(t(modeKey))}</span><span class="bf-pill">${esc(scale)}</span>`
             + (warmup ? `<span class="bf-pill is-warmup">${esc(t('bench.warmup'))}</span>` : '');
         return `<div class="bf-box" onclick="event.stopPropagation()"><div class="bf-head"><b>${esc(t('bench.matrix'))}</b>${pills}${close}</div>`
-            + `<div class="bf-body">${this.benchBoardHtml(ledger, data, { link })}</div></div>`;
+            + `<div class="bf-body">${recap(this, ledger)}${this.benchBoardHtml(ledger, data, { link })}</div></div>`;
     };
 
     // ---- Multi-Match Series Comparison Board (renders into #benchFull) -----------
@@ -973,7 +984,7 @@
             + `<span class="bf-pill">Seed ${esc(seed)}</span>`
             + `<span class="bf-pill">${esc(scale)}</span>`;
         return `<div class="bf-box" onclick="event.stopPropagation()"><div class="bf-head"><b>${esc(t('series.boardTitle'))}</b>${pills}${close}</div>`
-            + `<div class="bf-body">${this.benchSeriesBoardHtml(payload)}</div></div>`;
+            + `<div class="bf-body">${typeof WarRecap === 'undefined' ? '' : WarRecap.series(this, payload)}${this.benchSeriesBoardHtml(payload)}</div></div>`;
     };
 
     const SOURCE = 'When Agents Rule · github.com/asp67/when-agents-rule';
