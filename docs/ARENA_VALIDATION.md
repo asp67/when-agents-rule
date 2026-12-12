@@ -21,6 +21,14 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, balanced multi-map schedules, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, paired intervals, held-out scenarios, and explicit runtime metadata. |
 
+## Full rotation in build 1379
+
+Choose **Full rotation** under **Series matches** to play one seed at all three difficulties. Each player takes every seat once per difficulty. Two players play six matches, three play nine and four play twelve. The selected starting difficulty goes first. The cycle follows Summer → Winter → Desert → Summer. A starting choice of Winter therefore puts Desert second and Summer last.
+
+Civilizations stay with the starting seats. Difficulty changes resource availability while the seed and starting positions stay fixed. A full rotation balances exposure to each seat and difficulty. It cannot establish how well a model will do on other seeds.
+
+The series report stores planned and observed difficulty separately. In the head-to-head panel, select a difficulty to compare only the shared rounds recorded at that level. The overall standings and detailed board still cover the whole series. Reports without recorded difficulty retain the overall comparison.
+
 ## Balanced series in build 1378
 
 In Arena participants, choose two or three maps under **Series matches**. Each map gets one match per participant. Three players on two maps play six matches. The table shows the starting seat of each participant in each match. Each civilization stays with its seat. Random civilizations are drawn once at launch. Choose explicit civilizations if the same lineup should be used in a later series.

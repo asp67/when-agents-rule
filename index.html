@@ -6,7 +6,7 @@
     <title>When Agents Rule</title>
     <link rel="icon" href="favicon.ico?v=793" sizes="16x16 32x32 48x48 64x64 256x256">
     <link rel="icon" href="favicon.svg?v=793" type="image/svg+xml" sizes="any">
-    <link rel="stylesheet" href="css/styles.css?v=1378">
+    <link rel="stylesheet" href="css/styles.css?v=1379">
     <link rel="stylesheet" href="css/antiquity.css?v=1321">
     <!-- ?diag=1 -- the console, on the page.
 
@@ -542,8 +542,8 @@
                         <span id="setupCountHint" hidden></span>
                     </div>
                     <div class="arena-field f-map">
-                        <label data-i18n="ar.fDifficulty">Schwierigkeit</label>
-                        <select id="setupDifficulty" data-i18n-diff onchange="setDifficulty(this.value); game.ui.renderDifficultyTable()">
+                        <label for="setupDifficulty" data-i18n="ar.fDifficulty">Schwierigkeit</label>
+                        <select id="setupDifficulty" data-i18n-diff onchange="setDifficulty(this.value); game.ui.renderDifficultyTable(); game.ui.renderSeriesPlan()">
                             <option value="easy" data-i18n="diff.easy">🌞 Summer Valley (Easy)</option>
                             <option value="medium" data-i18n="diff.medium">❄️ Winter Valley (Medium)</option>
                             <option value="hard" data-i18n="diff.hard">🏜️ Desert (Hard)</option>
@@ -566,6 +566,7 @@
                             <option value="4" data-i18n="ar.series4">4 Partien</option>
                             <option value="maps2">2 Karten</option>
                             <option value="maps3">3 Karten</option>
+                            <option value="full">Volle Rotation</option>
                         </select>
                     </div>
                     <div class="setup-row-divider"></div>
@@ -786,7 +787,7 @@
     <script src="js/engine/fx.js?v=1366"></script>
     <script src="js/engine/perf.js?v=1202"></script>
     <script src="js/engine/gamerenderer.js?v=1376"></script>
-    <script src="js/i18n.js?v=1378"></script>
+    <script src="js/i18n.js?v=1379"></script>
     <script src="js/civilizations.js?v=1301"></script>
     <script src="js/identity.js?v=962"></script>
     <script src="js/buildings.js?v=1128"></script>
@@ -812,9 +813,9 @@
     <script src="js/chronicle.js?v=1233"></script>
     <script src="js/intent-layer.js?v=1319"></script>
     <script src="js/strategic-layer.js?v=973"></script>
-    <script src="js/ui.js?v=1378"></script>
-    <script src="js/eval/recap.js?v=1378"></script>
-    <script src="js/eval/bench-view.js?v=1378"></script>
+    <script src="js/ui.js?v=1379"></script>
+    <script src="js/eval/recap.js?v=1379"></script>
+    <script src="js/eval/bench-view.js?v=1379"></script>
     <script src="js/eval/marks.js?v=1233"></script>
     <script src="js/seat-view.js?v=1345"></script>
     <script src="js/eval/moments.js?v=1168"></script>
@@ -824,7 +825,7 @@
     <script src="js/eval/share.js?v=1359"></script>
     <script src="js/season-page.js?v=1378"></script>
     <script src="js/mcp-ui.js?v=1353"></script>
-    <script src="js/game.js?v=1378"></script>
+    <script src="js/game.js?v=1379"></script>
     <script src="js/boot.js?v=1149"></script>
     <script src="js/standing-orders.js?v=1324"></script>
     <script src="js/showcase.js?v=1110"></script>

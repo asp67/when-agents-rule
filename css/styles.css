@@ -3602,6 +3602,9 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .series-plan table { width: 100%; text-align: left; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .series-plan th, .series-plan td { padding: 5px 12px 5px 0; white-space: nowrap; }
 .series-plan thead th { font-size: .92em; font-weight: 500; color: #b6c1cb; }
+.series-plan .summer { color: #b4df9c; }
+.series-plan .winter { color: #acd9fa; }
+.series-plan .desert { color: #f5bc84; }
 .series-plan tbody tr { border-top: 1px solid #ffffff17; }
 .series-plan td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; max-width: 16em; color: #f0d7a4; }
 @media (max-width: 860px) {
@@ -3692,6 +3695,8 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
     border-inline-start:4px solid; padding:9px 12px; color:var(--a); font:600 16px/1.35 system-ui,sans-serif;
     cursor:pointer; text-overflow:ellipsis; color-scheme:dark;
 }
+.wr-filter {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:12px auto;font-size:14px;}
+.wr-filter select {color:#edd29b;background:#202923;border:1px solid #ffffff3d;border-radius:4px;padding:5px 10px;font:inherit;}
 .wr-pick select:last-child {color:var(--b);border-inline-start:1px solid #ffffff30;border-inline-end:4px solid;}
 .wr-pick select:focus-visible,.war-recap :is(summary,button):focus-visible {outline:2px solid #fff2c7;outline-offset:3px;}
 .wr-axis {padding:9px 0 7px;border-bottom:1px solid #ffffff16;}

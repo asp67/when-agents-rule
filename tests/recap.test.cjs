@@ -125,3 +125,19 @@ test('round evidence is joined by round and seat, excludes priors, and keeps zer
     matches.push(matches[0]);
     assert.equal(recap.paired(...recap.seriesModels(models,matches)).rows[1].n,0);
 });
+
+test('full rotation comparisons select recorded difficulty and keep unknown rounds out of subsets',()=>{
+    const models=[0,1].map(seat=>({name:'M'+seat,history:[1,2,3,4].map(round=>({
+        round,seat,scores:{macro:round*10+seat}
+    }))}));
+    const matches=['easy','medium','hard',null].map((difficulty,i)=>({round:i+1,difficulty,mapSeed:'olive'}));
+    const series=recap.seriesModels(models,matches);
+    assert.equal(recap.paired(...series).rounds,4);
+    assert.deepEqual(recap.paired(...series,'hard').rows[1].values,[30,31]);
+    assert.equal(recap.paired(...series,'medium').rounds,1);
+    const render=()=>recap.series({escapeHtml:String},{pooled:{models},matches});
+    assert.match(render(),/wr-filter/);
+    assert.match(render(),/value="hard">Desert/);
+    matches.forEach(m=>delete m.difficulty);
+    assert.doesNotMatch(render(),/wr-filter/);
+});

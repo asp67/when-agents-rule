@@ -329,6 +329,52 @@ test('each multi-map schedule gives every participant each seat and civ on every
     }
 });
 
+test('full rotation gives 6, 9 or 12 matches on one seed, starting from the chosen difficulty', async () => {
+    const levels = ['easy', 'medium', 'hard'];
+    const previous = uiSb.getDifficulty;
+    try {
+        for (const [count, total] of [[2, 6], [3, 9], [4, 12]]) for (const first of levels) {
+            const ui = Object.create(UIManager.prototype);
+            ui._arenaConfig = { count, seriesMaps: 3 };
+            ui.renderArenaSlots = ui.saveSetup = () => {};
+            uiSb.getDifficulty = () => first;
+            ui.setSetupSeriesCount('full');
+            assert.equal(ui.seriesChoice(), 'full');
+            assert.equal(ui.setupSeriesCount(), total);
+            assert.ok(ui.mcpPlayLine({ harness: 'claude-code', mcpToken: 'test' }).includes(total + '-match'));
+            const baseSetup = Array.from({ length: count }, (_, i) => ({ civ: 'c' + i, profile: 'p' + i }));
+            const schedule = ui.setupSeriesSchedule('olive');
+            ui.game = {
+                arenaSeries: { schedule, round: 1, total, baseSetup, seed: 'olive' },
+                arenaSpec: { setup: baseSetup, difficulty: first, seed: 'olive' },
+                startArenaFromSetup(spec) { this.arenaSpec = spec; this.arenaSeries = spec.series; }
+            };
+            uiSb.getDifficulty = () => 'hard';
+            ui.setSetupSeriesCount('maps2');
+            assert.equal(ui.fullRotation(), false);
+            assert.equal(ui.setupSeriesCount(), count * 2);
+            const seen = new Set();
+            for (let i = 0; i < total; i++) {
+                const spec = ui.game.arenaSpec;
+                assert.equal(spec.seed, 'olive');
+                assert.equal(spec.difficulty, levels[(levels.indexOf(first) + Math.floor(i / count)) % 3]);
+                assert.equal(schedule[i].difficulty, spec.difficulty);
+                assert.equal(schedule[i].map, 1);
+                spec.setup.forEach((s, seat) => {
+                    assert.equal(s.civ, 'c' + seat);
+                    seen.add([spec.difficulty, seat, s.profile].join('/'));
+                });
+                await ui.startNextSeriesMatch();
+            }
+            assert.equal(seen.size, total * count);
+            assert.equal(ui.game.arenaSeries.round, total);
+            ui.setSetupSeriesCount('full');
+            ui._setupMode = 'campaign';
+            assert.equal(ui.seriesChoice(), '1');
+        }
+    } finally { uiSb.getDifficulty = previous; }
+});
+
 test('legacy series stay on one seed, seat counts resize balanced series, campaigns stay single', () => {
     const ui = Object.create(UIManager.prototype);
     ui._arenaConfig = { count: 3, seriesCount: 4 };

@@ -81,6 +81,7 @@
     const seconds = v => v == null ? '—' : (v/1000).toFixed(1)+' s';
     const copy = {
         en: {
+            filter:'Head-to-head', all:'All difficulties', terrain:{easy:'Summer',medium:'Winter',hard:'Desert'},
             observed:['Higher order acceptance rate','Lower share of idle workers','Explored more of the map','Led or tied for power more often'],
             vs:'vs', edge:'Largest average lead', trace:'Compare individual rounds', round:'Round', setup:'Seat & civilization', maps:'Different map seeds', missingSeed:'Seed history incomplete',
             single:'One map seed. Results may differ on other maps.',
@@ -96,6 +97,7 @@
             tie:'Tie', gap:'pts', inspect:'Most frequent refusal', rounds:'Rounds with scores'
         },
         de: {
+            filter:'Direktvergleich', all:'Alle Stufen', terrain:{easy:'Sommer',medium:'Winter',hard:'Wüste'},
             observed:['Höhere Annahmequote','Geringerer Anteil untätiger Arbeiter','Mehr von der Karte erkundet','Häufiger allein oder gemeinsam an der Spitze der Machtwertung'],
             vs:'zu', edge:'Größter mittlerer Vorsprung', trace:'Einzelne Runden vergleichen', round:'Runde', setup:'Platz & Zivilisation', maps:'Verschiedene Karten-Seeds', missingSeed:'Karten-Seeds unvollständig',
             single:'Ein Karten-Seed. Ob der Vorsprung auf anderen Karten bestehen bleibt, ist offen.',
@@ -111,6 +113,7 @@
             tie:'Gleichstand', gap:'Pkt.', inspect:'Häufigster Ablehnungsgrund', rounds:'Runden mit Wertung'
         },
         es: {
+            filter:'Comparación directa', all:'Todas las dificultades', terrain:{easy:'Verano',medium:'Invierno',hard:'Desierto'},
             observed:['Mayor tasa de aceptación','Menor proporción de trabajadores inactivos','Exploró más terreno','Lideró en poder con más frecuencia, incluidos los empates'],
             vs:'frente a', edge:'Mayor ventaja media', trace:'Comparar rondas individuales', round:'Ronda', setup:'Puesto y civilización', maps:'Semillas de mapa distintas', missingSeed:'Faltan semillas de mapa',
             single:'Solo se usó una semilla. No sabemos si la ventaja se mantiene en otros mapas.',
@@ -126,6 +129,7 @@
             tie:'Empate', gap:'pts', inspect:'Motivo de rechazo más frecuente', rounds:'Rondas puntuadas'
         },
         zh: {
+            filter:'两两比较', all:'全部难度', terrain:{easy:'夏季',medium:'冬季',hard:'沙漠'},
             observed:['指令通过率更高','闲置工人的比例更低','探索了更多地图区域','实力领先或并列第一的时间占比更高'],
             vs:'对比', edge:'平均领先幅度最大', trace:'逐局比较', round:'局次', setup:'座位与文明', maps:'不同的地图种子数', missingSeed:'地图种子记录不完整',
             single:'只使用了一个地图种子，无法判断换地图后能否保持优势。',
@@ -148,7 +152,7 @@
 
     // Duplicate round IDs are ambiguous. Never pair by list position or fill
     // missing pillars with zero. Pooled scores stay on the detailed board.
-    function paired(a,b) {
+    function paired(a,b,difficulty) {
         function indexed(model) {
             const map = new Map();
             for (const h of model.history || []) {
@@ -158,7 +162,12 @@
             return map;
         }
         const left=indexed(a), right=indexed(b), shared=[];
-        for (const [round,l] of left) if (l && right.get(round)) shared.push([l,right.get(round)]);
+        for (const [round,l] of left) {
+            const r=right.get(round);
+            if (!l || !r) continue;
+            if (difficulty && (l.difficulty!==difficulty || r.difficulty!==difficulty)) continue;
+            shared.push([l,r]);
+        }
         shared.sort((x,y)=>x[0].round-y[0].round);
         const scales = new Set(shared.flat().map(h=>h.scale).filter(Boolean));
         const mixed = scales.size>1;
@@ -235,7 +244,9 @@
             (Number.isSafeInteger(h.seat) && h.seat>=0 ? '#'+(h.seat+1)+' ' : '')+escape(h.civ || '–')+'</span>';
         const seedLabel=(a,b)=>seeds.size>1 && a.seed!=null && a.seed===b.seed
             ? '<small class="wr-seed">'+escape(a.seed)+'</small>' : '';
-        const body=pair.shared.map(([a,b])=>'<tr><th scope="row">'+a.round+seedLabel(a,b)+'</th><td class="wr-layout">'+
+        const levelLabel=(a,b)=>a.difficulty && a.difficulty===b.difficulty
+            ? '<small class="wr-seed">'+c.terrain[a.difficulty]+'</small>' : '';
+        const body=pair.shared.map(([a,b])=>'<tr><th scope="row">'+a.round+levelLabel(a,b)+seedLabel(a,b)+'</th><td class="wr-layout">'+
             setup(a,0)+setup(b,1)+'</td>'+
             axes.map(k=>cell(tenth(a.scores?.[k]),tenth(b.scores?.[k]))).join('')+'</tr>').join('');
         const legend='<div class="wr-legend"><strong class="wr-h0">'+escape(left.name)+
@@ -245,8 +256,8 @@
             c.axes.map(k=>'<th scope="col">'+k+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></details>';
     }
 
-    function comparison(a,b,isSeries) {
-        const c=lang(), w=labels(), pair=isSeries ? paired(a,b) : null;
+    function comparison(a,b,isSeries,difficulty) {
+        const c=lang(), w=labels(), pair=isSeries ? paired(a,b,difficulty) : null;
         if (pair?.mixed) return '<p>'+c.mixed+'</p>'+roundTable(pair,a,b);
         const caution=!isSeries && (a.warmup || b.warmup);
         const observations=s=>[
@@ -282,23 +293,26 @@
     function duel(models,isSeries=false) {
         if(models.length<2) return '';
         const c=lang();
+        const levels=isSeries ? Object.keys(c.terrain).filter(k=>models.some(s=>s.history.some(h=>h.difficulty===k))) : [];
+        const filter=levels.length>1 ? '<label class="wr-filter">'+c.filter+'<select><option value="">'+c.all+'</option>'+
+            levels.map(k=>'<option value="'+k+'">'+c.terrain[k]+'</option>').join('')+'</select></label>' : '';
         const picker=j=>'<select aria-label="'+(j ? c.right : c.left)+'">'+models.map((s,i)=>
             '<option value="'+i+'"'+(i===j?' selected':'')+'>'+escape((!isSeries && s.rank ? '#'+s.rank+' · ' : '')+s.name)+'</option>').join('')+'</select>';
         return '<div class="wr-duel" data-models="'+escape(JSON.stringify(models))+'" data-series="'+Number(isSeries)+'">'+
-            '<div class="wr-pick">'+picker(0)+'<strong>'+c.title+'</strong>'+picker(1)+'</div>'+
+            '<div class="wr-pick">'+picker(0)+'<strong>'+c.title+'</strong>'+picker(1)+'</div>'+filter+
             '<div class="wr-panel" aria-live="polite">'+comparison(models[0],models[1],isSeries)+'</div>'+
             '<p>'+ (isSeries ? c.series : c.scale+' '+labels()[17])+'</p></div>';
     }
 
     root.document?.addEventListener?.('change',event=>{
         const el=event.target;
-        if (!el.matches?.('.wr-pick select')) return;
-        const host=el.closest('.wr-duel'), picks=host.querySelectorAll('select');
+        if (!el.matches?.('.wr-pick select, .wr-filter select')) return;
+        const host=el.closest('.wr-duel'), picks=host.querySelectorAll('.wr-pick select');
         const models=JSON.parse(host.dataset.models);
         const other=picks[0]===el ? picks[1] : picks[0];
         if (el.value===other.value) other.selectedIndex=Number(el.dataset.previous ?? (el===picks[0]?0:1));
         for (const p of picks) p.dataset.previous=p.value;
-        host.querySelector('.wr-panel').innerHTML=comparison(models[picks[0].value],models[picks[1].value],host.dataset.series==='1');
+        host.querySelector('.wr-panel').innerHTML=comparison(models[picks[0].value],models[picks[1].value],host.dataset.series==='1',host.querySelector('.wr-filter select')?.value);
     });
 
     function html(ui, ledger) {
@@ -352,7 +366,8 @@
             if ((st?.rated ?? s?.counts?.rated)===0) scores.grounding=null;
             if (st && st.destroyedEff===0 && st.lostEff===0 &&
                 (st.tacJudged===false || (st.episodes===0 && st.wonders===0))) scores.tactical=null;
-            return {round,scores,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale};
+            const difficulty=['easy','medium','hard'].includes(m?.difficulty) ? m.difficulty : null;
+            return {round,scores,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty};
         };
         return models.map(s=>({name:s.name || s.model || '?',
             history:Array.isArray(s.history) ? s.history.map(entry) : []}));
