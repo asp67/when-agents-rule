@@ -48,3 +48,12 @@ test('missing outcomes and ties cannot declare a winner or single leader',()=>{
     assert.equal(d.fast,null);
     assert.equal(d.power,null);
 });
+
+test('series recap reads recorded place objects and older numeric place lists',()=>{
+    const ui={escapeHtml: x=>String(x)};
+    for(const places of [[1,3,2],[{rank:1,of:3},{rank:3,of:3},{rank:2,of:3}]]){
+        const html=recap.series(ui,{pooled:{models:[{name:'One',matches:3,firsts:1,places}]}});
+        assert.match(html,/1 → 3 → 2/);
+        assert.doesNotMatch(html,/object Object/);
+    }
+});
