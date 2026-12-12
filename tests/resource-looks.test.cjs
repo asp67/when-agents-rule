@@ -105,6 +105,29 @@ test('stone and gold are rocky outcrops: tall sharp blades leaning together, the
     assert.equal(W.EngineMesh.crag.length, 0, 'the crag takes its variant only, as it always did');
 });
 
+test('every exposed stone and gold edge has two faces running in opposite directions', () => {
+    const { W } = load();
+    for (const ore of [false, true]) for (let v = 0; v < 4; v++) for (const section of ['left', 'middle', 'right']) {
+        const { positions, indices } = W.EngineMesh.outcrop(v, section, ore);
+        // Flat shading duplicates vertices. Match edges by position, ignoring the open base.
+        const edges = new Map();
+        const point = i => positions.slice(i * 3, i * 3 + 3);
+        for (let i = 0; i < indices.length; i += 3) {
+            for (let j = 0; j < 3; j++) {
+                const a = point(indices[i + j]), b = point(indices[i + (j + 1) % 3]);
+                if (a[1] < 0 && b[1] < 0) continue;
+                const forward = a.join() < b.join();
+                const key = forward ? a + '|' + b : b + '|' + a;
+                const uses = edges.get(key) || [0, 0];
+                uses[forward ? 0 : 1]++;
+                edges.set(key, uses);
+            }
+        }
+        assert.ok(edges.size > 0);
+        for (const [edge, uses] of edges) assert.deepEqual(uses, [1, 1], section + ' ' + v + ' ' + edge);
+    }
+});
+
 test('gold runs in veins through dark rock, and stone has fissures; the shore keeps its own rock', () => {
     const src = read('js/engine/gamerenderer.js'), tex = read('js/engine/texgen.js');
     assert.match(src, /worldOre: T\(TexGen\.nodeRock\(theme,88\)\),/);
@@ -122,6 +145,12 @@ test('leaf fans and construction stages stay inside the mesh budgets',()=>{
         const bush=W.EngineMesh.berryClump(i);
         assert.equal(W.EngineMesh.auditWinding(bush),0);
         assert.equal(bush.indices.length/3,60);
+        // Each added leaf must present its front to the overhead camera.
+        const point = i => bush.positions.slice(i * 3, i * 3 + 3);
+        for (let j = bush.indices.length - 9 * 6; j < bush.indices.length; j += 3) {
+            const [a, b, c] = bush.indices.slice(j, j + 3).map(point);
+            assert.ok(W.M3D.cross(W.M3D.sub(b, a), W.M3D.sub(c, a))[1] > 0);
+        }
         assert.deepEqual(bush,W.EngineMesh.berryClump(i));
         const cut=W.EngineMesh.outcrop(i,'middle',false), ore=W.EngineMesh.outcrop(i,'middle',true);
         assert.notDeepEqual(cut.positions,ore.positions);

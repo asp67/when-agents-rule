@@ -1432,17 +1432,23 @@
             for(const x of [-1.57,-1.05,-.52,0,.52,1.05,1.57])
                 box('bark',x,2.88,2.62,.075,.65,.075);
             box('wood',0,3.22,2.62,3.34,.1,.115);
+            // The local +Z axis of a pitched box rises with negative rotation.
+            // Seat the foot just inside the wall, clear of the lower windows.
+            const wallZ = 1.87, footY = 1.78, joistZ = 2.56, seatY = 2.35;
+            const rise = seatY - footY, run = joistZ - wallZ;
             for(const sign of [-1,1]){
-                box('wood',sign*1.57,3.22,2.26,.105,.1,.72);
-                box('bark',sign*1.46,2.37,2.27,.14,.12,.87);
-                box('bark',sign*1.46,2.08,2.19,.115,.115,.85,Math.PI/4);
+                const x = sign * 1.57;
+                box('wood',x,3.22,2.26,.105,.1,.72);
+                box('bark',x,2.37,2.27,.14,.12,.87);
+                box('bark',x,(footY+seatY)/2,(wallZ+joistZ)/2,.115,.115,
+                    Math.hypot(rise,run),-Math.atan2(rise,run));
             }
             box('masonry',0,.085,2.34,1.48,.17,.57);
         } else if(type==='town_center') {
             // Projecting stone copings and shuttered openings break up the plaster.
             const tower=(x,z,r,h)=>{
                 box('masonry',x,h-.15,z,2*r+.18,.22,2*r+.18);
-                box('masonry',x,.98,z,2*r+.12,.55,2*r+.12);
+                box('masonry',x,.975,z,2*r+.12,.55,2*r+.12);
                 for(const sign of [-1,1]){
                     box('bark',x,h-.86,z+sign*r,.34,.68,.065);
                     box('bark',x+sign*r,h-.86,z,.065,.68,.34);
@@ -1457,7 +1463,12 @@
                 box('masonry',sign*4.4,.92,0,.8,.45,7);
                 for(const z of [-2,0,2])box('masonry',sign*4.7,1.9,z,.29,2.45,.38);
             }
-            for(let i=0;i<3;i++)box('masonry',0,.115+i*.23,5.75-i*.34,1.76-i*.1,.23,1.42-i*.34);
+            // Three equal treads between the runner and the top of the plinth.
+            const step = .7/3, edge = 5.4;
+            for(let i=0;i<3;i++){
+                const depth = (3-i)*.35;
+                box('masonry',0,(i+.5)*step,edge+depth/2,1.76-i*.1,step,depth);
+            }
             for(const y of [1.12,2.17])box('wood',0,y,4.78,1.48,.125,.095);
             box('wood',0,1.65,4.77,.075,1.88,.08);
         }
@@ -1773,20 +1784,25 @@
             beam(sign*px,high-.5,0,.16,.16,d);
             // Two planks across the scaffold and a diagonal brace in each side.
             for (const off of [.06,.43]) beam(0,deck,sign*(pz-off),w,.13,.34);
-            beam(sign*px,deck-.18,0,.2,.19,d);
+            beam(sign*px,deck-.16,0,.2,.19,d);
             const dy=deck-.7;
             beam(sign*(px+.1),.5+dy/2,0,.14,.15,Math.hypot(dy,2*pz),-sign*Math.atan2(dy,2*pz));
             beam(sign*px*.5,deck*.5+.15,-pz-.09,Math.hypot(px,deck-.3),.15,.12,0,sign*Math.atan2(deck-.3,px));
         }
         // A ladder leans against the staging, leaving the central doorway open.
-        const x=-px*.64, height=deck+.32, run=.92;
+        // At deck height both rails touch the front plank, even on low sites.
+        const x=-px*.64, height=deck+.32, slope=.8/deck, tilt=-Math.atan(slope);
+        const ladderZ = y => pz + .15 + (deck-y)*slope;
         for (const side of [-1,1])
-            beam(x+side*.4,height/2,pz+run/2,.095,Math.hypot(height,run),.11,-Math.atan2(run,height));
+            beam(x+side*.4,height/2,ladderZ(height/2),.095,height/Math.cos(tilt),.11,tilt);
         const steps=Math.ceil(height/.42);
-        for(let i=1;i<steps;i++) beam(x,height*i/steps,pz+run*(1-i/steps)+.06,.87,.08,.105);
+        for(let i=1;i<steps;i++){
+            const y=height*i/steps;
+            beam(x,y,ladderZ(y)+.06,.87,.08,.105,tilt);
+        }
         // Keep ownership readable on one hanging cloth, leaving the masonry neutral.
-        part(p,'box',[.86,1.1,.07],'cloth',{x:px*.67,y:high-.78,z:pz+.13,team:true});
-        for (let i=0;i<3;i++) beam(px*.72,.115+i*.21,pz+.45,1.48-.12*i,.2,.62);
+        part(p,'box',[.86,1.1,.07],'cloth',{x:px*.67,y:high-.78,z:pz+.10,team:true});
+        for (let i=0;i<3;i++) beam(px*.72,.1+i*.2,pz+.45,1.48-.12*i,.2,.62);
         return p;
     };
 

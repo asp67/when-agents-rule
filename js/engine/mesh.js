@@ -229,14 +229,15 @@
             const angle=i*2.4+variant*.83, c=Math.cos(angle), s=Math.sin(angle);
             const el=.16+i*.128, ce=Math.cos(el), se=Math.sin(el);
             const start=positions.length/3;
-            // Each leaf springs from inside the crown, folding along its midrib.
-            for(const [r,t,u,v] of [[.72,0,.5,1],[.96,-.21,0,.5],[1.13,0,.5,0],[.96,.21,1,.5]]){
-                const x=r*ce-(r-.9)*se*.86, y=r*se+(r-.9)*ce*.86;
+            // Drape the tips down the crown. The exposed face points up
+            // towards the overhead camera and out from the bush.
+            for(const [r,t,u,v] of [[.78,0,.5,1],[.96,-.21,0,.5],[1.1,0,.5,0],[.96,.21,1,.5]]){
+                const x=r*ce+(r-.96)*se*1.7, y=r*se-(r-.96)*ce*1.7;
                 positions.push(c*x-s*t,y,s*x+c*t);
                 normals.push(c*ce,se,s*ce);
                 uvs.push(u*.26+i*.08,v*.33+.17);
             }
-            indices.push(start,start+1,start+2,start,start+2,start+3);
+            indices.push(start,start+2,start+1,start,start+3,start+2);
         }
         return mesh;
     };
@@ -408,13 +409,11 @@
         const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
         const out = { positions: [], normals: [], uvs: [], indices: [] };
         let keep = true;
-        const tri = (a, b, c, inside) => {
+        const tri = (a, b, c) => {
             if (!keep) return;
             let n = window.M3D.cross(window.M3D.sub(b, a), window.M3D.sub(c, a));
             const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-9) return;
             n = n.map(v => v / l);
-            const mid = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3);
-            if ((mid[0] - inside[0]) * n[0] + (mid[1] - inside[1]) * n[1] + (mid[2] - inside[2]) * n[2] < 0) { n = n.map(v => -v); [b, c] = [c, b]; }
             // Project once in outcrop space. Fissures now continue over
             // adjacent faces and stay in place when a side is mined away.
             const base = out.positions.length / 3;
@@ -450,28 +449,32 @@
                 }
                 return pts;
             };
-            const rings = [ring(-0.18, 1.12, [0, 0]), ring(h * 0.4, 0.9, [lean[0] * h * 0.4, lean[1] * h * 0.4]), ring(h * (ore ? .68 : .775), ore ? .51 : .77, [lean[0] * h * 0.72, lean[1] * h * 0.72])];
+            const rings = [ring(-0.18, 1.12, [0, 0]), ring(h * 0.4, 0.9, [lean[0] * h * 0.4, lean[1] * h * 0.4]), ring(h * (ore ? .68 : .72), ore ? .51 : .58, [lean[0] * h * 0.72, lean[1] * h * 0.72])];
             const tx = cx + lean[0] * h, tz = cz + lean[1] * h;
             // A peak, or a short ridge along the row: blades, not cones.
-            // Slab-like stone has wide shoulders. Ore breaks into narrower points.
-            const ridge = rnd() < (ore ? .35 : .88), rl = r * (ore ? .29 : .39);
+            // Alternate tapered summits and ridges. Ore has narrower shoulders.
+            const ridge = rnd() < (ore ? .35 : .5), rl = r * (ore ? .29 : .35);
             const peaks = ridge ? [[tx - rl, h * 0.97, tz + (rnd() - 0.5) * 0.06], [tx + rl, h, tz]] : [[tx, h, tz]];
+            // Rings run from +X towards +Z. Wind by edge order even where
+            // a jagged face folds inward past the nominal centre of the rock.
             for (let q = 0; q < 2; q++) {
-                const lo = rings[q], hi = rings[q + 1], inside = [cx + lean[0] * h * (q * 0.35 + 0.15), h * (q * 0.4 + 0.2), cz + lean[1] * h * (q * 0.35 + 0.15)];
+                const lo = rings[q], hi = rings[q + 1];
                 for (let j = 0; j < sides; j++) {
-                    const j2 = (j + 1) % sides;
-                    tri(lo[j], lo[j2], hi[j2], inside); tri(lo[j], hi[j2], hi[j], inside);
+                    const k = (j + 1) % sides;
+                    tri(lo[j], hi[k], lo[k]);
+                    tri(lo[j], hi[j], hi[k]);
                 }
             }
-            const top = rings[2], inside = [cx + lean[0] * h * 0.8, h * 0.8, cz + lean[1] * h * 0.8];
+            // Each half-ring meets one end of the ridge. Close it exactly
+            // where the adjacent edges change peaks, once on either side.
+            const top = rings[2];
+            const peak = j => peaks[ridge && Math.cos(a0 + (j + .5) * 2 * Math.PI / sides) > 0 ? 1 : 0];
+            let prev = peak(sides - 1);
             for (let j = 0; j < sides; j++) {
-                const j2 = (j + 1) % sides, p = peaks.length === 1 ? peaks[0] : peaks[(top[j][0] + top[j2][0]) / 2 < tx ? 0 : 1];
-                tri(top[j], top[j2], p, inside);
-            }
-            if (peaks.length === 2) {   // the ridge's two ends, closed across it
-                const near = j => Math.abs(top[j][0] - tx);
-                const order = [...top.keys()].sort((p1, p2) => near(p1) - near(p2)).slice(0, 2);
-                for (const j of order) tri(top[j], peaks[0], peaks[1], inside);
+                const p = peak(j);
+                tri(top[j], p, top[(j + 1) % sides]);
+                if (prev !== p) tri(top[j], prev, p);
+                prev = p;
             }
         }
         return out;
@@ -1268,11 +1271,18 @@
         const out = { positions: [], normals: [], uvs: [], indices: [] };
         const rice = crop === 'rice', H = rice ? 0.62 : 0.85, R = 3.05;
         // One two-sided quad, V from v0 at its base edge to v1 at its far edge.
-        const quad = (pts, vs) => {
+        const quad = (pts, vs, undersideFirst = false) => {
             const ux = pts[1][0] - pts[0][0], uz = pts[1][2] - pts[0][2], ul = Math.hypot(ux, uz) || 1;
             for (const sign of [1, -1]) {
                 const base = out.positions.length / 3;
-                pts.forEach((p, k) => { out.positions.push(p[0], p[1], p[2]); out.normals.push(-uz / ul * 0.25 * sign, 0.97, ux / ul * 0.25 * sign); out.uvs.push(k === 0 || k === 3 ? 0 : 1, vs[k]); });
+                // Upright stalks take light on both sides. A horizontal maize
+                // leaf has a distinct underside, wound first in this mesh.
+                const ny = undersideFirst ? -0.97 * sign : 0.97;
+                pts.forEach((p, k) => {
+                    out.positions.push(p[0], p[1], p[2]);
+                    out.normals.push(-uz / ul * 0.25 * sign, ny, ux / ul * 0.25 * sign);
+                    out.uvs.push(k === 0 || k === 3 ? 0 : 1, vs[k]);
+                });
                 if (sign === 1) out.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
                 else out.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
             }
@@ -1291,7 +1301,7 @@
                 const a = turn + l * 2.4, y = h * (0.25 + l * 0.17), len = 0.5 + rnd() * 0.15;
                 const dx = Math.cos(a), dz = Math.sin(a), w = 0.08;
                 const ex = x + dx * len, ez = z + dz * len, ey = y + 0.12 - len * 0.25;
-                quad([[x - dz * w, y, z + dx * w], [x + dz * w, y, z - dx * w], [ex + dz * 0.01, ey, ez - dx * 0.01], [ex - dz * 0.01, ey, ez + dx * 0.01]], [0.15, 0.15, 0.7, 0.7]);
+                quad([[x - dz * w, y, z + dx * w], [x + dz * w, y, z - dx * w], [ex + dz * 0.01, ey, ez - dx * 0.01], [ex - dz * 0.01, ey, ez + dx * 0.01]], [0.15, 0.15, 0.7, 0.7], true);
             }
             const ca = turn + 1.2, sx = Math.sin(ca), cs = Math.cos(ca);   // the cob
             const cx = x + cs * 0.09, cz = z + sx * 0.09, cy = h * 0.55;

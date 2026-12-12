@@ -461,7 +461,7 @@ test('flat shoe soles stay slightly embedded throughout the humanoid stride',()=
 
 test('all building families and cultural finishes have valid geometry; tent doors follow the cone',()=>{
  const s=context(),checked=new Set();
- for(const civ of ['egyptian','greek','yamato','persian'])for(const age of ['stone','neolithic','bronze','iron'])for(const type of s.EngineBuildings.TYPES){
+ for(const civ of ['egyptian','greek','yamato','persian','roman','maya','viking'])for(const age of ['stone','neolithic','bronze','iron'])for(const type of s.EngineBuildings.TYPES){
   const parts=s.EngineBuildings.parts(type,{civ,age});assert.ok(parts.length,type);
   for(const p of parts){
    assert.ok(p.m.every(Number.isFinite),type+'/'+civ+'/'+age);
@@ -480,6 +480,13 @@ test('all building families and cultural finishes have valid geometry; tent door
  for(const [type,r,h] of [['town_center',5.2,7.6],['house',2.6,4.3]]){
   const door=s.EngineBuildings.parts(type,{civ:'yamato',age:'stone'}).find(p=>p.tex==='white'&&p.tint?.[0]===.105);
   assert.ok(door);const slope=r*Math.cos(Math.PI/10)/h;
+  const seams=s.EngineBuildings.parts(type,{civ:'yamato',age:'stone'}).filter(p=>p.kind==='box'&&p.args[0]===.046);
+  assert.equal(seams.length,20);
+  for(const p of seams)for(const side of [-1,1]){
+   const [x,y,z]=[0,1,2].map(i=>p.m[12+i]+side*p.args[1]/2*p.m[4+i]);
+   assert.ok(Math.abs(Math.hypot(x,z)-(r*(1-y/h)+.012))<1e-5,'seam follows hide');
+   assert.ok(Math.abs(Math.sin(5*Math.atan2(z,x)))<1e-5,'seam follows a corner');
+  }
   for(const side of [-1,1]){
    const y=door.m[13]+side*door.args[1]/2*door.m[5],z=door.m[14]+side*door.args[1]/2*door.m[6];
    assert.ok(Math.abs(z-((h-y)*slope+.035))<1e-5,'door stays flush with sloping tent facet');
@@ -664,4 +671,60 @@ test('a low camera clears the hillside and keeps its target centred',()=>{
         }
     }
     assert.ok(raised>0);
+});
+
+test('Roman balcony braces rise from solid wall to the joists on both sides', () => {
+    const parts = context().EngineBuildings.parts('house', { civ: 'roman', age: 'iron' });
+    const wall = parts.find(p => p.kind === 'box' && p.tex === 'plaster' && p.args[1] === 4);
+    const deck = parts.find(p => p.tex === 'wood' && p.args[0] === 3.4);
+    const braces = parts.filter(p => p.visualOnly && p.tex === 'bark' && Math.abs(p.m[9]) > .1);
+    assert.equal(braces.length, 2);
+    for (const sign of [-1, 1]) {
+        const brace = braces.find(p => sign * p.m[12] > 0);
+        const joist = parts.find(p => p.tex === 'bark' && p.m[12] === brace.m[12] && p.args[0] === .14);
+        const end = side => [1, 2].map(i => brace.m[12+i] + side * brace.args[2]/2 * brace.m[8+i]);
+        const [footY, footZ] = end(-1), [seatY, seatZ] = end(1);
+        const wallZ = wall.m[14] + wall.args[2]/2;
+        assert.ok(footZ <= wallZ && footZ > wallZ - .1 && footY < seatY);
+        assert.ok(Math.abs(brace.m[12]) - brace.args[0]/2 > wall.args[0]*.29 + .58/2, 'clear of windows');
+        assert.ok(Math.abs(seatY - joist.m[13]) < joist.args[1]/2);
+        assert.ok(Math.abs(seatZ - joist.m[14]) < joist.args[2]/2 && seatZ > deck.m[14]);
+        assert.ok(joist.m[13] + joist.args[1]/2 >= deck.m[13] - deck.args[1]/2);
+    }
+});
+
+test('scaffold planks rest on beams and both ladder rails reach the front edge', () => {
+    const { EngineBuildings } = context();
+    for (const [w, d, h] of [[7,7,1.2], [7,7,4.5], [12,12,8.6], [8,10,8.9]]) {
+        const boxes = EngineBuildings.site(w,d,h).filter(p => p.kind === 'box');
+        const plank = boxes.find(p => p.args[1] === .13 && p.m[14] > d/2 - .5);
+        const supports = boxes.filter(p => p.args[1] === .19);
+        const rails = boxes.filter(p => p.args[0] === .095);
+        assert.equal(supports.length, 2);
+        assert.equal(rails.length, 2);
+        for (const p of supports)
+            assert.ok(Math.abs(p.m[13]+p.args[1]/2 - (plank.m[13]-plank.args[1]/2)) < 1e-5);
+        for (const p of rails) {
+            assert.ok(p.m[6] < 0, 'ladder leans inward');
+            const z = p.m[14] + (plank.m[13]-p.m[13])*p.m[6]/p.m[5];
+            const gap = z - (plank.m[14]+plank.args[2]/2);
+            assert.ok(gap > 0 && gap < p.args[2]/2);
+        }
+    }
+});
+
+test('Roman entrance treads rise inward and finish flush with the plinth', () => {
+    const parts = context().EngineBuildings.parts('town_center', { civ: 'roman', age: 'iron' });
+    const base = parts.find(p => p.kind === 'frustum' && p.tex === 'masonry');
+    const steps = parts.filter(p => p.kind === 'box' && p.tex === 'masonry' && p.m[12] === 0 && p.m[14] > 5.4);
+    assert.equal(steps.length, 3);
+    let y = 0, front = Infinity;
+    for (const p of steps.sort((a,b) => a.m[13] - b.m[13])) {
+        assert.ok(Math.abs(p.m[13] - p.args[1]/2 - y) < 1e-5);
+        assert.ok(Math.abs(p.m[14] - p.args[2]/2 - base.args[3]/2) < 1e-5);
+        assert.ok(front - (p.m[14] + p.args[2]/2) > .3);
+        front = p.m[14] + p.args[2]/2;
+        y = p.m[13] + p.args[1]/2;
+    }
+    assert.ok(Math.abs(y - base.args[4]) < 1e-5);
 });

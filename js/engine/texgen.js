@@ -1241,7 +1241,7 @@
         const rand=TexGen.rng(seed), broad=TexGen.noiseSampler(5,rand), medium=TexGen.noiseSampler(13,rand), fine=TexGen.noiseSampler(42,rand);
         const warp=TexGen.noiseSampler(4,rand), veinA=TexGen.noiseSampler(3,rand), veinB=TexGen.noiseSampler(5,rand), fleck=TexGen.noiseSampler(48,rand);
         const host=gold?(theme==='winter'?[120,121,124]:theme==='desert'?[134,116,96]:[116,110,100])
-            :(theme==='winter'?[128,131,136]:theme==='desert'?[180,162,132]:[160,157,148]);
+            :(theme==='winter'?[128,131,136]:theme==='desert'?[180,162,132]:[159,159,157]);
         const quartz=[218,190,126], metal=[255,217,72], deep=[225,141,16];
         const c=canvas(size),ctx=c.getContext('2d'),img=ctx.createImageData(size,size);
         const ridge=n=>1-Math.abs(n*2-1);
@@ -1255,7 +1255,9 @@
             const layer=Math.sin((v*6+u+warp(u,v)*.42)*Math.PI*2);
             const tone=(b-.5)*42+(m-.5)*22+(f-.5)*12+layer*7, i=(y*size+x)*4;
             if(!gold) {
-                const crack=Math.max(smooth(.95,.985,ra),smooth(.965,.99,rb)*.8)*(.55+.45*fleck(u,v));
+                // Let the finer cracks taper away between patches of exposed rock.
+                const crack=Math.max(smooth(.955,.988,ra),smooth(.97,.994,rb)*.7)
+                    *(.45+.55*fleck(u,v))*smooth(.15,.55,m);
                 for(let ch=0;ch<3;ch++) img.data[i+ch]=clamp255((host[ch]+tone)*(1-crack*.37));
                 img.data[i+3]=255; continue;
             }
