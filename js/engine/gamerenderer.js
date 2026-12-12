@@ -323,6 +323,10 @@
                 if (buildHeight !== (obj.buildHeight || 0)) {
                     buildHeight = obj.buildHeight || 0;
                     gl.uniform1f(S.uBuildHeight, buildHeight);
+                    // An open shell casts from either side. The frame and
+                    // completed models retain ordinary back-face culling.
+                    if (buildHeight > 0) gl.disable(gl.CULL_FACE);
+                    else gl.enable(gl.CULL_FACE);
                 }
                 if (this._land && foundation !== (obj.foundation ?? -1)) {
                     foundation = obj.foundation ?? -1;
@@ -333,6 +337,7 @@
                 gl.uniformMatrix4fv(S.uModel,false,obj.model);
                 GLCore.drawMesh(gl,this.shadowProg,obj.buf);
             }
+            if (buildHeight > 0) gl.enable(gl.CULL_FACE);
             gl.bindFramebuffer(gl.FRAMEBUFFER,null);
             if (dither) gl.enable(gl.DITHER);
         }
@@ -2520,7 +2525,7 @@
 
         _setBuildHeight(b, eb) {
             const progress = Math.max(0, Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000)));
-            const height = .04 + progress * eb.height;
+            const height = progress >= 1 ? 0 : .04 + progress * eb.height;
             for (const entry of eb.structure) entry.buildHeight = height;
         }
 
@@ -4695,8 +4700,9 @@
                     const v = obj.vegetation ? 1 : 0;
                     if (v !== veg) { gl.uniform1f(U.uVegetation, v); veg = v; }
                     if (obj.tex !== tex) { gl.bindTexture(gl.TEXTURE_2D, obj.tex); tex = obj.tex; }
-                    // Leaf cards are seen from both faces (b1348).
-                    const two = !!(obj.tex && obj.tex._twoSided);
+                    // Only the open, depth-writing shell needs an inside.
+                    // Never change a texture shared with a finished building.
+                    const two = (!unlit && buildHeight > 0) || !!(obj.tex && obj.tex._twoSided);
                     if (two !== both) { if (two) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); both = two; }
                     const metal = obj.tex === this.tex.gold || obj.tex === this.tex.iron || obj.tex === this.tex.bronze;
                     const m = obj.material || (obj.tex && obj.tex._mat) || (metal ? 3 : 0);

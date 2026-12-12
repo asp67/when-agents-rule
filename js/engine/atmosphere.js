@@ -436,6 +436,15 @@
                     n = normalize(n - (hu * tu + hv * tv) * 5.0 * far * uReliefStrength);
                 }
             }
+            // The build cut exposes the reverse of the original material.
+            // Invert the perturbed normal so mortar and grain face the room.
+            // The lip catches more sky light than the recess beneath it.
+            if (uBuildHeight > 0.0 && !gl_FrontFacing) {
+                n = -n;
+                float depthBelowCut = uBuildHeight - vWorld.y;
+                float opening = 1.0 - smoothstep(0.0, 1.65, depthBelowCut);
+                base *= mix(vec3(0.69,0.65,0.61), vec3(0.95,0.91,0.86), opening);
+            }
             vec3 eye = normalize(uEye-vWorld);
             float groundCover = 1.0, relief = 1.0;
             // The coast's map: how much of the point is water, how far out it lies, and how

@@ -202,6 +202,31 @@ test('sites reveal the actual cached age and civilization model with matching sh
     }
 });
 
+test('a finished building drops its cut and interior without changing another site sharing the model', () => {
+    const {W,R}=load();
+    W.GLCore.createMeshBuffers=(_,mesh)=>mesh;
+    W.GLCore.createShadowBuffers=(_,mesh)=>mesh;
+    const r=Object.assign(renderer(R),{_footprint:new Map(),_tintOf:()=>[1,0,0]});
+    r._flagTexture=()=>r.tex.cloth;
+    const site={x:0,z:0,type:'house',civilization:'roman',age:'iron',underConstruction:true,buildProgress:45,buildTime:100};
+    const peer={...site,x:20};
+    r._composeBuilding(site);
+    r._composeBuilding(peer);
+    const open=peer._engine.structure[0];
+    assert.ok(open.buildHeight>0);
+    assert.equal(open.buf,site._engine.structure[0].buf);
+    site.buildProgress=100;
+    r._setBuildHeight(site,site._engine);
+    assert.ok(site._engine.structure.every(e=>e.buildHeight===0),'full progress closes both colour and shadow cuts');
+    site.underConstruction=false;
+    r.onBuildingCompleted(site);
+    const done=site._engine;
+    assert.ok(!done.structure);
+    assert.ok([...done.opaque,...done.blended,...done.casters].every(e=>!e.buildHeight));
+    assert.ok(done.opaque.some(e=>e.buf===open.buf && e.tex===open.tex));
+    assert.ok(!open.tex._twoSided && open.buildHeight>0);
+});
+
 test('every site clears the final building and leaves a front entrance, across ages and civilizations', () => {
     const {W,R}=load(), r=Object.assign(renderer(R,'summer'),{_footprint:new Map(),_tintOf:()=>[1,0,0]});
     W.GLCore.createMeshBuffers=(_,mesh)=>mesh;

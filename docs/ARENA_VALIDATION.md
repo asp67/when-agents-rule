@@ -21,6 +21,12 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
 
+## Exposed interiors in build 1375
+
+Look down into a half-built Roman house or Greek tower. Rotate around the building and check the walls behind the windows. The inside uses the same material as the outside, with inward-facing lighting and softer light below the open edge. Check the thatch on a Neolithic town centre as the roof closes.
+
+Compare a finished house beside one of the same model under construction. Only the unfinished opaque structure should draw both sides in the colour and shadow passes. At full progress the cut height resets to zero. The normal completion event removes the staging and reuses the same model buffers.
+
 ## Scaffolding in build 1374
 
 Rotate around a town centre as it rises. Watch the doorway, steps and roof, then check that the temporary equipment disappears at completion.
