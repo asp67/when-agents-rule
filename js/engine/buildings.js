@@ -1771,9 +1771,11 @@
     // .18 clear of every solid part, including trim, steps and roof overhangs.
     // Front and back can differ substantially on a building with stairs.
     EngineBuildings.siteFor = (bounds, age, type) => {
-        const margin = .35 + .60 + .18;
-        const w = Math.max(5.9, 2 * (bounds.outerX + margin));
-        const d = Math.max(5.5, bounds.frontZ - bounds.rearZ + 2 * margin);
+        // The early poles need less space than a walkway and ladder.
+        const polesOnly = age === 'stone' || (age === 'neolithic' && type !== 'farm');
+        const margin = .35 + (polesOnly ? .46 : .60 + .18);
+        const w = Math.max(polesOnly ? 4.2 : 5.9, 2 * (bounds.outerX + margin));
+        const d = Math.max(polesOnly ? 4.2 : 5.5, bounds.frontZ - bounds.rearZ + 2 * margin);
         const frame = EngineBuildings.site(w, d, bounds.top, age, type);
         const offset = (bounds.frontZ + bounds.rearZ) / 2;
         for (const piece of frame) piece.m[14] += offset;
@@ -1787,27 +1789,64 @@
         const px = w/2 - .35, pz = d/2 - .35;
         const beam = (x,y,z,a,b,c,rx=0,rz=0) =>
             part(p,'box',[a,b,c],'wood',{x,y,z,rx,rz});
-        // Crops can grow taller than a hut's doorway. The field itself stays
-        // at ground level, with corner stakes and a low timber workbench.
-        if (type === 'farm' || h < 2) {
-            for (const side of [-1,1]) {
-                for (const z of [-pz,pz])
-                    part(p,'cylinder',[.065,.105,1.3,6],'bark',{x:side*px,y:.65,z});
+        // A hide shelter needs only a marked plot. Fields also stay at ground
+        // level regardless of crop height. Later farmers get a workbench.
+        if (age === 'stone' || type === 'farm' || h < 2) {
+            for (const x of [-px,px]) for (const z of [-pz,pz])
+                part(p,'cylinder',[.065,.105,1.3,6],'bark',{x,y:.65,z});
+            if (age !== 'stone') {
+                for (const x of [-px+.26,-px+1.5]) beam(x,.28,pz,.14,.56,.58);
+                beam(-px+.88,.615,pz,1.76,.11,.58);
             }
-            for (const x of [-px+.26,-px+1.5]) beam(x,.28,pz,.14,.56,.58);
-            beam(-px+.88,.615,pz,1.76,.11,.58);
             part(p,'box',[.62,.45,.05],'cloth',{x:px-.29,y:1.04,z:pz,team:true});
             return p;
         }
 
-        // Lash rough poles around early shelters, below the projecting tent
-        // tips. The deck clears the entrance even on short single-storey halls.
-        const early = age==='stone' || age==='neolithic';
-        const deck = Math.max(2.12,h*(early ? .46 : .55));
-        const high = Math.max(deck+1.05, early ? h*.75 : h+.24);
+        // Lash unsawn poles along the sides and back. The open front keeps
+        // even a low frame clear of the doorway. Short spans share a post.
+        if (age === 'neolithic') {
+            const rail = Math.min(3.6,Math.max(1.65,h*.44));
+            const stick = (x,y,z,len,r,rx=0,rz=0) =>
+                part(p,'cylinder',[r*.8,r,len,6],'bark',{x,y,z,rx,rz});
+            const upright = (x,z,i,side) => {
+                const height = rail + .38 + (i%3)*.12;
+                stick(x,height/2,z,height,.125);
+                // Pale fibre windings above and below each joint.
+                for (const sign of [-1,1]) {
+                    part(p,'cylinder',[.134,.14,.105,7],'thatch',{x,y:rail+sign*.135,z});
+                    // Cross the exposed face of the rail between the windings.
+                    const offset = .17 + sign*.012;
+                    part(p,'cylinder',[.038,.038,.39,5],'thatch',side
+                        ? {x:x+side*offset,y:rail,z,rx:sign*.75}
+                        : {x,y:rail,z:z-offset,rz:sign*.75});
+                }
+            };
+            const sides = Math.ceil(2*pz/4), rear = Math.ceil(2*px/4);
+            for (const sign of [-1,1]) {
+                for (let i=0;i<=sides;i++) upright(sign*px,-pz+2*pz*i/sides,i,sign);
+                stick(sign*(px+.115),rail,0,d,.105,Math.PI/2);
+                // Brace the front bay from the foot of the second post.
+                const rise=rail-.26, span=2*pz/sides;
+                stick(sign*(px+.08),rail-rise/2,pz-span/2,Math.hypot(rise,span),.083,Math.atan2(span,rise));
+            }
+            for (let i=1;i<rear;i++) upright(-px+2*px*i/rear,-pz,i,0);
+            stick(0,rail,-pz-.115,w,.105,0,Math.PI/2);
+            part(p,'box',[.64,.52,.05],'cloth',{x:px-.29,y:rail-.42,z:pz,team:true});
+            return p;
+        }
+
+        // Bronze Age roundwood gives way to banded, squared Iron Age
+        // standards. Both support the same continuous planked walkway.
+        const iron = age === 'iron';
+        const deck = Math.max(2.12,h*.55);
+        const high = Math.max(deck+1.05,h+.24);
         const post = (x,z) => {
-            part(p,'cylinder',[.095,.13,high,6],'bark',{x,y:high/2,z});
-            if (early) part(p,'cylinder',[.151,.151,.19,7],'leather',{x,y:deck+.21,z});
+            if (iron) {
+                beam(x,high/2,z,.22,high,.22);
+                part(p,'box',[.27,.18,.27],'iron',{x,y:deck+.18,z});
+            } else {
+                part(p,'cylinder',[.095,.13,high,6],'bark',{x,y:high/2,z});
+            }
         };
         // Add intermediate standards on long spans, with an open bay at +Z.
         const bays = Math.ceil(2*pz/4);
@@ -1816,6 +1855,10 @@
             const across = Math.ceil(px/4);
             for (let j=1;j<across;j++) post(sign*px*j/across,-pz);
             if (px>3.55) post(sign*px*.48,pz);
+            if (iron) {
+                // Short corner braces meet the underside of the front beam.
+                beam(sign*(px-.37),deck-.6,pz,Math.hypot(.74,.74),.15,.15,0,-sign*Math.PI/4);
+            }
             beam(0,high-.28,sign*pz,w,.16,.17);
             beam(sign*px,high-.5,0,.16,.16,d);
             // Full perimeter walkway. Butt the shorter planks against the
@@ -1845,12 +1888,7 @@
             beam(x,y,ladderZ(y)+.06,.87,.08,.105,tilt);
         }
         part(p,'box',[.86,.85,.07],'cloth',{x:px-.78,y:high-.67,z:pz+.10,team:true});
-        if (early) {
-            for(let i=0;i<3;i++)
-                part(p,'cylinder',[.1,.1,1.2,6],'bark',{x:px-.85,y:.1,z:pz+.23+i*.215,rz:Math.PI/2});
-        } else {
-            for (let i=0;i<3;i++) beam(px-.85,.1+i*.2,pz+.45,1.28-.12*i,.2,.62);
-        }
+        for (let i=0;i<3;i++) beam(px-.85,.1+i*.2,pz+.45,1.28-.12*i,.2,.62);
         return p;
     };
 

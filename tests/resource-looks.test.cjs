@@ -234,20 +234,41 @@ test('every site clears the final building and leaves a front entrance, across a
                 assert.ok(hi[0]<left || lo[0]>right || hi[2]<back || lo[2]>front,key+' overlap '+p.key+' '+[left,right,back,front,lo,hi]);
                 if (lo[2]>front && lo[1]<1.8) assert.ok(hi[0]<-1 || lo[0]>1,key+' obstructed entrance '+p.key);
                 if (p.kind==='box' && p.args[1]===.13) deck.push(p);
-                if (p.kind==='cylinder' && p.args[2]>1 && Math.abs(p.m[5])>.99) {
+                const squarePost=p.kind==='box' && p.args[0]===.22 && p.args[2]===.22;
+                if (squarePost || (p.kind==='cylinder' && p.args[2]>1 && Math.abs(p.m[5])>.99)) {
                     assert.ok(Math.abs(lo[1])<1e-5,key+' floating post');
                     poles.push(p);
                 }
                 if (p.kind==='box' && p.args[0]===.095) rails.push(p);
-                assert.ok(['bark','wood','cloth','leather'].includes(p.tex),key);
+                assert.ok(['bark','wood','cloth','thatch','iron'].includes(p.tex),key);
+                if (p.tex==='iron') assert.equal(age,'iron',key);
+                if (p.tex==='thatch') assert.equal(age,'neolithic',key);
             }
             assert.equal(frame.filter(p=>p.team).length,1,key);
             assert.ok(poles.length>=4,key);
-            if(type==='farm') {
-                assert.equal(deck.length,0,key);
-                assert.equal(rails.length,0,key);
+            if (age==='stone' || type==='farm') {
+                assert.equal(poles.length,4,key);
+                assert.equal(frame.length,age==='stone' ? 5 : 8,key);
+                assert.ok(frame.every(p=>bounds(p).hi[1]<1.4),key);
                 continue;
             }
+            if (age==='neolithic') {
+                assert.ok(frame.every(p=>p.team || p.kind==='cylinder'),key);
+                const ties=frame.filter(p=>p.tex==='thatch' && p.m[5]===1);
+                const crossed=frame.filter(p=>p.tex==='thatch' && p.m[5]<1);
+                assert.equal(crossed.length,2*poles.length,key);
+                for (const post of poles) {
+                    const wraps=ties.filter(p=>p.m[12]===post.m[12] && p.m[14]===post.m[14]);
+                    assert.equal(wraps.length,2,key+' missing joint binding');
+                }
+                const crossbars=frame.filter(p=>p.tex==='bark' && Math.abs(p.m[5])<.001);
+                assert.equal(crossbars.length,3,key);
+                assert.ok(crossbars.every(p=>bounds(p).hi[0]<left || bounds(p).lo[0]>right ||
+                    bounds(p).hi[2]<back),key+' keep the front open');
+                continue;
+            }
+            assert.ok(poles.every(p=>p.kind===(age==='iron'?'box':'cylinder')),key);
+            assert.equal(frame.filter(p=>p.tex==='iron').length,age==='iron'?poles.length:0,key);
             assert.equal(deck.length,8,key);
             assert.equal(rails.length,2,key);
             assert.ok(deck.every(p=>p.m[13]===deck[0].m[13]),key+' uneven platform');

@@ -21,9 +21,18 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
 
-## Scaffolding in build 1373
+## Scaffolding in build 1374
 
-Start a Neolithic town centre and rotate the camera during construction. Check that the timber walkway surrounds the structure, the ladder reaches it and the doorway stays clear. Watch the roof and steps as the building finishes. Farms use a low workbench and stakes even when the crops grow tall.
+Rotate around a town centre as it rises. Watch the doorway, steps and roof, then check that the temporary equipment disappears at completion.
+
+| Age | Construction site |
+| --- | --- |
+| Stone | Four short stakes with a team marker |
+| Neolithic | Open front, round poles on three sides, crossed fibre lashings and diagonal braces |
+| Bronze | Round posts, continuous plank walkway and leaning ladder |
+| Iron | Squared posts, iron bands at deck height and front corner braces |
+
+Farms keep four stakes and gain a low bench from the Neolithic onward. Crop height never triggers raised scaffolding.
 
 Run `node --test tests/resource-looks.test.cjs` to check scaffold clearance, post bases, walkway height and ladder contact for 20 renderer types across four ages and seven civilizations. These include variants outside the normal technology tree. The geometry test checks the model in local coordinates. Inspect slopes and nearby buildings separately in the arena.
 
