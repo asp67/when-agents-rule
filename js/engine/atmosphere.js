@@ -125,7 +125,28 @@
         return { matrix:m.multiply(m.ortho(-span,span,-span,span,1,1000),m.lookAt(eye,snapped,[0,1,0])),
             right,up,worldTexel,depthPerTexel:worldTexel/999 };
     };
+    // One nearest-neighbour lookup, including on batched trees and grass.
+    // Inserted only on the opt-in renderer, so older GPUs retain the flat path.
+    const landHeight = `
+        #ifdef ROLLING_GROUND
+        uniform highp sampler2D uLand;
+        uniform vec2 uLandGrid;
+        uniform float uFoundation;
+        float elevation(vec2 xz) {
+            vec2 p = xz * uLandGrid.y + 0.5 * uLandGrid.x;
+            vec2 f = fract(p);
+            vec4 h = texture2D(uLand, (floor(p)+0.5)/uLandGrid.x) * 5.1;
+            return f.x+f.y <= 1.0 ? dot(h.rgb,vec3(1.0-f.x-f.y,f))
+                : dot(h.abg,vec3(f.x+f.y-1.0,1.0-f.x,1.0-f.y));
+        }
+        // Level upper floors of finished buildings. Only the base follows the slope.
+        float landLift(vec3 p) {
+            float h = elevation(p.xz);
+            return uFoundation < 0.0 ? h : mix(h, uFoundation, smoothstep(0.0,1.5,p.y));
+        }
+        #endif`;
     EngineAtmosphere.vertex = `
+        ${landHeight}
         attribute vec3 aPosition, aNormal;
         attribute vec2 aUv;
         attribute float aBone;
@@ -220,6 +241,10 @@
             vUv = aUv + uUvOffset;
             // A tuft is the colour of the ground it stands on; a pebble has a shade of its own.
             if (sown) vUv = stone ? vec2(-1.0, stoneShade) : local.xz / uInstanceWorld + 0.5;
+            // Keep vWorld local to the ground for contact shading and lamps.
+            #ifdef ROLLING_GROUND
+            world.y += landLift(world.xyz);
+            #endif
             vec4 vp = uView * world;
             vDepth = -vp.z;
             vShadow = uLightMatrix * world;
@@ -463,6 +488,11 @@
                     groundCover*=1.0-worn;
                 }
             }
+            #ifdef ROLLING_GROUND
+            // Let the real contour replace the old simulated slope shading.
+            if (uMaterial > 0.5 && uMaterial < 1.5)
+                base *= 1.0 + 1.9 * clamp(dot(n.xz,uSunDir.xz),-0.085,0.085) * (1.0-water);
+            #endif
             float sun = max(dot(n,uSunDir),0.0);
             vec3 legacy = base*(uAmbient + uSunColor*sun);
             // Open ground is not one flat fill (overhaul step A3): three slow waves, 40 to
@@ -481,7 +511,9 @@
                 float land=1.0-water;
                 base*=1.0+land*uGroundVary.x*broad;
                 base*=mix(vec3(1.0),mix(vec3(0.95,1.0,0.93),vec3(1.06,1.0,0.90),broad*0.5+0.5),land*groundCover*uGroundVary.y);
+                #ifndef ROLLING_GROUND
                 relief=1.0-land*82.0*uGroundVary.x*dot(slope,uSunDir.xz);
+                #endif
             }
             // Atmospheric: light is added up in linear space and brought back to the
             // display at the end (a square and a square root stand in for the display
@@ -648,6 +680,7 @@
             gl_FragColor = vec4(mix(col,uSky,haze),alpha*uAlpha*vInst.a);
         }`;
     EngineAtmosphere.shadowVertex = `
+        ${landHeight}
         attribute vec3 aPosition;
         attribute float aBone;
         uniform mat4 uLightMatrix, uModel;
@@ -656,7 +689,11 @@
         void main() {
             vec4 local = vec4(aPosition,1.0);
             if (uSkin > 0.5) local = uBones[int(aBone + 0.5)] * local;
-            gl_Position = uLightMatrix*uModel*local;
+            vec4 world = uModel * local;
+            #ifdef ROLLING_GROUND
+            world.y += landLift(world.xyz);
+            #endif
+            gl_Position = uLightMatrix * world;
         }`;
     EngineAtmosphere.shadowFragment = `
         #ifdef GL_FRAGMENT_PRECISION_HIGH

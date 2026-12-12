@@ -205,7 +205,7 @@ test('every handheld assembly tilts away from the body and stays anchored to its
     }
 });
 
-test('civilization facial hair covers every human class, with visible mouths and stable color variants',()=>{
+test('civilization facial hair covers every human class, with stable color variants and no sculpted mouth',()=>{
     const s=context();
     const palettes={greek:['hairBlack','hairBrown','hairBlond'],persian:['hairBlack'],yamato:['hairBrown','hairWhite'],egyptian:['hairBlack']};
     for(const [civ,colors] of Object.entries(palettes)) {
@@ -213,8 +213,7 @@ test('civilization facial hair covers every human class, with visible mouths and
         assert.equal(variants.size,colors.length,civ+' variety');
         for(const variant of variants) for(const type of s.EngineUnits.TYPES) {
             const parts=s.EngineUnits.parts(type,{civ,variant});
-            // One mouth, in three pieces since b1088: a short line and its two upturned corners.
-            assert.equal(parts.filter(p=>p.tex==='mouth' && !p.bone).length,3,civ+'/'+type+' human mouth');
+            assert.equal(parts.filter(p=>p.tex==='mouth'||p.tex==='cleanFace').length,0,civ+'/'+type);
             const beard=parts.filter(p=>p.tex===colors[variant] && p.kind==='sphere' && !p.bone && p.m[13]<(type==='cavalry'?1.78:1.42));
             assert.ok(beard.length,civ+'/'+type+' beard');
         }
@@ -240,29 +239,45 @@ test('civilization facial hair covers every human class, with visible mouths and
     }
 });
 
-test('horse legs stand symmetrically, remain joined at the hips, and carry a proportionate centered head',()=>{
-    const s=context(),m=s.M3D;
-    for(const tier of [1,2,3]) {
+test('Roman and Maya faces use a painted mouth, leaving hands and noses unpainted',()=>{
+    const s=context();
+    for(const civ of ['roman','maya']) for(const type of s.EngineUnits.TYPES){
+        const parts=s.EngineUnits.parts(type,{civ});
+        const painted=parts.filter(p=>p.tex==='cleanFace');
+        assert.equal(painted.length,1);
+        assert.equal(painted[0].kind,'sphere');
+        assert.equal(painted[0].bone,null);
+        assert.ok(parts.some(p=>p.tex==='skin'));
+        assert.ok(!parts.some(p=>p.tex==='mouth'));
+    }
+    const path=[];
+    s.TexGen.skin=()=>({getContext:()=>({beginPath(){},moveTo(...a){path.push(a)},quadraticCurveTo(...a){path.push(a)},stroke(){path.push('stroke')}})});
+    s.TexGen.cleanFace();
+    assert.equal(path[2],'stroke');
+    assert.equal((path[0][0]+path[1][2])/2,64,'centred at u=0.25');
+    assert.ok(path[0][1]>128 && path[1][1]>path[0][1],'curve below the nose');
+});
+
+test('mirrored legs, level hooves and centered tapered head on each cavalry tier',()=>{
+    const s=context(), m=s.M3D;
+    for(const tier of [1,2,3]){
         const parts=s.EngineUnits.parts('cavalry',{civ:'persian',tier});
-        const legs=parts.filter(p=>p.kind==='cylinder' && /^leg[FB][LR]$/.test(p.bone));
-        assert.equal(legs.length,4);
-        for(const leg of legs) {
-            assert.ok(Math.abs(leg.m[4])<1e-6 && Math.abs(leg.m[6])<1e-6,'straight rest leg');
-            const twin=legs.find(p=>p.bone!==leg.bone && Math.abs(p.m[12]+leg.m[12])<1e-6 && p.m[14]===leg.m[14]);
-            assert.ok(twin,'mirrored leg');
-            const hip=[leg.m[12],leg.m[13]+leg.args[2]/2,leg.m[14]];
-            for(const t of [0,.19,.57,.91]) {
-                const pose=s.EngineUnits.pose('cavalry','walk',t),a=pose.mats[leg.bone]||m.identity();
-                const moved=[0,1,2].map(r=>a[r]*hip[0]+a[4+r]*hip[1]+a[8+r]*hip[2]+a[12+r]);
-                assert.ok(moved.every((v,i)=>Math.abs(v-hip[i])<1e-6),'leg rotates at connected hip');
+        const mesh=label=>s.EngineMesh.mergeParts([parts.find(p=>p.horse===label)]);
+        const axis=(label,k)=>mesh(label).positions.filter((x,i)=>i%3===k);
+        for(const name of ['foreleg','hindleg','hoofF','hoofB']){
+            for(const k of [0,1,2]){
+                const a=axis(name+'L',k),b=axis(name+'R',k);
+                assert.equal(a.length,b.length);
+                assert.ok(Math.abs(a.reduce((n,x,i)=>n+x+(k===0?1:-1)*b[i],0))<1e-5);
             }
+            if(name.startsWith('hoof')) for(const side of ['L','R'])assert.equal(Math.min(...axis(name+side,1)),0);
         }
-        const skull=parts.find(p=>p.bone==='head' && p.tex==='leather' && p.kind==='sphere' && Math.abs(p.m[13]-1.48)<1e-6);
-        const body=parts.find(p=>!p.bone && p.tex==='leather' && Math.abs(p.m[13]-.90)<1e-6);
-        assert.ok(skull && body);
-        assert.equal(skull.m[12],0,'head stays on centerline');
-        const radius=p=>Math.hypot(p.m[8],p.m[9],p.m[10]);
-        assert.ok(radius(skull)/radius(body)>.4,'skull has substantial length relative to barrel');
+        const span=(name,k)=>Math.max(...axis(name,k))-Math.min(...axis(name,k));
+        assert.ok(span('muzzle',0)<span('cheek',0));
+        assert.ok(Math.abs(Math.max(...axis('cheek',0))+Math.min(...axis('cheek',0)))<1e-6);
+        const headHeight=Math.max(...axis('cheek',1))-Math.min(...axis('muzzle',1));
+        assert.ok(headHeight>.35*span('body',2));
+        assert.ok(parts.filter(p=>p.horse).reduce((n,p)=>n+mesh(p.horse).indices.length/3,0)<1900);
     }
 });
 
@@ -284,7 +299,7 @@ test('mounted riders have complete, equally substantial arms and connected seate
             const upper=limbs.get('upperArm'+side),forearm=limbs.get('forearm'+side);
             assert.ok(upper.args[1]>=.08 && forearm.args[1]>=.07,'arms comparable to foot soldiers');
             near(upper.jointEnd,forearm.jointStart,'joined elbow');
-            const palm=parts.find(p=>p.tex==='skin' && p.kind==='sphere' && p.bone==='arm'+side
+            const palm=parts.find(p=>p.tex==='skin' && p.kind==='sphere' && p.bone===forearm.bone
                 && point(p.m,[0,0,0]).every((v,i)=>Math.abs(v-forearm.jointEnd[i])<1e-6));
             assert.ok(palm,'hand meets forearm');
             for(const anim of ['idle','walk','attack']) for(const t of [0,.2,.6]) {
@@ -313,32 +328,31 @@ test('mounted riders have complete, equally substantial arms and connected seate
 test('horse leg caps stay fully inside the actual body mesh throughout the stride',()=>{
     const s=context(),m=s.M3D;
     const transform=(a,p)=>[0,1,2].map(r=>a[r]*p[0]+a[4+r]*p[1]+a[8+r]*p[2]+a[12+r]);
-    // The body is a union of convex, faceted ellipsoids. Checking its triangle
-    // planes catches exposed rims that an ideal smooth-ellipsoid test can miss.
-    for(const options of [{tier:1},{tier:2},{tier:3},{unit:'horse_carriage'}]) {
+    // Intersect a horizontal ray with the triangulated barrel. Its waist is
+    // concave, so a convex half-space test would reject valid interior points.
+    for(const options of [{tier:1},{tier:2},{tier:3},{unit:'horse_carriage'}]){
         const parts=s.EngineUnits.parts('cavalry',{civ:'egyptian',...options});
-        const bodies=parts.filter(p=>p.kind==='sphere' && p.tex==='leather' && !p.bone
-            && p.m[12]===0 && p.m[13]>.85 && p.m[13]<1);
-        assert.equal(bodies.length,3);
-        const hulls=bodies.map(body=>{
-            const mesh=s.EngineMesh.mergeParts([body]),planes=[];
-            for(let i=0;i<mesh.indices.length;i+=3) {
-                const [a,b,c]=mesh.indices.slice(i,i+3).map(j=>mesh.positions.slice(j*3,j*3+3));
-                const normal=m.cross(b.map((v,j)=>v-a[j]),c.map((v,j)=>v-a[j]));
-                if(Math.hypot(...normal)>1e-8) planes.push([a,m.normalize(normal)]);
-            }
-            return planes;
+        const hull=s.EngineMesh.mergeParts([parts.find(p=>p.horse==='body')]);
+        const planes=[];
+        for(let i=0;i<hull.indices.length;i+=3){
+            const [a,b,c]=hull.indices.slice(i,i+3).map(k=>hull.positions.slice(3*k,3*k+3));
+            const u=m.sub(b,a),v=m.sub(c,a),d=u[1]*v[2]-u[2]*v[1];
+            if(d>1e-7)planes.push({a,u,v,d});
+        }
+        const inside=([x,y,z])=>planes.some(({a,u,v,d})=>{
+            const b=((y-a[1])*v[2]-(z-a[2])*v[1])/d;
+            const c=(u[1]*(z-a[2])-u[2]*(y-a[1]))/d;
+            return b>=-1e-6&&c>=-1e-6&&b+c<=1.000001&&Math.abs(x)<a[0]+b*u[0]+c*v[0]-1e-4;
         });
-        for(const leg of parts.filter(p=>p.kind==='cylinder' && /^leg[FB][LR]$/.test(p.bone))) {
-            const mesh=s.EngineMesh.cylinder(...leg.args),cap=[];
-            for(let i=0;i<mesh.positions.length;i+=3)
-                if(Math.abs(mesh.positions[i+1]-leg.args[2]/2)<1e-6) cap.push(mesh.positions.slice(i,i+3));
-            assert.ok(cap.length>=leg.args[3]+1,'complete top rim and center');
-            for(let frame=0;frame<=32;frame++) {
-                const pose=s.EngineUnits.pose('cavalry','walk',frame*2*Math.PI/(32*7));
-                const matrix=m.multiply(pose.mats[leg.bone],leg.m),points=cap.map(p=>transform(matrix,p));
-                assert.ok(hulls.some(planes=>points.every(p=>planes.every(([a,n])=>
-                    m.dot(n,p.map((v,i)=>v-a[i])) < -1e-4))),leg.bone+' cap must be buried, frame '+frame);
+        const legs=parts.filter(p=>/^(foreleg|hindleg)/.test(p.horse));
+        assert.equal(legs.length,4);
+        for(const leg of legs){
+            const mesh=s.EngineMesh.mergeParts([leg]),top=Math.max(...mesh.positions.filter((_,i)=>i%3===1)),cap=[];
+            for(let i=0;i<mesh.positions.length;i+=3)if(mesh.positions[i+1]===top)cap.push(mesh.positions.slice(i,i+3));
+            assert.equal(cap.length,6);
+            for(let frame=0;frame<=32;frame++){
+                const pose=s.EngineUnits.pose('cavalry','walk',0,0,{stride:frame*s.EngineUnits.TROT.cycle/32});
+                assert.ok(cap.every(pt=>inside(transform(pose.mats[leg.bone],pt))),leg.bone+' rim, frame '+frame);
             }
         }
     }
@@ -506,4 +520,118 @@ test('every cape carries the player marking on its existing rear fabric, includi
   }
  }
  assert.ok(count>=16,'all cultural cape families exercised');
+});
+
+test('trot plants both diagonal pairs, with flat soles and no slide on a straight path',()=>{
+    const s=context(), U=s.EngineUnits, {cycle,contact}=U.TROT;
+    for(const unit of ['scout_cavalry','cavalry','heavy_cavalry','horse_carriage']){
+        const cart=unit==='horse_carriage';
+        const parts=U.parts('cavalry',{civ:cart?'egyptian':'roman',unit});
+        const hooves=parts.filter(p=>p.horse?.startsWith('hoof'));
+        assert.equal(hooves.length,4);
+        const poseAt=stride=>U.pose('cavalry','walk',0,0,{stride,cart});
+        for(const hoof of hooves){
+            const mesh=s.EngineMesh.mergeParts([hoof]);
+            const sole=[];
+            for(let i=0;i<mesh.positions.length;i+=3)
+                if(mesh.positions[i+1]===0)sole.push(mesh.positions.slice(i,i+3));
+            assert.equal(sole.length,6);
+            const start=['hoofFL','hoofBR'].includes(hoof.horse)?0:cycle/2;
+            let peak=0;
+            for(let j=0;j<=200;j++){
+                const stride=start+cycle*j/200;
+                const {bob,mats}=poseAt(stride),m=mats[hoof.bone];
+                if(cart)assert.equal(bob,0,'wheels stay level');
+                for(const [x,y,z] of sole){
+                    const height=bob+m[1]*x+m[5]*y+m[9]*z+m[13];
+                    const along=stride+m[2]*x+m[6]*y+m[10]*z+m[14];
+                    assert.ok(height>=-1e-6,'never underground');
+                    if(j/200<=contact){
+                        assert.ok(Math.abs(height)<1e-6,'entire sole in contact');
+                        assert.ok(Math.abs(along-start-z-cycle*contact/2)<1e-6,'stationary in world space');
+                    }
+                    peak=Math.max(peak,height);
+                }
+            }
+            assert.ok(peak>.15 && peak<.2,'hoof lifts once per stride');
+        }
+    }
+});
+
+test('horse joints connect at the bend and the ankle through an entire stride',()=>{
+    const {EngineUnits:U,EngineMesh:E}=context();
+    const parts=U.parts('cavalry',{civ:'greek',unit:'cavalry'});
+    const joints=parts.filter(p=>p.vertexBones);
+    assert.equal(joints.length,4);
+    const point=(m,y,z)=>[m[5]*y+m[9]*z+m[13],m[6]*y+m[10]*z+m[14]];
+    for (const p of joints){
+        const {positions}=E.mergeParts([p]);
+        const chain=[...new Set(p.vertexBones)];
+        assert.equal(chain.length,3);
+        const center=i=>[positions[3*i+1],(positions[3*(i+1)+2]+positions[3*(i+4)+2])/2];
+        const pivot=center(p.vertexBones.indexOf(chain[1])-6);
+        const ankle=center(p.vertexBones.indexOf(chain[2]));
+        let maxBend=0;
+        for(let i=0;i<=120;i++){
+            const {mats}=U.pose('cavalry','walk',0,0,{stride:i*U.TROT.cycle/120});
+            const [a,b,c]=chain.map(n=>mats[n]);
+            for(const [m,n,pt] of [[a,b,pivot],[b,c,ankle]]){
+                const va=point(m,...pt),vb=point(n,...pt);
+                assert.ok(Math.hypot(va[0]-vb[0],va[1]-vb[1])<1e-6,'joined '+p.horse);
+            }
+            maxBend=Math.max(maxBend,Math.abs(Math.atan2(a[6],a[5])-Math.atan2(b[6],b[5])));
+        }
+        assert.ok(maxBend>.4,'distinct bend '+p.horse);
+    }
+    const pose=(stride,time)=>U.pose('cavalry','walk',time,.317,{stride});
+    assert.deepEqual(pose(1,0),pose(1,35),'distance drives all bones');
+    const start=pose(1,0),end=pose(1+U.TROT.cycle,2);
+    for(const [key,m] of Object.entries(start.mats))
+        assert.ok(m.every((v,i)=>Math.abs(v-end.mats[key][i])<1e-6),key+' repeats');
+    assert.ok(U.skinned(parts).bones.length<=U.MAX_BONES);
+});
+
+
+
+test('rolling ground shares its triangles with packed height samples and stops before the beach',()=>{
+    const s=context();
+    for(const size of [800,1200]) {
+        const {n,step,at,mesh,bytes}=s.EngineMesh.rollingGround(size*1.25,size);
+        assert.equal(mesh.indices.length,6*n*n);
+        assert.ok((n+1)**2<=65536);
+        let peak=0;
+        for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+            const k=(j*n+i)*4, x=(i-n/2)*step, z=(j-n/2)*step;
+            const [a,b,c,d]=bytes.subarray(k,k+4);
+            peak=Math.max(peak,a);
+            if(Math.max(Math.abs(x),Math.abs(z))>=size/2)assert.equal(a,0);
+            assert.ok(Math.abs(at(x+.2*step,z+.3*step)-.02*(.5*a+.2*b+.3*c))<1e-8);
+            assert.ok(Math.abs(at(x+.8*step,z+.7*step)-.02*(.5*d+.3*b+.2*c))<1e-8);
+            assert.ok(.02*Math.max(Math.hypot(b-a,c-a),Math.hypot(d-b,d-c))/step < .16);
+        }
+        assert.ok(peak>210);
+    }
+    for(const shader of [s.EngineAtmosphere.vertex,s.EngineAtmosphere.shadowVertex]){
+        assert.match(shader,/world\.y \+= landLift\(world\.xyz\)/);
+    }
+});
+
+test('screen picking lands on the same triangle as projection on both map sizes',()=>{
+    const s=context();
+    for(const size of [800,1200]){
+        const r=Object.create(s.EngineRenderer.prototype);
+        Object.assign(r,{terrain:{size},_land:s.EngineMesh.rollingGround(size*1.25,size),
+            W:1600,H:900,canvas:{clientWidth:1600,clientHeight:900,
+                getBoundingClientRect:()=>({width:1600,height:900,left:30,top:50})}});
+        for(const [x,z] of [[0,0],[190,-200],[size/2-4,38],[-122.3,25.8]]){
+            r.cameraTarget={x,z};
+            for(const yaw of [0,.83,2.1])for(const pitch of [.26,.54,1.35])for(const zoom of [10,43,170]){
+                r._yaw=yaw;r._pitch=pitch;r._halfH=zoom;r._computeCam();
+                for(const [u,v] of [[x,z],[x+.31*zoom,z-.2*zoom],[x-3,z+2]]){
+                    const p=r.worldToScreen(u,0,v), q=r.getWorldPositionFromScreen(p.x+30,p.y+50);
+                    assert.ok(q && Math.hypot(q.x-u,q.z-v)<.002);
+                }
+            }
+        }
+    }
 });

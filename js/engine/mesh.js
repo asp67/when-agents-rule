@@ -26,6 +26,68 @@
         return { positions, normals, uvs, indices };
     };
 
+    // Visual relief only. Keep the simulation's x,z plane and its exact coast.
+    // Each RGBA texel holds the four corners of one grid square, in 2 cm steps.
+    // CPU picking and both vertex shaders use the same b-c diagonal as gridPlane.
+    EngineMesh.rollingGround = (size, mapSize) => {
+        const n = Math.min(240, 2 * Math.round(size / 20)), step = size / n;
+        const mesh = EngineMesh.gridPlane(size, n, 1);
+        const row = n + 1, bytes = new Uint8Array(4 * n * n);
+        const heights = new Uint8Array(row * row);
+        const {sin, cos, min, max, abs} = Math;
+        for (let i = 0; i < heights.length; i++) {
+            const x = mesh.positions[i * 3], z = mesh.positions[i * 3 + 2];
+            // Broad swells broken up by shorter ridges, tapering to a level beach.
+            const bank = min(1, max(0, (mapSize / 2 - 12 - max(abs(x), abs(z))) / 76));
+            const h = 2.45 + 1.16 * sin(x*.031 + z*.022 + .65*sin(z*.047))
+                + .86 * cos(z*.047 - x*.017 + .48*cos(x*.042))
+                + .38 * sin(x*.072 - z*.063) + .21 * cos(x*.094 + z*.059);
+            heights[i] = min(255, max(0, Math.round(50 * h * bank*bank*(3 - 2*bank))));
+        }
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+            const a = j * row + i, k = 4 * (j * n + i);
+            bytes[k] = heights[a]; bytes[k+1] = heights[a+1];
+            bytes[k+2] = heights[a+row]; bytes[k+3] = heights[a+row+1];
+            // Smooth normals for the light, planar triangles for contact.
+            if (i && j) {
+                mesh.normals[a*3] = (heights[a-1] - heights[a+1]) * .01 / step;
+                mesh.normals[a*3+2] = (heights[a-row] - heights[a+row]) * .01 / step;
+            }
+        }
+        const at = (x,z) => {
+            const u = x / step + n/2, v = z / step + n/2;
+            if (u <= 0 || v <= 0 || u >= n || v >= n) return 0;
+            const i = Math.floor(u), j = Math.floor(v), a = j * row + i;
+            const f = u-i, g = v-j;
+            return .02 * (f+g <= 1
+                ? heights[a]*(1-f-g) + heights[a+1]*f + heights[a+row]*g
+                : heights[a+row+1]*(f+g-1) + heights[a+1]*(1-g) + heights[a+row]*(1-f));
+        };
+        // Walk only the ray segment inside the height range. A triangle boundary
+        // occurs at an integer grid x, z or x+z. Within it the gap is linear.
+        function hit(eye, dx, dy, dz) {
+            const end = -eye[1] / dy;
+            let t = max(0, (5.1 - eye[1]) / dy);
+            const gap = u => eye[1] + dy*u - at(eye[0]+dx*u, eye[2]+dz*u);
+            const crossing = (p,d) => {
+                if (abs(d) < 1e-10) return Infinity;
+                const cell = (p+d*t)/step;
+                const edge = d > 0 ? Math.floor(cell+1e-8)+1 : Math.ceil(cell-1e-8)-1;
+                return (edge*step-p)/d;
+            };
+            let a = gap(t);
+            while (t < end && a > 0) {
+                const b = min(end, crossing(eye[0], dx), crossing(eye[2], dz), crossing(eye[0]+eye[2], dx+dz));
+                if (b <= t) break;
+                const h = gap(b);
+                if (h <= 0) return t + (b-t) * a / (a-h);
+                t = b; a = h;
+            }
+            return t;
+        }
+        return { n, step, mesh, bytes, at, hit };
+    };
+
     // Axis-aligned box centred at the origin; every face gets the full [0,1] UV
     // square (so a masonry course reads correctly on each wall).
     EngineMesh.box = (w, h, d) => {
@@ -1231,5 +1293,110 @@
         return out;
     };
 
+    // The mount is generated in game units. Y points up and Z points forward.
+    // Each section is [height, back, front, half width, lateral offset].
+    // The same grid works along the spine after a quarter turn.
+    function makeMount(){
+     const parts=[], coat='coat', mane='mane', M3D=window.M3D;
+     const section=(label,mat,rows,sides=8,bone=null,spine=false)=>{
+      const positions=[],indices=[],uvs=[],normals=[];
+      for(let i=0;i<rows.length;i++){
+       const [y,back,front,width,x=0]=rows[i];
+       for(let j=0;j<sides;j++){
+        const a=2*Math.PI*j/sides, X=x+width*Math.cos(a), Z=(back+front+(front-back)*Math.sin(a))*.5;
+        positions.push(...(spine?[X,Z,-y]:[X,y,Z]));uvs.push(j/sides,i/(rows.length-1));normals.push(0,0,0);
+        if(i>0){
+         const u=(i-1)*sides+j,v=(i-1)*sides+(j+1)%sides;
+         indices.push(u,v,u+sides,v,v+sides,u+sides);
+        }
+       }
+      }
+      // The narrow straps lie on the head. Their open rims follow the coat.
+      if (!/^(noseband|bridle)/.test(label)) for(const end of [0,(rows.length-1)*sides]){
+       for(let j=1;j<sides-1;j++)indices.push(...(end?[end,end+j,end+j+1]:[0,j+1,j]));
+      }
+      // Weight normals by face area, including both sides of the muzzle seam.
+      for(let k=0;k<indices.length;k+=3){
+       const [a,b,c]=indices.slice(k,k+3).map(v=>v*3),v=i=>positions.slice(i,i+3);
+       const n=M3D.cross(M3D.sub(v(b),v(a)),M3D.sub(v(c),v(a)));
+       for(const p of [a,b,c])for(let j=0;j<3;j++)normals[p+j]+=n[j];
+      }
+      for(let i=0;i<normals.length;i+=3)normals.splice(i,3,...M3D.normalize(normals.slice(i,i+3)));
+      if(label==='cheek'){
+       // Reuse the smooth rim normals on both sides of the material boundary.
+       const rim=6*sides, split=rim*6, caps=(sides-2)*3;
+       const segment=(start,end,idx)=>({
+           positions:positions.slice(start*3,end*3),
+           normals:normals.slice(start*3,end*3),
+           uvs:uvs.slice(start*2,end*2),
+           indices:idx.map(i=>i-start)
+       });
+       const head=indices.slice(0,split).concat(indices.slice(-2*caps,-caps));
+       const nose=indices.slice(split,-2*caps).concat(indices.slice(-caps));
+       parts.push({label,mat,bone,mesh:segment(0,rim+sides,head)});
+       parts.push({label:'muzzle',mat:'nose',bone,mesh:segment(rim,positions.length/3,nose)});
+      }else parts.push({label,mat,bone,mesh:{positions,indices,uvs,normals}});
+     };
+     const faceBone='head';
+     // Rounded hindquarters, tucked belly, withers and breast, in one surface.
+     section('body',coat,[
+      [.85,.951,1.119,.09],[.772,.814,1.234,.223],[.586,.751,1.323,.307],
+      [.409,.751,1.325,.312],[.216,.734,1.282,.282],[-.008,.673,1.277,.296],
+      [-.29,.666,1.363,.309],[-.49,.708,1.394,.292],[-.669,.803,1.298,.229],
+      [-.759,.958,1.184,.114]],10,null,true);
+     section('neck',coat,[
+      [1.874,.746,.854,.066],[1.82,.592,.927,.12],[1.691,.455,.909,.151],
+      [1.55,.37,.784,.168],[1.365,.218,.752,.211],[1.204,.18,.774,.235],[1.028,.306,.717,.196]
+     ],8,faceBone);
+     section('mane',mane,[
+      [1.891,.709,.824,.042],[1.839,.561,.76,.077],[1.72,.427,.611,.092],
+      [1.564,.327,.477,.094],[1.407,.223,.384,.078],[1.301,.165,.271,.042]
+     ],6,faceBone);
+     section('cheek',coat,[
+      [1.903,.767,.856,.068],[1.82,.677,.99,.148],[1.716,.671,1.067,.169],
+      [1.609,.684,1.119,.159],[1.516,.778,1.166,.128],[1.445,.934,1.205,.108],
+      [1.384,1.009,1.239,.104],[1.336,1.031,1.25,.105],[1.278,1.065,1.221,.084],[1.254,1.107,1.179,.053]
+     ],10,faceBone);
+     section('forelock',mane,[[1.914,.747,.854,.055],[1.861,.785,.952,.102],[1.795,.933,1.029,.064,-.018],[1.745,1.021,1.056,.012,-.056]],6,faceBone);
+     section('tail',mane,[[1.244,-.781,-.683,.051],[1.16,-.913,-.703,.091],[.992,-.985,-.803,.082],[.745,-1.009,-.854,.089],[.541,-1.074,-.893,.097],[.363,-1.153,-1.015,.066],[.324,-1.16,-1.121,.019]],6);
+     const dot=(id,material,x,y,z,w,h,d)=>section(id,material,[[y+h,z-.35*d,z+.35*d,w*.35,x],[y,z-d,z+d,w,x],[y-h,z-.35*d,z+.35*d,w*.35,x]],5,faceBone);
+     for(const side of [-1,1]){
+      const offset=(rows)=>rows.map(r=>r.concat(side*.174));
+      const tag=side<0?'L':'R';
+      section('foreleg'+tag,coat,offset([
+       [1.084,.345,.525,.049],[.88,.275,.646,.13],[.711,.345,.574,.103],
+       [.521,.408,.555,.065],[.461,.404,.562,.067],[.371,.426,.529,.047],
+       [.211,.416,.504,.043],[.152,.404,.523,.057],[.082,.438,.554,.053]
+      ]),6,'legF'+tag);
+      section('hindleg'+tag,coat,offset([
+       [1.082,-.559,-.401,.048],[.985,-.758,-.256,.14],[.817,-.697,-.23,.145],
+       [.697,-.658,-.305,.107],[.503,-.672,-.502,.07],[.443,-.675,-.544,.062],
+       [.372,-.634,-.537,.046],[.214,-.622,-.531,.044],[.155,-.635,-.514,.055],[.082,-.579,-.469,.052]
+      ]),6,'legB'+tag);
+      for(const [suffix,z] of [['B',-.51],['F',.516]]){
+       section('hoof'+suffix+tag,'harness',offset([[.114,z-.093,z+.05,.058],[.033,z-.097,z+.118,.079],[0,z-.103,z+.121,.081]]),6,'leg'+suffix+tag);
+      }
+      section('ear'+tag,coat,[[2.041,.824,.839,.009,.136*side],[1.961,.743,.839,.042,.113*side],[1.842,.72,.825,.039,.084*side]],5,faceBone);
+      section('eye'+tag,'hairBlack',[0.94,0.65,0,-0.65,-0.94].map(t=>{const r=Math.sqrt(1-t*t);return [1.702+.032*t,.979-.035*r,.979+.035*r,.025*r,.14*side]}),8,faceBone);
+      dot('glint'+tag,'hairWhite',.157*side,1.714,.993,.006,.007,.006);
+      dot('nostril'+tag,'harness',.079*side,1.34,1.204,.014,.017,.021);
+     }
+
+     // Tack can be hidden for the proportion study.
+     section('noseband','harness',[[1.455,.9,1.218,.116],[1.422,.95,1.227,.113]],8,faceBone);
+     for(const side of [-1,1]){
+      const strap=(label,points,w)=>section(label+side,'harness',points.map(([x,y,z])=>[y,z-w,z+w,w,x*side]),4,faceBone);
+      strap('bridle',[[.128,1.843,.756],[.172,1.659,.856],[.141,1.53,.929],[.106,1.438,1.01]],.018);
+
+      dot('stud'+side,'brassTrim',side*.17,1.657,.856,.017,.023,.023);
+      section('saddle'+side,'cloth',[[1.278,-.381,.172,.051,.157*side],[1.181,-.414,.171,.045,.243*side],[1.006,-.413,.152,.04,.29*side],[.898,-.345,.126,.031,.286*side]],8);
+      section('trim'+side,'blanket',[[.921,-.371,.14,.037,.288*side],[.866,-.302,.112,.029,.279*side]],8);
+     }
+     return parts;
+    }
+    // Riders and coats share the same component meshes. Build only on first use.
+    let mount;
+    EngineMesh.mountParts = () => mount || (mount = makeMount());
+    EngineMesh.horsePart = index => EngineMesh.mountParts()[index].mesh;
     window.EngineMesh = EngineMesh;
 })();

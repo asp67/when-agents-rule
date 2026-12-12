@@ -281,13 +281,13 @@ test('horses wear five coats, each rider keeping its own (b1072)', () => {
     const scope = { window: {} }; vm.createContext(scope);
     for (const f of ['math3d', 'mesh', 'buildings', 'units']) vm.runInContext(source('engine/' + f + '.js'), scope);
     const { EngineUnits } = scope.window;
-    const body = coat => EngineUnits.parts('cavalry', { civ: 'persian', unit: 'cavalry', coat }).find(p => p.kind === 'sphere').tex;
+    const body = coat => EngineUnits.parts('cavalry', { civ: 'persian', unit: 'cavalry', coat }).find(p => p.horse === 'body').tex;
     const coats = new Set([0, 1, 2, 3, 4].map(body));
     assert.deepEqual([...coats].sort(), ['hairBlack', 'hairBlond', 'hairBrown', 'hairWhite', 'leather']);
     assert.equal(EngineUnits.coatVariant('u7'), EngineUnits.coatVariant('u7'), 'stable per unit');
     const seen = new Set(); for (let i = 0; i < 40; i++) seen.add(EngineUnits.coatVariant(String(i)));
     assert.equal(seen.size, 5, 'every coat in a herd');
-    assert.equal(EngineUnits.parts('cavalry', { civ: 'egyptian', unit: 'horse_carriage', coat: 2 }).find(p => p.kind === 'sphere').tex, 'hairBlack', 'the chariot horse too');
+    assert.equal(EngineUnits.parts('cavalry', { civ: 'egyptian', unit: 'horse_carriage', coat: 2 }).find(p => p.horse === 'body').tex, 'hairBlack', 'the chariot horse too');
 });
 
 test('Maya stairs are steps clear of the terraces, and the Iron house lintel is over its door (b1073)', () => {

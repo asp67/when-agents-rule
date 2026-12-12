@@ -579,6 +579,19 @@
         return c;
     };
 
+    // The front of a sphere is at u=1/4. Keep hands and noses on plain skin.
+    TexGen.cleanFace = (seed = 166) => {
+        const c = TexGen.skin(seed, 256), ctx = c.getContext('2d');
+        ctx.strokeStyle = '#703f34';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.moveTo(54.5, 155);
+        ctx.quadraticCurveTo(64, 161.5, 73.5, 155);
+        ctx.stroke();
+        return c;
+    };
+
     // Leather: smooth mottled brown — horse hides, boots, caps.
     TexGen.leather = (seed = 15, size = 64) => {
         const rand = TexGen.rng(seed);

@@ -30,7 +30,12 @@ test('a unit is a mesh per material with the bone of every vertex in it: fewer d
         assert.equal(verts(now.batches), verts(old), name + ': every vertex');
         // Each vertex hangs on the bone its part hung on. Counted per bone name, both ways.
         const want = {}, got = {};
-        for (const p of parts) want[p.bone || ''] = (want[p.bone || ''] || 0) + count(W, p);
+        for (const p of parts) {
+            if (p.vertexBones) {
+                assert.equal(p.vertexBones.length, count(W, p));
+                for (const bone of p.vertexBones) want[bone] = (want[bone] || 0) + 1;
+            } else want[p.bone || ''] = (want[p.bone || ''] || 0) + count(W, p);
+        }
         for (const b of now.batches) {
             assert.equal(b.mesh.bones.length, b.mesh.positions.length / 3);
             for (const i of b.mesh.bones) { const bone = i === 0 ? '' : now.bones[i - 1]; got[bone] = (got[bone] || 0) + 1; }
@@ -76,7 +81,7 @@ test('the shaders move a vertex by its bone and then by the unit; a mesh without
     // mesh without a list goes straight on to the unit's matrix, as it always did.
     assert.match(f.vertex, /if \(uInstanced > 1\.5\) \{[\s\S]+?\} else if \(sown\) \{[\s\S]+?\n            \}\s+vec4 world = uModel \* local;/);
     assert.match(f.vertex, /vNormal = basis \* \(normal \/ max\(scale2, vec3\(0\.00001\)\)\);/);
-    assert.match(f.shadowVertex, /if \(uSkin > 0\.5\) local = uBones\[int\(aBone \+ 0\.5\)\] \* local;\s+gl_Position = uLightMatrix\*uModel\*local;/);
+    assert.match(f.shadowVertex, /if \(uSkin > 0\.5\) local = uBones\[int\(aBone \+ 0\.5\)\] \* local;\s+vec4 world = uModel \* local;[\s\S]+?gl_Position = uLightMatrix \* world;/);
     // What that sum does, in numbers: a bone's matrix first, the unit's after. It is what a draw per
     // bone did with one matrix (the unit's times the bone's).
     const m3 = W.M3D, bone = m3.rotateAround(m3.rotationX(0.6), 0, 1.2, 0), unit = m3.multiply(m3.translation(40, 0, -7), m3.rotationY(1.1));

@@ -85,11 +85,11 @@
     // them. The same joint coordinates serve both adjacent segments and their cap.
     const riderLimb = (p,name,tex,a,b,ra,rb,bone=null) => {
         const d=b.map((v,i)=>v-a[i]),length=Math.hypot(...d);
-        part(p,'cylinder',[rb,ra,length,10],tex,{
+        part(p,'cylinder',[rb,ra,length,name ? 10 : 4],tex,{
             x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,z:(a[2]+b[2])/2,
             ry:Math.atan2(d[0],d[2]),rx:Math.atan2(Math.hypot(d[0],d[2]),d[1]),bone
         });
-        Object.assign(p[p.length-1],{riderLimb:name,jointStart:a,jointEnd:b});
+        if (name) Object.assign(p[p.length-1],{riderLimb:name,jointStart:a,jointEnd:b});
     };
 
     // Stable cosmetic variants: the same recorded handle keeps its appearance
@@ -103,48 +103,34 @@
         : o.civ==='yamato' ? ['hairBrown','hairWhite'][(o.variant||0)%2]
         : o.civ==='viking' ? ['hairBlond','hairBrown'][(o.variant||0)%2] : 'hairBlack';
 
-    // Large faces with a visible mouth under the moustache. These are stylized
+    // Clean-shaven faces carry their smile in the skin texture. Beards use stylized
     // cultural silhouettes, not ceremonial regalia or a historical uniform.
     const face = (p,x,y,z,s=1,o={}) => {
         const hair=hairMaterial(o);
-        oval(p,'skin',x,y,z,.225*s,.235*s,.20*s);
-        oval(p,'skin',x,y-.005*s,z+.196*s,.048*s,.057*s,.05*s);
+        oval(p,['roman','maya'].includes(o.civ)?'cleanFace':'skin',x,y,z,.225*s,.235*s,.20*s);
+        oval(p,'skin',x,y-.005*s,z+.196*s,.042*s,.048*s,.045*s);
         for(const side of [-1,1]) {
             oval(p,'hairBlack',x+side*.079*s,y+.038*s,z+.185*s,.018*s,.024*s,.014*s);
             part(p,'box',[.067*s,.022*s,.02*s],hair,
-                {x:x+side*.078*s,y:y+.085*s,z:z+.182*s,rz:side*-.13});
+                {x:x+side*.078*s,y:y+.081*s,z:z+.182*s,rz:side*-.055});
         }
-        // The mouth is a short line with its two corners turned up (b1088): a flat dark
-        // slit the width of the lips read as a frown. The lip surround keeps it legible
-        // inside a beard and is drawn only there; on a bare face it read as a pout.
-        const shaven=o.civ==='roman'||o.civ==='maya';
-        if(!shaven) oval(p,'skin',x,y-.081*s,z+.203*s,.052*s,.018*s,.015*s);
-        oval(p,'mouth',x,y-.083*s,z+.214*s,.022*s,.0065*s,.008*s);
-        for(const side of [-1,1]) oval(p,'mouth',x+side*.027*s,y-.077*s,z+.211*s,.014*s,.0055*s,.007*s,{rz:side*.65});
-        if(o.civ==='yamato') {
-            // Separated moustache and tapered chin beard, white or dark brown.
-            for(const side of [-1,1]) oval(p,hair,x+side*.052*s,y-.050*s,z+.203*s,
-                .061*s,.022*s,.030*s,{rz:side*-.22});
-            oval(p,hair,x,y-.194*s,z+.13*s,.082*s,.110*s,.074*s);
-        } else if(shaven) {
-            // Clean-shaven (b1058, the Maya b1060): a small rounded chin under the mouth,
-            // inside the head's outline. It was a jaw two thirds the width of the head, a
-            // shelf across the lower face (b1088, asp67).
-            oval(p,'skin',x,y-.158*s,z+.14*s,.07*s,.05*s,.062*s);
-        } else if(o.civ==='egyptian') {
-            // Short, rounded natural chin growth; no long square royal false beard.
-            oval(p,hair,x,y-.183*s,z+.115*s,.080*s,.075*s,.078*s);
-            for(const side of [-1,1]) oval(p,hair,x+side*.042*s,y-.049*s,z+.202*s,.043*s,.014*s,.024*s);
-        } else {
-            const rich=o.civ==='persian';
-            for(const side of [-1,1]) {
-                oval(p,hair,x+side*.125*s,y-.112*s,z+.12*s,.078*s,.096*s,.085*s);
-                oval(p,hair,x+side*.049*s,y-.047*s,z+.209*s,.060*s,.024*s,.033*s);
-            }
-            oval(p,hair,x,y-.194*s,z+.123*s,(rich?.155:.137)*s,(rich?.112:.098)*s,.104*s);
+
+        if(o.civ==='roman'||o.civ==='maya')return;
+        if(o.civ==='egyptian'){
+            oval(p,hair,x,y-.17*s,z+.15*s,.078*s,.10*s,.081*s);
+            return;
+        }
+        if(o.civ==='yamato'){
+            for(const side of [-1,1]) oval(p,hair,x+side*.046*s,y-.062*s,z+.191*s,.057*s,.019*s,.023*s,{rz:side*-.37});
+            oval(p,hair,x,y-.177*s,z+.15*s,.073*s,.118*s,.074*s);return;
+        }
+        const rich=o.civ==='persian';
+        oval(p,hair,x,y-.154*s,z+.118*s,(rich?.192:.176)*s,(rich?.159:.141)*s,.131*s);
+        for(const side of [-1,1]){
+          oval(p,hair,x+side*.151*s,y-.094*s,z+.103*s,.053*s,.098*s,.072*s,{rz:-side*.4});
+          oval(p,hair,x+side*.057*s,y-.064*s,z+.192*s,.079*s,.034*s,.036*s,{rz:-side*.23});
         }
     };
-
     // Each weapon is authored around its grip, then moved/tilted as ONE rigid
     // assembly before the arm pose. The bottom of a shaft cannot drift off the palm.
     const held = (p,name,bone,grip,build,pitch=.42) => {
@@ -174,8 +160,8 @@
         if(civ==='greek') {
             if(military) {
                 // A curved sagittal plume, broad in profile like the reference.
-                part(p,'dome',[1,16],'cloth',{x,y:y+S(.22),z:z-S(.025),sx:S(.047),sy:S(.24),sz:S(.33),team:true});
-                part(p,'box',[S(.065),S(.04),S(.33)],'gold',{x,y:y+S(.225),z});
+                part(p,'dome',[1,16],'cloth',{x,y:y+S(.179),z:z-S(.025),sx:S(.047),sy:S(.24),sz:S(.33),team:true});
+                part(p,'box',[S(.065),S(.04),S(.33)],'gold',{x,y:y+S(.179),z});
             } else part(p,'cylinder',[S(.222),S(.228),S(.045),12],kind==='priest'?'foliage':'cloth',
                 {x,y:y+S(.085),z,team:kind!=='priest'});
         } else if(civ==='egyptian') {
@@ -250,16 +236,17 @@
                 {x:side*.34,y:1.0,rz:side*.10,bone:arm});
             oval(p,'skin',side*.37,.77,.045,.09,.11,.095,{bone:arm});
         }
-        part(p,'cylinder',[.24,.31,.65,12],'cloth',{y:.98,sz:.78,team:true});
+        part(p,'cylinder',[.258,.29,.65,12],'cloth',{y:.98,sz:.78,team:true});
         part(p,'cylinder',[.259,.267,.075,12],'leather',{y:.88,sz:.8});
         part(p,'box',[.08,.065,.045],'gold',{y:.88,z:.22});
         face(p,0,1.49,0,1,opts);
+        part(p,'cylinder',[.264,.268,.044,12],'leather',{y:1.273,sz:.776});
+        for(const side of [-1,1])part(p,'cylinder',[.101,.099,.085,10],'leather',{x:side*.36,y:.87,bone:side<0?'armL':'armR'});
         badge(p,opts.badge,1.08,0,.087,.57,.54);
     };
 
-    // Symmetric horse anatomy around +Z. The neck, head, muzzle, ears and
-    // bridle all share one pivot; paired legs begin straight beneath the body.
-    const HORSE_HIP_Y=.88, HORSE_HALF_STANCE=.18, HORSE_LEG_BOTTOM=.05;
+    // The neck, head and bridle share a pivot. Legs mirror each other across +Z.
+    const HORSE_HIP_Y=.94, HORSE_HALF_STANCE=.174;
     // Horse coats (b1072), from the beards' palette: the tan the horses all wore, bay,
     // black, grey and chestnut. Picked per unit like hair (EngineUnits.coatVariant):
     // the same handle keeps its horse through redraws, age-ups and replays.
@@ -269,47 +256,28 @@
         for(const char of String(identity)) hash=(hash*131+char.charCodeAt(0))>>>0;
         return hash%HORSE_COATS.length;
     };
-    const horse = (p,tier,coatIndex=0) => {
+    const horse=(p,tier,coatIndex=0,cart=false)=>{
         const coat=HORSE_COATS[coatIndex]||'leather';
+        const materials={coat, mane:coat==='hairBlack'||coat==='hairWhite'?'hairBrown':'hairBlack',
+            harness:'hairBlack', brassTrim:'iron', blanket:'white', nose:'hairBrown', hairWhite:'white'};
         shadow(p,1.05);
-        oval(p,coat,0,.90,0,.32,.34,.62);
-        oval(p,coat,0,.94,.44,.29,.32,.31);
-        oval(p,coat,0,.92,-.44,.30,.32,.31);
-        const leg=(x,z,bone)=>{
-            // Bury the entire top rim in the chest/rump, including at full
-            // stride. Keep the hoof end at its original height on the ground.
-            part(p,'cylinder',[.075,.060,HORSE_HIP_Y-HORSE_LEG_BOTTOM,9],coat,
-                {x,y:(HORSE_HIP_Y+HORSE_LEG_BOTTOM)/2,z,bone});
-            oval(p,coat,x,.33,z,.078,.095,.082,{bone});
-            oval(p,'bark',x,.085,z+.018,.090,.075,.125,{bone});
-        };
-        leg(-HORSE_HALF_STANCE,.44,'legFL');leg(HORSE_HALF_STANCE,.44,'legFR');
-        leg(-HORSE_HALF_STANCE,-.44,'legBL');leg(HORSE_HALF_STANCE,-.44,'legBR');
-        oval(p,coat,0,1.19,.55,.18,.35,.23,{rx:.38,bone:'head'});
-        oval(p,coat,0,1.48,.84,.17,.20,.29,{rx:.38,bone:'head'});
-        oval(p,coat,0,1.36,1.07,.14,.115,.18,{rx:.12,bone:'head'});
-        for(const side of [-1,1]) {
-            oval(p,'hairBlack',side*.152,1.52,.91,.019,.023,.026,{bone:'head'});
-            oval(p,'hairBlack',side*.087,1.38,1.214,.022,.015,.017,{bone:'head'});
-            part(p,'cylinder',[0,.052,.19,8],coat,{x:side*.10,y:1.70,z:.70,rx:-.13,bone:'head'});
-            // Bridle cheeks connect skull and muzzle; entirely on the head bone.
-            part(p,'box',[.022,.032,.32],'bark',{x:side*.144,y:1.43,z:1.01,rx:.35,bone:'head'});
+        window.EngineMesh.mountParts().forEach(({label,mat,bone},index)=>{
+            if (cart && /^(saddle|trim|tail)/.test(label)) return;
+            part(p,'horsePart',[index],materials[mat]||mat,{bone,team:mat==='cloth'});
+            p[p.length-1].horse=label;
+            bindLeg(p[p.length-1],label);
+        });
+        if(cart) return; // the shafts and front rail occupy the tail area
+        for(const side of [-1,1]){
+          const path=[[side*.107,1.432,1.036],[side*.238,1.333,.692],[side*.22,1.345,.438],[side*.16,1.384,.279],[-.275,1.391,.245]];
+          for(let k=1;k<path.length;k++)riderLimb(p,null,'hairBlack',path[k-1],path[k],.009,.009,'head');
         }
-        oval(p,'mouth',0,1.33,1.238,.082,.009,.008,{bone:'head'});
-        const mane=coat==='hairBlack'?'hairBlack':coat==='hairWhite'?'hairWhite':'bark';
-        oval(p,mane,0,1.30,.40,.050,.27,.11,{rx:.38,bone:'head'});
-        // A short forelock, rooted between the ears, replaces the detached mane bar.
-        oval(p,mane,0,1.66,.77,.062,.075,.105,{bone:'head'});
-        part(p,'cylinder',[.065,.030,.47,8],mane,{y:.77,z:-.79,rx:-2.9});
-        part(p,'box',[.45,.07,.46],'cloth',{y:1.21,z:.02,team:true});
-        if(tier>=2) part(p,'box',[.24,.075,.29],'leather',{y:1.25});
-        if(tier>=3) {
-            oval(p,'iron',0,1.58,.98,.12,.045,.20,{rx:.38,bone:'head'});
-            oval(p,'iron',0,.98,.714,.25,.22,.055);
-            for(const side of [-1,1]) oval(p,'iron',side*.30,.96,0,.035,.22,.47);
+        part(p,'box',[.42,.065,.51],'cloth',{y:1.248,z:-.038,team:true});
+        if(tier>=3){
+          oval(p,'iron',0,1.765,1.047,.082,.14,.026,{rx:-.52,bone:'head'});
+          oval(p,'iron',0,1.02,.755,.244,.193,.055);
         }
     };
-
     // How much war a unit wears: 1 = levy/light, 2 = the line trooper,
     // 3 = elite. Derived from the specific unit id (see TIER below) so
     // militia / warrior / champion stop sharing one body.
@@ -428,7 +396,7 @@
                 // a standing, helmeted spearman. Rider and cart are rigid; the
                 // horse keeps its leg/head bones so the trot reads normally.
                 const p = [];
-                horse(p, 1, o.coat || 0);
+                horse(p, 1, o.coat || 0, true);
                 part(p, 'disc', [0.7, 12], 'shadow', { y: 0.05, z: -1.15, blend: true });
                 part(p, 'cylinder', [0.035, 0.035, 0.86, 5], 'bark', { y: 0.34, z: -1.15, rz: Math.PI / 2 }); // axle
                 part(p, 'cylinder', [0.34, 0.34, 0.08, 10], 'wood', { x: -0.42, y: 0.34, z: -1.15, rz: Math.PI / 2 });
@@ -479,7 +447,9 @@
             }
             headgear(p, o.civ, tier === 1 ? 'civil' : 'military', 0, 1.88, 0, 0.8);
             for(const side of [-1,1]) {
-                const suffix=side<0?'L':'R',bone='arm'+suffix;
+                // The rein hand has always stayed seated. Bind it to the torso
+                // to leave room for both hoof pairs within the 12-matrix limit.
+                const suffix=side<0?'L':'R',bone=side<0?null:'armR';
                 const shoulder=[side*.25,1.66,0],elbow=[side*.34,1.46,.06];
                 const hand=side<0?[-.29,1.40,.25]:[.35,1.31,.14];
                 riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.092,.083,bone);
@@ -589,7 +559,7 @@
         // The shapes are the same; the colour of the metal tells the two apart from any
         // height. Left out, the metal is iron, as it always was.
         if (o.metal === 'bronze') for (const p of parts) if (p.tex === 'iron') p.tex = 'bronze';
-        if (o.unit === 'scout' || o.unit === 'spotter') parrot(parts);   // 'spotter' until b1077
+        if (type === 'infantry' && (o.unit === 'scout' || o.unit === 'spotter')) parrot(parts);   // 'spotter' until b1077
         if(o.badge)for(const p of parts)if(p.capePaint)p.badgePaint=p.capePaint;
         return parts;
     };
@@ -639,7 +609,15 @@
         const withBones=(mesh,list)=>{
             const bones=new Float32Array(mesh.positions.length/3);
             let offset=0;
-            for(const p of list){ const n=countOf(p); bones.fill(boneOf(p.bone),offset,offset+n); offset+=n; }
+            for(const p of list) {
+                if (p.vertexBones) {
+                    for (const name of p.vertexBones) bones[offset++]=boneOf(name);
+                } else {
+                    const n=countOf(p);
+                    bones.fill(boneOf(p.bone),offset,offset+n);
+                    offset+=n;
+                }
+            }
             mesh.bones=bones;
             return mesh;
         };
@@ -681,6 +659,83 @@
         priest: { barY: 2.15 }, cavalry: { barY: 2.45 }
     };
 
+    // Distance in world units. At the line cavalry's speed of 6 this gives
+    // 2.5 cycles a second. Each diagonal pair has one support interval.
+    const CYCLE = 2.4, CONTACT = .28;
+    EngineUnits.TROT = Object.freeze({ cycle: CYCLE, contact: CONTACT });
+    const horseLegs = [
+        { id:'FL', pair:0, root:.44, kneeY:.461, kneeZ:.483, ankle:.496, bend:.212 },
+        { id:'BR', pair:0, root:-.44, kneeY:.443, kneeZ:-.6095, ankle:-.524, bend:-.113 },
+        { id:'FR', pair:1, root:.44, kneeY:.461, kneeZ:.483, ankle:.496, bend:.212 },
+        { id:'BL', pair:1, root:-.44, kneeY:.443, kneeZ:-.6095, ankle:-.524, bend:-.113 }
+    ];
+    // Each six-sided leg is a continuous strip. The ring below the joint
+    // follows the shin, and the final ring moves with the planted hoof.
+    const footName = pair => pair ? 'footB' : 'footA';
+    function bindLeg(p, label) {
+        const match = /^(foreleg|hindleg|hoofF|hoofB)(L|R)$/.exec(label);
+        if (!match) return;
+        const id = (match[1]==='foreleg'||match[1]==='hoofF' ? 'F' : 'B') + match[2];
+        const leg = horseLegs.find(l => l.id===id);
+        const foot = footName(leg.pair);
+        if (label.startsWith('hoof')) { p.bone=foot; return; }
+        const points=window.EngineMesh.horsePart(p.args[0]).positions;
+        p.vertexBones=[];
+        for (let i=1;i<points.length;i+=3) {
+            const y=points[i];
+            p.vertexBones.push(y < .11 ? foot : y < leg.kneeY-.001 ? 'shin'+id : p.bone);
+        }
+    }
+
+    // Map a rest segment onto two solved points in the horse's sagittal
+    // plane. Write directly into a scratch matrix and preserve lateral width.
+    function segmentPose(m3, y, z, endY, endZ, Y, Z, tipY, tipZ) {
+        const a=endY-y, b=endZ-z, u=tipY-Y, v=tipZ-Z, d=a*a+b*b;
+        const c=(a*u+b*v)/d, s=(a*v-b*u)/d;
+        const m=m3.translation(0,Y-c*y+s*z,Z-s*y-c*z);
+        m[5]=m[10]=c; m[6]=s; m[9]=-s;
+        return m;
+    }
+
+    function trot(m3, mats, cycles, cart) {
+        const phase=cycles-Math.floor(cycles);
+        const bob=cart ? 0 : .006-.026*Math.cos((phase-CONTACT/2)*4*Math.PI);
+        for (let pair=0;pair<2;pair++) {
+            const p=(phase+pair*.5)%1;
+            let dz, lift=0, flex=0;
+            if (p<=CONTACT) {
+                // In support the hoof travels backwards at exactly ground speed.
+                dz=CYCLE*(CONTACT*.5-p);
+            } else {
+                const f=(p-CONTACT)/(1-CONTACT);
+                const smooth=f*f*(3-2*f);
+                // Match ground velocity at both ends without an abrupt reversal.
+                dz=CYCLE*(CONTACT*(smooth-.5)-(1-CONTACT)*f*(1-f)*(1-2*f)**5);
+                const arc=Math.sin(Math.PI*f);
+                lift=.176*arc*arc;
+                flex=arc*arc*(1.22-.44*f);
+            }
+            const dy=lift-bob;
+            mats[footName(pair)]=m3.translation(0,dy,dz);
+            for (let j=pair*2;j<pair*2+2;j++) {
+                const leg=horseLegs[j], hip=HORSE_HIP_Y, ankleY=.082;
+                const endY=ankleY+dy, endZ=leg.ankle+dz;
+                const t=(hip-leg.kneeY)/(hip-ankleY);
+                const bend=leg.kneeZ-leg.root-(leg.ankle-leg.root)*t+leg.bend*flex;
+                const slope=(endZ-leg.root)/(hip-endY);
+                const offset=bend/Math.sqrt(1+slope*slope);
+                const ky=hip+(endY-hip)*t+offset*slope;
+                const kz=leg.root+(endZ-leg.root)*t+offset;
+                mats['leg'+leg.id]=segmentPose(m3,hip,leg.root,leg.kneeY,leg.kneeZ,
+                    hip,leg.root,ky,kz);
+                mats['shin'+leg.id]=segmentPose(m3,leg.kneeY,leg.kneeZ,ankleY,leg.ankle,
+                    ky,kz,endY,endZ);
+            }
+        }
+        return bob;
+    }
+
+
     // Cosmetic animation: returns { mats, bob } — mats maps bone name → matrix
     // (rotation about that limb's pivot), bob is a world-Y offset for the body.
     // t is seconds; phase de-synchronizes crowds.
@@ -712,11 +767,9 @@
         const gait = (perUnit, perSecond) => (opts.stride != null ? opts.stride * perUnit : t * perSecond) + phase;
         if (type === 'cavalry') {
             if (anim === 'walk') {
-                const s = Math.sin(gait(1.4, 7));
-                swing('legFL', m3.rotationX(s * 0.40)); swing('legBR', m3.rotationX(s * 0.40));
-                swing('legFR', m3.rotationX(-s * 0.40)); swing('legBL', m3.rotationX(-s * 0.40));
-                swing('head', m3.rotationX(Math.sin(t * 7 + phase + 1) * 0.035)); // the trot nod
-                bob = Math.abs(s) * 0.035;
+                const cycles=gait(2*Math.PI/CYCLE,5*Math.PI)/(2*Math.PI);
+                bob=trot(m3,mats,cycles,opts.cart);
+                swing('head',m3.rotationX(.024*Math.sin(4*Math.PI*cycles+.4)));
             } else if (anim === 'attack') {
                 // couch the spear forward: drawn back, then thrust home on the blow
                 const thrust = strike != null ? (strike < 0.8 ? strike / 0.8 * 0.2 : 0.2 + (strike - 0.8) / 0.2 * 0.6)

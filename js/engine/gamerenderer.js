@@ -128,8 +128,11 @@
                 updateProjectionMatrix: () => {}
             };
 
-            this.prog = GLCore.compileProgram(this.gl, EngineAtmosphere.vertex, EngineAtmosphere.fragment);
-            this.shadowProg = GLCore.compileProgram(this.gl, EngineAtmosphere.shadowVertex, EngineAtmosphere.shadowFragment);
+            this._rolling = new URLSearchParams(window.location.search).get('relief') === '1'
+                && this.gl.getParameter(this.gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0;
+            const prefix = this._rolling ? '#define ROLLING_GROUND\n' : '';
+            this.prog = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.vertex, prefix + EngineAtmosphere.fragment);
+            this.shadowProg = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.shadowVertex, EngineAtmosphere.shadowFragment);
             this.sunDir = M().normalize([-0.65, 0.72, 0.36]);
             // The light travels through the day and the shadows with it (on since build 1193)
             // (EngineAtmosphere.sunDirection). false: it stands where it always has.
@@ -300,6 +303,7 @@
             // Receiver-plane comparisons provide the bias for the packed map.
             // Only geometry already admitted by the visibility/fog pass can cast.
             const S = this.shadowProg.uniforms;
+            if (this._land) this._bindLand(S);
             gl.uniform1f(S.uSkin, 0);
             for (const obj of this._dl.opaque) {
                 if (obj === this._ground || obj === this._sea || obj.noShadow) continue;
@@ -312,8 +316,12 @@
             }
             // A shadow has no material: a building casts as one shape, not batch by batch,
             // and so does a unit, its limbs moved by the same bones as in the picture.
-            let skinned = false;
+            let skinned = false, foundation = -1;
             for (const obj of this._dl.casters || []) {
+                if (this._land && foundation !== (obj.foundation ?? -1)) {
+                    foundation = obj.foundation ?? -1;
+                    gl.uniform1f(S.uFoundation, foundation);
+                }
                 if (obj.bones) gl.uniformMatrix4fv(S.uBones, false, obj.bones);
                 if (!!obj.bones !== skinned) { skinned = !!obj.bones; gl.uniform1f(S.uSkin, skinned ? 1 : 0); }
                 gl.uniformMatrix4fv(S.uModel,false,obj.model);
@@ -385,7 +393,7 @@
                 hairBrown: T(TexGen.solid(65,39,25)),
                 hairBlond: T(TexGen.solid(170,128,58)),
                 hairWhite: T(TexGen.solid(214,209,195)),
-                mouth: T(TexGen.solid(83,37,31)),
+                cleanFace: T(TexGen.cleanFace(166)),
                 feather: T(TexGen.solid(206,42,34)),   // the Maya spotter's macaw (b1060)
                 featherGreen: T(TexGen.solid(52,201,72)),   // green plumes (b1066)
                 featherYellow: T(TexGen.solid(250,196,36)),  // the macaw's wing band, plumes (b1068)
@@ -593,10 +601,12 @@
             const tanHalf = Math.tan(FOVY / 2);
             const dist = this._halfH / tanHalf;
             const FAR = dist + 2200;
-            const cam = m3.dimetricView(this.cameraTarget.x, this.cameraTarget.z, dist, this._yaw, this._pitch, this._lookY || 0);
+            const lift = this._land ? this._land.at(this.cameraTarget.x, this.cameraTarget.z) : 0;
+            const cam = m3.dimetricView(this.cameraTarget.x, this.cameraTarget.z, dist, this._yaw, this._pitch, (this._lookY || 0) + lift);
             const v = cam.view;
             this._cam = {
                 view: v, eye: cam.eye, dir: cam.dir,
+                localEye: lift ? [cam.eye[0], cam.eye[1]-lift, cam.eye[2]] : cam.eye,
                 right: [v[0], v[4], v[8]],
                 up: [v[1], v[5], v[9]],
                 halfH: this._halfH,
@@ -850,6 +860,35 @@
             return { positions, normals, uvs, indices };
         }
 
+        _prepareLand(terrain) {
+            const gl = this.gl;
+            if (this._land) {
+                GLCore.deleteMeshBuffers(gl, this._ground.buf);
+                gl.deleteTexture(this._land.texture);
+            }
+            const { n, step, mesh, bytes, at, hit } = EngineMesh.rollingGround(TexGen.TERRAIN_WORLD, terrain.size || TexGen.MAP_SIZE);
+            const texture = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+            this._land = { n, step, at, hit, texture };
+            this._fogEntry = null;
+            return GLCore.createMeshBuffers(gl, mesh);
+        }
+
+        _bindLand(uniforms) {
+            const gl = this.gl, land = this._land;
+            gl.activeTexture(gl.TEXTURE7);
+            gl.bindTexture(gl.TEXTURE_2D, land.texture);
+            gl.uniform1i(uniforms.uLand, 7);
+            gl.uniform1f(uniforms.uFoundation, -1);
+            gl.uniform2f(uniforms.uLandGrid, land.n, 1 / land.step);
+            gl.activeTexture(gl.TEXTURE0);
+        }
+
         setTerrain(terrain) {
             if (this._grass) { this._grass.dispose(); this._grass = null; }
             if (this._occl) { this._occl.dispose(this.gl); this._occl = null; }
@@ -860,7 +899,7 @@
                 : (terrain.difficulty === 'hard' ? 'desert' : 'summer');
             this._buildTextures(theme);
             this._ground = {
-                buf: this._buf('gridPlane', [TexGen.TERRAIN_WORLD, 1, 1]),
+                buf: this._rolling ? this._prepareLand(terrain) : this._buf('gridPlane', [TexGen.TERRAIN_WORLD, 1, 1]),
                 tex: this.tex.terrain, model: M().identity(), material: 1
             };
             // Open sea under everything, far past anything the camera can reach, so
@@ -2428,15 +2467,16 @@
                 // mesh per material, as units are, cached per model. Each part used to be its
                 // own draw call, twice a frame with the shadow pass, and the Colosseum alone
                 // has 225 of them.
+                const foundation = this._land ? this._land.at(building.x, building.z) : -1;
                 for (const g of this._buildingBatches(modelKey, parts)) {
                     // noShadow: the batches are drawn for their materials; the shadow is the caster's.
                     const entry = { buf: g.buf, tex: this.tex[g.texName], tint: g.team ? tint : (g.tint || this.WHITE),
-                        model: world, base: m3.identity(), noShadow: true };
+                        model: world, base: m3.identity(), noShadow: true, foundation };
                     // Relief on the patterned materials, laid at their size in the world (b1329).
                     if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
                     (g.blend ? eb.blended : eb.opaque).push(entry);
                 }
-                eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world }));
+                eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world, foundation }));
             } else parts.forEach((p, i) => {
                 const entry = {
                     buf: this._buf(p.kind, p.args), tex: this.tex[p.tex],
@@ -2874,8 +2914,9 @@
             if (this._marqueeEl) this._marqueeEl.style.display = 'none';
         }
 
-        // ---- picking (perspective ray onto the y=0 plane) -----------------------
+        // ---- picking (perspective ray onto the visible ground) -----------------------
         worldToScreen(x, y, z) {
+            if (this._land) y += this._land.at(x,z);
             const c = this._cam || this._computeCam();
             const v = c.view;
             const vx = v[0] * x + v[4] * y + v[8] * z + v[12];
@@ -2895,6 +2936,7 @@
         // below the bottom edge on that side, for anything that pins a label to the edge
         // (the intent bubbles). Drawing still uses worldToScreen, which says null.
         offscreenDirection(x, y, z) {
+            if (this._land) y += this._land.at(x,z);
             const c = this._cam || this._computeCam();
             const v = c.view;
             const vx = v[0] * x + v[4] * y + v[8] * z + v[12];
@@ -2915,7 +2957,7 @@
             let dy = c.dir[1] + c.right[1] * kx + c.up[1] * ky;
             let dz = c.dir[2] + c.right[2] * kx + c.up[2] * ky;
             if (dy > -0.005) return null; // looking at/above the horizon
-            const t = -c.eye[1] / dy;
+            const t = this._land ? this._land.hit(c.eye, dx, dy, dz) : -c.eye[1] / dy;
             const x = c.eye[0] + dx * t, z = c.eye[2] + dz * t;
             const half = (this.terrain ? this.terrain.size : 800) / 2 + 90;
             if (x < -half || x > half || z < -half || z > half) return null;
@@ -3306,9 +3348,10 @@
             // inside the rules' own step.
             const c = this._cam || this._computeCam();
             const v = c.view;
-            const vx = v[0] * x + v[8] * z + v[12];   // (x, 0, z) — ground point
-            const vy = v[1] * x + v[9] * z + v[13];
-            const vz = v[2] * x + v[10] * z + v[14];
+            const y = this._land ? this._land.at(x,z) : 0;
+            const vx = v[0] * x + v[4] * y + v[8] * z + v[12];
+            const vy = v[1] * x + v[5] * y + v[9] * z + v[13];
+            const vz = v[2] * x + v[6] * y + v[10] * z + v[14];
             // Out of the picture only if ALL of it is: the point with its margin about it.
             // The depth test asked about the point alone (build 1216: asp67 saw workers
             // in close-up harvesting nothing). Resources are drawn in blocks 64 units
@@ -3531,7 +3574,7 @@
                 // pass has nothing to blend against.
                 if (bFade != null && bFade < 1) {
                     for (const en of eb.opaque) dl.blended.push({ ...en, alpha: bFade });
-                    for (const en of eb.blended) dl.blended.push({ buf: en.buf, tex: en.tex, tint: en.tint, model: en.model, alpha: bFade });
+                    for (const en of eb.blended) dl.blended.push({ buf: en.buf, tex: en.tex, tint: en.tint, model: en.model, foundation: en.foundation, alpha: bFade });
                 } else {
                 for (const en of eb.opaque) dl.opaque.push(flash ? { ...en, tint: FLASH } : en);
                 for (const en of eb.blended) dl.blended.push(en);
@@ -3655,7 +3698,7 @@
                 const still = !!this.replayMode && !this.resimPlaying;   // the re-simulated replay moves, so it animates
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
                     strike: fighting ? (still ? 0.5 : ((u.attackTimer || 0) / 1000) % 1) : null,
-                    stride: still ? 0 : ue.stride, m3: fm });
+                    stride: still ? 0 : ue.stride, cart: u.type === 'horse_carriage', m3: fm });
                 // The Maya spotter's parrot (b1065): up and circling while its spotter
                 // walks, back on the shoulder when it stands -- about a second each way.
                 if (ue.hasParrot === undefined) ue.hasParrot = !!(ue.boneNames && ue.boneNames.includes('parrot'));
@@ -4248,7 +4291,7 @@
                 // than being cut off at the coast — the plane has to match.
                 const size = fow.displayWorldSize || fow.mapSize || 800;
                 this._fogEntry = {
-                    buf: this._buf('gridPlane', [size, 1, 1]),
+                    buf: this._buf('gridPlane', [size, this._land ? this._land.n : 1, 1]),
                     tex: this._fogTex, tint: this.WHITE, mist: true,   // drawn as drifting mist (step A8)
                     model: M().translation(0, 0.95, 0)
                 };
@@ -4447,7 +4490,8 @@
             gl.uniform2f(this.prog.uniforms.uAirDist, cam.dist || 1, atmosphere.airRate || 0);
             gl.activeTexture(gl.TEXTURE0);
             gl.uniform1i(this.prog.uniforms.uTex, 0);
-            gl.uniform3fv(this.prog.uniforms.uEye,cam.eye);
+            if (this._land) this._bindLand(this.prog.uniforms);
+            gl.uniform3fv(this.prog.uniforms.uEye,cam.localEye || cam.eye);
             // No time reset: the old modulo teleported waves every 68 minutes.
             gl.uniform1f(this.prog.uniforms.uTime,now/1000);
             gl.uniform1f(this.prog.uniforms.uGrassTime,(now/1000)%(Math.PI*20));
@@ -4506,10 +4550,15 @@
             // when switching to cinematic?"). It now fades out as the real shadows fade in, and
             // once it is gone it is not drawn at all (EngineRenderer.DISC_UNDER_SHADOW).
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
+            let foundation = -1;
             const draw = (list, unlit) => {
                 let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump, both = false;
                 for (const obj of list) {
                     if (discShow <= 0 && obj.tex === disc) continue;
+                    if (this._land && foundation !== (obj.foundation ?? -1)) {
+                        foundation = obj.foundation ?? -1;
+                        gl.uniform1f(U.uFoundation, foundation);
+                    }
                     // An instanced mesh (the grass): the shader places each drawing by its list.
                     // (1: sown on the ground, the grass. 2: particles, squares facing the camera.)
                     const inst = obj.buf.instance ? (obj.buf.stride === 8 ? 2 : 1) : 0;
