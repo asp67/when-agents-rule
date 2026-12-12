@@ -751,7 +751,7 @@ test('intent legs rise once, cruise level above ridges and land at the next ring
     }
 });
 
-test('level building lots share terrain, picking and packed heights and leave no trace on removal', () => {
+test('level lots share terrain, picking and packed heights and reset to the original map on an empty history', () => {
     const s=context();
     for(const size of [800,1200]) {
         const land=s.EngineMesh.settledGround(size*1.25,size);

@@ -8711,6 +8711,7 @@ class UIManager {
             if (Number.isFinite(m.indexed)) rs.indexed = Math.max(rs.indexed || 0, m.indexed);
             // Back before a divergence, or from the end: the world plays again.
             if (m.ok && (rs.status === 'diverged' || rs.status === 'certified')) { rs.status = 'running'; rs.problem = null; }
+            if (m.plots) this.game.renderer?.restoreGradedPlots?.(m.plots);
             this.anResimDraw(rs, m.scene, landing ? null : m.fx, landing);
             this.anResimFollow(rs);
             // A hash that differs is a divergence; anything else that stops it (the match

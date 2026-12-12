@@ -21,16 +21,23 @@ test('a jump back lands where a fresh replay does, from a keyframe, and on again
     const at6000 = await w.send({ type: 'to', step: 6000 });
     assert.equal(at6000.ok, true, at6000.problem);
     const h6000 = w.run('game.stateHash()');
+    // Simulate a visual loss without altering the recorded game. Jumping
+    // backwards must drop this later plot, even if a keyframe was restored.
+    w.run("game.renderer.killBuilding({x:-10,z:-19,type:'house',age:'iron',civilization:'roman'})");
+    assert.ok(w.run('frame(replay.step).plots.some(p=>p.x===-10 && p.z===-19)'));
+    assert.equal(w.run('frame(replay.step).plots'), null, 'unchanged plots stay off the frame stream');
     assert.ok(w.run('keyframes.map(k => k.step)').join() === [w.run('keyframes[0].step'), 2400, 4800].join(), 'kept on the way: ' + w.run('keyframes.map(k => k.step)'));
 
     const back = await w.send({ type: 'to', step: 3000 });
     assert.equal(back.step, 3000);
+    assert.ok(Array.isArray(back.plots) && !back.plots.some(p=>p.x===-10 && p.z===-19));
     assert.equal(back.ok, true, back.problem);
     const fresh = workerRealm();
     await init(fresh);
     const f3000 = await fresh.send({ type: 'to', step: 3000 });
     assert.equal(w.run('game.stateHash()'), fresh.run('game.stateHash()'), 'the world a fresh replay reaches');
     assert.equal(back.checked, f3000.checked, 'the same recorded inputs checked');
+    assert.equal(JSON.stringify(back.plots), JSON.stringify(f3000.plots));
     assert.equal(JSON.stringify(back.scene.seats.map(s => s.units.length)), JSON.stringify(f3000.scene.seats.map(s => s.units.length)));
 
     const again = await w.send({ type: 'to', step: 6000 });

@@ -21,6 +21,12 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
 
+## Graded plots in build 1376
+
+Build on a slope, destroy the settlement and let the ground recover. The flat centres and gentle transitions should remain unchanged. The grass, scatter and saplings still follow the live buildings and the usual wear and regrowth rules. Reusing the same site counts the footprint only once. Starting a new map clears the history.
+
+The observer and each seat keep separate visual histories. In a re-simulated replay, seek past a destruction and back before construction. The worker restores former plots alongside the keyframe. The terrain remains visual and has no effect on movement, building placement or scoring.
+
 ## Exposed interiors in build 1375
 
 Look down into a half-built Roman house or Greek tower. Rotate around the building and check the walls behind the windows. The inside uses the same material as the outside, with inward-facing lighting and softer light below the open edge. Check the thatch on a Neolithic town centre as the roof closes.

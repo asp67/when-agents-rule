@@ -227,6 +227,51 @@ test('a finished building drops its cut and interior without changing another si
     assert.ok(!open.tex._twoSided && open.buildHeight>0);
 });
 
+test('demolition preserves graded lots and slopes, without retaining grass blockers or leaking between views', () => {
+    const {W,R}=load();
+    W.GLCore.createMeshBuffers=(_,mesh)=>mesh;
+    W.GLCore.createShadowBuffers=(_,mesh)=>mesh;
+    const land=W.EngineMesh.settledGround(1000,800), raw=land.bytes.slice();
+    let uploads=0;
+    land.tiles=[];
+    const r=Object.assign(renderer(R),{_footprint:new Map(),_land:land,buildings:[],
+        gl:{bindTexture(){},texSubImage2D(){uploads++;}},_tintOf:()=>[1,0,0],_flagTexture:()=>({})});
+    const plots=['town_center','house','stable'].map((type,i)=>({
+        x:-109+[0,-11,11][i],z:-127,age:'iron',civilization:'roman',type,rotationY:i*Math.PI/2
+    }));
+    const build=plot=>r.addBuilding({...plot,health:100,maxHealth:100});
+    plots.forEach(build);
+    r._syncFoundations();
+    const town=land.bytes.slice();
+    assert.notDeepEqual(town,raw);
+    for(const b of r.buildings.slice()) {
+        r.removeBuilding(b);
+        r._syncFoundations();
+        assert.deepEqual(land.bytes,town);
+    }
+    assert.equal(r.buildings.length,0,'grass and scatter see no buildings');
+    build(plots[0]);
+    r._syncFoundations();
+    assert.equal(uploads,1,'no height texture upload for a loss or identical rebuild');
+    assert.equal(r._activePlots.lots.size,3);
+    r.entityHidden=()=>true;
+    r._syncFoundations();
+    assert.deepEqual(land.bytes,raw,'no spectator history in a hidden view');
+    r.entityHidden=null;
+    r._syncFoundations();
+    assert.deepEqual(land.bytes,town);
+    r.removeBuilding(r.buildings[0]);
+    r.restoreGradedPlots([]);
+    r._syncFoundations();
+    assert.deepEqual(land.bytes,raw,'rewind before the first building');
+    r.restoreGradedPlots(plots);
+    r._syncFoundations();
+    assert.deepEqual(land.bytes,town,'jump past demolition includes rotated footprints');
+    r._resetPlots();
+    r._syncFoundations();
+    assert.deepEqual(land.bytes,raw);
+});
+
 test('every site clears the final building and leaves a front entrance, across ages and civilizations', () => {
     const {W,R}=load(), r=Object.assign(renderer(R,'summer'),{_footprint:new Map(),_tintOf:()=>[1,0,0]});
     W.GLCore.createMeshBuffers=(_,mesh)=>mesh;

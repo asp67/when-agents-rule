@@ -63,6 +63,15 @@ console.info = () => {};
 
 let replay = null;
 const fx = [];   // the renderer calls since the last frame (see the header)
+// Visual history lives outside the simulated game. Keep one immutable
+// description per former plot, including losses skipped by a replay seek.
+let gradedPlots = new Map(), plotsChanged = true;
+function rememberPlot(b) {
+    if (b.type === 'trebuchet' || b.type === 'trebuchet_advanced') return;
+    const {x,z,type,age,civilization,rotationY,isWonder} = b;
+    gradedPlots.set(x+','+z, {x,z,type,age,civilization,rotationY,isWonder});
+    plotsChanged = true;
+}
 const lf = s => String(s).replace(/\r\n/g, '\n');
 
 // `base`, when given, is where the files of an older version of the rules are read from
@@ -118,8 +127,8 @@ async function init({ urls, recs, base = null, sha256 = null, indexAhead = false
         addUnit: e => { if (!units.includes(e)) units.push(e); },
         addBuilding: e => { if (!buildings.includes(e)) buildings.push(e); },
         killUnit: e => drop(units, e), removeUnit: e => drop(units, e),
-        killBuilding: e => drop(buildings, e), removeBuilding: e => drop(buildings, e),
-        clearScene: () => { units.length = 0; buildings.length = 0; },
+        killBuilding: e => { rememberPlot(e); drop(buildings, e); }, removeBuilding: e => drop(buildings, e),
+        clearScene: () => { units.length = 0; buildings.length = 0; gradedPlots.clear(); plotsChanged = true; },
     });
     game.ui = inert();
     game.terrain = new TerrainManager(null, 800);
@@ -260,7 +269,9 @@ async function run() {
 function frame(from) {
     const recent = fx.filter(e => e.step > Math.max(from, replay.step - 40)).slice(-300);
     fx.length = 0;
-    return { type: 'frame', step: replay.step, checked: replay.checked, ok: replay.ok, problem: replay.problem,
+    const plots = plotsChanged ? Array.from(gradedPlots.values()) : null;
+    plotsChanged = false;
+    return { type: 'frame', plots, step: replay.step, checked: replay.checked, ok: replay.ok, problem: replay.problem,
              divergedAt: replay.divergedAt, divergedSeq: replay.divergedSeq, complete: replay.complete, ended: !game.gameStarted,
              scene: withMaxHealth(replay.scene()), fx: recent,
              indexed: keyframes.length ? keyframes[keyframes.length - 1].step : 0 };
@@ -316,7 +327,7 @@ function saveKeyframe() {
         return new KfRef(id);
     };
     const root = enc({ game, replay });
-    return { step: replay.step, root, nodes, formationSeq: OpenAIAIManager._formationSeq };
+    return { step: replay.step, root, nodes, plots: new Map(gradedPlots), formationSeq: OpenAIAIManager._formationSeq };
 }
 function restoreKeyframe(kf) {
     const objs = kf.nodes.map(n => n.anchor ? n.anchor
@@ -331,6 +342,8 @@ function restoreKeyframe(kf) {
         if (n.anchor) { for (const k of dataKeys(o)) delete o[k]; if (Array.isArray(o)) o.length = 0; }
         for (let j = 0; j < n.keys.length; j++) o[n.keys[j]] = dec(n.vals[j]);
     });
+    gradedPlots = new Map(kf.plots);
+    plotsChanged = true;
     OpenAIAIManager._formationSeq = kf.formationSeq;
     fx.length = 0;
     // A world from another step: what the sound remembers (ages, eliminations, Wonder

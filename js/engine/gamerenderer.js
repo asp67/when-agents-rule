@@ -911,7 +911,6 @@
             // Each tile stays within 16-bit indices, even on the large map.
             land.tiles = [];
             land.texture = texture;
-            land.pads = [];
             const width = n % 50 === 0 ? 50 : land.baseN;
             for (let j=0;j<n;j+=width) for (let i=0;i<n;i+=width) {
                 const {mesh,x,z} = land.tile(i,j,width);
@@ -923,27 +922,69 @@
             this._fogEntry = null;
         }
 
+        // Each view remembers only the rectangles it has seen. Grass and
+        // clutter still follow the live buildings, so cleared lots can regrow.
+        _resetPlots() {
+            this._plotViews = new Map();
+            this._activePlots = null;
+        }
+
+        _rememberPlot(view, x, z, fp) {
+            const key = x + ',' + z;
+            const old = view.lots.get(key);
+            if (old && old.ex === fp.ex && old.ez === fp.ez) return;
+            // Rebuilding or changing age at this centre replaces the old
+            // footprint. Repeated occupation must not weight the grade twice.
+            view.lots.set(key, {x, z, ex:fp.ex, ez:fp.ez});
+            view.dirty = true;
+        }
+
+        // Re-simulation may jump over the entire lifetime of a settlement.
+        // Restore only the sites destroyed by the requested step.
+        restoreGradedPlots(sites) {
+            if (!this._land) return;
+            this._resetPlots();
+            const view = {lots:new Map(), seen:new WeakMap(), dirty:true};
+            this._plotViews.set(null, view);
+            for (const b of sites) {
+                const key = b.type+'|'+b.age+'|'+b.civilization;
+                const bounds = this._footprint.get(key) || this._meshFootprint(
+                    EngineBuildings.parts(b.type,{age:b.age,civ:b.civilization}), key);
+                const scale = BSCALE * (b.isWonder ? WONDER_SCALE : 1);
+                this._rememberPlot(view, b.x, b.z, this._plotSize(bounds, scale, b.rotationY));
+            }
+        }
+
+        _plotSize(bounds, scale, angle = 0) {
+            const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+            return {ex:(bounds.ex*c + bounds.ez*s)*scale+1, ez:(bounds.ex*s + bounds.ez*c)*scale+1};
+        }
+
         _syncFoundations() {
             const land = this._land;
             if (!land?.grade) return;
-            // Do not reveal hidden construction in a player's landscape. A site
-            // and its completed building share a footprint, including rotation.
-            let count = 0, dirty = false;
+            if (!this._plotViews) this._resetPlots();
+            const viewer = this.entityHidden ? (this.game?.ui?.seatView?.seat ?? this.entityHidden) : null;
+            let view = this._plotViews.get(viewer);
+            if (!view) {
+                view = {lots:new Map(), seen:new WeakMap(), dirty:true};
+                this._plotViews.set(viewer,view);
+            }
             for (const b of this.buildings) {
                 const fp = b._grassFootprint;
                 if (!fp || !b._engine || b.health<=0 || b.mesh?.visible===false ||
                     b.type==='trebuchet' || b.type==='trebuchet_advanced' ||
                     (this.entityHidden && this.entityHidden(b,'building'))) continue;
-                const prev = land.pads[count];
-                if (!prev || prev.x!==b.x || prev.z!==b.z || prev.ex!==fp.ex || prev.ez!==fp.ez) {
-                    land.pads[count] = {x:b.x,z:b.z,ex:fp.ex,ez:fp.ez};
-                    dirty = true;
-                }
-                count++;
+                if (view.seen.get(b) === fp) continue;
+                view.seen.set(b,fp);
+                this._rememberPlot(view,b.x,b.z,fp);
             }
-            if (!dirty && count===land.pads.length) return;
-            land.pads.length=count;
-            const changed = land.grade(land.pads);
+            if (!view.dirty && this._activePlots === view) return;
+            this._activePlots = view;
+            view.dirty = false;
+            // Keep neighbouring plots in the same order after a replay seek.
+            const pads = Array.from(view.lots.values()).sort((a,b)=>a.x-b.x || a.z-b.z);
+            const changed = land.grade(pads);
             if (!changed.length) return;
             const gl=this.gl, n=land.n;
             gl.bindTexture(gl.TEXTURE_2D,land.texture);
@@ -975,6 +1016,7 @@
         }
 
         setTerrain(terrain) {
+            this._resetPlots();
             if (this._grass) { this._grass.dispose(); this._grass = null; }
             if (this._occl) { this._occl.dispose(this.gl); this._occl = null; }
             if(this._clutterVisibilityTex){this.gl.deleteTexture(this._clutterVisibilityTex);this._clutterVisibilityTex=null;}
@@ -2549,12 +2591,9 @@
             const modelKey = `${type}|${building.age}|${building.civilization}`;
             const eb = { opaque: [], blended: [], world, bs, teamTint: tint };
             const grassFoot = this._meshFootprint(parts, modelKey);
-            const ca = Math.abs(Math.cos(building.rotationY || 0)), sa = Math.abs(Math.sin(building.rotationY || 0));
-            building._grassFootprint = { ex: (grassFoot.ex*ca + grassFoot.ez*sa)*bs + 1,
-                ez: (grassFoot.ex*sa + grassFoot.ez*ca)*bs + 1 };
-            // Where a fire can sit: inside the walls, below the roof line (Cinematic).
-            building._fireBox = { ex: (grassFoot.ex*ca + grassFoot.ez*sa)*bs, ez: (grassFoot.ex*sa + grassFoot.ez*ca)*bs,
-                ey: (grassFoot.ey || 4)*bs };
+            const lot = building._grassFootprint = this._plotSize(grassFoot,bs,building.rotationY);
+            // Fire stays inside the one-unit grass margin.
+            building._fireBox = { ex:lot.ex-1, ez:lot.ez-1, ey:(grassFoot.ey || 4)*bs };
             // A finished building is drawn in BATCHES (b1078): its parts merged into one
             // mesh per material, as units are, cached per model. Each part used to be its
             // own draw call, twice a frame with the shadow pass, and the Colosseum alone
@@ -2954,6 +2993,7 @@
         }
 
         clearScene() {
+            this._resetPlots();
             this.selectedNode = null;
             if(this._flagTextures){this._flagTextures.forEach(tex=>this.gl.deleteTexture(tex));this._flagTextures.clear();}
             this.resetEffects();
