@@ -141,3 +141,43 @@ test('full rotation comparisons select recorded difficulty and keep unknown roun
     matches.forEach(m=>delete m.difficulty);
     assert.doesNotMatch(render(),/wr-filter/);
 });
+
+test('rotation evidence measures paired gaps across maps, without counting seats as independent',()=>{
+    const stats=require('../js/eval/season.js');
+    const matches=Array.from({length:6},(_,i)=>({
+        round:i+1, mapSeed:'map'+Math.floor(i/2), difficulty:'easy', scale:'v4', setupId:'same', comparable:true,
+        seats:[{seat:0,decisions:12},{seat:1,decisions:12}]
+    }));
+    const models=[0,1].map(k=>({name:'P'+k,history:matches.map(({round},i)=>({
+        round,seat:(i+k)%2,scores:{macro:k?50:50+[2,14,9,5,12,8][i],spatial:20}
+    }))}));
+    const evidence=(reverse=false,diff)=> {
+        const pair=recap.seriesModels(models,matches);
+        if (reverse) pair.reverse();
+        return recap.rotationEvidence(recap.paired(...pair,diff),stats);
+    };
+    const macro=()=>evidence().rows[1];
+    assert.deepEqual(macro().gaps,[8,7,10]);
+    assert.deepEqual(macro().interval,{n:3,mean:8.3,sd:1.5,lo:4.5,hi:12.1});
+    assert.equal(evidence(true).rows[1].interval.lo,-12.1);
+    assert.equal(evidence().rows[2].interval,null);
+    matches[1].setupId='other';
+    assert.equal(macro().interval,null);
+    matches[1].setupId='same';
+    matches[0].comparable=false;
+    assert.equal(macro().interval,null);
+    matches[0].comparable=true;
+    matches[1].seats[0].warmup=true;
+    assert.deepEqual(macro().gaps,[null,7,10]);
+    assert.equal(macro().interval,null);
+    matches[1].seats[0].warmup=false;
+    models[0].history[1].seat=0;
+    assert.equal(evidence(),null);
+    models[0].history[1].seat=1;
+    matches.forEach((m,i)=>{m.mapSeed='one';m.difficulty=['easy','medium','hard'][Math.floor(i/2)]});
+    assert.equal(evidence().byMap,false);
+    assert.equal(macro().interval,null);
+    assert.equal(evidence(false,'easy'),null);
+    matches[0].scale='older';
+    assert.equal(evidence(),null);
+});

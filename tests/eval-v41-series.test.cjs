@@ -375,6 +375,33 @@ test('full rotation gives 6, 9 or 12 matches on one seed, starting from the chos
     } finally { uiSb.getDifficulty = previous; }
 });
 
+test('benchmark presets keep the roster, preserve a custom seed and restore the original settings', () => {
+    const ui = Object.create(UIManager.prototype);
+    const slots = [{control:'m1'}, {control:'m2'}];
+    const cfg = ui._arenaConfig = {slots, count:2, mapSize:1200, seriesCount:4, roundTimeoutSec:300};
+    const original = {...cfg};
+    ui.renderArenaSlots = ui.saveSetup = ui.renderSetupOptions = () => {};
+    ui.applyArenaPreset('maps3');
+    assert.equal(ui.setupSeriesCount(),6);
+    assert.equal(ui.setupSeed(),'war-01');
+    assert.equal(cfg.turnBased,true);
+    assert.equal(cfg.roundTimeoutSec,180);
+    assert.equal(cfg.lockstepSliceMs,5000);
+    assert.equal(cfg.mapSize,1200);
+    assert.equal(cfg.slots,slots);
+    ui.applyArenaPreset('full');
+    assert.equal(ui.seriesChoice(),'full');
+    assert.equal(ui.setupSeriesMaps(),1);
+    ui.applyArenaPreset('undo');
+    assert.deepEqual(cfg,original);
+    cfg.seed='garden';
+    ui.applyArenaPreset('maps3');
+    assert.equal(ui.setupSeed(),'garden');
+    ui._setupMode='campaign';
+    ui.applyArenaPreset('full');
+    assert.equal(cfg.seriesMaps,3);
+});
+
 test('legacy series stay on one seed, seat counts resize balanced series, campaigns stay single', () => {
     const ui = Object.create(UIManager.prototype);
     ui._arenaConfig = { count: 3, seriesCount: 4 };

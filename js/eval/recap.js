@@ -81,6 +81,7 @@
     const seconds = v => v == null ? '—' : (v/1000).toFixed(1)+' s';
     const copy = {
         en: {
+            evidence:["Does the lead hold up?", "Each map or difficulty shows the average point gap after both models played every seat. A dash means some scores or seats were missing.", "Score gap", "Approx. 95% interval", "Each map counts once. If the interval includes zero, the lead is unclear. With few maps these estimates are fragile. A dash means the gap was incomplete or showed too little variation to estimate uncertainty.", "An interval needs at least three maps with matching verified settings, complete rotations and measurable variation.", "Unclear", "Favors"],
             filter:'Head-to-head', all:'All difficulties', terrain:{easy:'Summer',medium:'Winter',hard:'Desert'},
             observed:['Higher order acceptance rate','Lower share of idle workers','Explored more of the map','Led or tied for power more often'],
             vs:'vs', edge:'Largest average lead', trace:'Compare individual rounds', round:'Round', setup:'Seat & civilization', maps:'Different map seeds', missingSeed:'Seed history incomplete',
@@ -97,6 +98,7 @@
             tie:'Tie', gap:'pts', inspect:'Most frequent refusal', rounds:'Rounds with scores'
         },
         de: {
+            evidence:["Bleibt der Vorsprung bestehen?", "Jede Spalte zeigt den mittleren Punktabstand, nachdem beide Modelle jeden Platz gespielt haben. Ein Strich steht für fehlende Werte oder Plätze.", "Punktabstand", "Ca. 95%-Intervall", "Jede Karte zählt einmal. Enthält das Intervall die Null, bleibt die Führung offen. Bei wenigen Karten ist die Schätzung unsicher. Ein Strich bedeutet fehlende Werte oder zu wenig Streuung.", "Ein Intervall benötigt mindestens drei Karten mit gleichen geprüften Einstellungen, vollständigen Rotationen und messbarer Streuung.", "Unklar", "Vorteil für"],
             filter:'Direktvergleich', all:'Alle Stufen', terrain:{easy:'Sommer',medium:'Winter',hard:'Wüste'},
             observed:['Höhere Annahmequote','Geringerer Anteil untätiger Arbeiter','Mehr von der Karte erkundet','Häufiger allein oder gemeinsam an der Spitze der Machtwertung'],
             vs:'zu', edge:'Größter mittlerer Vorsprung', trace:'Einzelne Runden vergleichen', round:'Runde', setup:'Platz & Zivilisation', maps:'Verschiedene Karten-Seeds', missingSeed:'Karten-Seeds unvollständig',
@@ -113,6 +115,7 @@
             tie:'Gleichstand', gap:'Pkt.', inspect:'Häufigster Ablehnungsgrund', rounds:'Runden mit Wertung'
         },
         es: {
+            evidence:["¿Se mantiene la ventaja?", "Cada columna muestra la diferencia media de puntos tras jugar ambos modelos en cada posición. Una raya indica que faltan puntuaciones o posiciones.", "Diferencia", "Intervalo aprox. del 95 %", "Cada mapa cuenta una vez. Si el intervalo incluye el cero, la ventaja es incierta. Con pocos mapas la estimación es frágil. Una raya indica datos incompletos o variación insuficiente.", "El intervalo requiere al menos tres mapas con ajustes verificados idénticos, rotaciones completas y variación medible.", "Sin claridad", "Favorece a"],
             filter:'Comparación directa', all:'Todas las dificultades', terrain:{easy:'Verano',medium:'Invierno',hard:'Desierto'},
             observed:['Mayor tasa de aceptación','Menor proporción de trabajadores inactivos','Exploró más terreno','Lideró en poder con más frecuencia, incluidos los empates'],
             vs:'frente a', edge:'Mayor ventaja media', trace:'Comparar rondas individuales', round:'Ronda', setup:'Puesto y civilización', maps:'Semillas de mapa distintas', missingSeed:'Faltan semillas de mapa',
@@ -129,6 +132,7 @@
             tie:'Empate', gap:'pts', inspect:'Motivo de rechazo más frecuente', rounds:'Rondas puntuadas'
         },
         zh: {
+            evidence:["领先优势稳定吗？", "双方都轮换所有席位后，每列显示平均分差。横线表示分数或席位不完整。", "分差", "约 95% 区间", "每张地图只计一次。若区间包含零，则领先优势不明确。地图较少时，估计不稳定。横线表示数据不完整或差异波动过小。", "估算区间需要至少三张地图，设置相同且经过验证，席位轮换完整，分差存在可测的波动。", "尚不明确", "倾向于"],
             filter:'两两比较', all:'全部难度', terrain:{easy:'夏季',medium:'冬季',hard:'沙漠'},
             observed:['指令通过率更高','闲置工人的比例更低','探索了更多地图区域','实力领先或并列第一的时间占比更高'],
             vs:'对比', edge:'平均领先幅度最大', trace:'逐局比较', round:'局次', setup:'座位与文明', maps:'不同的地图种子数', missingSeed:'地图种子记录不完整',
@@ -226,6 +230,83 @@
         }).join('')+'</div>';
     }
 
+    // Collapse each complete seat rotation to one paired difference. A
+    // difficulty change on the same seed never becomes another map sample.
+    function rotationEvidence(pair, stats) {
+        if (pair.mixed || !pair.rounds) return null;
+        const seeds=new Set(), levels=new Set(), groups=new Map(), setups=new Set();
+        const count=pair.shared[0][0].seatCount;
+        if (!Number.isInteger(count) || count<2 || count>4) return null;
+        let verified=true;
+        for (const [a,b] of pair.shared) {
+            if (a.seed==null || a.seed==='' || a.seed!==b.seed || !a.difficulty || a.difficulty!==b.difficulty ||
+                a.seatCount!==count || b.seatCount!==count || a.seat===b.seat) return null;
+            if (!a.setupId || a.setupId!==b.setupId || !a.scale || a.scale!==b.scale) verified=false;
+            setups.add(a.setupId);
+            const seed=String(a.seed);
+            seeds.add(seed);
+            levels.add(a.difficulty);
+            const key=JSON.stringify([seed,a.difficulty]);
+            if (!groups.has(key)) groups.set(key,{seed,level:a.difficulty,rounds:[]});
+            groups.get(key).rounds.push([a,b]);
+        }
+        const byMap=levels.size===1;
+        if (groups.size<2 || (!byMap && seeds.size!==1)) return null;
+        const blocks=Array.from(groups.values());
+        for (const block of blocks) {
+            block.complete=block.rounds.length===count && [0,1].every(side=>{
+                const seats=new Set(block.rounds.map(r=>r[side].seat));
+                return seats.size===count && [...seats].every(i=>Number.isInteger(i) && i>=0 && i<count);
+            });
+        }
+        const allow=verified && setups.size===1 && byMap && seeds.size>=3 && typeof stats?.interval==='function';
+        const rows=axes.map(key=>{
+            const gaps=blocks.map(({rounds,complete})=>{
+                if (!complete) return null;
+                let sum=0;
+                for (const [a,b] of rounds) {
+                    const x=number(a.scores[key]), y=number(b.scores[key]);
+                    if (x==null || y==null) return null;
+                    sum+=x-y;
+                }
+                return sum/count;
+            });
+            const estimate=allow && gaps.every(Number.isFinite) ? stats.interval(gaps,-100,100) : null;
+            // Avoid implying certainty from identical or indistinguishable gaps.
+            return {gaps,interval:estimate?.sd>0 ? estimate : null};
+        });
+        return {byMap,blocks,rows};
+    }
+
+    function rotationTable(pair,left,right) {
+        const data=rotationEvidence(pair,typeof WarSeason==='undefined' ? null : WarSeason);
+        if (!data) return '';
+        const c=lang(), w=c.evidence;
+        const hasInterval=data.rows.some(r=>r.interval);
+        const headers=data.blocks.map(b=>'<th scope="col">'+escape(data.byMap?b.seed:c.terrain[b.level])+'</th>').join('');
+        const signed=v=>(v>0?'+':'')+v.toFixed(1);
+        const cell=gap=>{
+            if (gap==null) return '<td>—</td>';
+            const v=tenth(gap);
+            return '<td>'+(v===0 ? c.tie : '<strong class="wr-h'+(v>0?0:1)+'">'+signed(v)+'</strong>')+'</td>';
+        };
+        const rows=data.rows.map(({gaps,interval},i)=>{
+            let range='—';
+            if (interval) {
+                const side=interval.lo>0 ? 0 : interval.hi<0 ? 1 : null;
+                const label=side==null ? w[6] : '<strong class="wr-h'+side+'">'+w[7]+' '+escape(side?right.name:left.name)+'</strong>';
+                range=label+'<small>'+signed(interval.lo)+' … '+signed(interval.hi)+'</small>';
+            }
+            return '<tr><th scope="row">'+c.axes[i]+'</th>'+gaps.map(cell).join('')+
+                (hasInterval?'<td>'+range+'</td>':'')+'</tr>';
+        }).join('');
+        return '<details class="wr-evidence" open><summary>'+w[0]+'</summary>'+
+            '<div class="wr-legend"><strong class="wr-h0">+ '+escape(left.name)+'</strong><strong class="wr-h1">− '+escape(right.name)+'</strong></div>'+
+            '<p>'+w[1]+'</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+w[2]+'</th>'+headers+
+            (hasInterval?'<th scope="col">'+w[3]+'</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+            (data.byMap?'<p>'+(hasInterval?w[4]:w[5])+'</p>':'')+'</details>';
+    }
+
     function roundTable(pair,left,right) {
         if (!pair.rounds) return '';
         const c=lang(), seeds=new Set();
@@ -286,7 +367,7 @@
                 '<small>'+delta+'</small></div>'+side(1)+'</div>';
         });
         return highlights(a,b,pair)+(pair ? '<p>'+c.shared+' · '+pair.rounds+'</p>' : '')+rows.join('')+
-            (pair ? roundTable(pair,a,b) : '')+
+            (pair ? rotationTable(pair,a,b)+roundTable(pair,a,b) : '')+
             (isSeries || (!a.example && !b.example) ? '' : '<div class="wr-inspect"><strong>'+c.inspect+'</strong><div>'+refusal(a)+refusal(b)+'</div></div>');
     }
 
@@ -367,7 +448,9 @@
             if (st && st.destroyedEff===0 && st.lostEff===0 &&
                 (st.tacJudged===false || (st.episodes===0 && st.wonders===0))) scores.tactical=null;
             const difficulty=['easy','medium','hard'].includes(m?.difficulty) ? m.difficulty : null;
-            return {round,scores,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty};
+            const seatCount=s && new Set(m.seats.map(p=>p?.seat)).size===m.seats.length ? m.seats.length : null;
+            const setupId=m?.comparable===true && typeof m.setupId==='string' ? m.setupId : null;
+            return {round,scores,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty,seatCount,setupId};
         };
         return models.map(s=>({name:s.name || s.model || '?',
             history:Array.isArray(s.history) ? s.history.map(entry) : []}));
@@ -386,7 +469,7 @@
                 '<small>'+w[7]+' · '+(c?.rated ? esc(c.okNonWait)+' / '+esc(c.rated):'—')+'</small></div>';
         }).join('')+'</div><p>'+w[21]+'</p></section>';
     }
-    const api = {match,html,series,paired,seriesModels};
+    const api = {match,html,series,paired,seriesModels,rotationEvidence};
     if (typeof module !== 'undefined' && module.exports) module.exports=api;
     else root.WarRecap=api;
 })(globalThis);

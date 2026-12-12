@@ -6,7 +6,7 @@
     <title>When Agents Rule</title>
     <link rel="icon" href="favicon.ico?v=793" sizes="16x16 32x32 48x48 64x64 256x256">
     <link rel="icon" href="favicon.svg?v=793" type="image/svg+xml" sizes="any">
-    <link rel="stylesheet" href="css/styles.css?v=1379">
+    <link rel="stylesheet" href="css/styles.css?v=1380">
     <link rel="stylesheet" href="css/antiquity.css?v=1321">
     <!-- ?diag=1 -- the console, on the page.
 
@@ -530,6 +530,15 @@
                         <p id="setupStep2P" data-i18n="ar.step2.p">Wähle für jeden Platz eine Zivilisation und ein Modell (oder die regelbasierte KI).</p>
                     </div>
                 </div>
+                <div id="arenaPresets" class="arena-presets" hidden>
+                    <div class="preset-actions">
+                        <strong data-i18n="ar.presets">Benchmark</strong>
+                        <button type="button" data-i18n="ar.presetMaps" onclick="game.ui.applyArenaPreset('maps3')">3 Karten</button>
+                        <button type="button" data-i18n="ar.presetFull" onclick="game.ui.applyArenaPreset('full')">3 Stufen</button>
+                        <button type="button" id="undoArenaPreset" data-i18n="ar.presetUndo" onclick="game.ui.applyArenaPreset('undo')" hidden>Rückgängig</button>
+                    </div>
+                    <span data-i18n="ar.presetHint"></span>
+                </div>
                 <!-- Compact 2-row Match Settings card (hints live on hover tooltips to keep layout crisp) -->
                 <div id="campaignSetupRow" class="campaign-setup-row is-clean" style="display:none;">
                     <div class="arena-field f-you" id="playerCivField" data-i18n-title="cmp.youHint">
@@ -787,7 +796,7 @@
     <script src="js/engine/fx.js?v=1366"></script>
     <script src="js/engine/perf.js?v=1202"></script>
     <script src="js/engine/gamerenderer.js?v=1376"></script>
-    <script src="js/i18n.js?v=1379"></script>
+    <script src="js/i18n.js?v=1380"></script>
     <script src="js/civilizations.js?v=1301"></script>
     <script src="js/identity.js?v=962"></script>
     <script src="js/buildings.js?v=1128"></script>
@@ -813,8 +822,8 @@
     <script src="js/chronicle.js?v=1233"></script>
     <script src="js/intent-layer.js?v=1319"></script>
     <script src="js/strategic-layer.js?v=973"></script>
-    <script src="js/ui.js?v=1379"></script>
-    <script src="js/eval/recap.js?v=1379"></script>
+    <script src="js/ui.js?v=1380"></script>
+    <script src="js/eval/recap.js?v=1380"></script>
     <script src="js/eval/bench-view.js?v=1379"></script>
     <script src="js/eval/marks.js?v=1233"></script>
     <script src="js/seat-view.js?v=1345"></script>
@@ -825,7 +834,7 @@
     <script src="js/eval/share.js?v=1359"></script>
     <script src="js/season-page.js?v=1378"></script>
     <script src="js/mcp-ui.js?v=1353"></script>
-    <script src="js/game.js?v=1379"></script>
+    <script src="js/game.js?v=1380"></script>
     <script src="js/boot.js?v=1149"></script>
     <script src="js/standing-orders.js?v=1324"></script>
     <script src="js/showcase.js?v=1110"></script>

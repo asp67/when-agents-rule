@@ -3590,6 +3590,18 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .campaign-setup-row.is-clean .f-map { flex: 1 1 220px; }
 .campaign-setup-row.is-clean .f-mapsize { flex: 1 1 200px; }
 .campaign-setup-row.is-clean .f-series { flex: 1 1 215px; }
+.arena-presets:not([hidden]) {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:0 0 12px;
+    color:#e7c68b; font-size:.89rem;
+}
+.preset-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.arena-presets span { flex:1 1 370px; color:#c2cbbf; line-height:1.45; }
+.preset-actions button {
+    background:#2e382f; border:1px solid #6c806b; color:#e6eadf; padding:7px 12px;
+    font:inherit; border-radius:5px; cursor:pointer;
+}
+.preset-actions button:is(:hover,:focus-visible) { color:#ffe1a3; border-color:currentColor; }
+#undoArenaPreset { background:transparent; color:#e7c68b; border-color:transparent; text-decoration:underline; }
 .series-plan {
     margin: 0 0 14px; padding: 11px 14px; border: 1px solid #78b9ad47;
     border-radius: 8px; background: #548e8512; color: #dce5ec; font-size: .88rem;
@@ -3729,6 +3741,15 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .wr-duel .wr-highlights small {color:var(--side);margin:0;}
 .wr-highlights span {color:#ebeadf;font-size:14px;}
 .wr-rounds {margin:8px 0;border-block:1px solid #ffffff20;padding:4px 0;}
+.wr-evidence { margin:12px 0; padding:10px 14px; background:#111b1659; border:1px solid #ffffff24; border-radius:7px; }
+.wr-evidence summary {font-weight:600; color:#f0d7a4;}
+.wr-evidence .wr-scroll table {table-layout:auto;}
+.wr-evidence .wr-scroll :is(td,th) {min-width:76px;text-align:center;vertical-align:middle;}
+.wr-evidence .wr-scroll td {white-space:nowrap;}
+.wr-evidence .wr-scroll td:last-child {white-space:normal;max-width:16em;}
+.wr-evidence .wr-scroll td small {display:block;white-space:nowrap;margin:2px 0 0;}
+.wr-evidence .wr-scroll th:first-child {text-align:left;min-width:115px;position:sticky;left:0;background:#202721;}
+.wr-evidence td strong {color:var(--side);}
 .wr-legend {display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:6px 0;}
 .wr-legend strong {color:var(--side);overflow-wrap:anywhere;}
 .wr-rounds .wr-scroll table {min-width:850px;table-layout:fixed;}

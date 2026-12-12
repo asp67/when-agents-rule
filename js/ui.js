@@ -699,6 +699,11 @@ class UIManager {
     // only, the "You play" civ picker.
     renderSetupOptions() {
         const campaign = this._setupMode === 'campaign';
+        const presets = document.getElementById('arenaPresets');
+        if (presets) {
+            presets.hidden = campaign;
+            document.getElementById('undoArenaPreset').hidden = !this._beforePreset;
+        }
         const row = document.getElementById('campaignSetupRow');
         if (row) row.style.display = '';
         const civField = document.getElementById('playerCivField');
@@ -867,11 +872,39 @@ class UIManager {
         if (this.fullRotation()) return 'full';
         return this.setupSeriesMaps() > 1 ? 'maps' + this.setupSeriesMaps() : String(this.setupSeriesCount());
     }
-    setSetupSeriesCount(v) {
-        if (!this._arenaConfig) return;
+    // Presets only edit the draft. Keep a single undo point across both
+    // shortcuts and never copy the roster, credentials or prompts into it.
+    applyArenaPreset(choice) {
+        const cfg = this._arenaConfig;
+        if (!cfg || this._setupMode === 'campaign') return;
+        if (choice === 'undo') {
+            if (!this._beforePreset) return;
+            for (const [k,v] of Object.entries(this._beforePreset)) {
+                if (v === undefined) delete cfg[k];
+                else cfg[k] = v;
+            }
+            this._beforePreset = null;
+        } else {
+            if (choice !== 'maps3' && choice !== 'full') return;
+            const keys = ['seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','lockstepSliceMs','seed'];
+            if (!this._beforePreset) this._beforePreset = Object.fromEntries(keys.map(k => [k,cfg[k]]));
+            Object.assign(cfg, { turnBased: true, roundTimeoutSec: 180, lockstepSliceMs: 5000,
+                seed: this.setupSeed() || 'war-01' });
+            this.setSeriesChoice(choice);
+        }
+        this.saveSetup();
+        this.renderSetupOptions();
+        this.renderArenaSlots();
+    }
+
+    setSeriesChoice(v) {
         this._arenaConfig.seriesFull = v === 'full';
         this._arenaConfig.seriesMaps = v === 'maps2' ? 2 : v === 'maps3' ? 3 : 1;
         this._arenaConfig.seriesCount = Math.min(4, Math.max(1, parseInt(v, 10) || 1));
+    }
+    setSetupSeriesCount(v) {
+        if (!this._arenaConfig) return;
+        this.setSeriesChoice(v);
         this.saveSetup();
         // Also refresh the MCP prompts and hub registration with the new total.
         this.renderArenaSlots();
@@ -1498,6 +1531,7 @@ class UIManager {
                 this._campaignConfig.slots.forEach(sl => { sl.control = sl.controlUid ? this.resolveSlotControl(sl, cfg.models, null) : 'ki'; });
             }
             this._arenaConfig = cfg;
+            this._beforePreset = null;
             this.saveArenaConfig();
             this.saveCampaignConfig();
             this.renderArenaLibrary();
@@ -7068,6 +7102,11 @@ class UIManager {
             mapSeed,
             difficulty: rec?.matchMeta?.difficulty ?? this.game.arenaSpec?.difficulty ?? this.game.difficulty ?? null,
             scale: entry?.scale ?? null,
+            // Use the same comparison eligibility as Season. Unknown and
+            // assisted runs can still be inspected in the per-round view.
+            setupId: entry?.setupId ?? null,
+            comparable: !!entry?.setupId && !entry.assisted && !entry.incomplete &&
+                entry.seats.length === setup.length && entry.seats.every(s => s.cond),
             duration: summary.durStr || null,
             outcome: summary.reason || null,
             seats

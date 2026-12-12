@@ -19,7 +19,17 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Effects and towns | Ambient particle reservation and drop counters, stable upper floors on completed buildings | Profile construction detail, staged depletion, architecture, fire sockets, smoke, and transitions in crowded settlements. |
 | Simulation | Stepped test timers, rematch reset, exact visibility spans, separation rejection | Validate archived replay compatibility, large maps, border crowds and additional runtime targets. |
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
-| Experiment design | A declared setup fingerprint, balanced multi-map schedules, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, paired intervals, held-out scenarios, and explicit runtime metadata. |
+| Experiment design | A declared setup fingerprint, benchmark presets, balanced rotations, paired map intervals, separate seed count and exclusions for missing evidence or assistance in new runs | Add held-out scenarios and explicit runtime metadata. |
+
+## Benchmark presets and rotation evidence in build 1380
+
+The two arena shortcuts update the editable setup. **3 maps** applies three seeds at the chosen difficulty. **3 difficulties** applies the one-seed full rotation below. Both give models 180 seconds per turn, with at most five seconds of world time per turn. Rule-only games still run continuously. The controls retain the roster, civilizations, prompts, difficulty, map size and any entered seed. A blank seed becomes `war-01`. Use fixed civilizations and the same model configurations when repeating a series. **Undo preset** restores the affected fields from before the first shortcut in this session.
+
+In the series comparison, **Does the lead hold up?** shows the average left-minus-right score on each map or difficulty. A positive gap favors the first player. Each cell requires both players to have a usable score in every round and to visit every seat exactly once. A missing cell leaves the individual round evidence available.
+
+For each eligible category, calculate one paired difference per map by averaging the differences across seats. Use the existing two-sided Student t interval at 95% on those map means, with equal map weights and limits of ±100. Require at least three distinct seeds at one difficulty, the same recorded setup fingerprint and scoring scale, complete and unassisted model records, and measurable variation. The result is exploratory. The calculation assumes independent maps and approximately normal map-level differences. Three maps provide little evidence for either assumption. The intervals cover individual categories without adjustment for multiple comparisons. A label favoring a player describes the direction of that interval. It cannot establish a general model ranking. The one-seed difficulty rotation never receives a cross-map interval.
+
+Verify with `node --test tests/eval-v41-series.test.cjs tests/recap.test.cjs tests/contract.test.cjs`. Reverse the model selectors and confirm that all signed gaps and interval endpoints reverse. Check the difficulty filter and an interrupted rotation. An older report without setup checks should only show descriptive results.
 
 ## Full rotation in build 1379
 
