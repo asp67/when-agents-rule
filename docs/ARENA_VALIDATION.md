@@ -21,6 +21,12 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
 
+## Match and series comparisons in build 1377
+
+Choose two models in Comparison. The match highlights show the largest observed percentage-point difference in each model's favour among order acceptance, worker idleness, map coverage and time leading on power including ties. Lower idleness is better. These observations describe the recorded game. They do not determine the winner.
+
+In a series, compare each side's largest positive mean category gap with the number of rounds it led. Expand **Compare individual rounds** for scores in selector order, starting seats and civilizations. Each category uses only shared rounds with both scores. The recap omits known warmups, untested combat and unrated orders where per-seat records establish that the evidence is absent. Older score-only exports cannot establish those exclusions. Distinct known scoring scales suppress the combined comparison. One seed cannot establish how the results transfer to other maps.
+
 ## Graded plots in build 1376
 
 Build on a slope, destroy the settlement and let the ground recover. The flat centres and gentle transitions should remain unchanged. The grass, scatter and saplings still follow the live buildings and the usual wear and regrowth rules. Reusing the same site counts the footprint only once. Starting a new map clears the history.

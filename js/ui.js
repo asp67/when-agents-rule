@@ -6960,6 +6960,7 @@ class UIManager {
             if (ev) {
                 return Object.assign({}, ev, {
                     seriesKey: sKey, seat: seatIdx, civ: rep.ai ? rep.ai.civilization : slot.civ,
+                    warmup: !!profBySeat.get(seatIdx)?.warmup,
                     rank: idx + 1, of: (summary.reports || []).length,
                     eff
                 });
@@ -6976,6 +6977,8 @@ class UIManager {
         series.matches.push({
             round: series.round,
             matchId: (rec && rec.matchMeta && rec.matchMeta.matchId) || ('series-' + series.round),
+            mapSeed: rec?.matchMeta?.mapSeed ?? series.seed ?? null,
+            scale: entry?.scale ?? null,
             duration: summary.durStr || null,
             outcome: summary.reason || null,
             seats

@@ -81,6 +81,11 @@
     const seconds = v => v == null ? '—' : (v/1000).toFixed(1)+' s';
     const copy = {
         en: {
+            observed:['Higher order acceptance rate','Lower share of idle workers','Explored more of the map','Led or tied for power more often'],
+            vs:'vs', edge:'Largest average lead', trace:'Compare individual rounds', round:'Round', setup:'Seat & civilization', maps:'Different map seeds', missingSeed:'Seed history incomplete',
+            single:'One map seed. Results may differ on other maps.',
+            traceHelp:'Each cell shows the two scores in selector order. Bold marks the higher score. A dash means no usable score.',
+            muted:'Early sample. More decisions are needed for a direct comparison.', mixed:'Different scoring scales. Compare these rounds separately.',
             title:'Head to head', all:'All models and turn history', left:'Left model', right:'Right model',
             axes:['Following rules','Economy & production','Scouting & navigation','Combat & response','Control over time'],
             scale:'WAR categories · 0–100. Higher scores are better. The figures under each bar show one part of the evidence.',
@@ -91,6 +96,11 @@
             tie:'Tie', gap:'pts', inspect:'Most frequent refusal', rounds:'Rounds with scores'
         },
         de: {
+            observed:['Höhere Annahmequote','Geringerer Anteil untätiger Arbeiter','Mehr von der Karte erkundet','Häufiger allein oder gemeinsam an der Spitze der Machtwertung'],
+            vs:'zu', edge:'Größter mittlerer Vorsprung', trace:'Einzelne Runden vergleichen', round:'Runde', setup:'Platz & Zivilisation', maps:'Verschiedene Karten-Seeds', missingSeed:'Karten-Seeds unvollständig',
+            single:'Ein Karten-Seed. Ob der Vorsprung auf anderen Karten bestehen bleibt, ist offen.',
+            traceHelp:'Die Werte stehen in der Reihenfolge der Modellauswahl. Der höhere Wert ist fett. Ein Strich steht für fehlende Daten.',
+            muted:'Wenig Daten. Für den Direktvergleich fehlen noch Entscheidungen.', mixed:'Unterschiedliche Wertungsskalen. Bitte die Runden einzeln vergleichen.',
             title:'Direktvergleich', all:'Alle Modelle und Zugverlauf', left:'Modell links', right:'Modell rechts',
             axes:['Regeln einhalten','Wirtschaft & Produktion','Erkundung & Navigation','Kampf & Reaktion','Kontrolle im Spielverlauf'],
             scale:'WAR-Kategorien · 0–100. Höhere Werte sind besser. Unter jedem Balken steht eine der zugrunde liegenden Beobachtungen.',
@@ -101,6 +111,11 @@
             tie:'Gleichstand', gap:'Pkt.', inspect:'Häufigster Ablehnungsgrund', rounds:'Runden mit Wertung'
         },
         es: {
+            observed:['Mayor tasa de aceptación','Menor proporción de trabajadores inactivos','Exploró más terreno','Lideró en poder con más frecuencia, incluidos los empates'],
+            vs:'frente a', edge:'Mayor ventaja media', trace:'Comparar rondas individuales', round:'Ronda', setup:'Puesto y civilización', maps:'Semillas de mapa distintas', missingSeed:'Faltan semillas de mapa',
+            single:'Solo se usó una semilla. No sabemos si la ventaja se mantiene en otros mapas.',
+            traceHelp:'Cada celda muestra las puntuaciones en el orden de selección. La mayor aparece en negrita. Un guion indica que faltan datos.',
+            muted:'Aún hay pocas decisiones para comparar.', mixed:'Escalas distintas. Compara estas rondas por separado.',
             title:'Comparación directa', all:'Todos los modelos e historial de turnos', left:'Modelo izquierdo', right:'Modelo derecho',
             axes:['Cumplimiento de reglas','Economía y producción','Exploración y navegación','Combate y reacción','Control durante la partida'],
             scale:'Categorías WAR · 0–100. Más puntos es mejor. Cada barra muestra un ejemplo de los datos utilizados.',
@@ -111,6 +126,11 @@
             tie:'Empate', gap:'pts', inspect:'Motivo de rechazo más frecuente', rounds:'Rondas puntuadas'
         },
         zh: {
+            observed:['指令通过率更高','闲置工人的比例更低','探索了更多地图区域','实力领先或并列第一的时间占比更高'],
+            vs:'对比', edge:'平均领先幅度最大', trace:'逐局比较', round:'局次', setup:'座位与文明', maps:'不同的地图种子数', missingSeed:'地图种子记录不完整',
+            single:'只使用了一个地图种子，无法判断换地图后能否保持优势。',
+            traceHelp:'每格按选择顺序显示双方得分。较高分用粗体标记，短横线表示缺少数据。',
+            muted:'决策样本较少，暂时无法直接比较。', mixed:'评分尺度不同，请分开比较。',
             title:'直接对比', all:'所有模型和回合记录', left:'左侧模型', right:'右侧模型',
             axes:['遵守规则','经济和生产','侦察和导航','战斗和应对','全局控制'],
             scale:'WAR 分项得分为 0–100 分，越高越好。条形图下方显示一项相关实测数据。',
@@ -139,18 +159,21 @@
         }
         const left=indexed(a), right=indexed(b), shared=[];
         for (const [round,l] of left) if (l && right.get(round)) shared.push([l,right.get(round)]);
+        shared.sort((x,y)=>x[0].round-y[0].round);
+        const scales = new Set(shared.flat().map(h=>h.scale).filter(Boolean));
+        const mixed = scales.size>1;
         const rows=axes.map(key=>{
             let n=0, x=0, y=0, ahead=0, behind=0;
             for (const [l,r] of shared) {
                 const u=number(l.scores?.[key]), v=number(r.scores?.[key]);
-                if (u==null || v==null) continue;
+                if (mixed || u==null || v==null) continue;
                 x+=u; y+=v; n++;
                 if (u>v) ahead++;
                 if (u<v) behind++;
             }
             return {n, values:n ? [x/n,y/n] : [null,null], leads:[ahead,behind]};
         });
-        return {rounds:shared.length,rows};
+        return {rounds:shared.length,rows,shared,mixed};
     }
 
     function refusal(s) {
@@ -165,8 +188,64 @@
                 (e.again ? c.again : e.accepted!=null ? c.next+' · '+e.accepted : '')+'</small>' : '')+'</div>';
     }
 
+    // Compare observed percentages, independently of the composite scores.
+    // Use the rounded values on screen. Never manufacture a lead from a tie.
+    const tenth = x => number(x)==null ? null : Math.round(x*10)/10;
+    function highlights(a,b,pair) {
+        const c=lang();
+        if (!pair && (a.warmup || b.warmup)) return '<p>'+c.muted+'</p>';
+        if (!pair && (!a.decisions || !b.decisions)) return '';
+        const metrics=['rate','idle','coverage','lead'];
+        const leads=[null,null];
+        const rows=pair ? pair.rows : metrics.map(k=>({values:[a[k],b[k]]}));
+        rows.forEach(({values},i)=>{
+            const [x,y]=values.map(tenth);
+            if (x==null || y==null || x===y) return;
+            const side=(!pair && metrics[i]==='idle' ? x<y : x>y) ? 0 : 1;
+            const gap=Math.round(Math.abs(x-y)*10);
+            if (!leads[side] || gap>leads[side].gap) leads[side]={i,gap,x,y};
+        });
+        if (!leads.some(Boolean)) return '';
+        return '<div class="wr-highlights">'+leads.map((lead,j)=>{
+            if (!lead) return '';
+            const {i,gap,x,y}=lead, row=pair?.rows[i];
+            const title=pair ? c.axes[i] : c.observed[i];
+            const detail=pair ? c.edge+' · +'+(gap/10).toFixed(1)+' '+c.gap+' · '+c.led+' '+row.leads[j]+' / '+row.n
+                : percent(j?y:x)+' '+c.vs+' '+percent(j?x:y);
+            return '<div class="wr-h'+j+'"><small>'+escape(j?b.name:a.name)+'</small><strong>'+title+
+                '</strong><span>'+detail+'</span></div>';
+        }).join('')+'</div>';
+    }
+
+    function roundTable(pair,left,right) {
+        if (!pair.rounds) return '';
+        const c=lang(), seeds=new Set();
+        let missing=false;
+        for (const [a,b] of pair.shared) {
+            if (a.seed==null || a.seed==='' || a.seed!==b.seed) missing=true;
+            else seeds.add(a.seed);
+        }
+        const scope=missing ? c.missingSeed : seeds.size===1 ? c.single : c.maps+' · '+seeds.size;
+        const cell=(x,y)=>{
+            const val=(v,win,side)=>v==null ? '–' : win ? '<b class="wr-h'+side+'">'+v.toFixed(1)+'</b>' : v.toFixed(1);
+            const both=x!=null && y!=null;
+            return '<td>'+val(x,both && x>y,0)+' / '+val(y,both && y>x,1)+'</td>';
+        };
+        const setup=(h,i)=>'<span class="wr-h'+i+'">'+
+            (Number.isSafeInteger(h.seat) && h.seat>=0 ? '#'+(h.seat+1)+' ' : '')+escape(h.civ || '–')+'</span>';
+        const body=pair.shared.map(([a,b])=>'<tr><th scope="row">'+a.round+'</th><td class="wr-layout">'+
+            setup(a,0)+setup(b,1)+'</td>'+
+            axes.map(k=>cell(tenth(a.scores?.[k]),tenth(b.scores?.[k]))).join('')+'</tr>').join('');
+        const legend='<div class="wr-legend"><strong class="wr-h0">'+escape(left.name)+
+            '</strong><strong class="wr-h1">'+escape(right.name)+'</strong></div>';
+        return '<p>'+scope+'</p><details class="wr-rounds"><summary>'+c.trace+'</summary>'+legend+'<p>'+c.traceHelp+
+            '</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+c.round+'</th><th scope="col">'+c.setup+'</th>'+
+            c.axes.map(k=>'<th scope="col">'+k+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div></details>';
+    }
+
     function comparison(a,b,isSeries) {
         const c=lang(), w=labels(), pair=isSeries ? paired(a,b) : null;
+        if (pair?.mixed) return '<p>'+c.mixed+'</p>'+roundTable(pair,a,b);
         const caution=!isSeries && (a.warmup || b.warmup);
         const observations=s=>[
             s.rated ? percent(s.rate)+' · '+s.ok+' / '+s.rated+' '+w[7] : null,
@@ -179,7 +258,7 @@
         const facts=isSeries ? null : [observations(a),observations(b)];
         const rows=axes.map((key,i)=>{
             const r=pair?.rows[i], values=r ? r.values : [a.scores[i],b.scores[i]];
-            const [x,y]=values.map(v=>v==null ? null : Math.round(v*10)/10);
+            const [x,y]=values.map(tenth);
             const gap=x==null || y==null ? null : Math.round((x-y)*10)/10;
             const side=j=>{
                 const v=j ? y : x;
@@ -193,7 +272,8 @@
             return '<div class="wr-axis">'+side(0)+'<div class="wr-key">'+c.axes[i]+
                 '<small>'+delta+'</small></div>'+side(1)+'</div>';
         });
-        return (pair ? '<p>'+c.shared+' · '+pair.rounds+'</p>' : '')+rows.join('')+
+        return highlights(a,b,pair)+(pair ? '<p>'+c.shared+' · '+pair.rounds+'</p>' : '')+rows.join('')+
+            (pair ? roundTable(pair,a,b) : '')+
             (isSeries || (!a.example && !b.example) ? '' : '<div class="wr-inspect"><strong>'+c.inspect+'</strong><div>'+refusal(a)+refusal(b)+'</div></div>');
     }
 
@@ -254,12 +334,33 @@
             (d.seats.some(s=>s.errors.length)?row(w[15],evidence):'')+
             '</tbody></table></div><p>'+w[17]+' &nbsp; — '+w[24]+'</p></details></section>';
     }
+    // Older series can have only the pooled history. Use explicit round
+    // and seat IDs when raw evidence is present. Never join by model name.
+    function seriesModels(models,matches) {
+        const rounds=new Map();
+        for (const m of Array.isArray(matches) ? matches : []) {
+            if (Number.isSafeInteger(m?.round)) rounds.set(m.round,rounds.has(m.round) ? null : m);
+        }
+        const entry=h=>{
+            const round=h?.round, m=rounds.get(round);
+            const seated=Number.isSafeInteger(h?.seat) && Array.isArray(m?.seats) ? m.seats.filter(s=>s?.seat===h.seat) : [];
+            const s=seated.length===1 ? seated[0] : null, st=s?.stats;
+            const scores=Object.fromEntries(axes.map(k=>[k,number(h?.scores?.[k])]));
+            if (s?.warmup || s?.decisions===0 || (rounds.has(round) && !m) || seated.length>1) for (const k of axes) scores[k]=null;
+            if ((st?.rated ?? s?.counts?.rated)===0) scores.grounding=null;
+            if (st && st.destroyedEff===0 && st.lostEff===0 &&
+                (st.tacJudged===false || (st.episodes===0 && st.wonders===0))) scores.tactical=null;
+            return {round,scores,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale};
+        };
+        return models.map(s=>({name:s.name || s.model || '?',
+            history:Array.isArray(s.history) ? s.history.map(entry) : []}));
+    }
+
     function series(ui, payload) {
         const p = payload?.pooled?.models?.length ? payload.pooled : (typeof WarSeason !== 'undefined' && WarSeason.poolSeries(payload?.matches));
         if (!p || !p.models?.length) return '';
         const w = labels(), esc = x => ui.escapeHtml(String(x ?? '—'));
-        const models=p.models.map(s=>({name:s.name || s.model || '?', history:Array.isArray(s.history) ?
-            s.history.map(h=>({round:h?.round,scores:Object.fromEntries(axes.map(k=>[k,number(h?.scores?.[k])]))})) : []}));
+        const models=seriesModels(p.models,payload?.matches);
         const panel=models.filter(m=>m.history.length).length>=2 ? duel(models,true) : '';
         return '<section class="war-recap"><h3>'+w[18]+'</h3>'+panel+'<div class="wr-facts">'+p.models.map(s=>{
             const c=s.counts;
@@ -268,7 +369,7 @@
                 '<small>'+w[7]+' · '+(c?.rated ? esc(c.okNonWait)+' / '+esc(c.rated):'—')+'</small></div>';
         }).join('')+'</div><p>'+w[21]+'</p></section>';
     }
-    const api = {match,html,series,paired};
+    const api = {match,html,series,paired,seriesModels};
     if (typeof module !== 'undefined' && module.exports) module.exports=api;
     else root.WarRecap=api;
 })(globalThis);

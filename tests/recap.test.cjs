@@ -78,3 +78,47 @@ test('refusal examples use actual turn numbers and exclude wait orders in the ne
     assert.equal(data.seats[0].example.accepted,1);
     assert.equal(data.seats[0].scores[3],null);
 });
+
+test('the comparison describes observed behaviour and avoids warmup and rounded ties',()=>{
+    const ledger=WarEval.createLedger();
+    const seat=(name,ok,coverage)=>({name,id:name,decisions:20,grounding:{rated:100,okNonWait:ok},
+        efficiency:{},spatial:{maxExplored:coverage},macro:{},tactical:{}});
+    const seats=[seat('<A>',95,58),seat('B',98,28.7)];
+    ledger.results={ranking:[]};
+    ledger.profile=()=>({seats});
+    const panel=()=>recap.html({escapeHtml:String},ledger).split('class="wr-all"')[0];
+    assert.match(panel(),/Explored more of the map.*58.0% vs 28.7%/);
+    assert.match(panel(),/Higher order acceptance rate.*98.0% vs 95.0%/);
+    assert.doesNotMatch(panel(),/<A>/);
+    seats[0].warmup=true;
+    assert.doesNotMatch(panel(),/wr-highlights/);
+    seats[0]=seat('A',98,28.71);
+    assert.doesNotMatch(panel(),/wr-highlights/);
+});
+
+test('round evidence is joined by round and seat, excludes priors, and keeps zeroes',()=>{
+    const models=[0,1].map(seat=>({name:'same',history:[2,1].map(round=>({
+        round,seat,scores:{grounding:70,macro:seat?50:0,tactical:seat?20:70}
+    }))}));
+    const matches=[1,2].map(round=>({round,scale:'v4.1',mapSeed:0,seats:[
+        {seat:1,decisions:30,civ:'<B>',stats:{rated:120,destroyedEff:2}},
+        {seat:0,decisions:30,warmup:round===2,stats:{rated:0,destroyedEff:0,lostEff:0,episodes:0,wonders:0}}
+    ]}));
+    const pair=recap.paired(...recap.seriesModels(models,matches));
+    assert.deepEqual(pair.shared.map(([a])=>a.round),[1,2]);
+    assert.equal(pair.rows[0].n,0);
+    assert.equal(pair.rows[3].n,0);
+    assert.deepEqual(pair.rows[1].values,[0,50]);
+    const render=()=>recap.series({escapeHtml:String},{pooled:{models},matches});
+    assert.match(render(),/One map seed/);
+    assert.match(render(),/#2 &lt;B&gt;/);
+    matches[1].mapSeed='second';
+    assert.match(render(),/Different map seeds · 2/);
+    matches[1].mapSeed=null;
+    assert.match(render(),/Seed history incomplete/);
+    matches[1].scale='older';
+    assert.match(render(),/Different scoring scales/);
+    assert.doesNotMatch(render(),/Largest average lead|wr-axis/);
+    matches.push(matches[0]);
+    assert.equal(recap.paired(...recap.seriesModels(models,matches)).rows[1].n,0);
+});
