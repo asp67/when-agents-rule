@@ -201,3 +201,65 @@ test('sites reveal the actual cached age and civilization model with matching sh
         }
     }
 });
+
+test('every site clears the final building and leaves a front entrance, across ages and civilizations', () => {
+    const {W,R}=load(), r=Object.assign(renderer(R,'summer'),{_footprint:new Map(),_tintOf:()=>[1,0,0]});
+    W.GLCore.createMeshBuffers=(_,mesh)=>mesh;
+    W.GLCore.createShadowBuffers=(_,mesh)=>mesh;
+    const B=W.EngineBuildings;
+    const cache=new Map();
+    function bounds(p) {
+        const id=p.kind+JSON.stringify(p.args);
+        if (!cache.has(id)) cache.set(id,W.EngineMesh[p.kind](...p.args).positions);
+        const vertices=cache.get(id);
+        const lo=[Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity];
+        for(let i=0;i<vertices.length;i+=3) for(let j=0;j<3;j++) {
+            const v=p.m[j]*vertices[i]+p.m[4+j]*vertices[i+1]+p.m[8+j]*vertices[i+2]+p.m[12+j];
+            lo[j]=Math.min(lo[j],v);
+            hi[j]=Math.max(hi[j],v);
+        }
+        return {lo,hi};
+    }
+    for (const civ of ['roman','persian','greek','yamato','viking','egyptian','maya'])
+        for (const age of ['stone','neolithic','bronze','iron']) for (const type of B.TYPES) {
+            const key=[type,age,civ].join('|');
+            const parts=B.parts(type,{age,civ});
+            const solid=parts.filter(p=>!p.blend && p.tex!=='shadow').map(bounds);
+            const left=Math.min(...solid.map(p=>p.lo[0])), right=Math.max(...solid.map(p=>p.hi[0]));
+            const back=Math.min(...solid.map(p=>p.lo[2])), front=Math.max(...solid.map(p=>p.hi[2]));
+            const frame=B.siteFor(r._meshFootprint(parts,key),age,type);
+            const deck=[], poles=[], rails=[];
+            for(const p of frame) {
+                const {lo,hi}=bounds(p);
+                assert.ok(hi[0]<left || lo[0]>right || hi[2]<back || lo[2]>front,key+' overlap '+p.key+' '+[left,right,back,front,lo,hi]);
+                if (lo[2]>front && lo[1]<1.8) assert.ok(hi[0]<-1 || lo[0]>1,key+' obstructed entrance '+p.key);
+                if (p.kind==='box' && p.args[1]===.13) deck.push(p);
+                if (p.kind==='cylinder' && p.args[2]>1 && Math.abs(p.m[5])>.99) {
+                    assert.ok(Math.abs(lo[1])<1e-5,key+' floating post');
+                    poles.push(p);
+                }
+                if (p.kind==='box' && p.args[0]===.095) rails.push(p);
+                assert.ok(['bark','wood','cloth','leather'].includes(p.tex),key);
+            }
+            assert.equal(frame.filter(p=>p.team).length,1,key);
+            assert.ok(poles.length>=4,key);
+            if(type==='farm') {
+                assert.equal(deck.length,0,key);
+                assert.equal(rails.length,0,key);
+                continue;
+            }
+            assert.equal(deck.length,8,key);
+            assert.equal(rails.length,2,key);
+            assert.ok(deck.every(p=>p.m[13]===deck[0].m[13]),key+' uneven platform');
+            const planks=deck.map(bounds);
+            assert.equal(planks.filter(p=>p.hi[0]<left).length,2,key);
+            assert.equal(planks.filter(p=>p.lo[0]>right).length,2,key);
+            assert.equal(planks.filter(p=>p.hi[2]<back).length,2,key);
+            assert.equal(planks.filter(p=>p.lo[2]>front).length,2,key);
+            const edge=Math.max(...planks.map(p=>p.hi[2]));
+            for (const p of rails) {
+                const z=p.m[14]+(deck[0].m[13]-p.m[13])*p.m[6]/p.m[5];
+                assert.ok(z>=edge && z-edge<p.args[2]/2,key+' ladder misses deck');
+            }
+        }
+});

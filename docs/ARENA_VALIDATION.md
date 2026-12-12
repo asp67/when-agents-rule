@@ -21,6 +21,20 @@ Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links b
 | Results | Match and series summaries, raid exposure, response times and turn links | Add decision narratives, event framing, watch captions, export parity, mobile seat pinning and usability checks. |
 | Experiment design | A declared setup fingerprint, separate seed count and exclusions for missing evidence or assistance in new runs | Add controlled setup presets, balanced seed schedules, paired intervals, held-out scenarios, and explicit runtime metadata. |
 
+## Scaffolding in build 1373
+
+Start a Neolithic town centre and rotate the camera during construction. Check that the timber walkway surrounds the structure, the ladder reaches it and the doorway stays clear. Watch the roof and steps as the building finishes. Farms use a low workbench and stakes even when the crops grow tall.
+
+Run `node --test tests/resource-looks.test.cjs` to check scaffold clearance, post bases, walkway height and ladder contact for 20 renderer types across four ages and seven civilizations. These include variants outside the normal technology tree. The geometry test checks the model in local coordinates. Inspect slopes and nearby buildings separately in the arena.
+
+## Head-to-head comparison in build 1372
+
+Choose two players in Comparison. Check individual decisions against the recorded turns. For a series, compare the shared rounds and check the number of observations for each metric. Repeated games on a single map seed only describe those conditions. The comparison leaves game rules and scoring unchanged.
+
+## Construction and terrain in build 1371
+
+On a hillside, follow the actual structure from its footing to the roof. Check the transition from the level building plot to the surrounding terrain, and trace a movement order over a ridge to check that the middle of the arc stays level.
+
 ## Building and resource checks in build 1369
 
 - In the Roman replay at 60:10, inspect the two sites beside the amphitheatre. The scaffold, platform, ladder and pennant share five static material batches including the contact shadow. The masonry walls rise separately with progress. The building still uses the original construction rules.

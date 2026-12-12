@@ -67,7 +67,7 @@ test('a finished building: batches for the picture, a caster for the shadow, its
     // (Between them, since b1329, the relief of a patterned material: entry.bump.)
     assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true, foundation \};\s+\/\/[^\n]*\n\s+if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, model: world, foundation \}\)\);/);
     // Temporary works share a caster. The clipped structure uses the final model's own caster.
-    const site = s.slice(s.indexOf('const frame = EngineBuildings.site'), s.indexOf('// a team-color banner post'));
+    const site = s.slice(s.indexOf('const frame = EngineBuildings.siteFor'), s.indexOf('// a team-color banner post'));
     assert.match(site, /_buildingBatches\(siteKey,\s*frame\)/);
     assert.match(site, /_buildingCaster\(siteKey,\s*frame\)/);
     assert.match(s, /eb\.structure = \[\.\.\.eb\.opaque, \.\.\.eb\.blended, \.\.\.eb\.casters\]/);

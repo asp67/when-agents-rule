@@ -1767,40 +1767,75 @@
     // The Wonders: monuments, which the trims of build 1214 leave as they were.
     EngineBuildings.MONUMENTS = ['wonder', 'pyramid', 'akropolis', 'firetemple', 'shrine', 'colosseum', 'longhall', 'el_castillo'];
 
-    // Temporary equipment only. The structure is the finished model revealed
-    // from the ground up by the renderer, including its own footing and doorway.
-    EngineBuildings.site = (w, d, h = 4, age = 'iron') => {
+    // The innermost plank reaches .60 inward from its post. Leave another
+    // .18 clear of every solid part, including trim, steps and roof overhangs.
+    // Front and back can differ substantially on a building with stairs.
+    EngineBuildings.siteFor = (bounds, age, type) => {
+        const margin = .35 + .60 + .18;
+        const w = Math.max(5.9, 2 * (bounds.outerX + margin));
+        const d = Math.max(5.5, bounds.frontZ - bounds.rearZ + 2 * margin);
+        const frame = EngineBuildings.site(w, d, bounds.top, age, type);
+        const offset = (bounds.frontZ + bounds.rearZ) / 2;
+        for (const piece of frame) piece.m[14] += offset;
+        return frame;
+    };
+
+    // Temporary equipment only. Both shadow and colour passes share the
+    // finished model, revealed from the ground up alongside this frame.
+    EngineBuildings.site = (w, d, h = 4, age = 'iron', type) => {
         const p = [];
-        const px = w/2 - .35, pz = d/2 - .35, high = h + .72, deck = .5 + h*.55;
+        const px = w/2 - .35, pz = d/2 - .35;
         const beam = (x,y,z,a,b,c,rx=0,rz=0) =>
             part(p,'box',[a,b,c],'wood',{x,y,z,rx,rz});
-        // Shelters are erected with poles, hides and loose timber. A field
-        // or other low structure also needs no raised staging.
-        if (age === 'stone' || age === 'neolithic' || h < 2) {
+        // Crops can grow taller than a hut's doorway. The field itself stays
+        // at ground level, with corner stakes and a low timber workbench.
+        if (type === 'farm' || h < 2) {
             for (const side of [-1,1]) {
                 for (const z of [-pz,pz])
                     part(p,'cylinder',[.065,.105,1.3,6],'bark',{x:side*px,y:.65,z});
-                for (let i=0;i<3;i++)
-                    part(p,'cylinder',[.085,.11,1.9,6],'bark',{x:side*(px-.18*i),y:.11,z:pz+.42,rx:Math.PI/2});
             }
+            for (const x of [-px+.26,-px+1.5]) beam(x,.28,pz,.14,.56,.58);
+            beam(-px+.88,.615,pz,1.76,.11,.58);
             part(p,'box',[.62,.45,.05],'cloth',{x:px-.29,y:1.04,z:pz,team:true});
             return p;
         }
+
+        // Lash rough poles around early shelters, below the projecting tent
+        // tips. The deck clears the entrance even on short single-storey halls.
+        const early = age==='stone' || age==='neolithic';
+        const deck = Math.max(2.12,h*(early ? .46 : .55));
+        const high = Math.max(deck+1.05, early ? h*.75 : h+.24);
+        const post = (x,z) => {
+            part(p,'cylinder',[.095,.13,high,6],'bark',{x,y:high/2,z});
+            if (early) part(p,'cylinder',[.151,.151,.19,7],'leather',{x,y:deck+.21,z});
+        };
+        // Add intermediate standards on long spans, with an open bay at +Z.
+        const bays = Math.ceil(2*pz/4);
         for (const sign of [-1,1]) {
-            for (const x of (sign > 0 ? [-px,-.92,.92,px] : [-px,0,px]))
-                part(p,'cylinder',[.095,.13,high,6],'bark',{x,y:high/2,z:sign*pz});
+            for (let j=0;j<=bays;j++) post(sign*px,-pz+2*pz*j/bays);
+            const across = Math.ceil(px/4);
+            for (let j=1;j<across;j++) post(sign*px*j/across,-pz);
+            if (px>3.55) post(sign*px*.48,pz);
             beam(0,high-.28,sign*pz,w,.16,.17);
             beam(sign*px,high-.5,0,.16,.16,d);
-            // Two planks across the scaffold and a diagonal brace in each side.
-            for (const off of [.06,.43]) beam(0,deck,sign*(pz-off),w,.13,.34);
+            // Full perimeter walkway. Butt the shorter planks against the
+            // long ones, without overlapping faces at the four corners.
+            for (const off of [.06,.43]) {
+                beam(0,deck,sign*(pz-off),w,.13,.34);
+                beam(sign*(px-off),deck,0,.34,.13,2*(pz-.60));
+            }
             beam(sign*px,deck-.16,0,.2,.19,d);
+            beam(0,deck-.15,sign*pz,2*px-.2,.17,.19);
+            // Tie the inner boards to the outer posts at every corner.
+            for (const end of [-1,1])
+                beam(sign*(px-.31),deck-.125,end*(pz-.60),.78,.12,.26);
             const dy=deck-.7;
             beam(sign*(px+.1),.5+dy/2,0,.14,.15,Math.hypot(dy,2*pz),-sign*Math.atan2(dy,2*pz));
             beam(sign*px*.5,deck*.5+.15,-pz-.09,Math.hypot(px,deck-.3),.15,.12,0,sign*Math.atan2(deck-.3,px));
         }
-        // A ladder leans against the staging, leaving the central doorway open.
-        // At deck height both rails touch the front plank, even on low sites.
-        const x=-px*.64, height=deck+.32, slope=.8/deck, tilt=-Math.atan(slope);
+        post(0,-pz);
+        // Keep ladder and stores in the outer bays, away from the doorway.
+        const x=-px+.72, height=deck+.32, slope=.8/deck, tilt=-Math.atan(slope);
         const ladderZ = y => pz + .15 + (deck-y)*slope;
         for (const side of [-1,1])
             beam(x+side*.4,height/2,ladderZ(height/2),.095,height/Math.cos(tilt),.11,tilt);
@@ -1809,9 +1844,13 @@
             const y=height*i/steps;
             beam(x,y,ladderZ(y)+.06,.87,.08,.105,tilt);
         }
-        // Keep ownership readable on one hanging cloth, leaving the masonry neutral.
-        part(p,'box',[.86,1.1,.07],'cloth',{x:px*.67,y:high-.78,z:pz+.10,team:true});
-        for (let i=0;i<3;i++) beam(px*.72,.1+i*.2,pz+.45,1.48-.12*i,.2,.62);
+        part(p,'box',[.86,.85,.07],'cloth',{x:px-.78,y:high-.67,z:pz+.10,team:true});
+        if (early) {
+            for(let i=0;i<3;i++)
+                part(p,'cylinder',[.1,.1,1.2,6],'bark',{x:px-.85,y:.1,z:pz+.23+i*.215,rz:Math.PI/2});
+        } else {
+            for (let i=0;i<3;i++) beam(px-.85,.1+i*.2,pz+.45,1.28-.12*i,.2,.62);
+        }
         return p;
     };
 

@@ -474,6 +474,8 @@
         _meshFootprint(parts, key) {
             if (this._footprint.has(key)) return this._footprint.get(key);
             let ex = 0, ez = 0, ey = 0, front = 0, top = 0;
+            // Separate construction clearances from the grass and fire bounds.
+            let outerX = 0, rearZ = 0, frontZ = 0;
             for (const p of parts) {
                 if (p.blend || p.tex === 'shadow') continue;
                 const gen = EngineMesh[p.kind];
@@ -487,6 +489,9 @@
                     const wz = Math.abs(depth);
                     const wy = m[1] * x + m[5] * y + m[9] * z + m[13];
                     top = Math.max(top, wy);
+                    outerX = Math.max(outerX, wx);
+                    rearZ = Math.min(rearZ, depth);
+                    frontZ = Math.max(frontZ, depth);
                     if (wy < .32 && Math.abs(m[12]) <= .9) front = Math.max(front, depth);
                     if (p.visualOnly) continue;
                     if (wx > ex) ex = wx;
@@ -494,7 +499,7 @@
                     if (wy > ey) ey = wy;
                 }
             }
-            const fp = { ex, ez, ey, front: front || ez, top };
+            const fp = { ex, ez, ey, front: front || ez, top, outerX, rearZ, frontZ };
             this._footprint.set(key, fp);
             return fp;
         }
@@ -2565,10 +2570,7 @@
                 eb.structure = [...eb.opaque, ...eb.blended, ...eb.casters];
                 eb.height = grassFoot.top * bs;
                 this._setBuildHeight(building, eb);
-                const w = Math.max(5, 2 * grassFoot.ex + 1.4);
-                const d = Math.max(5, 2 * grassFoot.ez + 1.4);
-                const h = Math.max(.5, grassFoot.ey);
-                const frame = EngineBuildings.site(w, d, h, building.age || 'stone');
+                const frame = EngineBuildings.siteFor(grassFoot, building.age || 'stone', type);
                 const siteKey = 'site|' + modelKey;
                 for (const g of this._buildingBatches(siteKey, frame)) {
                     eb.opaque.push({buf:g.buf,tex:this.tex[g.texName],tint:g.team?tint:this.WHITE,
