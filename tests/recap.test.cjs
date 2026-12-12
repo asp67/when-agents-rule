@@ -57,3 +57,24 @@ test('series recap reads recorded place objects and older numeric place lists',(
         assert.doesNotMatch(html,/object Object/);
     }
 });
+
+test('head to head uses unique shared rounds and complete pairs for each category',()=>{
+    const history=rows=>({history:rows.map(([round,macro,spatial])=>({round,scores:{macro,spatial}}))});
+    const result=recap.paired(history([[1,0,20],[2,50,null],[3,40,30],[4,100,90],[4,5,50]]),
+        history([[5,100,20],[4,50,40],[2,50,99],[1,60,10]]));
+    assert.equal(result.rounds,2);
+    assert.deepEqual(result.rows[1],{n:2,values:[25,55],leads:[0,1]});
+    assert.deepEqual(result.rows[2],{n:1,values:[20,10],leads:[1,0]});
+    assert.deepEqual(result.rows[3].values,[null,null]);
+});
+
+test('refusal examples use actual turn numbers and exclude wait orders in the next decision',()=>{
+    const s={name:'A',seat:0,id:'a',decisions:3,grounding:{errors:[{turn:2,code:'cannotAfford'},{turn:8,code:'cannotAfford'}]},
+        macro:{},spatial:{},tactical:{score:50,episodes:0,judged:true},efficiency:{}};
+    const turns=[{turn:8},{turn:2},{turn:5,commands:2,outcomes:[{action:'wait',verdict:'ok'},{action:'explore',verdict:'ok'}]}];
+    const data=recap.match({results:{ranking:[]},profile:()=>({seats:[s]}),seats:new Map([['a',{turns}]])});
+    assert.equal(data.seats[0].example.count,2);
+    assert.equal(data.seats[0].example.next,5);
+    assert.equal(data.seats[0].example.accepted,1);
+    assert.equal(data.seats[0].scores[3],null);
+});

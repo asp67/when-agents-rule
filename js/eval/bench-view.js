@@ -263,7 +263,11 @@
         this.anStopPlay();
         this.analyzer.filter = 'all';
         this.anSetLayout('read');
-        this.anApplyMoment({ seat: seat + 1, turn });
+        // The analyzer seeks a position in chronological order. A transcript
+        // may record completed requests out of order, so resolve the actual turn.
+        const player = [...this.analyzer.seats.values()].find(s=>s.seat===seat);
+        const index = player?.turns.filter(t=>!t.type).findIndex(t=>t.turn===turn);
+        if (index >= 0) this.anApplyMoment({ seat: seat + 1, turn: index + 1 });
     };
 
     P.updateSummaryProfile = function () {

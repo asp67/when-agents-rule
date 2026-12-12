@@ -3649,6 +3649,62 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 }
 
 /* Evidence from the recorded match, above the detailed comparison board. */
+/* Completed matches and series. Colour follows the side of the comparison. */
+.wr-duel {
+    --a:#8addc4; --b:#f1bf79; --mid:clamp(170px,19%,255px);
+    container-type:inline-size; line-height:1.35;
+    font-variant-numeric:tabular-nums; margin:4px 0 15px;
+}
+.wr-pick,.wr-axis {
+    display:grid; grid-template-columns:minmax(0,1fr) var(--mid) minmax(0,1fr);
+    gap:clamp(10px,2%,26px); align-items:center;
+}
+.wr-pick {padding:9px 0 14px; border-bottom:1px solid #ffffff30;}
+.wr-pick strong,.wr-inspect>strong {
+    display:block; font-size:12px; text-transform:uppercase; letter-spacing:1.3px;
+    color:#e7dbc3; text-align:center;
+}
+.wr-pick select {
+    max-width:100%; min-width:0; border-radius:4px; background:#242c27; border:1px solid #ffffff30;
+    border-inline-start:4px solid; padding:9px 12px; color:var(--a); font:600 16px/1.35 system-ui,sans-serif;
+    cursor:pointer; text-overflow:ellipsis; color-scheme:dark;
+}
+.wr-pick select:last-child {color:var(--b);border-inline-start:1px solid #ffffff30;border-inline-end:4px solid;}
+.wr-pick select:focus-visible,.war-recap :is(summary,button):focus-visible {outline:2px solid #fff2c7;outline-offset:3px;}
+.wr-axis {padding:9px 0 7px;border-bottom:1px solid #ffffff16;}
+.wr-key {text-align:center;font-size:15px;font-weight:600;overflow-wrap:anywhere;}
+.wr-key small {margin-bottom:0;color:#d4c8ad;}
+.wr-side {--accent:var(--a);text-align:right;}
+.wr-side:last-child {--accent:var(--b);text-align:left;}
+.wr-scale {display:flex;align-items:center;gap:12px;flex-direction:row-reverse;color:var(--accent);}
+.wr-side:last-child .wr-scale {flex-direction:row;}
+.wr-scale b {font-size:19px;min-width:3em;}
+.wr-scale span {display:flex;flex:1;background:#ffffff12;justify-content:flex-end;height:9px;overflow:hidden;border-radius:2px;}
+.wr-side:last-child span {justify-content:flex-start;}
+.wr-scale i {display:block;background:var(--accent);}
+.wr-side small {margin:1px 0;}
+.wr-inspect {padding:11px 0 7px;}
+.wr-inspect>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px;}
+.wr-inspect>div>div {background:#ffffff07;text-align:left;border-left:2px solid var(--a);padding:10px 12px;overflow-wrap:anywhere;}
+.wr-inspect>div>div:last-child {border-color:var(--b);}
+.wr-inspect button {padding:5px 10px;margin:6px 6px 0 0;font-size:13px;}
+.wr-all {border-block:1px solid #e6d9bb38;padding:6px 0;margin-top:10px;}
+.wr-all>summary {font-weight:600;min-height:28px;}
+.wr-all[open]>summary {margin-bottom:12px;}
+@container (max-width:760px) {
+    .wr-pick,.wr-axis {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px;}
+    .wr-pick strong,.wr-key {grid-column:1/-1;grid-row:1;}
+    .wr-pick select {font-size:15px;padding:8px;grid-column:1/-1;}
+    .wr-pick select:last-child {text-align:right;}
+    .wr-side {overflow-wrap:anywhere;}
+    .wr-side small {font-size:12px;}
+    .wr-key small {display:inline;margin-left:10px;}
+    .wr-scale {gap:5px;}
+    .wr-scale b {font-size:16px;}
+    .wr-inspect>div {gap:10px;}
+    .wr-inspect>div>div {padding:8px;font-size:14px;}
+    .wr-inspect button {padding:7px;min-height:34px;}
+}
 .war-recap { color:#f3ecdc; text-align:left; font:15px/1.45 system-ui,sans-serif; padding:16px 0; min-width:0; }
 .war-recap h3 { font:normal clamp(22px,2.1vw,32px)/1.2 Georgia,serif; color:#ffe2a0; margin:4px 0 16px; overflow-wrap:anywhere; }
 .war-recap small,.war-recap p { display:block; font-size:13px; font-weight:400; color:#c3cabe; margin:3px 0; }
