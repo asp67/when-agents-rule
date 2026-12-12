@@ -58,7 +58,7 @@
         fact(w[5],d.fast,s=>seconds(s.median));
         const row = (label,fn) => '<tr><th scope="row">'+label+'</th>'+d.seats.map(s=>'<td>'+fn(s)+'</td>').join('')+'</tr>';
         const bar = v => v == null ? '—' : '<meter min="0" max="100" value="'+v+'"></meter> '+percent(v);
-        const turn = (s,k,label) => '<button type="button" onclick="game.ui.openRecapTurn('+s.seat+','+k+')">'+label+' '+k+'</button>';
+        const turn = (s,k,label) => '<button type="button" data-seat="'+s.seat+'" data-turn="'+k+'" onclick="game.ui.openRecapTurn(Number(this.dataset.seat),Number(this.dataset.turn))">'+label+' '+k+'</button>';
         const evidence = s => {
             if (!Number.isSafeInteger(s.seat) || s.seat < 0 || !s.errors.length) return '—';
             return '<details><summary>'+w[16]+' '+s.errors[0]+' ('+s.errors.length+')</summary>'+

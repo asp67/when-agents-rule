@@ -6825,7 +6825,7 @@ class UIManager {
                     // browser, forgettable on the Season page; no prompt and no reply is in it.
                     this._seasonKept = false;
                     if (results.profile && typeof SeasonPage !== 'undefined' && typeof WarSeason !== 'undefined' && typeof WarConditions !== 'undefined') {
-                        const entry = WarSeason.entryFrom({ header: rec.matchMeta, contract: this.game.openAIAIManager.contract || null, results, profile: results.profile, source: 'played' },
+                        const entry = WarSeason.entryFrom({ header: rec.matchMeta, contract: this.game.openAIAIManager.contract || null, results, profile: results.profile, activity: ledger.profile().seats, source: 'played' },
                             { conditions: WarConditions });
                         this._seasonKept = SeasonPage.keep(entry);
                     }
@@ -6913,7 +6913,7 @@ class UIManager {
             entry = WarSeason.entryFrom({
                 header: (rec && rec.matchMeta) || { matchId: 'series-r' + series.round, mapSeed: series.seed, players: [] },
                 contract: (this.game.openAIAIManager && this.game.openAIAIManager.contract) || null,
-                results, profile, source: 'series'
+                results, profile, activity: rec?.ledger?.profile?.()?.seats, source: 'series'
             }, { conditions: typeof WarConditions !== 'undefined' ? WarConditions : null });
         }
         const bySeat = new Map();

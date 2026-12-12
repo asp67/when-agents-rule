@@ -146,3 +146,20 @@ test('experiment fingerprints keep repeats together and split conditions without
     header.players[0].settings.maxTokens++;
     assert.notEqual(make(header).setupId,ex.setupId);
 });
+
+test('new experiments keep their evidence when imported and separate assisted games', NEEDS_SAMPLES, () => {
+    const {W}=context(), evaluator=require('../js/eval/ledger.js'), season=require('../js/eval/season.js');
+    const name=fs.readdirSync(path.join(root,'samples')).find(x=>x.startsWith('2026-12-05') && x.endsWith('_64min.jsonl'));
+    const lines=read('samples/'+name).trim().split('\n');
+    const head=JSON.parse(lines[0]), contract=JSON.parse(lines[1]);
+    contract.experiment=W.experiment(head,contract,evaluator.SCALE);
+    lines[1]=JSON.stringify(contract);
+    const entry=()=>season.entryOf(lines.join('\n'),{evaluator,conditions:W});
+    const clean=entry();
+    assert.equal(clean.incomplete,false);
+    assert.ok(clean.seats.every(s=>s.cond));
+    lines.splice(2,0,JSON.stringify({type:'intervention',playerId:head.players[0].id,kind:'advice'}));
+    const assisted=entry();
+    assert.ok(assisted.assisted);
+    assert.ok(assisted.seats.every(s=>!s.cond));
+});

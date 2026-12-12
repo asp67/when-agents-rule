@@ -99,16 +99,19 @@
 
     // An entry from the lines of a match: its header, its contract, its results (with the
     // ranking) and the public profile. `conditions` is WarConditions, the one rule.
-    function entryFrom({ header, contract, results, profile, source = null, file = null }, { conditions }) {
+    function entryFrom({ header, contract, results, profile, activity, source = null, file = null }, { conditions }) {
         if (!header || !profile || !Array.isArray(profile.seats)) return null;
         const ranking = (results && Array.isArray(results.ranking)) ? results.ranking : [];
         const players = Array.isArray(header.players) ? header.players : [];
         // Preserve the original four-field IDs on legacy records. A new run
         // with assistance or missing intervention logs stays descriptive only.
         const ex = contract && contract.experiment;
-        const assisted = !!ex && profile.seats.some(p => p.harness?.intervened || p.harness?.adapted);
+        // The serialized public profile omits harness markers. Take them from
+        // the in-memory ledger for both new matches and imported transcripts.
+        const evidence = activity || profile.seats;
+        const assisted = !!ex && evidence.some(p => p.harness?.intervened || p.harness?.adapted);
         const incomplete = !!ex && (ex.scale !== profile.scale || ex.seed == null || !header.difficulty ||
-            !header.mapSize || profile.seats.some(p => !p.harness?.recorded ||
+            !header.mapSize || !results || profile.seats.some(p => !evidence.find(x => x.id === p.id)?.harness?.recorded ||
                 !players.find(x => x && x.id === p.id)?.settings));
         const seats = profile.seats.map(p => {
             const row = ranking.find(r => r.playerId === p.id) || {};
@@ -158,7 +161,9 @@
             }
         }
         if (!header) return null;
-        return entryFrom({ header, contract, results, profile: evaluator.publicProfile(evaluator.profileOf(text)), source, file }, { conditions });
+        const full = evaluator.profileOf(text);
+        return entryFrom({ header, contract, results, profile: evaluator.publicProfile(full),
+            activity: full.seats, source, file }, { conditions });
     }
 
     // Two matches are a seat-swapped pair for models a and b when the map, the
