@@ -256,18 +256,61 @@
     };
 
     const recap = (ui, ledger) => typeof WarRecap === 'undefined' ? '' : WarRecap.html(ui, ledger);
-    P.openRecapTurn = async function (seat, turn) {
+    P.openRecapIncident = async function (button) {
+        const card=button.closest('article'), host=button.closest('.wr-duel');
+        const steps=[...card.querySelectorAll('button[data-turn]')].map(el=>({
+            turn:Number(el.dataset.turn), label:el.textContent,
+            caption:[...el.closest('li').querySelectorAll('time, span')].map(e=>e.textContent).join(' · ')
+        }));
+        const selected=[...host.querySelectorAll('.wr-pick select')].map(el=>el.value);
+        const seat=Number(button.dataset.seat), point={x:button.dataset.x,z:button.dataset.z};
+        const show=async i=>{
+            const step=steps[i];
+            if (!await this.openRecapTurn(seat,step.turn,point)) return;
+            this.analyzer.recapReturn={selected,seat,turn:step.turn,path:card.dataset.path,ledger:this.benchLedger()};
+            const hud=document.getElementById('anStageHud');
+            if (!hud) return;
+            // The analyzer rebuilds the HUD on any ordinary navigation, removing the caption.
+            const bar=document.createElement('div');
+            bar.className='wr-caption';
+            const arrow=(j,glyph)=>{
+                if (!steps[j]) return;
+                const b=document.createElement('button');
+                b.type='button';
+                b.className='an-chip';
+                b.textContent=glyph+' '+steps[j].label;
+                b.onclick=()=>show(j);
+                bar.append(b);
+            };
+            const text=document.createElement('span');
+            text.textContent=step.caption;
+            arrow(i-1,'‹');
+            bar.append(text);
+            arrow(i+1,'›');
+            hud.prepend(bar);
+        };
+        return show(steps.findIndex(s=>s.turn===Number(button.dataset.turn)));
+    };
+
+    P.openRecapTurn = async function (seat, turn, incident = null) {
+        const x=Number(incident?.x), z=Number(incident?.z);
         if (this._benchFull) this.toggleBenchFull(false);
         if (!this.benchInAnalyzer()) await this.watchInAnalyzer();
         if (!this.benchInAnalyzer()) return;
-        this.anStopPlay();
-        this.analyzer.filter = 'all';
-        this.anSetLayout('read');
         // The analyzer seeks a position in chronological order. A transcript
         // may record completed requests out of order, so resolve the actual turn.
         const player = [...this.analyzer.seats.values()].find(s=>s.seat===seat);
         const index = player?.turns.filter(t=>!t.type).findIndex(t=>t.turn===turn);
-        if (index >= 0) this.anApplyMoment({ seat: seat + 1, turn: index + 1 });
+        if (!(index >= 0)) return;
+        this.anStopPlay();
+        // A running re-simulation otherwise keeps drawing a different moment.
+        if (this._anResim) this.anResimStop(false);
+        this.analyzer.filter = 'all';
+        if (incident) this.analyzer.union=false;
+        this.anSetLayout(incident ? 'watch' : 'read');
+        this.anApplyMoment({ seat: seat + 1, turn: index + 1 });
+        if (Number.isFinite(x) && Number.isFinite(z)) this.game.renderer?.setCameraView?.('incident',{x,z});
+        return true;
     };
 
     P.updateSummaryProfile = function () {
@@ -276,15 +319,18 @@
         const ledger = this.benchLedger();
         const has = !!ledger && ledger.profile().seats.some(s => s.decisions > 0);
         el.style.display = has ? '' : 'none';
-        if (!has) { if (el.innerHTML) el.innerHTML = ''; this._sumProfileSig = null; return; }
+        if (!has) { if (el.innerHTML) el.innerHTML = ''; this._sumProfileSig = this._summaryResultLedger = null; return; }
         const ev = this._benchEvidence, link = this.benchLinkKey();
         const sig = [ledger.lines + '.' + ledger.rev, typeof getUiLang === 'function' ? getUiLang() : '', ev ? ev.key + ev.id : '', link, this._shareAxis || ''].join(':');
-        if (sig === this._sumProfileSig) return;
+        if (sig === this._sumProfileSig && this._summaryResultLedger===ledger) return;
         this._sumProfileSig = sig;
+        const state=typeof WarRecap!=='undefined' && this._summaryResultLedger===ledger ? WarRecap.remember?.(el) : null;
+        this._summaryResultLedger=ledger;
         el.innerHTML = recap(this, ledger) + this.benchHtml(ledger, { link }).right
-            + `<button type="button" class="summary-board-btn" onclick="game.ui.toggleBenchFull(true)">${this.escapeHtml(t('bench.b.fullBtn'))}</button>`
+            + `<button type="button" class="summary-board-btn" onclick="game.ui.toggleBenchFull(true, 'metrics')">${this.escapeHtml(t('bench.b.fullBtn'))}</button>`
             + `<p class="summary-profile-note">${this.escapeHtml(t('sum.profileNote'))}</p>`
             + this.benchShareHtml(ledger);
+        if (typeof WarRecap!=='undefined') WarRecap.mount?.(el,state);
     };
 
     P.benchShowEvidence = function (key, id) {
@@ -317,7 +363,9 @@
             const body = open && full.querySelector ? full.querySelector('.bf-body') : null, at = body ? body.scrollTop : 0;
             full.style.display = open ? '' : 'none';
             if (open && !full._bfClickWired) { full._bfClickWired = true; full.onclick = () => this.toggleBenchFull(false); }
+            const state=body && typeof WarRecap!=='undefined' ? WarRecap.remember?.(body) : null;
             full.innerHTML = open ? (seriesData ? this.benchSeriesFullHtml(seriesData) : this.benchFullHtml(ledger, data, link)) : '';
+            if (open && typeof WarRecap!=='undefined') WarRecap.mount?.(full,state);
             const again = at && full.querySelector ? full.querySelector('.bf-body') : null;
             if (again) again.scrollTop = at;
         }
@@ -442,7 +490,7 @@
         for (const id in data.seats) { const v = data.seats[id].score.thinkingMs; this._benchThinking[id] = v && v.length ? v[v.length - 1] : null; }
     };
 
-    P.toggleBenchFull = function (on = !this._benchFull) {
+    P.toggleBenchFull = function (on = !this._benchFull, view) {
         this._benchFull = !!on;
         this._benchSeries = null;
         this._benchSig = null;
@@ -453,6 +501,27 @@
         const btn = typeof document !== 'undefined' ? document.getElementById('benchBtn') : null;
         if (btn && this.benchMiniSuppressed()) { btn.classList.toggle('sb-on', this._benchFull); btn.setAttribute('aria-pressed', this._benchFull ? 'true' : 'false'); }
         this.updateBenchView();
+        if (on && view==='metrics') document.getElementById('benchFull')?.querySelector?.('.wr-nav [data-view="metrics"]')?.click();
+        const back=on && this.benchInAnalyzer() && this.analyzer?.recapReturn;
+        if (back) {
+            delete this.analyzer.recapReturn;
+            if (back.ledger!==this.benchLedger()) return;
+            const host=document.querySelector('#benchFull .wr-duel[data-series="0"]');
+            if (!host) return;
+            const picks=host.querySelectorAll('.wr-pick select');
+            if (!back.selected.every((v,i)=>picks[i]?.options[v])) return;
+            picks.forEach((p,i)=>{p.value=back.selected[i];});
+            picks[0].dispatchEvent(new Event('change',{bubbles:true}));
+            const group=back.path ? [...host.querySelectorAll('.wr-timing article')].find(card=>
+                card.dataset.path===back.path && Number(card.querySelector('button')?.dataset.seat)===back.seat) : host.querySelector('.wr-pressure');
+            const target=group?.querySelector('button[data-seat="'+back.seat+'"][data-turn="'+back.turn+'"]');
+            if (!target) return;
+            host.closest('.war-recap')?.querySelector('.wr-nav [data-view="'+(back.path?'timing':'pressure')+'"]')?.click();
+            const more=target.closest('details');
+            if (more) more.open=true;
+            target.scrollIntoView({block:'center'});
+            target.focus({preventScroll:true});
+        }
     };
 
     // U5: Compact 2-line WAR + Dominance sparkline for embedding directly inside Analyze .lb-card
@@ -674,7 +743,7 @@
         const modeKey = (ledger && ledger.match && ledger.match.mode === 'lockstep') ? 'bench.mode.lockstep' : 'bench.mode.realtime';
         const warmup = seats.some(s => s.warmup);
         const close = `<button type="button" class="bf-close" onclick="game.ui.toggleBenchFull(false)" title="${esc(t('bench.b.close'))}" aria-label="${esc(t('bench.b.close'))}">✕</button>`;
-        const scale = (prof && prof.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.1';
+        const scale = (prof && prof.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.3';
         const pills = `<span class="bf-pill">${esc(t(modeKey))}</span><span class="bf-pill">${esc(scale)}</span>`
             + (warmup ? `<span class="bf-pill is-warmup">${esc(t('bench.warmup'))}</span>` : '');
         return `<div class="bf-box" onclick="event.stopPropagation()"><div class="bf-head"><b>${esc(t('bench.matrix'))}</b>${pills}${close}</div>`
@@ -983,7 +1052,7 @@
         const done = (payload && payload.completedMatches) || (payload && Array.isArray(payload.matches) ? payload.matches.length : 0);
         const total = (payload && payload.totalMatches) || done;
         const seed = payload && payload.seed != null ? payload.seed : '–';
-        const scale = (payload && payload.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.1';
+        const scale = (payload && payload.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.3';
         const close = `<button type="button" class="bf-close" onclick="game.ui.toggleBenchFull(false)" title="${esc(t('bench.b.close'))}" aria-label="${esc(t('bench.b.close'))}">✕</button>`;
         const pills = `<span class="bf-pill is-series">${esc(t('series.boardPill', { r: done, n: total }))}</span>`
             + `<span class="bf-pill">${esc(t(payload?.schedule?.some(r => r.map > 1) ? 'series.baseSeed' : 'series.mapSeed'))} ${esc(seed)}</span>`
@@ -993,13 +1062,79 @@
     };
 
     const SOURCE = 'When Agents Rule · github.com/asp67/when-agents-rule';
-    P.benchShareSpec = function (ledger, axis = this._shareAxis || 'outPerOk') {
+    const chartChoices = [
+        ['performance','share.performance'], ['tools','share.tools'], ['skills','share.skills'],
+        ['outPerOk','share.outPerOk'], ['speed','share.speed'], ['tokens','share.tokens']
+    ];
+
+    function matchComparison(ledger, profile, seats, axis) {
+        const match=ledger.match || {}, tool=axis==='tools', skills=axis==='skills';
+        const ranks=new Map((ledger.results?.ranking || []).map(r=>[r.id,r]));
+        const col=(title,hint,max=100)=>({title,hint,max});
+        const columns=skills ? WarRecap.categoryLabels().map(label=>col(label,'↑  / 100')) : [
+            ...(!tool ? [col(t('share.war'),'↑  / 100')] : []),
+            col(t('share.accepted'),t('share.rated')+' ↑'),
+            ...(tool ? [
+                col(t('share.reference'),t('share.rated')+' ↓'),
+                col(t('share.constraints'),t('share.rated')+' ↓'),
+                col(t('share.repeats'),t('share.ofErrors')+' ↓')
+            ] : [
+                col(t('share.median'),t('share.seconds')+' ↓',null),
+                col(t('share.output'),t('share.perOrder')+' ↓',null)
+            ])
+        ];
+        const ratio=(n,total)=>Number.isFinite(n) && total>0
+            ? {value:100*n/total,display:(100*n/total).toFixed(1)+'%',detail:n+' / '+total} : {};
+        const score=value=>Number.isFinite(value)?{value,display:value.toFixed(1)}:{};
+        const seconds=v=>v<.01?'<0.01':v.toFixed(v<1?2:1);
+        const rows=seats.map(s=>{
+            const g=s.grounding || {}, e=s.efficiency || {}, row=ranks.get(s.id);
+            const harness=!!s.harness?.external;
+            const notes=[t('share.decisions',{n:s.decisions})];
+            if(row?.winner) notes.unshift(t('share.winner'));
+            if(harness) notes.push(t('bench.h.harness'));
+            if(s.warmup) notes.push(t('bench.warmup'));
+            const accepted=ratio(g.okNonWait,g.rated);
+            let cells;
+            if(skills) {
+                cells=WarRecap.categoryScores(s).map(v=>score(s.warmup?null:v));
+            } else if(tool) {
+                const errors=g.reference+g.constraint;
+                cells=[accepted,ratio(g.reference,g.rated),ratio(g.constraint,g.rated),ratio(g.repeated,errors)];
+            } else {
+                // A missing token report cannot be counted as a zero-cost decision.
+                const tokens=e.tokens, latency=e.latencyMs;
+                const perOrder=tokens?.n===s.decisions && g.okNonWait>0 ? e.outputPerValidOrder : null;
+                const median=WarShare.speedOf(latency?.median,harness);
+                const tail=latency?.n>=10 ? WarShare.speedOf(latency.p90,harness) : null;
+                cells=[score(s.warmup?null:s.index?.value),accepted,
+                    median==null?{}:{value:median,display:seconds(median)+' s',
+                        detail:(tail==null?'':'P90 '+seconds(tail)+' s  ·  ')+'n='+latency.n},
+                    !Number.isFinite(perOrder)?{}:{value:perOrder,display:String(Math.round(perOrder)),
+                        detail:t('share.totalOutput',{n:tokens.completionTotal.toLocaleString(typeof getUiLang==='function'?getUiLang():'en')})}];
+            }
+            return {name:s.name || s.model || s.id, rank:row?.rank, winner:!!row?.winner, note:notes.join(' · '),cells};
+        }).sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
+        const mode=match.mode==='lockstep' ? t('bench.mode.lockstep') : match.mode==='realtime' ? t('bench.mode.realtime') : '';
+        return {
+            kind:'comparison',title:t(tool?'share.toolTitle':skills?'share.skillTitle':'share.profileTitle'),
+            model:t('share.model'),mode,columns,rows,
+            sub:[match.matchId,match.build!=null?t('share.build',{n:match.build}):'',ledger.lastSec?clock(ledger.lastSec):''].filter(Boolean).join(' · '),
+            notes:tool ? [t('share.errorsNote'),t('share.exclusions')] : skills ? [t('share.skillNote'),t('share.missing')] :
+                [t('share.exclusions'),t('share.timingNote')],
+            foot:[SOURCE,t('share.foot',{scale:profile.scale||'?'})]
+        };
+    }
+
+    P.benchShareSpec = function (ledger, axis = this._shareAxis || 'performance') {
         const profile = ledger ? ledger.profile() : null, seats = profile ? profile.seats.filter(s => s.decisions > 0) : [];
         if (!seats.length) return null;
+        if (axis==='performance' || axis==='tools' || axis==='skills') return matchComparison(ledger,profile,seats,axis);
         const ink = s => this.legibleColor ? this.legibleColor(this.identityHex ? this.identityHex(s.id, s.civ, s.seat) : '#cccccc') : '#cccccc';
         const name = s => s.name || s.model || s.id;
         const cost = s => {
             const e = s.efficiency || {};
+            if (axis !== 'speed' && e.tokens?.n !== s.decisions) return null;
             if (axis === 'tokens') return e.tokensPerDecision != null ? e.tokensPerDecision / 1000 : (e.tokens && s.decisions ? (e.tokens.promptTotal + e.tokens.completionTotal) / s.decisions / 1000 : null);
             if (axis === 'speed') return e.latencyMs ? WarShare.speedOf(e.latencyMs.median, !!(s.harness && s.harness.external)) : null;
             return e.outputPerValidOrder != null ? e.outputPerValidOrder : (e.tokens ? e.tokens.completionPerOk : null);
@@ -1025,18 +1160,18 @@
 
     P.benchShareHtml = function (ledger) {
         if (typeof WarShare === 'undefined') return '';
-        const esc = x => this.escapeHtml(String(x == null ? '' : x)), axis = this._shareAxis || 'outPerOk', spec = this.benchShareSpec(ledger, axis);
+        const esc = x => this.escapeHtml(String(x == null ? '' : x)), axis = this._shareAxis || 'performance', spec = this.benchShareSpec(ledger, axis);
         if (!spec) return '';
-        const pick = (k, label) => `<button type="button" class="bs-btn${axis === k ? ' is-on' : ''}" onclick="game.ui.benchShareAxis('${k}')">${esc(t(label))}</button>`;
+        const pick = (k, label) => `<button type="button" class="bs-btn${axis === k ? ' is-on' : ''}" aria-pressed="${axis === k}" onclick="game.ui.benchShareAxis('${k}')">${esc(t(label))}</button>`;
         return `<div class="bf-share"><h4>${esc(t('share.title'))}<small>${esc(t('share.tip'))}</small></h4><div class="bs-bar">`
-            + pick('outPerOk', 'share.outPerOk') + pick('speed', 'share.speed') + pick('tokens', 'share.tokens') + '<span></span>'
+            + chartChoices.map(([key,label])=>pick(key,label)).join('') + '<span></span>'
             + `<button type="button" class="bs-btn" onclick="game.ui.benchShareSave('png')">${esc(t('share.png'))}</button>`
             + `<button type="button" class="bs-btn" onclick="game.ui.benchShareSave('svg')">${esc(t('share.svg'))}</button></div>`
             + `<div class="bs-pic">${WarShare.card(spec)}</div></div>`;
     };
 
     P.benchShareAxis = function (axis) {
-        this._shareAxis = (axis === 'tokens' || axis === 'speed') ? axis : 'outPerOk';
+        this._shareAxis = chartChoices.some(([key])=>key===axis) ? axis : 'performance';
         this.updateSummaryProfile();
     };
 
@@ -1044,7 +1179,7 @@
         const ledger = this.benchLedger(), spec = this.benchShareSpec(ledger);
         if (!spec) return Promise.resolve(false);
         const id = (ledger.match && ledger.match.matchId) || 'match';
-        return this.shareSave(WarShare.card(spec), id + '-' + (this._shareAxis || 'outPerOk'), kind);
+        return this.shareSave(WarShare.card(spec), id + '-' + (this._shareAxis || 'performance'), kind);
     };
 
     P.sharePng = function (svg) {

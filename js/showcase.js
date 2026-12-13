@@ -89,12 +89,24 @@ Game.prototype.prepareVisualShowcase = function () {
             `<option value="${id}" data-i18n="art.time.${id}"></option>`).join('')}</select>
         <div class="showcase-tools"><button type="button" data-showcase-load data-i18n="art.loadCivilization"></button>
         <button type="button" data-showcase-workers data-i18n="art.workers"></button></div>
+        <label for="showcaseFire" data-i18n="art.previewFire"></label>
+        <select id="showcaseFire"><option value="" data-i18n="art.fireOff"></option></select>
         <details class="showcase-sound"><summary data-i18n="audio.test"></summary>
             <small data-i18n="audio.testHint"></small>
             <div class="showcase-sound-buttons">${['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].map(kind=>
                 `<button type="button" data-sound-sample="${kind}" data-i18n="audio.sample.${kind}"></button>`).join('')}</div>
             <small data-sound-status role="status"></small>
         </details>`;
+    // One example per model. The preview changes only the picture.
+    const fire=label.querySelector('#showcaseFire');
+    const examples=new Map();
+    for(const b of player.buildings){
+        if(!b._fireBox || examples.has(b.type))continue;
+        examples.set(b.type,b);
+        const name=b.name || getBuildingDef(b.type)?.name || b.type;
+        fire.add(new Option(tg(name),b.type));
+    }
+    fire.addEventListener('change',()=>this.previewShowcaseFire(examples.get(fire.value)));
     label.querySelector('#showcaseCivilization').value=civ;
     label.querySelector('#showcaseTerrain').value=this._showcaseTerrain || 'summer';
     label.querySelector('#showcaseAge').value=age;
@@ -154,7 +166,36 @@ Game.prototype.reloadToMenu = function () {
     } else location.reload();
 };
 
+Game.prototype.previewShowcaseFire = function (building) {
+    if(!this._showcaseCivilization)return;
+    const r=this.renderer, target=r.cameraTarget;
+    if(!building || building.health<=0){
+        this._showcaseFire=null;
+        if(this._beforeFire){
+            const {x,z,halfH}=this._beforeFire;
+            target.set(x,0,z);
+            r._halfH=halfH;
+            this._beforeFire=null;
+        }
+        return;
+    }
+    if(!this._beforeFire)this._beforeFire={x:target.x,z:target.z,halfH:r._halfH};
+    this.disableActionCam();
+    ++r._cameraMoveId;
+    this._showcaseFire=building;
+    const box=building._fireBox;
+    // Keep room above tall roofs for the smoke and below for the entrance.
+    r._halfH=Math.max(10,box.ey*.86+4,box.ex*1.15,box.ez*1.15);
+    const offset=box.ey*.43/Math.max(.4,Math.tan(r._pitch));
+    target.set(building.x-Math.sin(r._yaw)*offset,0,building.z-Math.cos(r._yaw)*offset);
+    r._clampTarget();
+};
+
 Game.prototype.focusShowcaseWorkers = function () {
+    if(this._showcaseFire){
+        this.previewShowcaseFire(null);
+        document.getElementById('showcaseFire').value='';
+    }
     if(!this._showcaseCivilization) return;
     const workers=this.player.units.filter(u=>u.type==='worker' && u.health>0).slice(0,3);
     if(!workers.length) return;

@@ -114,6 +114,83 @@ class IntentLayer {
         }
         return { x, y: at };
     }
+    // Broadcast works in screen pixels after the UI scale transform. Reserve every
+    // visible destination before placing the first card, including plan cards.
+    static broadcastLayout(cards, panels, {vw,vh,top,pad=6,unit=0,sources=[]}) {
+        const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi));
+        const zone=(x,y,w,up,down)=>({left:x-w,right:x+w,top:y-up,bottom:y+down});
+        const focus=zone(vw/2,vh/2,Math.min(vw*.21,vh*.32),vh*.22,vh*.17);
+        const visible=cards.filter(b=>!b.plan && !b.away);
+        const areas=visible.map(b=>{
+            const large=b.tall;
+            const w=clamp(unit*(large?6:3),38,vh*.20);
+            const up=clamp(unit*(large?10:4),54,vh*.31);
+            return zone(b.x,b.y,w,up,w*.72);
+        });
+        const starts=sources.filter(p=>p && p.x>=0 && p.x<=vw && p.y>=0 && p.y<=vh)
+            .map(p=>zone(p.x,p.y,44,58,32));
+        const cores=visible.map(b=>zone(b.x,b.y,26,38,22));
+
+        // For each possible row (preferred height or flush with an obstacle),
+        // try the nearest gap in the sorted horizontal intervals. Unlike pushing
+        // boxes apart afterwards this cannot move a card back over another event.
+        function place(card,obstacles,pack=false) {
+            const {w,h}=card;
+            const right=vw-pad-w, bottom=vh-pad-h;
+            if (right<pad || bottom<top) return null;
+            const x=clamp(card.x-w/2,pad,right), y=pack ? top : clamp(card.y-h,top,bottom);
+            let best=null, score=Infinity;
+            const blocked=obstacles.slice().sort((a,b)=>a.left-b.left);
+            function row(t) {
+                if (t<top || t>bottom || (t-y)**2>=score) return;
+                let start=pad;
+                function gap(end) {
+                    if (end<start) return;
+                    const left=clamp(x,start,end);
+                    // A small camera movement should not flip a card to
+                    // the opposite side when two gaps are almost tied.
+                    const last=!pack && card.previous;
+                    const shift=last ? Math.min(12000,(left-last.left)**2+(t-last.top)**2) : 0;
+                    const cost=(left-x)**2+(t-y)**2+shift;
+                    if (cost<score) { best={left,top:t,right:left+w,bottom:t+h}; score=cost; }
+                }
+                for (const q of blocked) {
+                    if (q.bottom+pad<=t || q.top-pad>=t+h) continue;
+                    gap(q.left-pad-w);
+                    start=Math.max(start,q.right+pad);
+                    if (start>right) return;
+                }
+                gap(right);
+            }
+            row(y);
+            for (const q of blocked) {
+                if (!score) break;
+                row(Math.floor(q.top-pad-h));
+                row(Math.ceil(q.bottom+pad));
+            }
+            return best;
+        }
+
+        // On a narrow display a greedy first choice can strand the last
+        // card. Repack from the top before allowing any cards to overlap.
+        function layout(compact) {
+            const taken=panels.slice(), result=[];
+            for (const card of cards) {
+                let rect=compact ? place(card,taken.concat(cores),true) :
+                    place(card,taken.concat(focus,areas,starts)) ||
+                    place(card,taken.concat(areas)) || place(card,taken.concat(cores));
+                if (!rect && !compact) return null;
+                if (!rect) rect=place(card,panels.concat(focus,cores))
+                    || place(card,panels.concat(cores)) || place(card,taken) || place(card,panels)
+                    || {left:pad,top,right:pad+card.w,bottom:top+card.h};
+                taken.push(rect);
+                result.push(rect);
+            }
+            return result;
+        }
+        return layout(false) || layout(true);
+    }
+
     static get GRID() { return 7; }   // the 800 map's; a match's own is game.EXPLORE_TILES (b1057)
 
     // The seat's colour, as its badge shows it. Seat 0 wears charcoal, which vanishes on

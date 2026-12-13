@@ -10,6 +10,16 @@
         return ({noon:0,dusk:day/2+dusk/2,night:day/2+dusk+night/2,
             dawn:day/2+dusk+night+dawn/2})[period]??0;
     };
+    // Ease in through dusk. At broadcast scale small details share a pixel with
+    // the ground, so allow a little more fill. Stop increasing at the wide view.
+    EngineAtmosphere.figureFill = function(night, halfH, theme) {
+        const wide = Math.max(0, Math.min(1, (halfH - 9) / 40));
+        // Preserve the silhouette against moonlit snow and sand.
+        const gain = theme === 'winter' || theme === 'desert' ? 0.07 : 0.25;
+        // Half of the original extra fill. Keep the underlying moon and rim unchanged.
+        return 0.5 * night * night * (0.17 + gain * wide);
+    };
+
     // Twelve unpaused real-time minutes, starting at noon. Cosmetic only; exploration
     // and unit sight never depend on this clock. Remap the existing light curve so
     // its full-day/full-night thresholds land on the exact seasonal boundaries.
@@ -169,7 +179,7 @@
         // A unit's limbs (overhaul step A4): each vertex names the bone it hangs on and is
         // moved by that bone's matrix before the unit's own. Bone 0 is none. uSkin says
         // whether the mesh being drawn has bones at all.
-        uniform mat4 uBones[13];
+        uniform mat4 uBones[17];
         uniform float uSkin;
         uniform vec2 uUvOffset;
         uniform mediump float uGrassTime, uVegetation, uGust;
@@ -285,6 +295,7 @@
         uniform vec3 uKey, uFillHigh, uFillLow;
         uniform vec4 uGrade;
         uniform float uRim;
+        uniform float uFigureFill;
         uniform sampler2D uOccl;
         uniform vec2 uOcclMap;
         uniform vec2 uGroundVary;
@@ -364,7 +375,30 @@
                 gl_FragColor = vec4(light, uAlpha);
                 return;
             }
-            if (uBuildHeight > 0.0 && vWorld.y > uBuildHeight) discard;
+            if (uBuildHeight > 0.0 && (vWorld.y > uBuildHeight ||
+                (!gl_FrontFacing && vWorld.y < .002))) discard;
+            // Fire uses the three colour channels for two rolling offsets
+            // and the width of the fuel bed. Instanced and single
+            // quads share the same inputs. The bottom stays over the fuel.
+            if (uMaterial == 8.0) {
+                vec3 flow = uTint * vInst.rgb;
+                float h = 1.0 - vUv.y;
+                float x = (vUv.x - 0.5) * 2.0;
+                vec3 eddy = texture2D(uTex, vec2(x*0.23 + flow.y, h*0.38 - flow.x)).rgb - 0.5;
+                float bend = (eddy.r*1.16 + eddy.b*0.45)*h;
+                float dx = x - bend;
+                vec2 q = vec2(dx*0.77 + flow.y, h*0.65 - flow.x*2.0);
+                vec3 fine = texture2D(uTex, q + eddy.gb*0.14).rgb - 0.5;
+                float side = abs(dx) / flow.z;
+                float heat = 0.78 - h*1.07 - side*side*1.07
+                    + (eddy.g*0.65 + fine.b*1.32 + fine.r*0.71) * (0.52 + h);
+                float alpha = smoothstep(-0.13,0.24,heat) * smoothstep(0.02,0.22,h + fine.g*0.12)
+                    * (1.0-smoothstep(0.80,1.0,max(h,abs(x))));
+                vec3 colour = mix(vec3(0.98,0.16,0.018),vec3(1.0,0.65,0.055),smoothstep(-0.09,0.32,heat));
+                colour = mix(colour,vec3(1.0,0.97,0.58),smoothstep(0.36,0.93,heat));
+                gl_FragColor = vec4(colour, alpha*uAlpha*vInst.a);
+                return;
+            }
             if (uVegetation > 0.5 && uClutterFog > 0.5) {
                 vec2 fogUv = vWorld.xz / uClutterMapSize + 0.5;
                 if (min(fogUv.x,fogUv.y) < 0.0 || max(fogUv.x,fogUv.y) > 1.0
@@ -493,7 +527,8 @@
                     vec2 fa=texture2D(uGroundDetail,mat2(0.6,-0.8,0.8,0.6)*vWorld.xz/110.0).rg-vec2(0.502);
                     vec2 fb=texture2D(uGroundDetail,mat2(0.28,0.96,-0.96,0.28)*vWorld.xz/270.0).rg-vec2(0.502);
                     float clumps=mix(fa.g,fa.r,cover)*FAR_GRAIN+mix(fb.g,fb.r,cover)*(FAR_GRAIN*0.5);
-                    base*=1.0+clumps*farDetail;
+                    // Recover a little fibre as the fine mip levels disappear.
+                    base*=1.0+clumps*farDetail*(1.0+.45*smoothstep(650.0,1700.0,eyeDistance));
                     base*=mix(vec3(1.0),vec3(1.04,1.02,0.90),clamp(clumps*FAR_STRAW,0.0,1.0)*cover*farDetail);
                 }
                 float patch=clamp((.5+.28*sin(vWorld.x*.047+vWorld.z*.023)+.22*sin(vWorld.z*.061-vWorld.x*.019)-.3)/.4,0.0,1.0);
@@ -528,7 +563,8 @@
             }
             // Emphasise the sun-facing slopes from the actual mesh normals.
             if (uMaterial > 0.5 && uMaterial < 1.5)
-                base *= 1.0 + 3.2 * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water);
+                base *= 1.0 + mix(3.2,1.65,smoothstep(650.0,1700.0,vDepth))
+                    * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water);
             #endif
             float sun = max(dot(n,uSunDir),0.0);
             vec3 legacy = base*(uAmbient + uSunColor*sun);
@@ -602,6 +638,13 @@
             if (uMaterial < 0.5 || uMaterial > 2.5) {
                 float rim = 1.0-max(dot(n,eye),0.0);
                 col += albedo*uFillHigh*rim*rim*rim*uRim;
+                // A soft key from above keeps the original cloth and badge colours.
+                // A little sky reflection catches dark hair and leather at grazing angles.
+                if (uFigureFill > 0.0) {
+                    float top = 0.5 + 0.5*n.y;
+                    col += uFigureFill*contact*(albedo*(0.26+0.74*top)
+                        + vec3(0.040,0.055,0.080)*rim*rim*top);
+                }
             }
             // One nearby entrance lamp per building, without extra light/shadow passes.
             for(int i=0;i<3;i++){
@@ -704,8 +747,10 @@
             // colour, out of sight faded, and unscouted the mist. Not the mist itself, nor what
             // is drawn unlit.
             if (uSight.y > 0.0 && uMist < 0.5) {
-                float away = texture2D(uSightMap, vWorld.xz*uSight.x + 0.5).a*uSight.y*(1.0-uUnlit);
-                col = mix(col, vec3(dot(col,vec3(0.299,0.587,0.114))), away)*(1.0 - 0.16*away);
+                float away = texture2D(uSightMap, vWorld.xz*uSight.x + 0.5).a*(1.0-uUnlit);
+                // Keep the original dimming (0.16 * 0.72) independent of desaturation.
+                float gray = dot(col,vec3(0.299,0.587,0.114));
+                col = mix(col, vec3(gray), away*uSight.y)*(1.0 - 0.1152*away);
             }
             // The air between (overhaul step A8): what lies beyond the point the camera
             // looks at fades toward the air's colour. Not what is drawn unlit -- a flame
@@ -716,12 +761,28 @@
             float alpha = uMaterial > 0.5 && uMaterial < 2.5 ? 1.0 : t.a;
             gl_FragColor = vec4(mix(col,uSky,haze),alpha*uAlpha*vInst.a);
         }`;
+    // Reuse the posed, single-mesh shadow caster as the moving silhouette.
+    // Keep the colour pass's transform order for the depth equality test.
+    EngineAtmosphere.motionVertex = `
+        ${landHeight}
+        attribute vec3 aPosition;
+        attribute float aBone;
+        uniform mat4 uProj, uView, uModel, uBones[17];
+        void main() {
+            vec4 local = uBones[int(aBone + 0.5)] * vec4(aPosition, 1.0);
+            vec4 world = uModel * local;
+            #ifdef ROLLING_GROUND
+            world.y += landLift(world.xyz);
+            #endif
+            vec4 vp = uView * world;
+            gl_Position = uProj * vp;
+        }`;
     EngineAtmosphere.shadowVertex = `
         ${landHeight}
         attribute vec3 aPosition;
         attribute float aBone;
         uniform mat4 uLightMatrix, uModel;
-        uniform mat4 uBones[13];
+        uniform mat4 uBones[17];
         uniform float uSkin;
         varying mediump float vBuildY;
         void main() {

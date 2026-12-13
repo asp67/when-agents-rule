@@ -16,6 +16,8 @@
 // early-to-late context drift sit beside the profile, never inside WAR Score.
 (function (root) {
     'use strict';
+    const snapshot = typeof module !== 'undefined' && module.exports && typeof require === 'function'
+        ? require('./snapshot.js') : root.WarSnapshot;
 
     // Reference errors matching WarBench.CLASSES.reference so Node CLI and browser agree
     // identically even when js/bench-core.js is not loaded.
@@ -59,7 +61,7 @@
 
     const WarEval = {
         VERSION: 1,
-        SCALE: 'v4.1',
+        SCALE: 'v4.3',
         SCORED: ['grounding', 'macro', 'spatial', 'tactical', 'strategy'],
         INDEX_PARTS: ['grounding', 'macro', 'spatial', 'tactical', 'strategy'],
         WEIGHTS: Object.freeze({ grounding: 0.20, macro: 0.25, spatial: 0.15, tactical: 0.15, strategy: 0.25 }),
@@ -239,6 +241,67 @@
             && (res.gold >= (num(cost.gold) || 0));
     }
 
+    function alignedResults(cmds, raw, parsed) {
+        const orders = Array.isArray(parsed?.commands) ? parsed.commands : [parsed];
+        return Array.isArray(raw) && raw.length === cmds.length && cmds.length === commandsOf(parsed)
+            && cmds.every((cmd,i) => raw[i]?.action === cmd.action && (raw[i].n === i+1 ||
+                (raw[i].n == null && !cmds.some((other,j) => i!==j && other.action===cmd.action))) &&
+                (cmd.action!=='train_unit' || (typeof orders[i]?.params?.unitType==='string' && orders[i].params.unitType===cmd.name)));
+    }
+
+    // Only structured, unambiguous requests can be paired. Keep the requested
+    // site, never a building position chosen later by the placement solver.
+    function retryFacts(st, cmds, outcomes, parsed) {
+        const orders=rawCommandList(parsed), prior=[];
+        for (const [i,c] of cmds.entries()) {
+            const result=outcomes[i], p=orders[i]?.params || {};
+            const site=Number.isFinite(p.targetX) && Number.isFinite(p.targetZ);
+            if (c.action==='assign_workers' && site && ['food','wood','gold','stone'].includes(p.resourceType)
+                && ['idle','food','wood','gold','stone'].includes(p.from) && Number.isSafeInteger(p.count) && p.count>0) {
+                c.retry={name:p.resourceType,from:p.from,count:p.count};
+            } else if ((c.action==='build_structure' && site && c.name===p.buildingType) ||
+                (c.action==='research_tech' && c.name===p.techId)) {
+                if (typeof c.name==='string' && c.name.length && c.name.length<=100) {
+                    c.retry={name:c.name};
+                    if (result.code==='cannotAfford' && result.verdict==='avoidable' && !result.stale) {
+                        const gap=snapshot?.budget(st,c.action,p,prior);
+                        if (gap?.resource) c.retry.gap=gap;
+                    }
+                }
+            }
+            prior.push({action:c.action,params:p,ok:result.verdict==='ok'});
+        }
+    }
+
+    // Only keep the fields needed to compare a decision with its prerequisites.
+    // Unknown costs must stay unknown here. The scoring defaults are too permissive
+    // for a claim that a particular snapshot already covered an upgrade.
+    function ageObservation(st, cmds, outcomes, aligned) {
+        const ep = st.epoch;
+        if (!ep || typeof ep.currentEpoch !== 'string') return null;
+        const cost = ep.nextEpochCost, res = st.resources;
+        const keys = ['food','wood','stone','gold'];
+        const known = cost && res && keys.every(k => Number.isFinite(cost[k]) && cost[k] >= 0 &&
+            Number.isFinite(res[k]) && res[k] >= 0) && keys.some(k => cost[k] > 0);
+        if (aligned) cmds.forEach((cmd,i) => {
+            const result = outcomes[i];
+            if (cmd.action !== 'train_unit' || !cmd.name || result?.code !== 'unitNeedsAge' ||
+                result.stale || !['avoidable','invalid'].includes(result.verdict) || trainableIncludes(st,cmd.name)) return;
+            // Trust the unit list in this match, including its civilization-specific rules.
+            for (const byAge of Object.values(st.units?.blocked || {})) {
+                const list = byAge?.[ep.nextEpoch];
+                if (Array.isArray(list) && list.some(u => u?.id === cmd.name &&
+                    Array.isArray(u.blockedBy) && u.blockedBy.includes('age'))) cmd.needsAge = ep.nextEpoch;
+            }
+        });
+        const funded = known ? canPay(res,cost) : null;
+        const percent = num(ep.upgradeInProgress?.progressPercent);
+        return { current:ep.currentEpoch, next:ep.nextEpoch, aligned, funded,
+            advancing:ep.upgradeInProgress === null ? null : ep.upgradeInProgress?.targetEpoch || '?',
+            progress:percent!=null && percent>=0 && percent<=100 ? percent : null,
+            budget:funded ? keys.map(k=>[res[k],cost[k]]) : null };
+    }
+
     function computeStateFacts(st, homeThreat, maxCmds) {
         const blds = Array.isArray(st.friendlyBuildings) ? st.friendlyBuildings : null;
         const wObj = st.workers && typeof st.workers === 'object' ? st.workers : null;
@@ -401,9 +464,18 @@
             let stale = !!x.stale;
             const code = x.code;
 
-            if (verdict === 'avoidable' && code) {
+            if (stale && (verdict === 'avoidable' || verdict === 'invalid')) {
+                verdict = 'contended';
+            } else if (verdict === 'avoidable' && code) {
                 let isStale = false;
                 switch (code) {
+                    case 'noEngineer':
+                        isStale = !!snapshot?.engineerAvailable(st, action, p, prior);
+                        break;
+                    case 'cannotAfford':
+                        isStale = !!snapshot?.affordable(st, action, p, prior);
+                        break;
+                    case 'populationHardCap':
                     case 'populationLimit': {
                         if (pop && typeof pop.used === 'number' && typeof pop.capacityNow === 'number') {
                             const priorTrains = prior.filter(c => c.action === 'train_unit' && c.ok !== false)
@@ -509,7 +581,7 @@
                     verdict = 'contended';
                     stale = true;
                 }
-            } else if (verdict === 'contended' && code === 'orderedUnitsGone' && hasFu
+            } else if (verdict === 'contended' && !stale && code === 'orderedUnitsGone' && hasFu
                 && Array.isArray(p.unitIds) && p.unitIds.length
                 && !p.unitIds.some(id => unitHandles.has(String(id).replace(/^#/, '')))) {
                 verdict = 'avoidable';
@@ -678,10 +750,19 @@
             }
 
             const cmds = commandList(o.parsed, outcomes, st);
+            const aligned = alignedResults(cmds,o.outcomes,o.parsed);
+            if (aligned && outcomes.every(x=>!['unknown','harnessFault'].includes(x.verdict))) retryFacts(st,cmds,outcomes,o.parsed);
             const facts = computeStateFacts(st, homeThreat, seat.maxCommands);
+            // Use the provider's end signal. A long reply or silent turn alone
+            // proves nothing. Preserve every actual order, even in a cut reply.
+            const cutoff = !cmds.length && !outcomes?.length && !o.assistant?.tool_calls?.length &&
+                /^(length|max_tokens)$/i.test(String(o.assistant?.finish_reason || ''));
+            const planOnly = !cutoff && !outcomes?.length && Array.isArray(o.parsed?.commands) &&
+                !o.parsed.commands.length && Array.isArray(o.parsed.plan) && o.parsed.plan.length>0;
 
             seat.turns.push({
-                homeThreat, fallen,
+                homeThreat, fallen, cutoff, planOnly,
+                aligned, age: ageObservation(st, cmds, outcomes, aligned),
                 rivalWonders: Array.isArray(threats.enemyWonders) ? threats.enemyWonders.filter(w => w && w.id != null)
                     .map(w => ({ id: String(w.id), x: num(w.x), z: num(w.z), owner: w.owner != null ? String(w.owner) : null })) : [],
                 cmds,
@@ -735,7 +816,7 @@
             const repeatRate = mistakes ? repeated / mistakes : null;
             const recoveryRate = repeatRate == null ? null : 1 - repeatRate;
             const errWeight = 1.0 * constraint + 2.5 * reference + 1.5 * repeated;
-            const score = (judged === 0 && unjudged > 0) ? null
+            const score = (judged === 0 && (unjudged > 0 || count.contended > 0 || turns.some(t=>t.cutoff))) ? null
                 : rated === 0 ? 0
                 : round1(100 * Math.exp(-4.5 * errWeight / (rated + 8)));
             return {
@@ -766,7 +847,7 @@
             const ages = (tl ? tl.ages : []).filter(a => a && a.id === id && (until == null || a.t <= until)).length;
             let maxTurnSec = 0, maxEmpireSec = 0, remnantTurns = 0, maxWorkers = null, maxPop = null, maxBuildings = null, maxTechs = 0;
             let idleSum = 0, idleTurns = 0, popStalled = 0, popTurns = 0, floatSum = 0, resTurns = 0;
-            let passiveWaits = 0, justifiedWaits = 0, one = 0, two = 0, three = 0;
+            let passiveWaits = 0, justifiedWaits = 0, one = 0, two = 0, three = 0, cutoffs = 0;
             let oppSum = 0, prodUsedSum = 0, oppTurns = 0, multiOpp = 0, multiBatched = 0;
 
             for (const t of turns) {
@@ -797,6 +878,9 @@
                     resTurns++;
                 }
 
+                // Keep actual game development above. A capped reply without
+                // a call provided no decision to assess for command use.
+                if (t.cutoff) { cutoffs++; continue; }
                 // Batching & agency
                 const activeCmds = t.cmds.filter(c => c.action !== 'wait').length;
                 let productiveOk = 0, sawAssign = false;
@@ -817,12 +901,16 @@
                 else if (activeCmds === 2) two++;
                 else three++;
 
-                if (f.openFronts > 0) {
+                // Exclude proven expired slots, without turning a refusal into
+                // a successful execution or discarding other scored commands.
+                const expired = t.outcomes?.filter(x=>x.stale && x.verdict==='contended').length || 0;
+                const available = Math.max(Math.min(f.openFronts, activeCmds - expired), f.openFronts - expired, 0);
+                if (available > 0) {
                     oppTurns++;
-                    oppSum += f.openFronts;
-                    prodUsedSum += Math.min(f.openFronts, productiveOk);
+                    oppSum += available;
+                    prodUsedSum += Math.min(available, productiveOk);
                 }
-                if (f.openFronts >= 2) {
+                if (available >= 2) {
                     multiOpp++;
                     if (productiveOk >= 2) multiBatched++;
                 }
@@ -855,7 +943,7 @@
                 + 0.25 * (100 * (1 - popStallRate))
                 + 0.25 * (100 * (1 - avgFloatPenalty));
 
-            const n = turns.length;
+            const n = turns.length - cutoffs;
             const bwUtil = oppSum ? prodUsedSum / oppSum : null;
             const parallelRate = multiOpp ? multiBatched / multiOpp : null;
             const passiveWaitRate = n ? passiveWaits / n : 0;
@@ -868,7 +956,7 @@
                 avgIdle, popStallRate, avgFloatPenalty, activeMin: round1(activeMin), remnantTurns,
                 idleSum, idleTurns, popStalled, popTurns, floatSum, resTurns, oppSum, prodUsedSum,
                 maxWorkers, maxPop, maxBuildings, maxTechs, ages,
-                bwUtil, parallelRate, passiveWaits, justifiedWaits, passiveWaitRate, justifiedWaitRate,
+                bwUtil, parallelRate, passiveWaits, justifiedWaits, passiveWaitRate, justifiedWaitRate, cutoffs,
                 okPerDecision: n && okNonWaitCount != null ? okNonWaitCount / n : null,
                 batch: {
                     total: n, passive0: passiveWaits, justified0: justifiedWaits, one, two, three,
@@ -1296,7 +1384,7 @@
             });
 
             // Passive wait turns & consecutive stall runs
-            const isPassive = t => t.cmds.filter(c => c.action !== 'wait').length === 0 && t.facts && t.facts.openFronts >= 1;
+            const isPassive = t => !t.cutoff && t.cmds.filter(c => c.action !== 'wait').length === 0 && t.facts && t.facts.openFronts >= 1;
             let pi = 0;
             while (pi < seat.turns.length) {
                 if (!isPassive(seat.turns[pi])) { pi++; continue; }

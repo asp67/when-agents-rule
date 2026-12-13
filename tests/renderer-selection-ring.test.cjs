@@ -23,7 +23,7 @@ function rules() {
     vm.runInContext(read('js/buildings.js') + '\n' + read('js/units.js') + '\nthis.B = BUILDING_DEFS; this.unitDef = getUnitDef; this.tiers = TREBUCHET_TIERS;', ctx);
     return { tower: ctx.B.tower.range, simple: ctx.unitDef('simple_trebuchet').range, advanced: ctx.unitDef('advanced_trebuchet').range, tiers: ctx.tiers };
 }
-function frame(ctx, { game = {}, selectedUnits = [], buildings = [], units = [] }) {
+function draw(ctx, { game = {}, selectedUnits = [], buildings = [], units = [], bb=ctx.M3D.identity(), banner=null }) {
     const r = Object.create(ctx.EngineRenderer.prototype);
     Object.assign(r, { gl: {}, graphicsQuality: 'balanced', visualStyle: 'cinematic', _reducedMotion: true, cloudShadows: false, weatherMotes: false,
         _theme: 'summer', _nightFactor: 0, _halfH: 34, cameraTarget: { x: 0, y: 0, z: 0 },
@@ -32,9 +32,14 @@ function frame(ctx, { game = {}, selectedUnits = [], buildings = [], units = [] 
         selectedBuilding: null,                      // as the constructor leaves it, and nothing sets it
         entityHidden: () => false, _cull: () => false, _fow: () => null, _buf: (kind, args) => ({ kind, args }),
         game: Object.assign({ spectatorMode: true, aiManager: { aiPlayers: [] }, openAIAIManager: { aiControllers: [] } }, game) });
-    r._assembleFrame(12.5, 0.05, ctx.M3D.identity());
+    r._bannerFor=()=>banner;
+    r._assembleFrame(12.5, 0.05, bb);
+    return r._dl;
+}
+function frame(ctx, options) {
+    const dl=draw(ctx,options);
     // The reach ring: the dashed hairline of 64 or 96 segments (the dashed one of 72 is the order's).
-    return r._dl.blended.filter(e => e.buf && e.buf.kind === 'thinRing' && e.buf.args[3] === true && (e.buf.args[2] === 64 || e.buf.args[2] === 96))
+    return dl.blended.filter(e => e.buf && e.buf.kind === 'thinRing' && e.buf.args[3] === true && (e.buf.args[2] === 64 || e.buf.args[2] === 96))
         .map(e => ({ r: Math.round(e.model[0] * 100) / 100, x: e.model[12], z: e.model[14] }));
 }
 
@@ -75,4 +80,48 @@ test('a hit flashed before the first frame finds a camera', () => {
     assert.ok(r2._fxLevel() > 0, 'this tier draws sparks, so the flash asks whether the hit is in the picture');
     const unit = { x: 3, z: 2, health: 40, maxHealth: 40 };
     assert.doesNotThrow(() => r2.flashHit(unit), 'the rules call this as a blow lands, first tick included');
+});
+
+test('the 130 ms impact tint keeps the roof lights of an already burning tower',()=>{
+    const ctx=load(), buf={}, wall={buf,tint:[1,1,1]};
+    const b={x:0,z:0,type:'tower',health:210,maxHealth:600,_fireBox:{ex:1,ey:5,ez:1},
+        _engine:{opaque:[wall],blended:[]}};
+    const render=()=>draw(ctx,{buildings:[b],game:{_environmentSeconds:30}}).opaque.find(e=>e.buf===buf);
+    const before=render().localLights;
+    assert.ok(before[3]>0 && before[7]>0);
+    b._flashUntil=5130;
+    b.health=175;
+    const hit=render();
+    assert.notEqual(hit.tint,wall.tint);
+    assert.deepEqual(hit.localLights,before);
+    ctx.performance.now=()=>5131;
+    assert.deepEqual(render().localLights,before);
+});
+
+test('building health bars reserve all fire sites through damage, repair and the fire budget cap',()=>{
+    const ctx=load(), bb=ctx.M3D.rotationX(.8);
+    const building=type=>({x:0,z:0,type,health:99,maxHealth:100,_fireBox:{ex:1,ey:7,ez:1},
+        _engine:{opaque:[{buf:{}}],blended:[],fireSpots:[{x:0,y:5,z:0,phase:1},
+            {x:0,y:5,z:1,phase:2},{x:0,y:7,z:3,phase:3}]}});
+    const b=building('tower');
+    const bar=others=>draw(ctx,{buildings:[...others,b],bb}).bars.at(-2).model;
+    const start=Array.from(bar([]));
+    const projected=start[12]*bb[4]+start[13]*bb[5]+start[14]*bb[6];
+    assert.ok(projected>7*bb[5]+3*bb[6]+1.5,'even the last flame has clearance before ignition');
+    for(const hp of [67,40,12,30,87]){
+        b.health=hp;
+        assert.deepEqual(Array.from(bar([])),start);
+    }
+    b.health=12;
+    const crowd=Array.from({length:12},()=>({...building('house'),health:10}));
+    assert.deepEqual(Array.from(bar(crowd)),start);
+    b.type='town_center';
+    const center=()=>draw(ctx,{buildings:[b],bb,banner:{}}).bars;
+    const damaged=center();
+    assert.deepEqual(Array.from(damaged[0].model),start);
+    const banner=damaged.at(-1).model;
+    assert.ok((banner[13]-start[13])*bb[5]+(banner[14]-start[14])*bb[6]>1.1);
+    b.health=100;
+    assert.equal(center().length,1);
+    assert.deepEqual(center()[0].model,banner);
 });

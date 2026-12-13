@@ -139,7 +139,7 @@ function board() {
     const els = {}, store = {};
     const el = id => els[id] || (els[id] = { id, style: {}, innerHTML: '', classList: { toggle() {} }, setAttribute() {} });
     ['benchLeft', 'benchMatrix', 'benchFull', 'benchBtn'].forEach(el);
-    const context = vm.createContext({ console, Date, WarEval, WarShare, t, getUiLang: () => 'en', OpenAIAIManager: { MAX_COMMANDS_PER_TURN: 3 },
+    const context = vm.createContext({ console, Date, WarEval, WarShare, WarRecap: require("../js/eval/recap.js"), t, getUiLang: () => 'en', OpenAIAIManager: { MAX_COMMANDS_PER_TURN: 3 },
         localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
         document: { getElementById: id => els[id] || null, addEventListener() {}, body: { style: { setProperty() {}, removeProperty() {} }, classList: { toggle() {}, contains: () => false } } } });
     for (const f of ['js/ui.js', 'js/eval/bench-view.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8') + '\nthis.UI = UIManager;', context);
@@ -181,10 +181,10 @@ test('the board: the match as a picture, against speed or tokens, with the order
     const idx = id => ledger.profile().seats.find(s => s.id === id).index.value;
     // Seat a: four seconds a decision. Seat b is a harness that ended its turns in 12 ms: no speed, so it is named under the plot.
     assert.deepEqual(plain(speed.points.map(p => [p.name, p.x, p.y, p.harness])), [['Seat a', 4, idx('a'), false], ['Seat b', null, idx('b'), true]]);
-    assert.deepEqual([speed.legend.raw, speed.legend.harness, speed.foot[1]], ['bench.h.raw', 'bench.h.harness', 'share.foot{"scale":"v4.1"}']);
+    assert.deepEqual([speed.legend.raw, speed.legend.harness, speed.foot[1]], ['bench.h.raw', 'bench.h.harness', 'share.foot{"scale":"v4.3"}']);
     assert.match(speed.foot[0], /^When Agents Rule · github\.com\//);
-    // Default X-axis is output tokens per valid order, with Pareto sweet-spot quadrant highlighted.
-    const outSpec = u.benchShareSpec(ledger);
+    // The original efficiency scatterplot X-axis is output tokens per valid order, with Pareto sweet-spot quadrant highlighted.
+    const outSpec = u.benchShareSpec(ledger, 'outPerOk');
     assert.equal(outSpec.x, 'share.xOutPerOk');
     assert.equal(outSpec.sweetSpot, true);
     // Against tokens: ten thousand a decision for seat a; seat b's harness reports none.
@@ -201,17 +201,50 @@ test('the board: the match as a picture, against speed or tokens, with the order
     els.summaryProfile = { style: {}, innerHTML: '' };
     u.updateSummaryProfile();
     const html = els.summaryProfile.innerHTML;
-    assert.match(html, /<p class="summary-profile-note">sum\.profileNote<\/p><div class="bf-share"><h4>share\.title<small>share\.tip<\/small><\/h4><div class="bs-bar"><button type="button" class="bs-btn is-on" onclick="game\.ui\.benchShareAxis\('outPerOk'\)">share\.outPerOk<\/button><button type="button" class="bs-btn" onclick="game\.ui\.benchShareAxis\('speed'\)">share\.speed<\/button><button type="button" class="bs-btn" onclick="game\.ui\.benchShareAxis\('tokens'\)">share\.tokens<\/button><span><\/span><button type="button" class="bs-btn" onclick="game\.ui\.benchShareSave\('png'\)">share\.png<\/button><button type="button" class="bs-btn" onclick="game\.ui\.benchShareSave\('svg'\)">share\.svg<\/button><\/div><div class="bs-pic"><svg xmlns/);
-    assert.match(html, /class="sweet-spot"/);
-    assert.match(html, /<\/svg><\/div><\/div>$/);
-    assert.match(html, />share\.notShown Seat b<\/text>/);
+    assert.match(html, /<div class="bf-share"><h4>share\.title<small>share\.tip/);
+    assert.match(html, /class="bs-btn is-on" aria-pressed="true" onclick="game\.ui\.benchShareAxis\('performance'\)"/);
+    for (const key of ['performance','tools','skills','outPerOk','speed','tokens']) assert.ok(html.includes("benchShareAxis('"+key+"')"));
+    for (const kind of ['png','svg']) assert.ok(html.includes("benchShareSave('"+kind+"')"));
+    assert.match(html, /<div class="bs-pic"><svg xmlns.*share\.profileTitle.*<\/svg><\/div><\/div>$/s);
+    u.benchShareAxis('outPerOk');
+    assert.match(els.summaryProfile.innerHTML, /class="sweet-spot"/);
+    assert.match(els.summaryProfile.innerHTML, />share\.notShown Seat b<\/text>/);
     u.benchShareAxis('tokens');
-    assert.match(els.summaryProfile.innerHTML, /class="bs-btn is-on" onclick="game\.ui\.benchShareAxis\('tokens'\)"/);
+    assert.match(els.summaryProfile.innerHTML, /class="bs-btn is-on" aria-pressed="true" onclick="game\.ui\.benchShareAxis\('tokens'\)"/);
     assert.match(els.summaryProfile.innerHTML, />share\.xTokens<\/text>/);
     // Saved under the match's name and the axis; the SVG goes out as it is.
     const saved = [];
     u.shareSave = (svg, name, kind) => { saved.push([svg.slice(0, 4), name, kind]); return Promise.resolve(true); };
     return u.benchShareSave('svg').then(() => assert.deepEqual(saved, [['<svg', 'match-7-tokens', 'svg']]));
+});
+
+test('comparison keeps separate runs, rated counts, timing coverage and missing data', () => {
+    const { u, ledger } = played();
+    const chart = u.benchShareSpec(ledger);
+    assert.equal(chart.kind, 'comparison');
+    const [a,b] = chart.rows.map(row => row.cells);
+    assert.equal(a[1].detail, '11 / 12');
+    assert.equal(a[2].value, 4);
+    assert.doesNotMatch(a[2].detail, /P90/);
+    assert.equal(a[3].display, '364');
+    assert.equal(b[3].value, undefined);
+    assert.equal(b[2].value, undefined);
+    const skills = u.benchShareSpec(ledger, 'skills');
+    assert.equal(skills.columns.length, 5);
+    assert.equal(skills.rows[0].cells.length, 5);
+    assert.doesNotMatch(WarShare.card(skills), /NaN|undefined|Infinity/);
+    const original = ledger.profile().seats[0];
+    const sample = { ...original, name: '<img onerror="bad">', decisions: 5,
+        grounding: { rated: 10, okNonWait: 7, reference: 1, constraint: 2, repeated: 1, stale: 7 } };
+    const game = { profile: () => ({ seats: [sample,ledger.profile().seats[1]] }),
+        results: { ranking: [{ id:'b', rank:1, winner:true }, { id:'a', rank:2 }] } };
+    const performance = u.benchShareSpec(game);
+    assert.equal(performance.rows[0].winner, true);
+    assert.equal(performance.rows[1].cells[3].value, undefined, 'partial output coverage');
+    assert.doesNotMatch(WarShare.card(performance), /<img/);
+    const tools = u.benchShareSpec(game, 'tools');
+    assert.deepEqual(plain(tools.rows[1].cells.map(c => c.detail)), ['7 / 10','1 / 10','2 / 10','1 / 3']);
+    assert.equal(tools.rows[0].cells[3].value, undefined, 'no errors to repeat');
 });
 
 // ---- the Season page hands it a group ---------------------------------------------------

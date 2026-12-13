@@ -98,3 +98,39 @@ test('the Race Chart card follows the UI size', () => {
     assert.equal((css.match(/min\(360px, 30vw \/ var\(--ui-scale, 1\)\)/g) || []).length, 2);
     assert.match(css, /@media \(max-width: 1100px\) \{ \.race-chart \{ width: min\(300px, calc\(100vw \/ var\(--ui-scale, 1\) - /);
 });
+
+test('broadcast keeps the camera subject, building, route origin and nearby orders clear together',()=>{
+    const v={vw:1260,vh:830,top:88,pad:6,unit:19,sources:[{x:405,y:200},null]};
+    const cards=[{x:0,y:88,w:244,h:110,plan:true},{x:630,y:415,w:205,h:50,tall:true},
+        {x:746,y:443,w:205,h:50},{x:518,y:397,w:205,h:50},{x:1650,y:859,w:270,h:105,away:true}];
+    const panels=[{left:1050,right:1260,top:591,bottom:830},{left:29,right:550,top:700,bottom:817}];
+    const protectedAreas=[...panels,{left:370,right:890,top:234,bottom:555},
+        {left:365,right:445,top:148,bottom:228},{left:530,right:730,top:225,bottom:444}];
+    const result=IL.broadcastLayout(cards,panels,v);
+    assert.equal(result.length,cards.length);
+    result.forEach((rect,i)=>{
+        assert.ok(rect.left>=6 && rect.top>=v.top && rect.right<=v.vw-6 && rect.bottom<=v.vh-6);
+        assert.equal(rect.right-rect.left,cards[i].w);
+        assert.equal(rect.bottom-rect.top,cards[i].h);
+        assert.ok(!protectedAreas.some(p=>over(rect,p)),JSON.stringify(rect));
+        protectedAreas.push(rect);
+    });
+});
+
+test('broadcast follows moving targets with scaled bubbles and a crowded top edge',()=>{
+    for (const [vw,vh,scale] of [[1440,900,1.3],[1024,720,1],[390,844,.8]]) {
+        const v={vw,vh,top:110,pad:6,unit:vh/44};
+        const panels=[{left:vw-182,right:vw,top:vh-205,bottom:vh}];
+        let last=[];
+        for (let frame=0;frame<100;frame++) {
+            const x=vw*(.5+.32*Math.sin(frame/11)),y=vh*(.5+.38*Math.sin(frame/6));
+            const cards=[0,1,-1].map((j,i)=>({x:x+j*48,y:y+j*15,w:260*scale,h:65*scale,tall:!i,previous:last[i]}));
+            last=IL.broadcastLayout(cards,panels,v);
+            for (const [i,r] of last.entries()) {
+                assert.ok(r.left>=6 && r.top>=v.top && r.right<=vw-6 && r.bottom<=vh-6);
+                assert.ok(!panels.some(p=>over(r,p)) && !last.slice(0,i).some(p=>over(r,p)));
+                for (const p of cards) assert.ok(!over(r,{left:p.x-16,right:p.x+16,top:p.y-20,bottom:p.y+12}));
+            }
+        }
+    }
+});

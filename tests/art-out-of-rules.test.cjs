@@ -111,7 +111,7 @@ test('the fog keeps its grid without its picture, and draws it where the picture
     assert.deepEqual([Fog2.FEATHER_WORLD, Fog2.EDGE_MARGIN_WORLD, canvases, images, g.fogDirty], [8, 60, 5, 1, true]);   // 8 since the fog is mist (build 1191); 5 with the out-of-sight map (b1345), not drawn for a player
     assert.deepEqual([g._marginCells, g.displayWorldSize, g.fogDisplayCanvas.width], [30, 160, (N + 60) * 4]);
     g.updateFog();
-    assert.deepEqual([images, g.visibilityVersion], [2, 2]);
+    assert.deepEqual([images, g.visibilityVersion], [3, 2], 'one extra scratch mask on a refresh with visible cells');
     assert.deepEqual(Array.from(g.fogGrid), Array.from(f.fogGrid), 'the picture changes nothing in the grid');
     g.destroy();
     assert.deepEqual([g.fogDisplayCanvas, g.fogCanvas, g._scratchCanvas, g.fogDirty], [null, null, null, false]);

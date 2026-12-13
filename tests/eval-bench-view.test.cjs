@@ -56,7 +56,7 @@ test('D2: the matrix shows the command-line scorer\'s values at match end', asyn
     assert.equal(want.length, 20);
     // Under each score, the raw measure and the count it rests on.
     assert.match(right, /<small>99\.7 % · 349<\/small>/);              // Sonnet: valid commands of those rated (one wait + stale drift left out)
-    assert.match(right, /<small>90\.6 % bw · 0 pw<\/small>/);         // Sonnet: situational batching bandwidth & zero passive waits
+    assert.match(right, /<small>90\.8 % bw · 0 pw<\/small>/);         // Sonnet: situational batching bandwidth & zero passive waits
     assert.match(right, /<small>46% · 3\/3<\/small>/);                 // Sonnet: map explored & all 3 rivals discovered
     // The leader of a row is marked, and a cell says how it moved over the last ten minutes.
     assert.equal((right.match(/bm-cell is-lead/g) || []).length, 5);    // one per row: no two seats tie for a lead in this match

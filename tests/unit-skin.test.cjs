@@ -45,7 +45,8 @@ test('a unit is a mesh per material with the bone of every vertex in it: fewer d
         // The shadow's shape: every solid part, none of the see-through, with the same bone numbers.
         const solid = parts.filter(p => !p.blend);
         assert.equal(now.caster.positions.length / 3, solid.reduce((n, p) => n + count(W, p), 0), name);
-        assert.equal(now.caster.bones.filter(i => i > 0).length, solid.filter(p => p.bone).reduce((n, p) => n + count(W, p), 0), name);
+        const shadowNames = Array.from(solid).flatMap(p => p.vertexBones ? Array.from(p.vertexBones) : Array(count(W,p)).fill(p.bone || ''));
+        assert.deepEqual(Array.from(now.caster.bones,i => i ? now.bones[i-1] : ''),shadowNames,name+' shadow follows each ring');
         // The badge is printed into the fabric the same way as before.
         const badgeOld = old.filter(b => b.badgePaint), badgeNow = now.batches.filter(b => b.badgePaint);
         assert.equal(badgeNow.length, 1, name + ': one painted batch');
@@ -67,10 +68,10 @@ test('no unit of any kind has more bones than the shader holds; one that had wou
     // The shaders hold one matrix more than that: number 0 is "no bone".
     for (const text of [f.vertex, f.shadowVertex]) assert.match(text, new RegExp('uniform mat4 uBones\\[' + (U.MAX_BONES + 1) + '\\];'));
     const tooMany = Array.from({ length: U.MAX_BONES + 1 }, (_, i) => ({ kind: 'box', args: [1, 1, 1], tex: 'white', bone: 'b' + i, m: W.M3D.identity() }));
-    assert.throws(() => U.skinned(tooMany), /bones; the shader holds 12/);
+    assert.throws(() => U.skinned(tooMany), new RegExp('bones; the shader holds '+U.MAX_BONES));
     // A trebuchet on wheels is a unit too: its arm and its stone.
     const treb = U.skinned(W.EngineBuildings.parts('trebuchet', { age: 'bronze', civ: 'greek' }));
-    assert.deepEqual(Array.from(treb.bones).sort(), ['arm', 'stone']);
+    assert.deepEqual(Array.from(treb.bones).sort(), ['arm', 'frontWheels', 'rearWheels', 'stone']);
 });
 
 test('the shaders move a vertex by its bone and then by the unit; a mesh without bones is drawn as it always was', () => {
@@ -131,6 +132,67 @@ function rig() {
     walker._engine = Object.assign(r._unitRig(model), { type: 'infantry', entries, phase: 0.4, far: () => [{ buf: { far: true }, tex: {}, tint: r.WHITE, base: m3.identity(), bone: null, blend: false, model: m3.identity(), skin: false }] });
     return { r, W, walker, model, m3, frame: (t = 3) => r._assembleFrame(t, 0.016, m3.identity()) };
 }
+
+test('moon fill follows dusk and camera scale, with less lift on reflective terrain', () => {
+    const { W } = rig(), A = W.EngineAtmosphere;
+    for (const theme of ['summer', 'winter', 'desert']) {
+        const at = (period, halfH) => A.figureFill(
+            A.daylight(A.previewTime(theme, period), [1,1,1], [1,1,1], theme).night, halfH, theme);
+        assert.equal(at('noon', 100), 0);
+        // Build 1403 halves only the contribution added in 1399.
+        for (const night of [0.25, 0.5, 1]) {
+            for (const halfH of [6, 9, 24, 49, 100]) {
+                const wide = Math.max(0, Math.min(1, (halfH - 9) / 40));
+                const original = night * night * (0.17 + (theme === 'summer' ? 0.25 : 0.07) * wide);
+                assert.equal(A.figureFill(night, halfH, theme), original / 2);
+            }
+        }
+        assert.ok(at('dusk', 24) > 0 && at('dusk', 24) < at('night', 24));
+        assert.ok(at('night', 9) < at('night', 24) && at('night', 24) < at('night', 49));
+        assert.equal(at('night', 49), at('night', 400));
+        if (theme !== 'summer') assert.ok(at('night', 49) < A.figureFill(1, 49, 'summer'));
+    }
+});
+
+test('only visible solid figures receive moon fill, including the unrigged distant model', () => {
+    const { r, walker, frame } = rig();
+    for (const halfH of [10, 400]) {
+        r._halfH = halfH;
+        frame();
+        const unit = r._dl.opaque.filter(e => e.bones || e.buf?.far);
+        assert.ok(unit.length > 0 && unit.every(e => e.figure));
+        assert.ok(!r._dl.blended.some(e => e.figure));
+        walker._flashUntil = 1500;
+        frame();
+        assert.ok(!r._dl.opaque.some(e => e.figure));
+        walker._flashUntil = 0;
+        walker._fade = 0.4;
+        frame();
+        assert.ok(!r._dl.opaque.concat(r._dl.blended).some(e => e.figure));
+        walker._fade = null;
+    }
+});
+
+test('a run of figure draws shares one fill and releases it before scenery and overlays', () => {
+    const { r, W } = rig(), sent = [];
+    const gl = new Proxy({ drawn: [] }, { get: (t, k) => k in t ? t[k] : (...a) => {
+        if (k === 'uniform1f' && a[0] === 'uFigureFill') sent.push(a[1]);
+    } });
+    const e = figure => ({ buf: {}, tex: {}, model: [], figure });
+    Object.assign(r, { gl, prog: { uniforms: new Proxy({}, { get: (t, k) => k }) },
+        sunDir: [0, 1, 0], _sky: [0, 0, 0], _sun: [1, 1, 1], visualStyle: 'film',
+        _dl: { opaque: [e(false), e(true), e(true), e(false), e(true)], blended: [e(false)], bars: [], casters: [] } });
+    const draw = night => r._drawPicture({ view: [], proj: [], haze: [0, 1], eye: [0, 0, 0] },
+        { night, key: [1, 1, 1], fillHigh: [0, 0, 0], fillLow: [0, 0, 0], grade: [1, 1, 1, 1], rim: 1 }, 0, [0, 0, 10, 10], false);
+    const fill = W.EngineAtmosphere.figureFill(1, r._halfH, r._theme);
+    draw(1);
+    assert.deepEqual(sent, [0, fill, 0, fill, 0]);
+    sent.length = 0;
+    draw(0);
+    r.visualStyle = 'classic';
+    draw(1);
+    assert.ok(sent.length && sent.every(x => x === 0));
+});
 
 test('in a frame a unit sends its pose as bone matrices, is moved as a whole, and casts as one shape', () => {
     const { r, W, walker, model, m3, frame } = rig(), ue = walker._engine;
@@ -207,20 +269,31 @@ test('at middle distance a unit\'s plain materials share one texture: merged wit
     r.tex = new Proxy({}, { get: (o, k) => (o[k] = o[k] || { name: k, _avg: [120, 90, 60] }) });
     r._unitModels = new Map([['k', model]]);
     const mid = r._unitMidModel('k');
-    const plain = model.skin.filter(p => !p.team && !p.accent && !p.blend && !p.badgePaint), kept = model.skin.filter(p => !plain.includes(p));
-    assert.ok(plain.length >= 4, plain.length + ' plain materials: ' + plain.map(p => p.texName));
+    const fullParts=partsOf(W,['infantry','hoplite','greek']);
+    const compact=W.EngineUnits.skinned(W.EngineUnits.distanceParts(fullParts), model.bones);
+    assert.equal(model.compact,null,'baked middle mesh released after upload');
+    const plain = compact.batches.filter(p => !p.team && !p.accent && !p.blend && !p.badgePaint);
+    const kept = compact.batches.filter(p=>!plain.includes(p));
+    assert.deepEqual(compact.bones,model.bones);
+    assert.ok(model.midShadow.mesh.indices.length < model.caster.mesh.indices.length*.65);
+    assert.ok(plain.length >= 4, plain.length + ' plain materials: ' + plain.map(p => p.tex));
     assert.equal(mid.length, kept.length + 1, `${model.skin.length} draws near, ${mid.length} at middle distance`);
     assert.ok(mid.length <= 6);
     // The merged batch: every vertex of the plain materials, each still on its bone, each reading its
     // material's own colour from the palette.
-    const merged = mid[0].buf.mesh, corners = plain.reduce((n, p) => n + model.meshes[model.skin.indexOf(p)].positions.length / 3, 0);
+    const merged = mid[0].buf.mesh, corners = plain.reduce((n, p) => n + p.mesh.positions.length / 3, 0);
     assert.deepEqual([mid[0].palette, merged.positions.length / 3, merged.bones.length], [true, corners, corners]);
-    const bonesWere = Array.from(plain).flatMap(p => Array.from(model.meshes[model.skin.indexOf(p)].bones));   // Array.from: these lists live in the engine's realm
+    const bonesWere = Array.from(plain).flatMap(p => Array.from(p.mesh.bones));   // Array.from: these lists live in the engine's realm
     assert.deepEqual(Array.from(merged.bones), bonesWere);
     const slots = new Set(); for (let i = 0; i < merged.uvs.length; i += 2) { slots.add(merged.uvs[i]); assert.equal(merged.uvs[i + 1], 0.5); }
-    assert.equal(slots.size, new Set(plain.map(p => p.texName)).size, 'a colour per material');
-    // What the seat tints, the badge and the blob under the feet are the same batches as up close.
-    assert.ok(mid.length - 1 === kept.length && kept.every((p, i) => mid[i + 1] === p));
+    assert.equal(slots.size, new Set(plain.map(p => p.tex)).size, 'a colour per material');
+    // The team markings and foot shadow stay separate when geometric detail drops.
+    assert.equal(mid.length-1,kept.length);
+    kept.forEach((p,i)=>{
+        const draw=mid[i+1];
+        assert.deepEqual([draw.texName,draw.badgePaint,draw.team,draw.accent,draw.blend],
+            [p.tex,p.badgePaint,p.team,p.accent,p.blend]);
+    });
     assert.equal(r._unitMidModel('k'), mid, 'built once per model');
 
     // In the frame: only where the switch is on, only between the two heights.
@@ -239,9 +312,73 @@ test('at middle distance a unit\'s plain materials share one texture: merged wit
     assert.equal(drawn(), 'near', 'up close every material has its own texture');
     r._halfH = FAR + 50;
     assert.equal(drawn(), 'far');
-    // A trebuchet on wheels has no such model and is drawn as it is.
+    assert.equal(ue.midCaster.buf,model.midShadow);
+    assert.equal(ue.midCaster.bones,ue.boneMats);
+    // A model that supplies no reduced version falls back to the full entries.
     delete ue.mid; r._halfH = MID + 20;
     assert.equal(drawn(), 'near');
     // On since asp67 saw it side by side with what was (22 Nov 2026).
     assert.match(src('gamerenderer'), /this\.unitPalette = true;/);
+});
+
+test('reduced units retain the shared skeleton, badges, shadows and outward facing triangles', () => {
+    const {W}=load(),U=W.EngineUnits;
+    for(const spec of [...UNITS,['cavalry','horse_carriage','egyptian'],['infantry','scout','maya']]){
+        const original=partsOf(W,spec), full=U.skinned(original);
+        const mid=U.skinned(U.distanceParts(original),full.bones);
+        const far=U.skinned(U.distanceParts(original,true),full.bones);
+        assert.ok(mid.caster.indices.length < full.caster.indices.length*.8,spec.join('/'));
+        assert.ok(far.caster.indices.length < mid.caster.indices.length,spec.join('/'));
+        for(const reduced of [mid,far]){
+            assert.deepEqual(reduced.bones,full.bones);
+            for(const flag of ['badgePaint','team','blend']) {
+                assert.equal(reduced.batches.filter(p=>p[flag]).length,full.batches.filter(p=>p[flag]).length);
+            }
+            for(const {mesh} of reduced.batches){
+                assert.ok(mesh.positions.every(Number.isFinite));
+                assert.equal(mesh.positions.length,mesh.bones.length*3);
+                assert.ok(mesh.bones.every(b=>b>=0&&b<=full.bones.length));
+                assert.equal(W.EngineMesh.auditWinding(mesh),0,spec.join('/'));
+            }
+        }
+        assert.equal(U.skinned(original).caster.indices.length,full.caster.indices.length,'close model unmodified');
+    }
+});
+
+test('both mobile siege models roll on the same wheel centres as the construction models and hold at rest',()=>{
+    for(const advanced of [false,true]){
+        const {r,W,frame}=rig(),B=W.EngineBuildings,M=W.M3D;
+        const {radius,offset,track}=B.wheelLayout(advanced);
+        const parts=B.parts(advanced?'trebuchet_advanced':'trebuchet',{age:advanced?'iron':'bronze',civ:'greek'});
+        const wheels=parts.filter(p=>p.wheelRim);
+        assert.equal(wheels.length,4);
+        for(const p of wheels){
+            const mesh=W.EngineMesh.mergeParts([p]), xyz=mesh.positions;
+            const axis=j=>xyz.filter((_,i)=>i%3===j);
+            const centre=j=>(Math.min(...axis(j))+Math.max(...axis(j)))/2;
+            assert.ok(Math.abs(Math.min(...axis(1)))<1e-6);
+            assert.ok(Math.abs(Math.abs(centre(0))-track)<1e-6);
+            assert.ok(Math.abs(centre(1)-radius)<1e-6);
+            assert.ok(Math.abs(Math.abs(centre(2))-offset)<1e-6);
+            assert.equal(p.bone,centre(2)>0?'frontWheels':'rearWheels');
+            assert.equal(W.EngineMesh.auditWinding(mesh),0);
+        }
+        const u={x:0,z:0,unitType:'siege',type:advanced?'advanced_trebuchet':'simple_trebuchet',health:1,maxHealth:1,civilization:'greek',seat:0};
+        r.units=[u]; r._addSiegeUnit(u);const ue=u._engine;
+        frame();u.isMoving=true;u.z=ue.wheelRadius*Math.PI/2;frame();
+        const pose=r._siegePose(u,ue);
+        for(const sign of [-1,1]){
+            const m=pose[sign>0?'frontWheels':'rearWheels'];
+            const y=ue.wheelRadius,z=sign*ue.wheelOffset;
+            assert.ok(Math.abs(m[5])<1e-6 && m[6]>.9999);
+            assert.ok(Math.abs(m[5]*y+m[9]*z+m[13]-y)<1e-6);
+            assert.ok(Math.abs(m[6]*y+m[10]*z+m[14]-z)<1e-6);
+        }
+        const held=ue.roll;
+        u.isMoving=false;u.z+=.02;frame();
+        u.isMoving=true;u.z+=20;frame();
+        assert.equal(ue.roll,held);
+        assert.deepEqual(pose.arm,M.identity());
+        assert.ok(parts.filter(p=>p.tex==='cloth'&&p.bone==='arm').length===(advanced?1:0));
+    }
 });

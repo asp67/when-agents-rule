@@ -213,22 +213,24 @@ test('in the model\'s view a node out of the seat\'s sight is a ghost: transluce
     assert.deepEqual([deleted.includes(twinPos), deleted.includes(shared), deleted.length], [true, false, 1]);
 });
 
-test('a unit seen from far away is one still mesh per material, with every vertex', () => {
+test('a unit seen from far away is one still mesh per material, with every reduced vertex', () => {
     const { R, W } = load();
     const r = Object.create(R.prototype);
     Object.assign(r, { gl: fakeGl([]) });
     r.tex = new Proxy({}, { get: (o, k) => (o[k] = o[k] || { name: k, _avg: [120, 90, 60] }) });
-    const batches = W.EngineUnits.batches(W.EngineUnits.parts('infantry', { civ: 'greek', unit: 'hoplite', badge: null, variant: 0, coat: 0 }));
-    // A unit model keeps its parts batched per bone in memory for this (build 1182): what is drawn near is skinned.
-    r._unitModels = new Map([['k', { cpu: batches.map(p => ({ mesh: p.mesh, texName: p.tex, team: p.team, accent: p.accent, bone: p.bone, blend: p.blend, badgePaint: p.badgePaint })) }]]);
+    const parts=W.EngineUnits.parts('infantry', { civ:'greek',unit:'hoplite',badge:null,variant:0,coat:0 });
+    const batches=W.EngineUnits.batches(W.EngineUnits.distanceParts(parts,true));
+    r._unitModels = new Map([['k', r._unitModel(parts)]]);
     const far = r._unitFarModel('k', 'infantry');
     assert.ok(batches.length >= 8, `${batches.length} near`);
     assert.ok(far.length <= 5, `${far.length} far: ${far.map(f => f.palette ? 'palette' : f.texName)}`);
     const verts = list => list.reduce((n, p) => n + (p.mesh || p.buf.mesh).positions.length, 0);
-    assert.equal(verts(far), verts(batches), 'nothing dropped');
+    assert.equal(verts(far), verts(batches), 'all compact vertices in the draw list');
+    assert.ok(verts(far)<verts(W.EngineUnits.batches(parts))*.6);
     const pal = far.find(f => f.palette);
     assert.ok(pal, 'the plain parts share the palette');
     assert.ok(!far.some(f => f.palette && (f.team || f.blend)), 'the seat colour and the shadow keep their own');
+    assert.equal(r._unitModels.get('k').cpu,null,'release map mesh after upload');
     assert.equal(r._unitFarModel('k', 'infantry'), far, 'built once per model');
 });
 

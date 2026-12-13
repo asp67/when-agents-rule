@@ -120,6 +120,410 @@
         }
     };
 
+    // Monuments and town centers share these builders. Repeated pieces with
+    // the same finish go through the renderer's per-material mesh cache.
+    const brass=['white',[1.04,.68,.19]], deep=['white',[.105,.075,.062]];
+    const cream=['plaster',[1.12,1.08,.96]], stone=['masonry',[1.09,1,.85]];
+    const blue=['white',[.06,.30,.39]], red=['white',[.77,.16,.075]];
+    const monument = (build, yaw) => architecture(build, yaw, 10);
+    function architecture(build, yaw=0, shadowRadius=0) {
+        const parts=[];
+        if(shadowRadius)shadow(parts,shadowRadius);
+        const add=(kind,args,finish,x,y,z,ry=0,rx=0,rz=0)=>{
+            const [tex,tint]=Array.isArray(finish)?finish:[finish,null];
+            part(parts,kind,args,tex,{x,y,z,ry,rx,rz,tint,team:tex==='cloth'});
+            return parts[parts.length-1];
+        };
+        const box=(f,x,y,z,w,h,d,ry,rx,rz)=>add('box',[w,h,d],f,x,y,z,ry,rx,rz);
+        const round=(f,x,y,z,rt,rb,h,n=8,rx=0,ry=0)=>add('cylinder',[rt,rb,h,n],f,x,y,z,ry,rx);
+        const beam=(f,a,b,w,h=w)=>{
+            const [x,y,z]=b.map((v,i)=>v-a[i]);
+            box(f,a[0]+x/2,a[1]+y/2,a[2]+z/2,w,h,Math.hypot(x,y,z),
+                Math.atan2(x,z),-Math.atan2(y,Math.hypot(x,z)));
+        };
+        const flight=(f,width,front,back,bottom,top,n,ry=0)=>{
+            const run=(front-back)/n;
+            for(let i=0;i<n;i++) {
+                const h=(top-bottom)*(i+1)/n, z=front-(i+.5)*run;
+                box(f,Math.sin(ry)*z,bottom+h/2,Math.cos(ry)*z,width,h,run,ry);
+            }
+        };
+        build({add,box,round,beam,flight});
+        if(yaw) {
+            const m=M(), turn=m.rotationY(yaw);
+            for(const p of parts) p.m=m.multiply(turn,p.m);
+        }
+        return parts;
+    }
+
+    function councilTrim({civ,age='stone'},palette) {
+        const parts=architecture(kit=>{
+            if(age==='stone'||age==='neolithic')earlyCouncil(kit,civ,age,palette);
+            else {
+                const stone=civ==='greek'?'limestone':null;
+                COUNCIL_DETAILS[civ](kit,age==='iron',{
+                    wall:[stone||'plaster',palette.wall],
+                    base:[stone||'masonry',palette.wall],
+                    paint:['white',palette.accent]
+                });
+            }
+        });
+        // Scaffolds, stairs and construction use the full extent. Keep the
+        // original clearance for vegetation and the ground under the building.
+        for(const p of parts){
+            p.visualOnly=true;
+            // Small fittings disappear with the wall instead of each spawning debris.
+            const thin=p.kind==='box' && !p.lampFace && Math.min(...p.args)<=.25;
+            if(['white','bark','cloth'].includes(p.tex) || thin || (p.kind==='cylinder' && p.args[2]<.2))p.trim=true;
+        }
+        return parts;
+    }
+
+    function earlyCouncil({box,round,beam,add},civ,age,palette) {
+        const hide=['leather',palette.hide], lash=['leather',[1.28,1.14,.9]];
+        const accent=['white',palette.accent];
+        if(age==='stone'){
+            // Lash crossed poles and tie the hide seams to stakes clear of the entrance.
+            round(lash,0,7.37,0,.50,.53,.26,10);
+            for(const i of [0,1,4,5,6,9]){
+                const a=i*Math.PI/5, x=Math.cos(a),z=Math.sin(a);
+                beam('bark',[x*2.85,3.40,z*2.85],[x*5.68,.22,z*5.68],.057);
+                round('bark',x*5.68,.23,z*5.68,.073,.11,.48,5);
+            }
+            for(const side of [-1,1]){
+                const x=side*1.14;
+                beam('bark',[x,.04,5.08],[x,2.77,3.26],.15);
+                for(const y of [.42,2.28])box(lash,x,y,5.11-y*.67,.19,.23,.19,0,-.59);
+                beam(hide,[0,3.08,3.04],[side*1.43,2.57,3.48],.17,.23);
+            }
+            box('bark',0,2.58,3.39,2.89,.16,.22);
+            if(civ==='yamato'||civ==='maya'){
+                for(const x of [-.64,0,.64])box(lash,x,2.38,3.57,.14,.42,.09,0,-.59);
+            }
+            if(civ==='egyptian'||civ==='greek'||civ==='roman'){
+                // A dyed hide patch around the pole bundle.
+                round(accent,0,6.81,0,.20,.97,1.09,10);
+            }
+            if(civ==='viking')round('bark',1.9,.58,4.59,.18,.23,.21,7,1.30);
+            return;
+        }
+        // Uprights on the vertices of the hut's twelve-sided cylinder.
+        const post=civ==='yamato'||civ==='viking'?'bark':'wood';
+        const roof=civ==='viking'?'turf':'thatch';
+        for(let i=0;i<12;i++){
+            const a=i*Math.PI/6,x=Math.cos(a),z=Math.sin(a);
+            if(z>.99)continue;
+            beam(post,[4.94*x,0,4.94*z],[4.81*x,2.39,4.81*z],.19);
+            box(lash,4.89*x,1.78,4.89*z,.24,.21,.24,a);
+        }
+        round(roof,0,2.39,0,4.66,5.36,.74,12);
+        round('bark',0,2,0,5.32,5.32,.16,12);
+        // The smoke hood changes silhouette well before stone architecture.
+        const ridge=civ==='viking'||civ==='greek'||civ==='yamato';
+        if(ridge){
+            const w=civ==='yamato'?3.69:2.72;
+            box(post,0,5.42,0,w-.48,.55,1.53);
+            add('prism',[w,2.25,civ==='yamato'?.63:1.04],roof,0,5.66,0);
+            for(const s of [-1,1]){
+                if(civ==='greek')box(accent,s*1.14,5.51,0,.13,.36,1.20);
+                else for(const sign of [-1,1]){
+                    const x=s*(w/2-.23)+sign*.063;
+                    beam(post,[x,5.63,sign*1.12],[x,civ==='yamato'?6.62:7.09,-sign*.43],.14);
+                }
+            }
+        } else if(civ==='maya'){
+            add('frustum',[3.37,3.37,2.53,2.53,.81],roof,0,5.01,0);
+            box(post,0,5.96,0,2.37,.32,2.37);
+            box(accent,0,6.11,0,2.65,.18,2.65);
+        } else {
+            const high=civ==='persian';
+            round('bark',0,5.38,0,1.1,1.72,.44,12);
+            round(high?'cloth':roof,0,high?6.18:5.84,0,.39,1.49,high?1.31:.62,12);
+            if(civ==='roman')round(post,0,6.29,0,.31,.36,.33,8);
+        }
+        const gate=civ==='yamato', gable=['greek','roman','viking'].includes(civ);
+        const z=gate?5.7:5.52;
+        for(const s of [-1,1]){
+            const x=s*1.27;
+            round(post,x,1.18,z,.12,.155,2.36,6);
+            round(lash,x,1.95,z,.155,.16,.17,6);
+            beam(post,[x,1.56,z],[x,2.29,4.8],.12);
+        }
+        box(post,0,2.32,z,3.21,.19,.28);
+        if(gable){
+            add('prism',[1.64,3.57,.87],roof,0,2.40,5.10,Math.PI/2);
+            for(const s of [-1,1])
+                beam(post,[s*1.82,2.39,5.94+s*.03],[-s*(civ==='viking'?.43:.02),civ==='viking'?3.49:3.29,5.94+s*.03],.14);
+        } else {
+            box(roof,0,2.55,5.21,3.48,.27,1.65,0,.18);
+        }
+        box(accent,0,2.30,z+.15,gate?3.77:2.79,.15,.11);
+        if(civ==='egyptian'||civ==='persian')round('cloth',0,2.3,z+.24,.29,.29,.12,8,Math.PI/2);
+        if(civ==='maya')for(const s of [-1,1])box(accent,s*1.26,.66,z,.37,.73,.37);
+    }
+    const COUNCIL_DETAILS = {
+        egyptian({box,round,add},iron,{base,wall,paint}){
+            const width=iron?9.4:9, depth=iron?7.6:7.2, z=iron?-.9:0;
+            const y=iron?3.6:3, top=iron?5.3:4.5;
+            // Continuous stone coping and a painted cornice on the roof court.
+            box(base,0,y-.06,z,width+.32,.23,depth+.31);
+            box(paint,0,top-.13,z,6.94,.26,5.12);
+            box(wall,0,top+.08,z,7.27,.17,5.41);
+            for(const s of [-1,1]){
+                const x=s*(iron?2.8:2.1), crown=iron?5.4:3.6, w=iron?2.2:1.04;
+                const f=iron?3.4:4, d=iron?1.26:.86;
+                box(paint,x,crown-.10,f,w+.17,.24,d+.12);
+                box(brass,x,crown+.11,f,w+.36,.20,d+.23);
+                const slope=iron?.2/5.4:.15/3.6;
+                box(paint,x,crown*.53,iron?4.11:4.49,iron?.54:.32,crown*.66,.075,0,-slope);
+                for(const level of [.30,.54,.79]){
+                    box(brass,x,crown*level,(iron?4.25:4.59)-level*crown*slope,iron?.72:.46,.095,.07);
+                }
+                for(const k of [-1,0,1]){
+                    box(wall,s*(width/2+.24),y*.46,z+k*2.35,.37,y*.93,.53,0,0,s*(iron?.209:.157));
+                    box(paint,s*(iron?3.31:3.41),top-.86,z+k*1.41,.10,.7,.33);
+                }
+                if(iron){
+                    box(base,s*5.4,.29,4.4,1.02,.58,1.02);
+                    box(brass,s*5.4,.64,4.4,.88,.15,.88);
+                }
+            }
+            // Recessed portal bridges the sloping enclosure and the door.
+            const gate=iron?4.04:4.28;
+            box(base,0,iron?2.37:1.69,gate-.88,iron?3.55:2.93,iron?4.74:3.38,1.72).lampFace=true;
+            for(const s of [-1,1]){
+                box(wall,s*.98,1.39,gate,.33,2.78,.53);
+                box(base,s*1.33,1.48,gate+.07,.24,2.96,.28).lampFace=true;
+            }
+            box(paint,0,2.83,gate,2.62,.39,.55);
+            box(brass,0,3.10,gate,2.82,.16,.63);
+            round(brass,0,2.88,gate+.31,.27,.27,.15,10,Math.PI/2);
+            if(iron){
+                box(paint,0,4.62,3.61,3.63,.24,1.14);
+                add('pyramid',[2.55,2.55,1.53],brass,0,top+.16,z);
+            }
+        },
+        persian({box,round,add},iron,{base,wall,paint}){
+            const h=iron?4.2:3.4, d=iron?9:7, w=iron?9:8.8;
+            const gate=iron?5.92:4.85, door=iron?3.59:2.99;
+            box(base,0,h-.06,0,w+.46,.22,d+.45);
+            // The full-depth jambs intersect the battered facade, even near its top.
+            for(const s of [-1,1]){
+                box(base,s*1.19,door/2,gate-.94,.63,door,2.03).lampFace=true;
+                box(paint,s*1.27,door*.52,gate+.08,.18,door*.83,.13);
+                for(const t of [-1,1]){
+                    const x=s*(iron?4.9:4.7),z=t*(iron?4.9:3.8);
+                    const r=iron?1.03:.64,cap=iron?5.6:3.8;
+                    round(paint,x,cap-.32,z,r,r,.25,iron?8:7);
+                    round(wall,x,cap-.09,z,r+.10,r+.10,.19,iron?8:7);
+                    round(base,x,.32,z,iron?1.20:.75,iron?1.22:.77,.64,iron?8:7);
+                    if(iron){
+                        for(const angle of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+                            box(deep,x+Math.sin(angle)*.92,4.53,z+Math.cos(angle)*.92,.17,.69,.095,angle);
+                        }
+                    }
+                }
+                for(const i of [-1,0,1]){
+                    const x=iron?2.11:3.11,z=i*(iron?1.26:1.38);
+                    if(!iron)box(deep,s*x,4.21,z,.11,.80,.48);
+                    box(base,s*(w/2+.51),h*.45,z*1.65,.43,h*.93,.51,0,0,s*(iron?.29:.247));
+                }
+            }
+            box('wood',0,door*.5,gate-.52,1.92,door,.92);
+            add('arcade',[2.62,door,.47,.86,door-1.11],wall,0,0,gate);
+            box(paint,0,door+.08,gate-.14,3.37,.23,1.08);
+            box(brass,0,door+.24,gate-.14,3.43,.11,1.10);
+            if(iron){
+                for(const s of [-1,1]){
+                    box(base,s*4.44,4.32,0,.35,.37,7.88);
+                    for(let k=-2;k<=2;k++)box(base,s*4.44,4.62,k*1.43,.37,.31,.63);
+                }
+                box(base,0,4.33,-4.43,7.91,.37,.36);
+                box(base,0,4.27,4.38,7.92,.17,.41);
+            }
+            const top=iron?6.2:5.1;
+            box(paint,0,top-.12,0,iron?4.45:6.42,.19,4.58);
+            box(wall,0,top+.015,0,iron?4.52:6.55,.12,4.72);
+            round(brass,0,iron?7.18:5.69,0,iron?1.79:1.42,iron?1.79:1.42,.13,iron?12:9);
+        },
+        greek({box,round,flight,add},iron,{wall,paint}){
+            const front=iron?5.1:3.7;
+            flight(wall,iron?2.16:4.72,front+1.39,front-.05,0,.8,4);
+            if(!iron){
+                // The smaller porch has its own front-facing pediment.
+                box(wall,0,3.54,3.45,7.77,.27,1.76);
+                box(paint,0,3.75,4.35,7.58,.22,.11);
+                add('prism',[.22,7.73,1.19],wall,0,3.84,4.31,Math.PI/2);
+                add('prism',[.11,6.47,.85],paint,0,3.90,4.44,Math.PI/2);
+                round(brass,0,4.25,4.52,.23,.23,.10,10,Math.PI/2);
+                for(const s of [-1,1]){
+                    box(wall,s*3.79,1.04,0,.36,.48,5.61);
+                    for(const z of [-2.45,0,2.45])box(wall,s*3.81,2.25,z,.31,2.90,.32);
+                }
+                return;
+            }
+            for(const s of [-1,1]){
+                for(const t of [-1,1]){
+                    const x=s*3.9,z=t*3.9;
+                    box(wall,x,1.05,z,1.9,.51,1.90);
+                    box(paint,x,3.68,z,1.88,.17,1.87);
+                    box('wood',x,3.02,z+t*.887,.26,.59,.092);
+                    box('wood',x+s*.887,3.02,z,.092,.59,.26);
+                    box(wall,x,2.68,z+t*.89,.48,.12,.19);
+                }
+                box(wall,s*3.9,1,0,.77,.42,6.16);
+                box(wall,s*3.9,2.59,0,.71,.18,6.17);
+                box(paint,0,4.22,-.45+s*2.39,3.79,.16,.11);
+                add('prism',[.10,3.30,.72],['limestone',paint[1]],0,4.54,-.45+s*2.61,Math.PI/2);
+                round(brass,0,4.82,-.45+s*2.69,.2,.2,.10,10,Math.PI/2);
+            }
+            box(wall,0,1.03,-3.9,6.13,.45,.77);
+        },
+        yamato({box,beam,flight},iron,{paint}){
+            // The stairs follow the pitch of the stone base. The torii
+            // spans the foot of the stairs, outside the raised doorway.
+            const base=iron?1.8:.70, gate=iron?6.10:4.73;
+            flight('wood',2.30,gate+.37,iron?4.26:3.59,0,base,iron?8:4);
+            for(const s of [-1,1]){
+                const x=s*1.40;
+                box('bark',x,.26,gate,.42,.52,.43);
+                box(paint,x,1.79,gate,.24,2.85,.23);
+                beam('bark',[s*1.69,3.25,gate],[s*2.31,3.42,gate],.42,.19);
+                if(iron)beam('wood',[s*1.18,1.81,4.37],[s*1.18,.18,6.48],.17);
+            }
+            box('bark',0,3.24,gate,3.52,.2,.44);
+            box(paint,0,3.05,gate,4.04,.21,.33);
+            box(paint,0,2.60,gate,3.51,.13,.24);
+            box('bark',0,2.82,gate+.14,.45,.54,.11);
+            const floors=iron?[[3.6,1.8,4],[2.7,4.1,5.95],[1.95,6,7.65]]:[[3.7,.7,3.4]];
+            for(const [w,y,top] of floors){
+                const d=iron?w:2.5;
+                box('bark',0,top-.17,0,2*w+.42,.21,2*d+.43);
+                for(const s of [-1,1])for(const t of [-1,1]){
+                    box(iron?'wood':'bark',s*w,(y+top)/2,t*d,.20,top-y-.05,.21);
+                    // Cantilevered rafters connect the walls to the projecting eaves.
+                    box('bark',s*w,top-.12,t*d,.24,.31,iron?1.29:2.2);
+                }
+            }
+            if(iron){
+                box('bark',0,9.20,0,2.34,.22,.35);
+                for(const s of [-1,1]){
+                    box('bark',s*.98,2.80,3.68,.22,2.02,.28);
+                    beam(brass,[s*.88,9.22,0],[s*1.34,9.70,0],.17);
+                }
+                box('bark',0,3.74,3.69,2.36,.21,.36);
+            }
+        },
+
+        roman({add,box,round,flight},iron,{base,wall,paint}){
+            if(!iron){
+                flight(base,3.55,5.99,4.87,0,.60,3);
+                // A low rim around the impluvium, with its court open to the sky.
+                for(const s of [-1,1]){
+                    box(wall,0,.72,s*1.35,2.88,.27,.19);
+                    box(wall,s*1.35,.72,0,.19,.27,2.51);
+                    box(base,s*4.34,.86,0,.41,.53,8.94);
+                    box(paint,s*4.38,2.99,0,.23,.17,8.82);
+                    box(base,0,.86,s*4.35,8.37,.53,.26);
+                    for(const k of [-1,0,1]){
+                        box('bark',s*4.43,2.13,k*1.74,.12,.87,.57);
+                        box(wall,s*4.47,1.66,k*1.74,.26,.12,.82);
+                    }
+                    for(const t of [-1,1]){
+                        box(wall,s*3.97,1.97,t*4.43,.44,2.77,.23);
+                        box('bark',s*2.85,2.11,t*4.44,.56,.87,.14);
+                    }
+                    box(wall,s*1.3,3.43,4.76,.58,.30,.57);
+                }
+                add('arcade',[2.17,2.70,.30,.74,1.74],wall,0,.60,4.66);
+                box('bark',0,2.94,4.42,1.50,.28,.30);
+                box(paint,0,3.73,5.08,3.13,.21,.08);
+            } else {
+                // A continuous rear walk, stone jambs and banners down the gate towers.
+                box(base,0,3.14,-4.40,6.99,.18,.79);
+                box(base,0,.96,-4.40,6.99,.49,.82);
+                for(const s of [-1,1]){
+                    box(wall,s*.76,1.76,4.81,.20,2.13,.31);
+                    box(paint,s*1.55,2.21,5.18,.59,1.63,.09);
+                    round(wall,s*1.55,2.49,5.26,.19,.19,.13,8,Math.PI/2);
+                    for(const t of [-1,1])box(paint,s*4.4,4.50,t*4.4,1.86,.16,1.87);
+                }
+                for(const x of [-2,0,2])box(wall,x,1.94,-4.7,.35,2.43,.29);
+                box(wall,0,2.74,4.81,1.75,.22,.33);
+            }
+        },
+        viking({box,round,beam,flight},iron){
+            const w=iron?4:5.30,d=iron?2.40:3.20,y=iron?3.4:3.1,top=iron?6:6.1;
+            const door=iron?2.04:3.04;
+            flight('rock',iron?1.55:2.39,iron?6.58:4.29,iron?5.405:3.33,0,iron?1:.5,iron?5:3);
+            // Raking gable boards, turf retainers and paired shields.
+            for(const s of [-1,1]){
+                box('bark',0,y+.035,s*d,2*w+.29,.20,.21);
+                for(const t of [-1,1]){
+                    beam('bark',[s*w,y-.03,t*(d+.1)],[s*w,top-.10,t*.088],.21);
+                    for(const x of [1.73,3.21]){
+                        if(iron && x>3)continue;
+                        beam('wood',[s*x,top-.055,t*.09],[s*x,y+.02,t*d],.15);
+                    }
+                }
+                box('bark',s*.84,iron?2.15:1.75,door,.23,iron?2.39:2.53,.22);
+                if(!iron){
+                    for(const x of [1.62,2.65,3.69]){
+                        round(x===2.65?red:'cloth',s*x,1.52,2.91,.43,.43,.18,10,Math.PI/2);
+                        round('wood',s*x,1.52,3.02,.16,.17,.13,8,Math.PI/2);
+                    }
+                    beam('wood',[s*4.27,.47,3.35],[s*4.27,3.12,2.54],.27);
+                }
+            }
+            box('bark',0,iron?3.01:2.78,door,2.15,.23,.30);
+            if(!iron)return;
+            // Span each pair of posts, leaving the full gateway open at +Z.
+            const step=Math.PI/14;
+            for(let i=2;i<=26;i++){
+                const a=i*step;
+                box('wood',Math.sin(a)*5.11,1.88,Math.cos(a)*5.11,1.02,1.88,.20,a);
+            }
+            for(const s of [-1,1]){
+                beam('bark',[s*1.18,4.72,5.32],[s*2.17,2.78,4.63],.24);
+                box('bark',s*1,3.93,5.31,.61,.18,.61);
+            }
+            box('bark',0,4.78,5.30,3.27,.24,1.05);
+            round('cloth',0,4.46,5.63,.44,.44,.16,10,Math.PI/2);
+            round('wood',0,4.46,5.74,.17,.19,.12,8,Math.PI/2);
+        },
+        maya({box,beam},iron,{wall,paint}){
+            const y=iron?4:2.7,w=iron?3:2.5,d=iron?1.7:1.80;
+            const z=iron?4.85:5.95,back=iron?2.42:3.10;
+            for(const s of [-1,1]){
+                const x=s*(iron?1.44:1.23);
+                beam(wall,[x,.14,z+.09],[x,y+.12,back],.27,.39);
+                box(wall,x,.3,z,.48,.60,.59);
+                box(paint,x,.37,z+.29,.34,.14,.08);
+                for(const t of [-1,1]){
+                    box(wall,s*(w-.17),y+.88,t*d,.30,1.74,.27);
+                    box(paint,s*(w-.17),y+.94,t*(d+.14),.16,1.23,.085);
+                }
+            }
+            const n=iron?4:3;
+            for(let i=0;i<n;i++){
+                const width=iron?11-i*1.4:10.4-1.8*i;
+                box(wall,0,(i+1)*(y/n)-.09,0,width-.28,.16,width*(iron?.80:1)-.28);
+            }
+            if(iron){
+                box(wall,0,7.61,0,5.17,.23,1.76);
+                box(paint,0,7.86,0,4.68,.37,.57);
+                for(const x of [-1.8,0,1.8]){
+                    box(wall,x,5.50,1.85,1.33,.19,.35);
+                    box(paint,x,5.78,1.78,.27,.27,.18,0,0,Math.PI/4);
+                }
+            } else {
+                box(wall,0,4.67,0,5.42,.19,4.01);
+                for(const x of [-1.76,-.88,0,.88,1.76])box(paint,x,4.53,2.04,.22,.22,.13,0,0,Math.PI/4);
+            }
+        },
+    };
+
+
     const OWN_TOWN_CENTER = {
         roman: (p, age) => {
             if (age === 'bronze') {
@@ -195,7 +599,6 @@
                     part(p, 'box', [0.2, 2.2, 0.2], 'wood', { x, y: 5.6, z: -0.5, rx: -0.5 });
                 }
                 part(p, 'box', [1.5, 2.0, 0.3], 'bark', { y: 1.5, z: 2.86 });
-                part(p, 'cylinder', [0.55, 0.55, 0.12, 12], 'cloth', { x: 1.6, y: 1.5, z: 2.95, rx: Math.PI / 2, team: true });
             } else {
                 // A ring fort: a round rampart and palisade around the great hall.
                 part(p, 'cylinder', [5.4, 5.9, 1.0, 20], 'rock', { y: 0.5 });
@@ -211,8 +614,8 @@
                     part(p, 'box', [0.2, 2.0, 0.2], 'wood', { x, y: 5.7, z: -0.45, rx: -0.5 });
                 }
                 for (const x of [-1.0, 1.0]) part(p, 'box', [0.5, 4.2, 0.5], 'wood', { x, y: 2.6, z: 5.3 });   // the gate posts
-                part(p, 'box', [2.6, 0.5, 0.6], 'cloth', { y: 4.5, z: 5.3, team: true });
-                part(p, 'box', [1.3, 1.8, 0.3], 'bark', { y: 1.4, z: 1.85 });
+                part(p, 'box', [2.86, 0.5, 0.6], 'wood', { y: 4.5, z: 5.3 });
+                part(p, 'box', [1.3, 1.8, 0.3], 'bark', { y: 1.9, z: 1.85 });
             }
         },
         maya: (p, age) => {
@@ -233,12 +636,809 @@
                 stairs(p, { zFront: 4.85, zBack: 2.42, top: 4.0, width: 2.6, steps: 13 });
                 part(p, 'box', [6.0, 2.2, 3.4], 'plaster', { y: 5.1 });
                 part(p, 'frustum', [6.4, 3.8, 5.0, 1.6, 1.4], 'masonry', { y: 6.2 });    // the corbel vault
-                part(p, 'box', [4.4, 1.8, 0.4], 'cloth', { y: 8.5, team: true });         // the roof comb
-                [-1.2, 0, 1.2].forEach(x => part(p, 'box', [0.45, 0.8, 0.5], 'bark', { x, y: 8.5 }));
+                part(p, 'box', [4.4, .30, .52], 'cloth', { y: 9.24, team: true });   // crest across the pierced comb
+                for(const x of [-1.94,-.66,.66,1.94])
+                    part(p,'box',[.52,1.54,.46],'masonry',{x,y:8.36});
                 [-1.8, 0, 1.8].forEach(x => part(p, 'box', [0.9, 1.4, 0.3], 'bark', { x, y: 4.7, z: 1.62 }));
             }
         }
     };
+    // Tint instances, never the material shared by the cached meshes. The six
+    // existing yard layouts give rows of houses a repeatable range of finishes.
+    const roofTones=[[1,1,1],[.84,.85,.82],[1.09,1.04,.94],[.93,.89,.83],[1.01,1.06,1.08],[.80,.83,.88]];
+    const wallTones=[[1,1,1],[1.05,1,.92],[.95,.95,.93],[1.04,1.04,1.06],[.94,.90,.86],[1.07,1.03,.96]];
+    EngineBuildings.houseTint=(tex,tint,variant)=>{
+        const tones=['rooftile','thatch','turf','leather'].includes(tex)?roofTones:
+            ['plaster','limestone','masonry','wood'].includes(tex)?wallTones:null;
+        if(!tones||!variant)return tint;
+        const tone=tones[variant];
+        if(!tint)return tone;
+        return [tint[0]*tone[0],tint[1]*tone[1],tint[2]*tone[2]];
+    };
+
+    // Temples unlock in Bronze. The gallery's earlier previews use the simpler
+    // structure too. Ornament belongs to the reveal, never to the terrain pad.
+    function templeDetails({civ,age},palette) {
+        const iron=age==='iron', greek=civ==='greek' && (age==='bronze'||iron);
+        const base=[greek?'limestone':'masonry',palette.wall];
+        const wall=[greek?'limestone':'plaster',palette.wall], paint=['white',palette.accent];
+        const trim=architecture(({box,beam,round,flight,add})=>{
+            if(civ==='egyptian'){
+                // The gateway is lower than the two pylon crowns.
+                box(base,0,.066,3.54,1.77,.132,.52);
+                box(paint,0,2.658,3.035,2.66,.139,.96);
+                box(base,0,3.963,-.6,5.51,.19,4.52);
+                for(const s of [-1,1]){
+                    box(base,.75*s,1.232,3.418,.185,2.317,.24);
+                    box(paint,2*s,4.184,2.9,1.785,.226,1.131);
+                    add('frustum',[1.77,1.12,2.04,1.34,.272],base,2*s,4.297,2.9);
+                    box(base,3.5*s,.261,3.4,.344,.522,.357);
+                    if(!iron)continue;
+                    box(brass,2*s,4.593,2.9,2.09,.088,1.386);
+                    // Inlaid panels follow the small batter of the pylon wall.
+                    const slope=-Math.atan(.15/4.2);
+                    box(paint,2*s,2.51,3.47,.385,2.62,.052,0,slope);
+                    for(let j=0;j<4;j++)
+                        box(brass,2*s,1.73+.48*j,3.546-.017*j,.215,.169,.054,0,slope);
+                    box(wall,2.49*s,4.167,-.56,.248,.278,4.27);
+                }
+                if(iron){
+                    round(brass,0,2.64,3.57,.246,.246,.11,12,Math.PI/2);
+                    box(paint,0,3.777,-.59,5.37,.159,4.35);
+                }
+            }else if(civ==='greek'){
+                flight(base,2.21,4.58,3.2,0,.9,4);
+                box(wall,0,3.859,0,6.59,.281,5.98);
+                box(wall,0,3.098,1.828,1.897,.187,.335);
+                for(const s of [-1,1]){
+                    box(wall,.755*s,1.96,1.816,.19,2.13,.263);
+                    // Paired friezes below the triangular pediments.
+                    box(paint,0,3.847,s*3.21,6.34,.172,.51);
+                    if(!iron)continue;
+                    for(let i=-4;i<=4;i++)box(wall,i*.67,3.845,s*3.494,.148,.209,.094);
+                    box(paint,0,4.256,s*3.669,6.32,.128,.09);
+                    round(paint,0,4.811,s*3.673,.427,.427,.114,12,Math.PI/2);
+                    round(brass,0,4.811,s*3.737,.295,.295,.062,12,Math.PI/2);
+                    for(const t of [-1,1])
+                        box(wall,t*1.08,4.626,s*3.669,.735,.174,.098,0,0,-t*.33);
+                }
+            }else if(civ==='persian'){
+                flight(base,2.63,4.86,3.4,0,.8,4);
+                round(brass,0,1.674,0,.645,.477,.237,10);
+                round(paint,0,4.902,0,2.552,2.707,.223,16);
+                box(base,0,4.761,0,6.42,.141,6.44);
+                for(let i=0;i<4;i++){
+                    const a=i*Math.PI/2, x=Math.sin(a), z=Math.cos(a);
+                    add('arcade',[3.86,3.224,.57,1.49,1.536],base,x*2.636,.8,z*2.636,a);
+                    if(i)box(paint,x*3.14,4.383,z*3.14,i===2?6.17:6.05,.302,.23,a);
+                    if(!iron)continue;
+                    box(wall,2.4*(x+z),.983,2.4*(z-x),1.455,.363,1.46);
+                    box(paint,2.4*(x+z),3.753,2.4*(z-x),1.394,.304,1.412);
+                    for(let j=-2;j<=2;j++)
+                        box(brass,x*3.281+j*z*.625,4.397,z*3.281-j*x*.625,.189,.189,.079,a,0,Math.PI/4);
+                }
+                if(iron){
+                    round(brass,0,5.108,0,2.551,2.562,.107,16);
+                    round(brass,0,7.66,0,.527,.978,.19,16);
+                    for(const s of [-1,1]) add('flame',[.214,.587,.55],brass,.243*s,1.75,.144,s*1.44);
+                }
+            }else if(civ==='yamato'){
+                // Six timber treads rise between the gate and the veranda.
+                flight('wood',1.64,3.98,1.7,0,1.65,6);
+                box('bark',0,1.232,0,4.481,.265,3.26);
+                box(iron?paint:'bark',0,3.467,1.368,3.977,.163,.218);
+                box('wood',0,2.526,1.386,.08,1.758,.073);
+                for(const s of [-1,1]){
+                    box('bark',s*1.55,.272,4.55,.318,.544,.331);
+                    box(iron?paint:'wood',s*.733,2.524,1.397,.161,1.76,.154);
+                    beam('bark',[s*1.8,.416,1.2],[s*1.063,1.156,1.2],.122);
+                    if(!iron)continue;
+                    box(paint,s*1.55,3.14,4.55,.281,.347,.297);
+                    box('bark',s*2.18,3.463,4.55,.626,.144,.306,0,0,s*.21);
+                    for(const z of [-1.48,1.48])box(paint,2.167*s,1.993,z,.148,.706,.157);
+                    box(paint,2.167*s,2.293,0,.197,.095,3.29);
+                    box(paint,1.57*s,2.273,1.48,1.29,.102,.136);
+                    box(paint,.967*s,1.948,1.48,.13,.649,.158);
+                }
+                if(iron){
+                    box('bark',0,3.49,4.55,4.076,.13,.34);
+                    box(paint,0,3.085,4.55,.28,.458,.148);
+                }
+            }else if(civ==='roman'){
+                // The first step defines the existing ground clearance.
+                flight(base,2.19,4.56,3.71,.2,1.016,4);
+                box(base,0,.099,4.135,2.197,.198,.85);
+                round(wall,0,4.386,0,3.825,3.695,.178,20);
+                round(brass,0,6.502,0,.325,.474,.162,12);
+                for(const s of [-1,1])box(wall,s*.65,2.03,2.281,.2,2.06,.244);
+                box(wall,0,3.12,2.304,1.68,.213,.313);
+                if(iron){
+                    round(base,0,.913,0,3.989,4.047,.147,20);
+                    for(let i=0;i<12;i++){
+                        const a=(i+.5)*Math.PI/6, x=Math.sin(a)*3.35, z=Math.cos(a)*3.35;
+                        round(wall,x,1.127,z,.28,.332,.267);
+                        round(wall,x,3.827,z,.349,.212,.244);
+                        box(wall,x,3.974,z,.599,.158,.619,a);
+                        box(brass,Math.sin(a)*3.674,4.128,Math.cos(a)*3.674,.146,.146,.106,a,0,Math.PI/4);
+                    }
+                }
+            }else if(civ==='viking'){
+                const x=-.8; // offset to leave room for the ash
+                for(let i=0;i<2;i++)box('rock',x,.1*(i+1),3.12-.348*i,1.86,.2*(i+1),.348);
+                for(const [w,z,eave,ridge] of [[5.6,2.4,2.8,4.2],[4,1.6,4.9,6.5]]){
+                    for(const s of [-1,1]){
+                        box('wood',x,eave,s*z,w+.12,.15,.124);
+                        for(const t of [-1,1])
+                            beam('wood',[x+s*(w/2+.033),eave+.012,t*z],[x+s*(w/2+.033),ridge,.066*t],.136);
+                    }
+                }
+                box('bark',x,6.533,0,4.241,.196,.24);
+                for(const s of [-1,1]){
+                    const jamb=box('wood',x+s*.716,1.437,1.935,.256,2.092,.241);
+                    jamb.lampFace=true;
+                    jamb.lampSide=s;
+                    box('bark',x+s*2.293,2.707,0,.359,.23,4.703);
+                    if(!iron)continue;
+                    box('wood',x+s*1.437,4.216,1.202,.184,1.419,.195);
+                    box('bark',x,4.695,1.203*s,3.366,.152,.175);
+                    for(const t of [-1,1]){
+                        beam('wood',[x+1.79*s,6.398,.059*t],[x+2.436*s,6.98,.43*t],.177);
+                        box('bark',x+2.45*s,6.977,.421*t,.368,.221,.208,0,0,-s*.18);
+                    }
+                }
+                if(iron)for(let i=-2;i<=2;i++)
+                    box('bark',x+i*.416,4.228,1.221,.176,.616,.098);
+            }else if(civ==='maya'){
+                // The comb face retreats by .4 over its 2.2 rise.
+                const tilt=-Math.atan(.4/2.2);
+                box(base,0,7.043,0,2.873,.186,2.417);
+                box(paint,0,6.844,0,2.703,.172,2.294);
+                for(const s of [-1,1]){
+                    box(base,.477*s,6.053,1.148,.244,1.11,.195);
+                    beam(base,[.853*s,.074,3.746],[.853*s,5.55,1.252],.219,.226);
+                    if(!iron)continue;
+                    box(wall,s*.928,8.118,.56,.213,1.385,.18,0,tilt);
+                    box(paint,s*1.139,6.113,1.125,.144,1.137,.091);
+                }
+                box(base,0,6.583,1.153,1.47,.202,.299);
+                if(iron){
+                    box(base,0,9.269,0,1.855,.195,.848);
+                    box(wall,0,8.076,.692,.52,.52,.138,0,tilt,Math.PI/4);
+                    for(let i=0;i<5;i++){
+                        const w=[6.6,5.6,4.6,3.8,3][i];
+                        box(wall,0,1.046+i*1.1,0,w-.373,.121,w-.373);
+                    }
+                }
+            }
+        });
+        for(const p of trim){p.trim=true;p.visualOnly=true;}
+        return trim;
+    }
+
+    // The academy and its legacy replay name share every architectural detail.
+    function academyDetails({age='stone',civ},palette){
+        const trim=architecture(({box,beam,round,flight,add})=>{
+            const paint=['white',palette.accent], stone=civ==='greek'?'limestone':'masonry';
+            const base=[stone,palette.wall], wall=[civ==='greek'?stone:'plaster',palette.wall];
+            if(age==='stone'||age==='neolithic'){
+                // Brace the sloping hide at both ends. The central path through
+                // the seats leads to the speaker's low platform.
+                for(const s of [-1,1]){
+                    const x=s*1.6;
+                    beam('bark',[x,1.66,-1],[x,2.38,.36],.105);
+                    box('wood',x,2.465,-.5,.136,.14,2.14,0,.12);
+                    box('wood',x,2.23,-1,.263,.163,.269);
+                }
+                box('bark',0,2.344,.46,3.83,.112,.128);
+                box('wood',0,2.566,-1.43,3.79,.138,.152);
+                if(age==='neolithic'){
+                    box('wood',0,.324,0,1.55,.068,.88);
+                    for(let i=0;i<5;i++){
+                        const w=.08+.044*i;
+                        box('bark',-.42+.2*i,.368,0,.096,.037,w);
+                    }
+                    // A standing board for tallies, just behind the platform.
+                    box('wood',0,1.495,-1.044,3.12,1.07,.116);
+                    for(let i=-2;i<=2;i++){
+                        box(['plaster',palette.wall],i*.526,1.51,-.962,.39,.61,.077);
+                        for(let j=0;j<2;j++)box('bark',i*.526,1.46+j*.17,-.917,.204,.043,.026);
+                    }
+                }
+                return;
+            }
+
+            if(age==='bronze'){
+                flight(base,1.47,3.98,3.3,0,.34,2);
+                // A light sloping shelter spans all four columns above the desks.
+                box('thatch',0,2.62,3.072,4.91,.132,1.65,0,.21);
+                box('wood',0,2.392,3.798,4.95,.124,.144);
+                for(const s of [-1,1]){
+                    beam('bark',[2*s,1.864,2.85],[2*s,2.395,3.78],.114);
+                    box(paint,2*s,2.218,2.85,.29,.12,.294);
+                    // Bench with two feet and an inclined writing tablet.
+                    const x=s*1.5;
+                    box('wood',x,.414,4.636,1.23,.118,.398);
+                    for(const t of [-1,1])box('bark',x+t*.46,.182,4.636,.124,.364,.24);
+                }
+                box(wall,-1.5,.818,3.924,.642,.067,.43,0,-.18);
+                for(const z of [-.11,0,.11])box('bark',-1.56,.855+z*.18,3.916+z,.367,.018,.034,0,-.18);
+                for(let i=0;i<10;i++){
+                    const a=i*Math.PI/5;
+                    box('bark',-3.4+.488*Math.sin(a),.124,.4+.488*Math.cos(a),.043,.021,.131,a);
+                }
+                return;
+            }
+
+            // The final tread meets the flat top of the plinth. Keep the route
+            // under the gate and between the columns open all the way to the door.
+            flight(base,1.72,4.58,3.10,0,.8,4);
+            for(const s of [-1,1]){
+                box(base,s*.96,.215,3.717,.19,.43,1.069);
+                box(base,s*.96,.55,3.456,.202,.263,.619);
+                box(paint,s*.96,.691,3.456,.215,.076,.636);
+            }
+            if(civ==='greek'){
+                box(base,0,3.657,2.464,6.06,.238,.694);
+                box(paint,0,3.567,3.167,5.83,.161,.043);
+                for(let i=-4;i<=4;i++)box(wall,i*.603,3.557,3.23,.158,.236,.093);
+                for(const s of [-1,1]){
+                    box(wall,s*3.133,3.831,0,.113,.491,.458);
+                    box(paint,s*3.198,3.833,0,.046,.255,.241);
+                }
+            }else if(civ==='egyptian'){
+                // Papyrus columns with painted collars under a continuous lintel.
+                for(const x of [-2.25,-1.03,1.03,2.25]){
+                    round(paint,x,3.412,2.9,.327,.342,.185);
+                    round('gold',x,1.065,2.9,.363,.369,.166);
+                }
+                box(paint,0,4.058,3.509,5.56,.146,.069);
+                box('gold',0,4.261,2.937,5.79,.108,1.25);
+                for(let i=0;i<6;i++)box(paint,-3.5,1.16+i*.272,3.616-i*.0136,.17,.138,.04);
+                for(const s of [-1,1])box(base,s*2.39,4.471,0,.31,.272,4.31);
+            }else if(civ==='persian'){
+                box(base,0,3.658,2.517,5.13,.211,.996);
+                for(const x of [-2.2,-.98,.98,2.2]){
+                    box(wall,x,3.642,3,.449,.258,.436);
+                    box(base,x,.952,3,.484,.304,.458);
+                }
+                for(let i=-4;i<=4;i++)box(wall,i*.533,3.894,3.47,.172,.172,.063,0,0,Math.PI/4);
+                round(paint,0,4.986,0,.234,.357,.248,12);
+                round('bark',0,5.256,0,.041,.086,.36,6);
+            }else if(civ==='yamato'){
+                // The eave carries the roof beam. A single gate spans the walk.
+                box('wood',0,3.476,2.893,5.324,.286,.362);
+                for(const s of [-1,1]){
+                    beam('wood',[s*2.4,2.666,2.9],[s*1.79,3.326,2.9],.132);
+                    box('bark',s*1.15,.202,4.5,.328,.405,.321);
+                    box('wood',s*1.15,2.289,4.5,.29,.112,.285);
+                    box('wood',s*.439,2.857,2.341,.776,.678,.057);
+                    box(paint,s*.439,2.834,2.387,.28,.293,.059,0,0,Math.PI/4);
+                }
+                box('bark',0,3.171,2.37,2.064,.133,.572);
+                box('bark',0,2.559,4.5,3.265,.088,.257);
+                for(const s of [-1,1])box('bark',3.3+s*.207,.963,3.91,.07,.425,.09);
+            }else if(civ==='roman'){
+                // The semicircular reading room now has a base below the apse.
+                round(base,0,.405,-2.1,1.821,1.886,.81,12);
+                for(const x of [-2.6,-1.3,1.3,2.6]){
+                    round('bark',x,3.047,2.137,.254,.254,.136,12,Math.PI/2);
+                    box(base,x,1.863,2.158,.512,.142,.237);
+                    box(paint,x,2.477,2.192,.076,1.16,.056);
+                }
+                for(const s of [-1,1]){
+                    box(wall,s*3.167,2.101,2.139,.249,2.617,.19);
+                    box(base,s*3.167,3.098,2.147,.412,.202,.328);
+                }
+            }else if(civ==='viking'){
+                box('wood',0,6.161,0,5.884,.196,.28);
+                for(const s of [-1,1]){
+                    box('wood',0,3.421,s*2.491,5.82,.164,.149);
+                    for(const t of [-1,1]){
+                        beam('wood',[s*2.815,3.407,t*2.504],[s*2.815,6.06,t*.129],.147);
+                        box('bark',s*2.37,2.105,t*2.136,.174,2.61,.192);
+                    }
+                }
+                for(const p of [-1,1])beam('bark',[0,4.63,p*1.399],[0,5.169,p*.91],.162);
+            }else if(civ==='maya'){
+                // Observation slots repeat around the drum and face outwards.
+                round(base,0,3.925,0,1.866,1.931,.269,14);
+                round(paint,0,4.148,0,1.808,1.84,.186,14);
+                for(let i=0;i<7;i++){
+                    const a=i*Math.PI*2/7;
+                    box('bark',Math.sin(a)*1.71,5.25,Math.cos(a)*1.71,.328,1.207,.118,a);
+                    box(base,Math.sin(a)*1.73,4.611,Math.cos(a)*1.73,.516,.12,.217,a);
+                }
+                round(base,0,6.408,0,1.892,1.916,.148,14);
+                round(paint,0,7.67,0,.287,.454,.19,10);
+                for(const s of [-1,1])box(base,1.12*s,1.86,2.23,.281,2.14,.318);
+            }
+        });
+        for(const p of trim){p.trim=true;p.visualOnly=true;}
+        return trim;
+    }
+
+    // Low, sloped field edges settle into the terrain. Beds and fences are
+    // decoration, so a change of crop never changes the area graded for a plot.
+    function farmDetails({age='stone',civ}){
+        const iron=age==='iron', early=age==='stone'||age==='neolithic';
+        const soil=early?'field_dirt':'field_furrows';
+        const trim=architecture(({box,beam,round,add})=>{
+            if(early){
+                if(age==='stone'){
+                    // Freshly broken earth, with irregular clods along shallow scrape marks.
+                    for(let i=0;i<13;i++){
+                        const x=2.65*Math.sin(i*1.52), z=2.47*Math.cos(i*2.39);
+                        const r=.094+.037*(i%5);
+                        round(soil,x,.207,z,r*.48,r,.071+.018*(i%4),5,0,i);
+                        if(i%3===0)box(soil,x*.71,.205,z,.64+(i%4)*.23,.019,.068,.25*Math.sin(i));
+                    }
+                }else{
+                    // Low beds and the first scattered shoots, before planted grain.
+                    for(let i=0;i<5;i++){
+                        const z=(i-2)*1.13;
+                        for(const s of [-1,1]){
+                            add('frustum',[2.63,.8,2.38,.54,.092],'field_patchy',s*1.53,.195,z);
+                            for(let j=0;j<3;j++){
+                                const x=s*(.68+j*.84+.17*Math.sin(i+j)), dz=z+.118*Math.cos(i*4+j);
+                                add('pyramid',[.23,.19,.175+(i+j)%3*.056],['white',[.4,.57,.17]],x,.274,dz,i+j);
+                            }
+                        }
+                    }
+                    for(const s of [-1,1]){
+                        box('bark',s*3.3,.51,-1.69,.105,.122,3.32);
+                        box('bark',s*3.3,.405,-.11,.129,.81,.14);
+                        box('bark',s*3.3,.641,-3.3,.245,.102,.234);
+                    }
+                }
+                return;
+            }
+
+            const y=iron ? .24 : .22;
+            if(civ==='yamato'){
+                // A shallow paddy within earthen banks.
+                box(['field_furrows',[.63,1.26,1.86]],0,y+.004,0,6.21,.016,6.21);
+                for(const s of [-1,1]){
+                    add('frustum',[.38,6.53,.252,6.42,.235],soil,s*3.175,y-.09,0);
+                    add('frustum',[6.04,.37,5.96,.21,.201],soil,0,y-.06,s*3.15);
+                }
+                for(let i=0;i<9;i++){
+                    const x=(i*17%11-5)*.48,z=(i*13%9-4)*.615;
+                    box(['white',[.52,.68,.59]],x,y+.016,z,.37+i%3*.119,.008,.043);
+                }
+            }else{
+                // Broken ridges between the planted strips.
+                const rows=civ==='maya'?7:11;
+                for(let i=0;i<rows;i++){
+                    const z=((i+.5)/rows-.5)*6.1;
+                    const w=iron?6.23:4.15+(i%3)*.74;
+                    add('frustum',[w,.33,w-.18,.18,.094],soil,iron?0:.31*Math.cos(i*3),y-.051,z);
+                }
+            }
+            if(!iron)return;
+
+            // Clear approach between the two gateposts, braces facing inwards.
+            for(const s of [-1,1]){
+                const x=s*.86;
+                box('bark',x,.574,3.5,.165,1.148,.174);
+                beam('wood',[x,.308,3.59],[s*1.56,.817,3.59],.092);
+                box('wood',s*2.18,.455,3.5,2.638,.092,.125);
+                box('wood',s*3.5,.455,0,.104,.092,6.85);
+            }
+            box('wood',0,.455,-3.5,6.91,.094,.126);
+            box('bark',4.55,.06,-1.4,.244,.12,.342);
+            // Hoops and the recessed water surface use a single barrel center.
+            for(const h of [.164,.663])round('bark',4.3,h,1.4,.438,.438,.074,9);
+            round('bark',4.3,.817,1.4,.426,.427,.088,9);
+            round(['white',[.52,.68,.59]],4.3,.862,1.4,.348,.348,.017,9);
+        });
+        for(const p of trim){p.trim=true;p.visualOnly=true;}
+        return trim;
+    }
+
+    // Training buildings share a palette, but each has a different silhouette.
+    // These fittings follow the construction cut without enlarging the graded lot.
+    function militaryDetails(type,options,palette,parts){
+        const age=ageOf(options), civ=civOf(options);
+        const iron=age==='iron', neo=age==='neolithic';
+        const paint=['white',palette.accent], dark=['white',[.15,.13,.11]];
+        const roof=parts.find(p=>['prism','pyramid'].includes(p.kind));
+        const cover=roof && [roof.tex,roof.tint];
+        const trim=architecture(({box,beam,round,add,flight})=>{
+            if(iron && civ==='maya'){
+                // Overlap two shorter courses of palm thatch. Each gable end
+                // steps in a little to keep the end faces off the loft panel.
+                const [w,d,h]=roof.args, y=roof.m[13], gabled=roof.kind==='prism';
+                const shade=['thatch',roof.tint.map(v=>v*.82)];
+                for(const level of [1,2]){
+                    const fraction=1-level/3;
+                    const lip=level*(gabled ? .29 : .155);
+                    const width=gabled?w-.056*level:w*fraction+lip;
+                    add(roof.kind,[width-.036,d*fraction+lip-.035,h*fraction+.035*level],
+                        shade,0,y+h*(1-fraction)-.075,0);
+                    add(roof.kind,[width,d*fraction+lip,h*fraction+.052*level],
+                        cover,0,y+h*(1-fraction),0);
+                }
+                if(gabled){
+                    for(const t of [-.42,-.21,0,.21,.42])
+                        box('wood',w*t,y+h+.031,0,.102,.325,.493);
+                }
+            }
+
+            if(type==='tower'){
+                const stone=age==='stone', early=stone||neo;
+                const deck=stone?5.5:neo?4.9:iron?5.65:4.5;
+                const edge=stone?1.35:neo?1.4:iron?1.44:1.28;
+                const top=iron?7.2:5.9;
+                // Two rails on each side. The first lookout is reached by a ladder.
+                for(const s of [-1,1]){
+                    for(const h of [.31,early?.80:.68]){
+                        if(stone && s>0){
+                            for(const t of [-1,1])box('wood',t*.93,deck+h,edge,.85,.115,.12);
+                        }else if(!(stone && h>.6))
+                            box('wood',0,deck+h,s*edge,edge*2,.115,.12);
+                        box('wood',s*edge,deck+h,0,.12,.115,edge*2-.14);
+                    }
+                    if(stone){
+                        beam('bark',[s*1.1,.38,-1.1],[s*1.1,5.13,1.1],.14);
+                        beam('wood',[s*1.1,2.4,1.1],[s*.35,5.22,1.1],.146);
+                        box('wood',s*.51,deck+.385,edge,.122,.87,.138);
+                        beam('bark',[s*.38,.015,2.12],[s*.38,5.45,1.49],.112);
+                    }else{
+                        const reach=neo?1.25:iron?1.8:1.6;
+                        // The base projects beyond the upper wall. Seat the door frame
+                        // into both, even where the shaft tapers or steps back.
+                        box('wood',s*.55,1.01,reach-(neo?0:iron?.058:.186),.15,2.02,neo?.22:iron?.34:.60);
+                        for(const t of [-1,1]){
+                            if(civ!=='yamato'||neo)
+                                beam('wood',[s*(iron?1.43:1.19),deck-1.18,t*.93],
+                                    [s*(edge+.12),deck-.28,t*.93],.16);
+                        }
+                    }
+                    if(!early){
+                        box(paint,0,deck-.145,s*(edge+(iron?.278:.29)),edge*2+.48,.158,.092);
+                        box(paint,s*(edge+(iron?.278:.29)),deck-.145,0,.092,.158,edge*2+.44);
+                        for(const t of [-1,1]){
+                            const x=s*edge,z=t*edge;
+                            box(paint,x,top-.14,z,.305,.19,.305);
+                            if(civ==='greek'||civ==='roman')box('wood',x,deck+.11,z,.28,.22,.28);
+                        }
+                    }
+                }
+                if(!early){
+                    // Local roof ornaments repeat the silhouettes of the larger halls.
+                    const peak=iron?8.9:7.4;
+                    if(civ==='yamato'||civ==='viking'){
+                        for(const s of [-1,1])beam('wood',[-s*.39,peak-.301,s*.062],
+                            [s*.34,peak+.425,s*.062],.126);
+                    }else if(civ==='maya'){
+                        box('wood',0,peak+.051,0,.96,.29,.26);
+                        box(paint,0,peak+.222,0,.63,.124,.21);
+                    }else if(civ==='egyptian'||civ==='persian'){
+                        round(paint,0,peak+.201,0,.053,.213,.465,6);
+                    }
+                }
+                if(stone){
+                    for(let i=1;i<=11;i++)box('wood',0,.45*i,2.12-.052*i,.85,.085,.11);
+                    beam('bark',[-1.1,.16,-1.1],[1.1,5.18,-1.1],.16);
+                }else{
+                    const z=neo?1.25:iron?1.8:1.6;
+                    box('bark',0,.926,z,.99,1.852,.15);
+                    box('wood',0,1.962,z-(neo?0:iron?.071:.165),1.48,.21,neo?.315:iron?.45:.66);
+                    for(const y of [.39,1.44])box('wood',0,y,z+.09,.95,.092,.08);
+                    if(!neo){
+                        // Narrow vents follow the taper of the stone shaft.
+                        const slope=iron?Math.atan(.45/5.2):0;
+                        for(let i=0;i<4;i++){
+                            const a=i*Math.PI/2, r=iron?1.515:1.216;
+                            box('bark',Math.sin(a)*r,iron?3.53:3.61,Math.cos(a)*r,.33,.79,.092,a,-slope);
+                        }
+                    }
+                }
+                return;
+            }
+
+            if(age==='stone'){
+                // Leather seams follow the sloping tent panels on both sides.
+                const [w,d,h]=roof.args, x=roof.m[12], hide=['leather',palette.hide];
+                for(const s of [-1,1]){
+                    for(const t of [-1,1]){
+                        const u=x+t*(w/2-.17);
+                        beam('bark',[u,.025,s*d/2],[u,h-.07,.072*s],.105);
+                    }
+                    const flap=x+s*Math.min(1.35,w*.22)/2;
+                    beam('bark',[flap,.03,d/2+.058],[flap,h*.59,d*.205+.055],.083);
+                    box(hide,x+s*(w/2-.17),h+.024,0,.2,.24,.25);
+                }
+                box('bark',x,h*.58,d*.21+.063,Math.min(1.35,w*.22)+.26,.105,.15);
+                if(type==='barracks')box('bark',4.59,.094,.2,1.31,.188,2.34);
+                if(type==='archery_range')box('bark',-3.98,.066,2.08,1.14,.132,.52);
+                return;
+            }
+
+            const posts=iron && ['greek','roman'].includes(civ)?
+                [civ==='greek'?'limestone':'masonry',palette.wall]:'wood';
+            const fascia=neo?'bark':paint;
+            if(type==='stable'||type==='barracks'){
+                // Small loft openings in the two gables, clear of the main shutters.
+                const [w,,rise]=roof.args, peak=roof.m[13]+rise;
+                for(const s of [-1,1]){
+                    const x=s*(w/2+.065), y=peak-rise*.595;
+                    box(dark,x,y,0,.158,.55,.88);
+                    for(const z of [-.26,0,.26])box('wood',x+s*.083,y,z,.096,.587,.068);
+                    box(fascia,x+s*.052,y-.326,0,.204,.113,1.064);
+                }
+            }
+            if(type==='barracks'){
+                // A second ridge runs out across the entrance, perpendicular to the hall.
+                const base=neo?2.23:iron?2.69:2.86, front=neo?3.56:4.34;
+                const span=neo?1.49:1.65, back=2.69;
+                add('prism',[front-back,span*2+.76,neo?.68:.96],cover,0,base,(front+back)/2,Math.PI/2);
+                // Face the gable in timber or stone, leaving roofing on the slopes.
+                add('prism',[.097,span*2+.54,neo?.644:.902],posts,0,base,front+.017,Math.PI/2);
+                box('wood',0,base-.075,front-.16,span*2+.48,.2,.28);
+                box(fascia,0,base-.052,front+.009,span*2+.22,.129,.102);
+                for(const s of [-1,1]){
+                    const x=s*span;
+                    const post=box(posts,x,(base-.09)/2,front-.22,.26,base-.09,.25);
+                    post.lampFace=true;
+                    box(fascia,x,base-.31,front-.22,.35,.17,.34);
+                    if(!neo){
+                        box(fascia,x,base-.98,front-.055,.378,1.06,.091);
+                        box('wood',x,base-.432,front-.05,.62,.094,.15);
+                    }
+                    beam('wood',[s*(span+.34),base+.04,front],[s*.063,base+(neo?.66:.93),front+.041],.11);
+                    box('bark',s*.63,neo?1:1.14,iron?3.22:3.026,.965,.126,.079);
+                }
+                if(iron)box('bark',-3.35,.067,3.3,1.25,.134,.31);
+                if(age==='bronze')flight('masonry',2.45,3.98,3.02,0,.4,2);
+                if(!neo){
+                    round(paint,0,base+.304,front+.111,.28,.28,.105,10,Math.PI/2);
+                    box(posts,0,base+.304,front+.165,.216,.216,.056,0,0,Math.PI/4);
+                }
+                return;
+            }
+
+            const stable=type==='stable', depth=neo?2.3:2.5;
+            const height=neo?2.2:stable?2.6:2.4;
+            if(stable){
+                // Paired half doors, deep shade and braced gates under a projecting eave.
+                const eave=height-.11;
+                box(cover,0,height+.029,depth+.46,neo?7.19:7.56,.156,1.35,0,.26);
+                box('bark',0,eave-.126,depth+.91,neo?6.78:7.23,.168,.201);
+                for(const s of [-1,1]){
+                    const x=s*(neo?2.11:2.22);
+                    box(dark,x,.974,depth+.031,1.57,1.948,.088);
+                    box('wood',x,.504,depth+.13,1.58,1.008,.144);
+                    beam('bark',[x-.69,.12,depth+.212],[x+.69,.89,depth+.212],.103);
+                    box('bark',x,1.019,depth+.17,1.72,.121,.192);
+                    for(const u of [1.35,neo?3.08:3.29]){
+                        const post=box('wood',s*u,(eave-.148)/2,depth+.91,.18,eave-.148,.19);
+                        post.lampFace=true;
+                        beam('bark',[s*u,eave-.56,depth+.91],[s*u,eave-.13,depth+.42],.138);
+                    }
+                    box(fascia,s*2.15,eave-.128,depth+1.031,1.94,.127,.067);
+                }
+                box('bark',0,.94,depth+.207,.10,1.88,.086);
+                for(const y of [.32,1.56])box('wood',0,y,depth+.232,1.78,.125,.09);
+                if(!neo){
+                    // A lipped trough beside the bale and a second rail along the corral.
+                    for(const s of [-1,1]){
+                        box('wood',4.4,.458,-.6+s*.306,1.525,.161,.115);
+                        box('wood',4.4+s*.706,.458,-.6,.11,.161,.489);
+                    }
+                    box(['white',[.24,.49,.51]],4.4,.418,-.6,1.31,.063,.51);
+                }
+                box('wood',-4.1,.434,0,.129,.117,4.76);
+            }else{
+                // A light sloping shade over the training gallery, open on both sides.
+                const front=depth+1.48;
+                box(fascia,0,height+.048,depth+.779,5.19,.114,1.92,0,.24);
+                for(const s of [-1,1]){
+                    box('wood',s*2.29,(height-.17)/2,front,.152,height-.17,.153);
+                    beam('wood',[s*2.29,height-.78,front],[s*1.72,height-.259,front],.109);
+                    beam('bark',[s*2.29,height+.248,depth-.08],[s*2.29,height-.209,front+.17],.12);
+                }
+                box('wood',0,height-.262,front,4.93,.164,.18);
+                for(const x of [-1.52,0,1.52]){
+                    box('wood',x,height+.099,depth+.802,.071,.067,1.924,0,.24);
+                    if(!neo)box('wood',x,height-.234,depth+1.723,1.415,.18,.076);
+                }
+                for(const y of [.41,1.48])box('wood',0,y,depth+.207,1.58,.116,.087);
+                box('bark',0,.88,depth+.233,.089,1.76,.097);
+            }
+        });
+        for(const p of trim){p.trim=true;p.visualOnly=true;}
+        return trim;
+    }
+
+    function houseDetails({civ,age='stone'},palette){
+        const trim=architecture(kit=>{
+            const paint=['white',palette.accent];
+            if(age==='stone'){
+                // A folded edge over the flap, split entrance poles and a
+                // short binding around the bundle where the poles cross.
+                const {box,beam}=kit, hide=['leather',[1.28,1.14,.9]];
+                box(hide,0,4.21,0,.54,.19,.54);
+                box('bark',0,1.49,1.68,1.39,.112,.14);
+                for(const s of [-1,1]){
+                    beam('bark',[s*.58,.05,2.52],[s*.58,1.60,1.62],.092);
+                    beam(hide,[s*.67,1.47,1.73],[0,1.78,1.51],.11,.14);
+                    box(hide,s*.58,1.24,1.84,.13,.14,.15,0,-.52);
+                }
+                return;
+            }
+            if(age==='neolithic'){
+                const {box,beam}=kit;
+                for(let i=0;i<12;i++){
+                    const a=i*Math.PI/6,x=Math.cos(a),z=Math.sin(a);
+                    if(z>.99)continue;
+                    beam('wood',[x*2.46,.015,z*2.46],[x*2.32,1.47,z*2.32],.136);
+                }
+                for(const s of [-1,1]){
+                    box('wood',s*.62,.755,2.43,.144,1.51,.19);
+                    if(civ==='viking'||civ==='yamato')
+                        beam('bark',[s*.51,civ==='yamato'?3.35:3.03,-.08*s],
+                            [-s*.26,civ==='yamato'?4.04:3.72,-.08*s],.12);
+                }
+                box('bark',0,1.43,2.57,1.63,.18,.28);
+                if(civ==='egyptian'||civ==='persian'){
+                    box('thatch',0,1.69,2.63,1.9,.16,.91,0,.19);
+                    for(const s of [-1,1])box('bark',s*.81,.80,2.98,.104,1.6,.12);
+                }
+                if(civ==='maya')box('bark',0,3.98,0,1.25,.13,.86);
+                return;
+            }
+            const rock=civ==='greek'?'limestone':null;
+            HOUSE_DETAILS[civ](kit,age==='iron',{
+                base:[rock||'masonry',palette.wall],wall:[rock||'plaster',palette.wall],paint
+            });
+        });
+        // Keep fittings out of the land footprint and the pool of rubble.
+        for(const p of trim){p.trim=true;p.visualOnly=true;}
+        return trim;
+    }
+
+    const HOUSE_DETAILS={
+        greek({box,flight,beam},iron,{wall}){
+            const blue=['white',EngineBuildings.GREEK_BLUE];
+            if(!iron){
+                flight(wall,1.58,2.67,2.10,0,.4,2);
+                for(const s of [-1,1])box(blue,s*.51,1.18,1.98,.11,1.58,.12);
+                box(blue,0,1.99,2.07,1.56,.14,.19);
+                return;
+            }
+            // A shaded terrace with a doorway onto the new landing.
+            box(blue,.26,3.35,-.73,.09,1.21,.69);
+            box(wall,.34,4,-.73,.23,.13,.96);
+            for(const x of [-1.87,.25]){
+                box(blue,x,3.40,1.76,.11,1.35,.11);
+                beam(blue,[x,3.65,1.74],[x,4.06,1.29],.084);
+                box(blue,x,4.03,1.03,.134,.119,1.83);
+            }
+            for(let i=0;i<6;i++)box(wall,-.75,4.13,.37+.284*i,2.59,.104,.195);
+            box(wall,-.75,2.89,1.94,2.91,.31,.16);
+            box(wall,-2.14,2.89,1.05,.16,.31,1.62);
+            box(wall,2.91,2.92,1.55,.14,.38,.84);
+            for(const s of [-1,1])box(wall,s*.56,.88,2.06,.13,1.76,.21);
+            box(wall,0,1.79,2.09,1.39,.15,.29);
+        },
+        egyptian({box,beam},iron,{base,paint}){
+            const top=iron?2.8:2.4;
+            const w=iron?4.3:4.1,d=iron?3.9:3.7;
+            box(base,0,top-.10,0,w+.26,.19,d+.25);
+            box(paint,0,top-.27,0,w+.18,.13,d+.17);
+            for(const s of [-1,1]){
+                const x=s*(iron?2.23:2.13);
+                for(const z of [-.89,.89])box('bark',x,top-.87,z,.15,.41,.42,0,0,s*.10);
+                box(paint,s*.95,.97,iron?2.364:2.26,.15,1.24,.088,0,-.052);
+            }
+            box(paint,0,iron?2.055:1.955,iron?2.4:2.3,2.81,.16,.08);
+            if(iron){
+                box(base,-.80,4.20,-.80,2.79,.16,2.35);
+                box(paint,-.80,4.05,-.8,2.66,.15,2.22);
+                box('bark',-.91,3.36,.40,.65,1.14,.15);
+                for(const s of [-1,1]){
+                    box('bark',.53,3.51,-.82+s*.54,.14,.51,.33);
+                    box('bark',.97+s*.55,3.44,1.24,.096,1.31,.10);
+                }
+                box('thatch',.97,4.18,.44,1.71,.15,2.06,0,.085);
+                box('bark',.97,4.17,-.49,1.62,.16,.18);
+                box('bark',1.54,3.49,-.49,.12,1.41,.12);
+            } else {
+                for(const s of [-1,1]){
+                    box('bark',0,3.31,s*.8,2.42,.12,.13);
+                    beam('bark',[s,2.93,.80],[s*.59,3.30,.80],.092);
+                    box(base,s*2.02,2.55,0,.14,.33,3.76);
+                }
+            }
+        },
+        persian({box,add,round},iron,{base,wall,paint}){
+            const front=iron?2.12:2.02,h=iron?1.84:1.75;
+            add('arcade',[1.48,h,.21,.49,h-.67],wall,0,0,front+.12);
+            box(paint,0,h+.05,front+.15,1.79,.16,.39);
+            const radius=iron?1.56:1.76;
+            round(paint,iron?-.6:0,iron?2.87:2.49,iron?.3:0,radius,radius,.16,12);
+            if(!iron)return;
+            // Split the windcatcher's four vents and cap the open tower.
+            for(const s of [-1,1]){
+                box(base,1.45,4.59,-1.35+s*.61,.107,.89,.14);
+                box(base,1.45+s*.61,4.59,-1.35,.14,.89,.107);
+            }
+            box(paint,1.45,4.06,-1.35,1.18,.16,1.18);
+            box(paint,1.45,5.13,-1.35,1.23,.14,1.23);
+            box(base,0,2.91,2.03,4.39,.23,.16);
+            box(base,2.10,2.91,-.02,.16,.23,3.91);
+        },
+        yamato({box,flight},iron){
+            const front=iron?1.995:1.695;
+            if(iron){
+                box('wood',0,.34,2.14,3.98,.18,.43);
+                box('wood',0,.117,2.45,1.42,.235,.31);
+                box('wood',0,2.01,1.971,1.51,.11,.21);
+                for(const s of [-1,1]){
+                    box('wood',s*1.94,1.40,1.94,.13,2.19,.18);
+                    box('wood',s*.82,3.46,1.32,.68,.43,.09);
+                }
+            } else {
+                flight('wood',1.33,3.30,2.54,0,.853,3);
+                for(const s of [-1,1]){
+                    box('bark',s*1.93,.40,2.36,.18,.81,.19);
+                    box('bark',s*1.96,1.65,2.13,.14,1.71,.15);
+                    box('bark',s*1.96,2.39,1.88,.18,.15,.98);
+                }
+                box('bark',0,4.68,0,3.77,.17,.22);
+                box('wood',0,2.91,0,2.73,.63,2.07);
+            }
+            // Timber rails across the paper screens stay below the curtain.
+            for(const x of iron?[-1.35,0,1.35]:[0]){
+                for(const h of iron?[.86,1.32]:[1.23,1.73]){
+                    box(iron?'wood':'bark',x,h,front,iron?1.06:1.32,.055,.061);
+                }
+            }
+        },
+        roman({box},iron,{wall,paint}){
+            // A painted dado wraps the plaster, clear of the arch and windows.
+            const y=iron?.64:.29;
+            for(const s of [-1,1]){
+                box(paint,s*1.47,y,1.923,1.21,.34,.077);
+                box(paint,s*2.114,y,0,.085,.34,3.76);
+            }
+            box(paint,0,y,-1.92,4.14,.34,.080);
+            if(!iron){
+                box(wall,0,.076,2.215,1.27,.152,.39);
+                return;
+            }
+            // Frame the full-height opening onto the balcony.
+            for(const s of [-1,1])box(wall,s*.38,3.18,1.99,.11,1.23,.154);
+            box(wall,0,3.82,2.0,.98,.12,.19);
+        },
+        viking({box,beam},iron){
+            const y=iron?2:1.60, top=iron?4.3:3.50;
+            for(const s of [-1,1]){
+                box('bark',0,y+.045,s*2.33,5.34,.18,.17);
+                for(const side of [-1,1]){
+                    if(!iron)beam('bark',[s*2.61,y-.02,side*2.36],[s*2.61,top-.08,side*.12],.15);
+                    beam('bark',[s*2.07,.04,side*2.23],[s*2.07,y,side*1.78],.16);
+                    if(iron)beam('wood',[s*1.62,top-.055,side*.098],[s*1.62,y+.035,side*2.3],.134);
+                }
+            }
+            if(iron)box('bark',0,1.64,1.96,1.73,.19,.27);
+        },
+        maya({box,flight,beam},iron,{wall,paint}){
+            const y=iron?.50:0;
+            if(iron)flight(wall,1.7,2.79,2,0,y,3);
+            box('bark',0,y+4.92,0,3.29,.17,.22);
+            for(const s of [-1,1]){
+                box('bark',0,y+2.03,s*1.98,5.01,.16,.12);
+                box(paint,s*.58,y+.88,1.68,.17,1.65,.23);
+                for(const t of [-1,1]){
+                    beam('bark',[s*2.43,y+2.03,t*1.98],[s*1.47,y+4.54,t*.36],.105);
+                    box('bark',s*1.49,y+1.14,t*1.1,.42,.55,.105,s*t*.68);
+                }
+            }
+        }
+    };
+
     const OWN_HOUSE = {
         // The four originals (b1069): their houses were the shared timber hut and plaster
         // box, told apart only by palette and door trim.
@@ -250,7 +1450,7 @@
                 part(p, 'prism', [4.8, 4.2, 0.9], 'rooftile', { y: 2.6 });
                 part(p, 'box', [1.0, 1.5, 0.2], 'bark', { y: 1.15, z: 1.85 });
                 doorTrim(p, 'greek', tier, 2.0, 1.0, 1.9);
-                part(p, 'cylinder', [0.12, 0.2, 0.55, 8], 'masonry', { x: 1.6, y: 0.68, z: 2.2 });   // an amphora
+                part(p, 'cylinder', [0.12, 0.2, 0.55, 8], 'masonry', { x: 1.6, y: 0.675, z: 2.11 });   // an amphora
             } else {
                 // A Cycladic house: a white cube with a flat roof, a smaller cube on top
                 // reached by an outside stair, the door in the owner's colour. Its shutters are
@@ -264,7 +1464,14 @@
                 part(p, 'box', [1.0, 1.7, 0.12], 'cloth', { y: 0.85, z: 2.02, team: true });
                 part(p, 'box', [0.46, 0.66, 0.06], 'white', { x: -0.9, y: 3.45, z: 0.28, tint: EngineBuildings.GREEK_BLUE });
                 part(p, 'box', [0.62, 0.1, 0.14], 'plaster', { x: -0.9, y: 3.07, z: 0.3 });
-                for (let i = 0; i < 4; i++) part(p, 'box', [0.7, 0.32, 0.5], 'plaster', { x: 2.55, y: 0.3 + i * 0.62, z: -1.2 + i * 0.5 });
+                // A solid flight reaches a landing level with the rooftop terrace.
+                for(let i=0;i<10;i++){
+                    const height=2.74*(i+1)/10;
+                    // The last tread meets the projecting lip of the roof.
+                    const edge=i===9?2.275:2.2;
+                    part(p,'box',[2.97-edge,height,.34],'plaster',{x:(2.97+edge)/2,y:height/2,z:-1.67+i*.34});
+                }
+                part(p,'box',[.695,2.74,.44],'plaster',{x:2.6225,y:1.37,z:1.78});
             }
         },
         egyptian: (p, age, tier) => {
@@ -275,7 +1482,7 @@
                     part(p, 'cylinder', [0.05, 0.05, 1.0, 4], 'bark', { x, y: 2.9, z }));
                 part(p, 'box', [2.4, 0.1, 2.0], 'thatch', { y: 3.4 });
                 [-1.2, 1.2].forEach(x => part(p, 'box', [0.4, 0.25, 0.1], 'bark', { x, y: 1.9, z: 1.95 }));
-                part(p, 'box', [1.0, 1.5, 0.2], 'bark', { y: 0.75, z: 1.98 });
+                part(p, 'box', [1.0, 1.5, 0.30], 'bark', { y: 0.75, z: 2.035 });
                 doorTrim(p, 'egyptian', tier, 2.05, 1.0, 1.5);
             } else {
                 // Two storeys of battered mudbrick, a parapet on the roof terrace and a
@@ -283,8 +1490,7 @@
                 part(p, 'frustum', [4.8, 4.4, 4.3, 3.9, 2.8], 'masonry');
                 part(p, 'frustum', [2.8, 2.4, 2.5, 2.1, 1.4], 'masonry', { x: -0.8, y: 2.8, z: -0.8 });
                 for (const [x, z, w, d] of [[0, 1.9, 4.3, 0.15], [2.1, 0, 0.15, 3.9]]) part(p, 'box', [w, 0.4, d], 'masonry', { x, y: 3.0, z });
-                part(p, 'box', [4.4, 0.2, 0.3], 'gold', { y: 2.7, z: 2.0 });
-                part(p, 'box', [1.0, 1.6, 0.2], 'bark', { y: 0.8, z: 2.08 });
+                part(p, 'box', [1.0, 1.6, 0.30], 'bark', { y: 0.8, z: 2.136 });
                 doorTrim(p, 'egyptian', tier, 2.15, 1.0, 1.6);
                 palmTree(p, 2.6, 1.9, 1, 0.8);
             }
@@ -296,7 +1502,6 @@
                 part(p, 'box', [4.3, 0.25, 4.1], 'cloth', { y: 2.3, team: true });
                 part(p, 'dome', [1, 12], 'plaster', { y: 2.4, sx: 1.7, sy: 1.25, sz: 1.7 });
                 part(p, 'box', [1.0, 1.5, 0.2], 'bark', { y: 0.75, z: 1.98 });
-                doorTrim(p, 'persian', tier, 2.05, 1.0, 1.5);
             } else {
                 // A badgir: the windcatcher tower over the house, and a glazed dome.
                 part(p, 'box', [4.4, 2.8, 4.2], 'masonry', { y: 1.4 });
@@ -306,7 +1511,6 @@
                 part(p, 'box', [1.3, 0.2, 1.3], 'masonry', { x: 1.45, y: 5.3, z: -1.35 });
                 part(p, 'dome', [1, 12], 'cloth', { x: -0.6, y: 2.8, z: 0.3, sx: 1.5, sy: 1.3, sz: 1.5, team: true });
                 part(p, 'box', [1.0, 1.6, 0.2], 'bark', { y: 0.8, z: 2.08 });
-                doorTrim(p, 'persian', tier, 2.15, 1.0, 1.6);
             }
         },
         yamato: (p, age, tier) => {
@@ -323,8 +1527,8 @@
                 part(p, 'pyramid', [5.2, 4.6, 1.1], 'thatch', { y: 2.4 });
                 part(p, 'prism', [3.4, 3.0, 1.5], 'thatch', { y: 3.2 });
                 [-1.75, 1.75].forEach(x => {
-                    part(p, 'box', [0.1, 0.8, 0.1], 'bark', { x, y: 4.75, rz: 0.45 });
-                    part(p, 'box', [0.1, 0.8, 0.1], 'bark', { x, y: 4.75, rz: -0.45 });
+                    for(const s of [-1,1])part(p,'box',[.105,1.01,.11],'bark',
+                        {x:x+s*.043,y:4.65,z:s*.08,rx:-s*.65});
                 });
             } else {
                 // A machiya: dark timber, a row of paper screens, two tiled roofs, the
@@ -335,7 +1539,7 @@
                     part(p, 'box', [1.0, 1.4, 0.08], 'plaster', { x, y: 1.2, z: 1.92 });
                     part(p, 'box', [0.05, 1.4, 0.1], 'wood', { x, y: 1.2, z: 1.95 });
                 });
-                part(p, 'box', [1.1, 0.45, 0.05], 'cloth', { y: 1.75, z: 2.0, team: true });
+                for(const x of [-.30,.30])part(p,'box',[.55,.50,.056],'cloth',{x,y:1.72,z:2.03,team:true});
                 part(p, 'pyramid', [5.0, 4.6, 0.8], 'rooftile', { y: 2.5 });
                 part(p, 'box', [3.0, 1.0, 2.6], 'bark', { y: 3.4 });
                 part(p, 'pyramid', [3.8, 3.4, 1.0], 'rooftile', { y: 3.9 });
@@ -350,7 +1554,8 @@
                 part(p, 'box', [4.4, 0.4, 4.2], 'masonry', { y: 0.2 });
                 part(p, 'box', [4.2, 4.0, 3.8], 'plaster', { y: 2.4 });
                 part(p, 'box', [3.4, 0.16, 0.8], 'wood', { y: 2.5, z: 2.3 });
-                [-1.4, 0, 1.4].forEach(x => part(p, 'box', [0.6, 0.8, 0.12], 'bark', { x, y: 3.3, z: 1.96 }));
+                [-1.4, 1.4].forEach(x => part(p, 'box', [0.6, 0.8, 0.12], 'bark', { x, y: 3.3, z: 1.96 }));
+                part(p,'box',[.61,1.14,.12],'bark',{y:3.14,z:1.96});
                 part(p, 'pyramid', [4.9, 4.5, 1.0], 'rooftile', { y: 4.4 });
             }
             part(p, 'box', [1.0, 1.5, 0.22], 'bark', { y: 0.75, z: 1.96 });   // ground to 1.5, under the arch
@@ -365,14 +1570,18 @@
                 part(p, 'box', [0.12, 1.3, 0.12], 'wood', { x, y: 4.4, z: -0.3, rx: -0.5 });
             }
             part(p, 'box', [1.0, 1.4, 0.22], 'bark', { y: 0.7, z: 1.86 });
-            doorTrim(p, 'viking', tier, 1.95, 1.0, 1.4);
+            // Keep the doorway below the turf and its posts clear of the eave.
+            for(const s of [-1,1])part(p,'box',[.19,1.49,.22],'wood',{x:s*.59,y:.745,z:1.91});
+            part(p,'box',[1.61,.17,.24],'bark',{y:1.46,z:1.93});
         },
         maya: (p, age, tier) => {
             // The na: rounded stucco walls under a tall, steep palm-thatch roof.
             if (age !== 'bronze') part(p, 'frustum', [5.2, 4.4, 4.8, 4.0, 0.5], 'masonry');
             const y0 = age === 'bronze' ? 0 : 0.5;
             part(p, 'cylinder', [1, 1, 2.0, 14], 'plaster', { y: y0 + 1.0, sx: 2.1, sz: 1.6 });
-            part(p, 'pyramid', [4.8, 3.8, 3.4], 'thatch', { y: y0 + 2.0 });
+            // Long palm-thatch ridge over the oval walls, with a deeper skirt.
+            part(p,'frustum',[4.92,4.0,2.94,.72,2.55],'thatch',{y:y0+2});
+            part(p,'prism',[3.08,.94,.46],'thatch',{y:y0+4.49});
             part(p, 'box', [0.9, 1.4, 0.2], 'bark', { y: y0 + 0.7, z: 1.62 });
             // doorTrim measures from the ground: on the Iron-age platform the door's top
             // is y0 higher, and the lintel set for 1.4 lay across the doorway (b1073).
@@ -433,6 +1642,12 @@
     // its ridge and it hovers; place a plinth at half its height and it sinks. A part
     // whose bottom is above ground with nothing beneath it is a bug you will not see in a
     // part count or a height check — only by looking, or by testing for support.
+    // Shared local wheel centres for the site, mobile model and spin animation.
+    EngineBuildings.wheelLayout = advanced => {
+        const k=advanced?1.25:1;
+        return {radius:.48*k, track:1.26*k, offset:1.82*k};
+    };
+
     const builders = {
         town_center: (o = {}) => {
             const p = [];
@@ -463,32 +1678,14 @@
                     part(p, 'cylinder', [0.55, 0.55, 0.1, 12], 'cloth', { x: 1.9, y: 0.55, z: 4.5, rx: 1.3, team: true });
                 }
                 if (civ === 'maya') { // a carved stela (b1061)
-                    part(p, 'box', [0.7, 1.8, 0.3], 'masonry', { x: -2.0, y: 0.9, z: 4.7 });
+                    part(p, 'box', [0.7, 1.8, 0.3], 'rock', { x: -2.0, y: 0.9, z: 4.7 });
                 }
             } else if (age === 'neolithic') {
                 // Community dome hut + the first small trait at the entrance.
-                domeHut(p, 4.9, 2.2, 'thatch');
-                if (civ === 'egyptian') part(p, 'box', [1.7, 0.24, 0.3], 'gold', { y: 2.1, z: 4.8 });
-                if (civ === 'greek') {
-                    part(p, 'cylinder', [0.12, 0.15, 1.9, 7], 'plaster', { x: -1.05, y: 0.95, z: 4.75 });
-                    part(p, 'cylinder', [0.12, 0.15, 1.9, 7], 'plaster', { x: 1.05, y: 0.95, z: 4.75 });
-                }
-                if (civ === 'yamato') { // a first small torii
-                    part(p, 'cylinder', [0.08, 0.1, 2.1, 5], 'bark', { x: -1.1, y: 1.05, z: 5.7 });
-                    part(p, 'cylinder', [0.08, 0.1, 2.1, 5], 'bark', { x: 1.1, y: 1.05, z: 5.7 });
-                    part(p, 'box', [3.0, 0.15, 0.2], 'cloth', { y: 2.16, z: 5.7, team: true });
-                }
-                if (civ === 'persian') part(p, 'cylinder', [4.66, 4.94, 0.34, 12], 'cloth', { y: 1.95, team: true });
-                if (civ === 'roman') { // two pillars and a lintel at the door (b1061)
-                    [-1.0, 1.0].forEach(x => part(p, 'box', [0.3, 2.0, 0.3], 'plaster', { x, y: 1.0, z: 4.85 }));
-                    part(p, 'box', [2.6, 0.3, 0.4], 'cloth', { y: 2.1, z: 4.85, team: true });
-                }
-                if (civ === 'viking') { // crossed gable boards on the smoke cap (b1061)
-                    part(p, 'box', [0.14, 1.4, 0.14], 'wood', { y: 5.6, rz: 0.5 });
-                    part(p, 'box', [0.14, 1.4, 0.14], 'wood', { y: 5.6, rz: -0.5 });
-                }
+                domeHut(p, 4.9, 2.2, civ==='viking'?'turf':'thatch');
+                if (civ === 'persian') part(p, 'cylinder', [4.94, 4.99, 0.26, 12], 'cloth', { y: 1.63, team: true });
                 if (civ === 'maya') { // a low stucco platform under the hut (b1061)
-                    part(p, 'cylinder', [5.4, 5.6, 0.35, 14], 'masonry', { y: 0.17 });
+                    part(p, 'cylinder', [5.4, 5.6, 0.35, 14], 'rock', { y: 0.17 });
                 }
             } else if (age === 'bronze') {
                 // Bronze: each culture raises its own great hall.
@@ -510,7 +1707,6 @@
                     part(p, 'box', [0.12, 1.0, 0.12], 'bark', { y: 6.35, rz: 0.45 });
                     part(p, 'box', [0.12, 1.0, 0.12], 'bark', { y: 6.35, rz: -0.45 });
                     part(p, 'box', [1.7, 2.0, 0.3], 'bark', { y: 1.7, z: 2.58 });
-                    doorTrim(p, 'yamato', 2, 2.7, 1.8, 2.2);
                 } else if (civ === 'persian') {
                     // Walled mud-brick compound: tapered walls, buttresses, first dome.
                     part(p, 'frustum', [10.5, 8.5, 8.8, 7.0, 3.4], 'masonry');
@@ -523,19 +1719,16 @@
                     part(p, 'cylinder', [0, 1.35, 1.5, 9], 'cloth', { y: 6.45, team: true });
                     part(p, 'sphere', [1, 8, 6], 'gold', { y: 7.4, sx: 0.2, sy: 0.2, sz: 0.2 });
                     for (let i = 0; i < 5; i++) {
-                        part(p, 'box', [0.55, 0.45, 0.4], 'masonry', { x: -4.0 + i * 2.0, y: 3.6, z: 4.05 });
+                        part(p, 'box', [0.55, 0.45, 0.4], 'masonry', { x: -4.0 + i * 2.0, y: 3.6, z: 3.47 });
                     }
-                    part(p, 'box', [1.6, 2.4, 0.3], 'wood', { y: 1.3, z: 4.72 });
-                    doorTrim(p, 'persian', 2, 4.75, 1.6, 2.5);
                 } else if (civ === 'egyptian') {
                     // Temple hall: battered walls, small pylon gate, gold cornice.
                     part(p, 'frustum', [10, 8, 9.0, 7.2, 3.0], 'masonry');
                     part(p, 'box', [6.8, 1.6, 5.0], 'plaster', { y: 3.7 });
-                    part(p, 'box', [9.4, 0.28, 0.34], 'gold', { y: 3.05, z: 3.62 });
                     part(p, 'frustum', [1.5, 1.1, 1.0, 0.8, 3.6], 'masonry', { x: -2.1, z: 4.0 });
                     part(p, 'frustum', [1.5, 1.1, 1.0, 0.8, 3.6], 'masonry', { x: 2.1, z: 4.0 });
-                    part(p, 'box', [2.9, 0.4, 0.7], 'gold', { y: 3.75, z: 4.0 });
-                    part(p, 'box', [1.5, 2.4, 0.3], 'bark', { y: 1.3, z: 4.35 });
+                    part(p, 'box', [2.92, 0.24, 0.78], 'white', { y: 3.64, z: 4.0, tint:brass[1] });
+                    part(p, 'box', [1.5, 2.4, 0.3], 'bark', { y: 1.2, z: 4.35 });
                 } else {
                     // Generic longhouse (no civ — engine-test).
                     part(p, 'frustum', [11, 8, 10.4, 7.4, 0.6], 'masonry');
@@ -595,7 +1788,7 @@
                     part(p, 'box', [0.9, 0.55, 0.5], 'plaster', { y: base + 0.275, z: 3.15 });
                 } else if (civ === 'yamato') {
                     // SHIRO: sloped stone base, stacked white floors, each under a
-                    // wider dark-tiled eave, gold shachi on the crest.
+                    // wider dark-tiled eave, gilded ridge ends.
                     part(p, 'frustum', [11, 11, 8.8, 8.8, 1.8], 'masonry');
                     part(p, 'box', [7.2, 2.2, 7.2], 'plaster', { y: 2.9 });
                     part(p, 'pyramid', [9.6, 9.6, 1.2], 'rooftile', { y: 4.0 });
@@ -603,10 +1796,7 @@
                     part(p, 'pyramid', [7.4, 7.4, 1.1], 'rooftile', { y: 5.95 });
                     part(p, 'box', [3.9, 1.7, 3.9], 'plaster', { y: 6.85 });
                     part(p, 'pyramid', [5.5, 5.5, 1.7], 'rooftile', { y: 7.65 });
-                    part(p, 'box', [0.16, 0.55, 0.16], 'gold', { x: -0.7, y: 9.35, rz: 0.35 });
-                    part(p, 'box', [0.16, 0.55, 0.16], 'gold', { x: 0.7, y: 9.35, rz: -0.35 });
-                    part(p, 'box', [1.7, 2.0, 0.3], 'wood', { y: 1.6, z: 4.85 });
-                    doorTrim(p, 'yamato', 3, 4.95, 1.7, 2.4);
+                    part(p, 'box', [1.7, 2.0, 0.3], 'wood', { y: 2.8, z: 3.64 });
                 } else if (civ === 'persian') {
                     // KASBAH (Alamut): one massive tapered fortress body, stepped
                     // merlons, round towers under pointed team-glazed caps, a great
@@ -621,24 +1811,21 @@
                     }
                     part(p, 'box', [4.2, 2.0, 4.2], 'plaster', { y: 5.2 });
                     part(p, 'cylinder', [1.7, 1.9, 1.0, 9], 'cloth', { y: 6.7, team: true });
-                    part(p, 'cylinder', [0, 1.7, 1.9, 9], 'cloth', { y: 8.15, team: true });
-                    part(p, 'sphere', [1, 8, 6], 'gold', { y: 9.3, sx: 0.28, sy: 0.28, sz: 0.28 });
-                    part(p, 'box', [1.6, 3.0, 0.4], 'wood', { y: 1.5, z: 5.4 });
-                    doorTrim(p, 'persian', 3, 5.45, 1.6, 3.1);
+                    part(p, 'dome', [1.71, 12], 'cloth', { y: 7.2, sy:1.11, team: true });
+                    part(p, 'sphere', [1, 8, 6], 'gold', { y: 9.30, sx: 0.28, sy: 0.28, sz: 0.28, tint:brass[1] });
                 } else if (civ === 'egyptian') {
                     // MENNU: a temple-fortress — twin battered pylons bridge a gold
                     // lintel over the gate, battered enclosure walls behind, gold
                     // pyramidion over the sanctuary, obelisks flanking the approach.
                     part(p, 'frustum', [11, 9, 9.4, 7.6, 3.6], 'masonry', { z: -0.9 });
                     part(p, 'box', [6.6, 1.8, 4.8], 'plaster', { y: 4.4, z: -0.9 });
-                    part(p, 'pyramid', [2.4, 2.4, 1.5], 'gold', { y: 5.3, z: -0.9 });
                     part(p, 'frustum', [3.0, 1.6, 2.2, 1.2, 5.4], 'masonry', { x: -2.8, z: 3.4 });
                     part(p, 'frustum', [3.0, 1.6, 2.2, 1.2, 5.4], 'masonry', { x: 2.8, z: 3.4 });
-                    part(p, 'box', [3.2, 0.5, 0.9], 'gold', { y: 4.95, z: 3.4 });
-                    part(p, 'box', [1.6, 2.6, 0.34], 'bark', { y: 1.4, z: 4.1 });
+                    part(p, 'box', [3.68, 0.32, 1.12], 'white', { y: 4.88, z: 3.4, tint:brass[1] });
+                    part(p, 'box', [1.6, 2.6, 0.34], 'bark', { y: 1.33, z: 4.1 });
                     [[-5.4, 4.4], [5.4, 4.4]].forEach(([x, z]) => {
                         part(p, 'frustum', [0.66, 0.66, 0.32, 0.32, 4.2], 'masonry', { x, z });
-                        part(p, 'pyramid', [0.42, 0.42, 0.55], 'gold', { x, y: 4.2, z });
+                        part(p, 'pyramid', [0.42, 0.42, 0.55], 'white', { x, y: 4.2, z, tint:brass[1] });
                     });
                 } else {
                     // Generic castle (no civ — engine-test).
@@ -666,7 +1853,14 @@
             if (age === 'stone') {
                 teepee(p, 2.6, 4.3, 4); // universal — culture hasn't reached the hearth yet
             } else if (age === 'neolithic') {
-                domeHut(p, 2.5, 1.4, 'leather');
+                // A short wattle wall with two overlapping courses of reeds.
+                const roof=civ==='viking'?'turf':'thatch';
+                const ridge=civ==='maya'?3.74:civ==='yamato'?3.45:3.13;
+                part(p,'cylinder',[2.29,2.46,1.51,12],'wood',{y:.755});
+                part(p,'cylinder',[2.02,2.69,.75,12],roof,{y:1.81});
+                part(p,'cylinder',[.52,2.15,ridge-2.11,12],roof,{y:(ridge+2.11)/2});
+                part(p,'box',[1.06,1.41,.22],'bark',{y:.715,z:2.33});
+                part(p,'cylinder',[.41,.47,.29,8],'bark',{y:ridge+.10});
             } else if (age === 'bronze') {
                 part(p, 'box', [4.2, 2.2, 3.8], 'wood', { y: 1.1 });
                 [[-1.95, -1.75], [1.95, -1.75], [-1.95, 1.75], [1.95, 1.75]].forEach(([x, z]) =>
@@ -844,12 +2038,12 @@
                 part(p, 'disc', [4.9, 20], 'field_dirt', { y: 0.05 });
                 part(p, 'box', [1.9, 0.3, 1.3], 'rock', { y: 0.15 });
                 for (let i = 0; i < 6; i++) {
-                    const a2 = (i / 6) * Math.PI * 2 + 0.4;
+                    const a2 = (i / 6) * Math.PI * 2;
                     part(p, 'sphere', [1, 8, 6], 'rock', { x: Math.cos(a2) * 3.5, y: 0.26,
                         z: Math.sin(a2) * 3.5, sx: 0.56, sy: 0.34, sz: 0.56 });
                 }
-                part(p, 'cylinder', [0.09, 0.12, 2.5, 5], 'bark', { x: -1.6, y: 1.25, z: -1.0 });
-                part(p, 'cylinder', [0.09, 0.12, 2.5, 5], 'bark', { x: 1.6, y: 1.25, z: -1.0 });
+                part(p, 'cylinder', [0.09, 0.12, 2.6, 5], 'bark', { x: -1.6, y: 1.3, z: -1.0 });
+                part(p, 'cylinder', [0.09, 0.12, 2.6, 5], 'bark', { x: 1.6, y: 1.3, z: -1.0 });
                 part(p, 'box', [3.8, 0.12, 2.1], 'leather', { y: 2.54, z: -0.5, rx: 0.12 });
                 part(p, 'cylinder', [0.13, 0.16, 2.2, 6], 'bark', { x: 3.1, y: 1.1, z: 2.1 });
                 [0.8, 1.2, 1.6, 2.0].forEach(y =>
@@ -859,8 +2053,8 @@
                     part(p, 'cylinder', [0.07, 0.07, 0.62, 4], 'bark', { x: -3.6, y: 0.31, z: 1.9 });
                     part(p, 'cylinder', [0.07, 0.07, 0.62, 4], 'bark', { x: -2.4, y: 0.31, z: 1.9 });
                     part(p, 'box', [1.6, 0.1, 0.9], 'wood', { x: -3.0, y: 0.63, z: 1.9 });
-                    part(p, 'box', [0.52, 0.09, 0.36], 'plaster', { x: -3.3, y: 0.73, z: 1.88 });
-                    part(p, 'box', [0.52, 0.09, 0.36], 'plaster', { x: -2.7, y: 0.73, z: 1.94, ry: 0.3 });
+                    part(p, 'box', [0.52, 0.09, 0.36], 'plaster', { x: -3.3, y: .724, z: 1.88 });
+                    part(p, 'box', [0.52, 0.09, 0.36], 'plaster', { x: -2.7, y: .724, z: 1.94, ry: 0.3 });
                 }
             } else if (age === 'bronze') {
                 // Scribe's hall: a timber hall on a plinth, a reading porch along the
@@ -875,13 +2069,13 @@
                 // Two low desks, a stack of tablets on one of them.
                 [-1.5, 1.5].forEach(x => {
                     part(p, 'box', [1.5, 0.12, 0.85], 'wood', { x, y: 0.72, z: 3.9, rx: -0.18 });
-                    part(p, 'cylinder', [0.07, 0.07, 0.66, 4], 'bark', { x: x - 0.6, y: 0.33, z: 3.9 });
-                    part(p, 'cylinder', [0.07, 0.07, 0.66, 4], 'bark', { x: x + 0.6, y: 0.33, z: 3.9 });
+                    part(p, 'cylinder', [0.07, 0.07, 0.69, 4], 'bark', { x: x - 0.6, y: 0.345, z: 3.9 });
+                    part(p, 'cylinder', [0.07, 0.07, 0.69, 4], 'bark', { x: x + 0.6, y: 0.345, z: 3.9 });
                 });
-                part(p, 'box', [0.52, 0.16, 0.36], 'plaster', { x: 1.4, y: 0.86, z: 3.85 });
+                part(p, 'box', [0.52, 0.16, 0.36], 'plaster', { x: 1.4, y: 0.846, z: 3.85, rx: -0.18 });
                 // Gnomon: a rod on a marked disc, telling the hour by its shadow.
                 part(p, 'cylinder', [0.62, 0.62, 0.12, 12], 'plaster', { x: -3.4, y: 0.06, z: 0.4 });
-                part(p, 'cylinder', [0.045, 0.055, 1.5, 4], 'bark', { x: -3.4, y: 0.87, z: 0.4, rz: 0.22 });
+                part(p, 'cylinder', [0.045, 0.055, 1.5, 4], 'bark', { x: -3.4, y: 0.834, z: 0.4, rz: 0.22 });
                 // No door trim (b1074): the porch is this academy's entrance, and under its
                 // roof there is no room for one over the 2.04-high door. Set from the ground
                 // (1.7) every culture's trim lay across the door; set from the door's top,
@@ -890,34 +2084,35 @@
                 // Iron: a real academy. Stone stylobate and hall are shared; the portico
                 // above them is where the cultures part company.
                 part(p, 'frustum', [8.2, 6.8, 7.6, 6.2, 0.8], 'masonry');
-                part(p, 'box', [5.0, 2.6, 4.2], 'plaster', { y: 2.1 });
+                // The Roman library spans the whole platform, with just one wall shell.
+                part(p, 'box', [civ==='roman'?7:5, 2.6, 4.2], 'plaster', { y: 2.1 });
                 part(p, 'box', [1.4, 1.9, 0.26], 'bark', { y: 1.75, z: 2.16 });
                 if (civ === 'greek') {
                     // Stoa: a colonnade across the front under a pediment, and the
                     // curved exedra bench where the arguing actually happens.
                     part(p, 'prism', [6.2, 5.0, 1.5], 'plaster', { y: 3.4 });
-                    [-2.1, -0.7, 0.7, 2.1].forEach(x =>
+                    [-2.24, -.97, .97, 2.24].forEach(x =>
                         part(p, 'cylinder', [0.24, 0.28, 2.9, 9], 'plaster', { x, y: 2.25, z: 2.85 }));
                     // Entablature over the columns, not a second pediment above the ridge:
                     // prism is BASE-anchored, so a pediment placed by eye floated over the
                     // roof like a spare gable. The colonnade carries a beam, as it should.
                     part(p, 'box', [6.0, 0.36, 0.62], 'plaster', { y: 3.56, z: 2.85 });
                     part(p, 'box', [6.0, 0.16, 0.3], 'masonry', { y: 3.8, z: 2.9 });
-                    for (let i = 0; i < 5; i++) {
-                        const a2 = -0.9 + i * 0.45;
+                    // Two arcs of seating leave the stairs and runner clear.
+                    for (const a2 of [-.9,-.45,.45,.9]) {
                         part(p, 'box', [0.9, 0.34, 0.5], 'masonry',
-                            { x: Math.sin(a2) * 3.7, y: 0.17, z: 4.2 + Math.cos(a2) * 0.5, ry: -a2 });
+                            { x: Math.sin(a2) * 3.7, y: 0.17, z: 4.2 + Math.cos(a2) * 0.5, ry: a2 });
                     }
                 } else if (civ === 'egyptian') {
                     // House of Life: battered walls, a gold cornice, papyrus-bundle
                     // columns, and an obelisk cut with the record outside the door.
                     part(p, 'box', [5.6, 0.26, 4.8], 'gold', { y: 3.5 });
                     part(p, 'box', [5.2, 0.9, 4.4], 'masonry', { y: 3.9 });
-                    [-2.0, 0, 2.0].forEach(x => {
+                    [-2.25, -1.03, 1.03, 2.25].forEach(x => {
                         part(p, 'cylinder', [0.3, 0.34, 2.7, 8], 'masonry', { x, y: 2.15, z: 2.9 });
                         part(p, 'frustum', [0.9, 0.9, 0.48, 0.48, 0.5], 'gold', { x, y: 3.5, z: 2.9 });
                     });
-                    part(p, 'box', [3.4, 0.3, 1.2], 'masonry', { y: 4.05, z: 2.9 });
+                    part(p, 'box', [5.6, .32, 1.2], 'masonry', { y: 4.064, z: 2.9 });
                     part(p, 'frustum', [0.72, 0.72, 0.42, 0.42, 3.0], 'masonry', { x: -3.5, y: 0, z: 3.3 });
                     part(p, 'pyramid', [0.46, 0.46, 0.5], 'gold', { x: -3.5, y: 3.0, z: 3.3 });
                 } else if (civ === 'persian') {
@@ -926,8 +2121,8 @@
                     part(p, 'box', [5.2, 0.3, 4.4], 'cloth', { y: 3.5, team: true });
                     part(p, 'sphere', [1, 14, 10], 'rooftile', { y: 3.62, sx: 2.5, sy: 1.35, sz: 2.2 });
                     part(p, 'cylinder', [0.16, 0.2, 3.0, 10], 'plaster', { x: -2.2, y: 2.3, z: 3.0 });
-                    part(p, 'cylinder', [0.16, 0.2, 3.0, 10], 'plaster', { x: -0.75, y: 2.3, z: 3.0 });
-                    part(p, 'cylinder', [0.16, 0.2, 3.0, 10], 'plaster', { x: 0.75, y: 2.3, z: 3.0 });
+                    part(p, 'cylinder', [0.16, 0.2, 3.0, 10], 'plaster', { x: -.98, y: 2.3, z: 3.0 });
+                    part(p, 'cylinder', [0.16, 0.2, 3.0, 10], 'plaster', { x: .98, y: 2.3, z: 3.0 });
                     part(p, 'cylinder', [0.16, 0.2, 3.0, 10], 'plaster', { x: 2.2, y: 2.3, z: 3.0 });
                     part(p, 'box', [5.2, 0.3, 0.9], 'cloth', { y: 3.9, z: 3.0, team: true });
                 } else if (civ === 'yamato') {
@@ -949,7 +2144,6 @@
                 } else if (civ === 'roman') {
                     // A basilica library (b1061): the hall lengthened under a tiled gable,
                     // arched windows along it, an apse at the back.
-                    part(p, 'box', [7.0, 2.6, 4.2], 'plaster', { y: 2.1 });
                     part(p, 'prism', [7.6, 5.0, 1.5], 'rooftile', { y: 3.4 });
                     for (const x of [-2.6, -1.3, 1.3, 2.6]) part(p, 'box', [0.5, 1.2, 0.12], 'bark', { x, y: 2.5, z: 2.12 });
                     part(p, 'cylinder', [1.8, 1.8, 2.6, 12], 'plaster', { y: 2.1, z: -2.1 });
@@ -964,9 +2158,10 @@
                         part(p, 'box', [0.16, 1.6, 0.16], 'wood', { x, y: 6.4, z: -0.4, rx: -0.5 });
                     }
                     for (let i = 0; i < 7; i++) {
-                        const a = (i / 7) * Math.PI * 2 + 0.2;
-                        part(p, 'box', [0.7, 1.6, 0.3], 'rock', { x: Math.sin(a) * 4.6, y: 0.8, z: Math.cos(a) * 3.9, ry: a });
-                        part(p, 'box', [0.5, 0.12, 0.32], 'cloth', { x: Math.sin(a) * 4.6, y: 1.1, z: Math.cos(a) * 3.9, ry: a, team: true });
+                        const a = (i / 7) * Math.PI * 2 + .2;
+                        const x = i === 0 ? 1.9 : Math.sin(a) * 4.6;
+                        part(p, 'box', [0.7, 1.6, 0.3], 'rock', { x, y: 0.8, z: Math.cos(a) * 3.9, ry: a });
+                        part(p, 'box', [0.5, 0.12, 0.32], 'cloth', { x, y: 1.1, z: Math.cos(a) * 3.9, ry: a, team: true });
                     }
                 } else if (civ === 'maya') {
                     // The observatory (b1061): a round tower on the hall, its dome slit
@@ -974,7 +2169,7 @@
                     part(p, 'frustum', [5.4, 4.6, 5.0, 4.2, 0.4], 'masonry', { y: 3.4 });
                     part(p, 'cylinder', [1.7, 1.8, 2.4, 14], 'plaster', { y: 5.0 });
                     part(p, 'dome', [1, 14], 'plaster', { y: 6.2, sx: 1.75, sy: 1.5, sz: 1.75 });
-                    part(p, 'box', [0.35, 0.9, 0.2], 'bark', { y: 6.9, z: 1.3, rx: -0.5 });
+                    // The drum carries the openings below the dome.
                     part(p, 'cylinder', [1.85, 1.85, 0.3, 14], 'cloth', { y: 6.25, team: true });
                 } else {
                     // Any other culture, until it has a design of its own (b1056): a plain
@@ -985,7 +2180,8 @@
                         part(p, 'cylinder', [0.2, 0.22, 2.9, 8], 'plaster', { x, y: 2.25, z: 2.85 }));
                     part(p, 'box', [5.4, 0.3, 0.5], 'cloth', { y: 3.55, z: 2.85, team: true });
                 }
-                doorTrim(p, civ, 3, 2.2, 1.4, 0.8 + 1.9);   // the door's top over its stylobate (b1074: was 1.9, across the door)
+                // The four purpose-built porticoes already frame the doorway.
+                if (['roman','viking','maya'].includes(civ)) doorTrim(p,civ,3,2.2,1.4,2.7);
             }
             return p;
         },
@@ -994,10 +2190,10 @@
             const age = ageOf(o);
             if (age === 'stone') {
                 // Bare turned dirt patch — no posts, just soil and clods.
-                part(p, 'box', [6.4, 0.2, 6.4], 'field_dirt', { y: 0.1 });
+                part(p, 'frustum', [6.4, 6.4, 6.05, 6.05, 0.2], 'field_dirt', { y: 0 });
             } else if (age === 'neolithic') {
                 // Unorganized crops with rough corner stakes.
-                part(p, 'box', [7, 0.22, 7], 'field_patchy', { y: 0.11 });
+                part(p, 'frustum', [7, 7, 6.65, 6.65, 0.22], 'field_patchy', { y: 0 });
                 [[-3.3, -3.3], [3.3, -3.3], [3.3, 3.3], [-3.3, 3.3]].forEach(([x, z]) =>
                     part(p, 'cylinder', [0.08, 0.1, 0.9, 5], 'bark', { x, y: 0.45, z }));
             } else if (age === 'bronze') {
@@ -1005,7 +2201,7 @@
                 // Maya (b1064), wheat elsewhere.
                 const crop = o.civ === 'yamato' ? 'rice' : o.civ === 'maya' ? 'maize' : 'wheat';
                 // A rice paddy is wet: darker soil under the green.
-                part(p, 'box', [7, 0.22, 7], 'field_furrows', { y: 0.11, tint: crop === 'rice' ? [0.72, 0.74, 0.76] : null });
+                part(p, 'frustum', [7, 7, 6.65, 6.65, 0.22], 'field_furrows', { y: 0 });
                 part(p, 'crops', ['scatter', crop, 7], 'crop_' + crop, { y: 0.22 });
                 [[-3.3, -3.3], [3.3, -3.3], [3.3, 3.3], [-3.3, 3.3]].forEach(([x, z]) =>
                     part(p, 'cylinder', [0.08, 0.1, 0.9, 5], 'bark', { x, y: 0.45, z }));
@@ -1013,13 +2209,13 @@
                 // Iron: an evenly filled field (rice for Yamato, maize for the Maya, wheat
                 // elsewhere) with a full fence, a water barrel and a leaning tool by the gate.
                 const crop = o.civ === 'yamato' ? 'rice' : o.civ === 'maya' ? 'maize' : 'wheat';
-                part(p, 'box', [7, 0.24, 7], 'field_furrows', { y: 0.12, tint: crop === 'rice' ? [0.72, 0.74, 0.76] : null });
+                part(p, 'frustum', [7, 7, 6.65, 6.65, 0.24], 'field_furrows', { y: 0 });
                 part(p, 'crops', ['rows', crop, 11], 'crop_' + crop, { y: 0.24 });
                 const F = 3.5;
-                [[-F, -F], [0, -F], [F, -F], [-F, 0], [F, 0], [-F, F], [0, F], [F, F]].forEach(([x, z]) =>
+                [[-F, -F], [0, -F], [F, -F], [-F, 0], [F, 0], [-F, F], [F, F]].forEach(([x, z]) =>
                     part(p, 'cylinder', [0.08, 0.1, 1.0, 5], 'bark', { x, y: 0.5, z }));
                 part(p, 'box', [7, 0.12, 0.12], 'wood', { y: 0.82, z: -F });
-                part(p, 'box', [7, 0.12, 0.12], 'wood', { y: 0.82, z: F });
+                for (const x of [-2.18,2.18]) part(p, 'box', [2.64,.12,.12], 'wood', { x, y:.82, z:F });
                 part(p, 'box', [0.12, 0.12, 7], 'wood', { x: -F, y: 0.82 });
                 part(p, 'box', [0.12, 0.12, 7], 'wood', { x: F, y: 0.82 });
                 part(p, 'cylinder', [0.42, 0.42, 0.8, 9], 'wood', { x: F + 0.8, y: 0.4, z: F * 0.4 });
@@ -1049,29 +2245,27 @@
                 [[-1.4, -1.4], [1.4, -1.4], [1.4, 1.4], [-1.4, 1.4]].forEach(([x, z]) =>
                     part(p, 'cylinder', [0.08, 0.08, 0.9, 4], 'bark', { x, y: 5.3, z }));
             } else if (age === 'bronze') {
-                // Timber tower on a stone footing, thatch cap.
-                part(p, 'box', [3.2, 1.2, 3.2], 'masonry', { y: 0.6 });
-                part(p, 'box', [2.4, 4.4, 2.4], 'wood', { y: 3.4 });
-                part(p, 'box', [2.56, 0.18, 2.56], 'bark', { y: 3.2 });
-                part(p, 'box', [3.1, 0.3, 3.1], 'wood', { y: 5.75 });
+                // Leave headroom under the original roof line for an open lookout.
+                part(p, 'box', [3.2, 1.2, 3.2], 'masonry', { y: .6 });
+                part(p, 'box', [2.4, 3, 2.4], 'wood', { y: 2.7 });
+                part(p, 'box', [2.56, .18, 2.56], 'bark', { y: 2.95 });
+                part(p, 'box', [3.1, .3, 3.1], 'wood', { y: 4.35 });
                 part(p, 'pyramid', [3.4, 3.4, 1.5], 'thatch', { y: 5.9 });
-                part(p, 'box', [0.4, 1.1, 0.2], 'bark', { y: 3.7, z: 1.22 });
-                const civB = civOf(o);
-                if (civB === 'egyptian') part(p, 'box', [2.7, 0.2, 2.7], 'gold', { y: 5.52 });
-                if (civB === 'greek') part(p, 'box', [2.7, 0.24, 2.7], 'plaster', { y: 5.52 });
-                if (civB === 'persian') part(p, 'box', [2.7, 0.24, 2.7], 'cloth', { y: 5.52, team: true });
-                if (civB === 'yamato') part(p, 'pyramid', [4.0, 4.0, 0.6], 'thatch', { y: 5.45 }); // second eave layer
             } else {
-                // Iron: solid stone sentinel with a tiled cap.
-                part(p, 'frustum', [3.6, 3.6, 2.7, 2.7, 6.5], 'masonry');
-                part(p, 'box', [3.4, 0.7, 3.4], 'masonry', { y: 6.85 });
+                part(p, 'frustum', [3.6, 3.6, 2.7, 2.7, 5.2], 'masonry');
+                part(p, 'box', [3.4, .45, 3.4], 'masonry', { y: 5.425 });
                 part(p, 'pyramid', [3.9, 3.9, 1.7], 'rooftile', { y: 7.2 });
-                part(p, 'box', [0.5, 1.3, 0.22], 'bark', { y: 4.6, z: 1.62 });
-                const civI = civOf(o);
-                if (civI === 'egyptian') part(p, 'box', [3.0, 0.22, 3.0], 'gold', { y: 6.62 });
-                if (civI === 'greek') part(p, 'box', [3.0, 0.26, 3.0], 'plaster', { y: 6.62 });
-                if (civI === 'persian') part(p, 'box', [3.0, 0.26, 3.0], 'cloth', { y: 6.62, team: true });
-                if (civI === 'yamato') part(p, 'pyramid', [4.6, 4.6, 0.65], 'rooftile', { y: 6.55 }); // layered eaves
+            }
+            if (TIER[age]>=2) {
+                const iron=age==='iron', top=iron?7.2:5.9, deck=iron?5.65:4.5;
+                const post=iron?1.44:1.28;
+                for(const x of [-post,post])for(const z of [-post,post])
+                    part(p,'box',[.18,top-deck,.18],'wood',{x,y:(top+deck)/2,z});
+                if(civOf(o)==='yamato'){
+                    // A flared skirt below the balcony. The deck above stays open.
+                    const w=iron?4.6:4;
+                    part(p,'frustum',[w,w,2.7,2.7,.54],iron?'rooftile':'thatch',{y:deck-.86});
+                }
             }
             return p;
         },
@@ -1128,11 +2322,54 @@
             const stoneFrom = p.length;
             part(p, 'sphere', [1, 8, 6], 'rock', { y: stoneY, z: stoneZ, sx: 0.38 * k, sy: 0.34 * k, sz: 0.38 * k });
             tag('stone', stoneFrom);
-            // Four wheels on both engines.
-            [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) =>
-                part(p, 'cylinder', [0.44 * k, 0.44 * k, 0.18 * k, 10], 'wood', { x: sx * (halfW + 0.2 * k), y: 0.44 * k, z: sz * base * 0.7, rz: Math.PI / 2 }));
-            // The owner's pennant on the advanced engine's arm.
-            if (adv) part(p, 'box', [0.04, 0.55, 0.9], 'cloth', { y: tipY + 0.1, z: tipZ - 0.45, team: true });
+            const {radius,track,offset}=EngineBuildings.wheelLayout(adv);
+            const metal=adv?'iron':'bronze';
+            const trim=(kind,args,tex,t)=>{
+                part(p,kind,args,tex,{...t,visualOnly:true});
+                p[p.length-1].closeDetail=true;
+            };
+            for (const end of [-1,1]) {
+                const z=end*offset;
+                for (const side of [-1,1]) {
+                    const x=side*track, y=radius, rz=Math.PI/2;
+                    const start=p.length;
+                    // ringCourse starts at zero along its axis. Rotate and
+                    // centre it on the hub so both outer faces sit flush.
+                    part(p,'ringCourse',[radius,.36*k,.18*k,16],adv?'iron':'bark',{x:x+.09*k,y,z,rz});
+                    p[p.length-1].wheelRim=true;
+                    const pairs=adv?4:3;
+                    for(let i=0;i<pairs;i++) part(p,'box',[.108*k,.78*k,.072*k],'wood',{x,y,z,rx:i*Math.PI/pairs});
+                    part(p,'cylinder',[.145*k,.145*k,.27*k,10],'wood',{x,y,z,rz});
+                    trim('cylinder',[.106*k,.106*k,.05*k,8],metal,{x:x+side*.147*k,y,z,rz});
+                    trim('cylinder',[.052*k,.052*k,.035*k,6],'bark',{x:x+side*.181*k,y,z,rz});
+                    tag(end<0?'rearWheels':'frontWheels',start);
+                }
+            }
+            // Colour and hardware read from either side. Keep the extra
+            // ornament out of the site footprint and the distant silhouette.
+            for(const side of [-1,1]) {
+                const x=side*halfW;
+                for(const end of [-1,1]){
+                    trim('box',[.33*k,.33*k,.13*k],metal,{x,y:.5*k,z:end*2.39*k});
+                    trim('box',[.25*k,.19*k,.25*k],metal,{x,y:.90*k,z:end*1.185*k,rx:-end*lean});
+                    trim('box',[.25*k,.12*k,.25*k],'bark',{x,y:1.075*k,z:end*1.12*k,rx:-end*lean});
+                }
+                trim('cylinder',[.20*k,.20*k,.065*k,10],metal,{x:side*(halfW+.24),y:ay,rz:Math.PI/2});
+                trim('cylinder',[.106*k,.106*k,.085*k,8],'bark',{x:side*(halfW+.28),y:ay,rz:Math.PI/2});
+                part(p,'box',[.035*k,.16*k,1.96*k],'cloth',{x:side*1.154*k,y:.50*k,team:true});
+                for(const end of [-1,1])trim('box',[.046*k,.205*k,.10*k],metal,{x:side*1.156*k,y:.5*k,z:end*.96*k});
+            }
+            // Edging shares the existing animated group. There is only one
+            // pennant on the moving model, including during the return pose.
+            const edging=p.length;
+            for(const side of [-1,1]) {
+                const size=adv?1.3:.95;
+                trim('box',[.078,size+.01,size+.025],adv?'iron':'wood',{x:side*size*.34,y:cwY,z:cwZ});
+            }
+            for(const dist of [-1.12,.62,3.8]) {
+                trim('box',[.258*k,.165*k,.258*k],metal,{y:ay+dist*k*dy,z:dist*k*dz,rx:theta});
+            }
+            tag('arm',edging);
             return p;
         },
         // The advanced engine's site and engine (b1110).
@@ -1155,16 +2392,17 @@
                     part(p, 'cylinder', [0.24, 0.28, 2.9, 8], 'plaster', { x: -2.7, y: 2.35, z });
                     part(p, 'cylinder', [0.24, 0.28, 2.9, 8], 'plaster', { x: 2.7, y: 2.35, z });
                 });
-                part(p, 'prism', [8.8, 7.2, 1.9], 'plaster', { y: 3.95 });
+                part(p, 'prism', [7.2, 8.8, 1.9], 'plaster', { y: 3.95, ry: Math.PI / 2 });
+                part(p, 'box', [1.32, 2.12, .22], 'bark', { y: 1.96, z: 1.72 });
             } else if (civ === 'egyptian') {
                 // Pylon temple: battered hall, gold cornice, twin pylons over the
                 // gate, flag masts flying the player color.
                 part(p, 'frustum', [8.4, 6.6, 7.6, 6.0, 2.6], 'masonry', { z: -0.6 });
                 part(p, 'box', [5.2, 1.4, 4.2], 'plaster', { y: 3.2, z: -0.6 });
-                part(p, 'box', [5.6, 0.24, 0.34], 'gold', { y: 2.75, z: 2.72 });
+                part(p, 'box', [2.78, .31, .88], 'white', { tint: brass[1], y: 2.49, z: 3.0 });
                 part(p, 'frustum', [2.2, 1.3, 1.6, 1.0, 4.2], 'masonry', { x: -2.0, z: 2.9 });
                 part(p, 'frustum', [2.2, 1.3, 1.6, 1.0, 4.2], 'masonry', { x: 2.0, z: 2.9 });
-                part(p, 'box', [2.4, 0.4, 0.7], 'gold', { y: 4.4, z: 2.9 });
+                part(p, 'box', [2.51, 2.41, 1.08], 'masonry', { y: 1.205, z: 2.83 });
                 part(p, 'box', [1.3, 2.2, 0.3], 'bark', { y: 1.2, z: 3.32 });
                 [[-3.5, 3.4], [3.5, 3.4]].forEach(([x, z]) => {
                     part(p, 'cylinder', [0.06, 0.07, 5.2, 4], 'bark', { x, y: 2.6, z });
@@ -1176,15 +2414,16 @@
                 [[-1.8, -1.2], [1.8, -1.2], [-1.8, 1.2], [1.8, 1.2]].forEach(([x, z]) =>
                     part(p, 'cylinder', [0.14, 0.16, 1.4, 6], 'bark', { x, y: 0.7, z }));
                 part(p, 'box', [4.6, 0.3, 3.4], 'wood', { y: 1.5 });
-                part(p, 'box', [3.8, 1.9, 2.6], 'wood', { y: 2.75 });
+                part(p, 'box', [3.8, 2.05, 2.6], 'wood', { y: 2.675 });
                 part(p, 'prism', [6.2, 4.6, 2.0], 'thatch', { y: 3.7 });
-                [-2.9, 2.9].forEach(x => {
-                    part(p, 'box', [0.1, 1.0, 0.1], 'bark', { x, y: 5.85, rz: 0.45 });
-                    part(p, 'box', [0.1, 1.0, 0.1], 'bark', { x, y: 5.85, rz: -0.45 });
+                // The crossed finials sit just outside the gable panels.
+                [-3.1125, 3.1125].forEach(x => {
+                    part(p, 'box', [0.1, 1.0, 0.1], 'bark', { x, y: 5.85, rx: 0.45 });
+                    part(p, 'box', [0.1, 1.0, 0.1], 'bark', { x, y: 5.85, rx: -0.45 });
                 });
                 [-1.1, 0, 1.1].forEach(x =>
                     part(p, 'box', [0.22, 0.22, 1.0], 'bark', { x, y: 5.78 }));
-                part(p, 'box', [1.4, 0.7, 0.9], 'wood', { y: 0.35, z: 2.0 }); // steps
+                part(p, 'box', [1.28, 1.72, .12], 'bark', { y: 2.51, z: 1.32 });
                 doorTrim(p, 'yamato', 3, 3.4, 2.0, 2.6);
             } else if (civ === 'persian') {
                 // Fire temple (chahar taqi): four pillars carrying a team-glazed
@@ -1194,26 +2433,29 @@
                     part(p, 'box', [1.3, 3.2, 1.3], 'masonry', { x, y: 2.4, z }));
                 part(p, 'box', [6.2, 0.8, 6.2], 'masonry', { y: 4.4 });
                 part(p, 'box', [6.3, 0.28, 0.24], 'cloth', { y: 4.4, z: 3.14, team: true });
-                part(p, 'cylinder', [2.2, 2.5, 1.0, 9], 'cloth', { y: 5.3, team: true });
-                part(p, 'cylinder', [0, 2.2, 2.0, 9], 'cloth', { y: 6.8, team: true });
-                part(p, 'sphere', [1, 8, 6], 'gold', { y: 8.0, sx: 0.24, sy: 0.24, sz: 0.24 });
+                // The profile rounds off the dome and supports its finial.
+                for (const [bottom, top, base, rim] of [
+                    [4.8, 5.45, 2.5, 2.48], [5.45, 6.31, 2.48, 2.22],
+                    [6.31, 7.08, 2.22, 1.67], [7.08, 7.56, 1.67, .94], [7.56, 7.82, .94, .18]
+                ]) part(p, 'cylinder', [rim, base, top-bottom, 16], 'cloth', { y: (bottom+top)/2, team: true });
+                part(p, 'sphere', [1, 8, 6], 'white', { tint: brass[1], y: 8.0, sx: 0.24, sy: 0.24, sz: 0.24 });
                 part(p, 'cylinder', [0.5, 0.7, 0.9, 8], 'masonry', { y: 1.25 });
-                part(p, 'cylinder', [0, 0.42, 0.9, 7], 'gold', { y: 2.15 }); // the flame
+                part(p, 'flame', [.37, 1.04, .23], 'white', { y: 1.74, tint: [1.54, .62, .095] });
             } else if (civ === 'roman') {
-                // A round temple of Vesta (b1063): a podium with steps, a ring of
+                // A round temple of Vesta: a podium with steps, a ring of
                 // columns around the round cella, a conical tiled roof, the hearth's
                 // gold finial on top.
                 part(p, 'cylinder', [3.9, 4.1, 1.0, 20], 'masonry', { y: 0.5 });
-                part(p, 'box', [2.2, 0.5, 1.6], 'masonry', { y: 0.25, z: 4.2 });                 // the steps
+                part(p, 'box', [2.2, .2, .44], 'masonry', { y: .1, z: 4.78 });                 // the steps
                 part(p, 'cylinder', [2.3, 2.3, 3.0, 16], 'plaster', { y: 2.5 });              // the cella
                 for (let i = 0; i < 12; i++) {
                     const a = (i + 0.5) / 12 * Math.PI * 2;
                     part(p, 'cylinder', [0.2, 0.24, 3.0, 8], 'plaster', { x: Math.sin(a) * 3.35, y: 2.5, z: Math.cos(a) * 3.35 });
                 }
                 part(p, 'cylinder', [3.65, 3.65, 0.4, 20], 'plaster', { y: 4.2 });            // the entablature
-                part(p, 'cylinder', [3.65, 3.65, 0.18, 20], 'cloth', { y: 4.0, team: true });
+                part(p, 'cylinder', [3.69, 3.69, 0.15, 20], 'cloth', { y: 4.07, team: true });
                 part(p, 'cylinder', [0.2, 3.9, 2.2, 20], 'rooftile', { y: 5.5 });              // the cone
-                part(p, 'sphere', [1, 8, 6], 'gold', { y: 6.75, sx: 0.32, sy: 0.32, sz: 0.32 });
+                part(p, 'sphere', [1, 8, 6], 'white', { tint: brass[1], y: 6.75, sx: 0.32, sy: 0.32, sz: 0.32 });
                 part(p, 'box', [1.1, 2.0, 0.2], 'bark', { y: 2.0, z: 2.3 });
             } else if (civ === 'viking') {
                 // The hof (b1063): a stave-built hall under stacked shingle roofs with
@@ -1221,7 +2463,7 @@
                 part(p, 'frustum', [7.0, 5.6, 6.6, 5.2, 0.4], 'rock', { x: -0.8 });
                 part(p, 'box', [4.6, 2.4, 3.6], 'wood', { x: -0.8, y: 1.6 });
                 [[-3.1, -1.8], [1.5, -1.8], [-3.1, 1.8], [1.5, 1.8]].forEach(([x, z]) =>
-                    part(p, 'cylinder', [0.2, 0.22, 3.0, 6], 'bark', { x, y: 1.9, z }));
+                    part(p, 'cylinder', [0.2, 0.22, 2.45, 6], 'bark', { x, y: 1.625, z }));
                 part(p, 'prism', [5.6, 4.8, 1.4], 'bark', { x: -0.8, y: 2.8 });                // lower roof
                 // The upper storey reaches down into the lower roof's slope (b1087): the slope
                 // under its front and back walls is at 3.5, and a box ending at 3.9 floated.
@@ -1245,7 +2487,7 @@
                 part(p, 'box', [2.6, 1.6, 2.2], 'plaster', { y: 6.3 });                          // the shrine
                 part(p, 'box', [0.7, 1.0, 0.2], 'bark', { y: 6.0, z: 1.12 });
                 part(p, 'frustum', [2.4, 1.4, 1.6, 0.6, 2.2], 'masonry', { y: 7.1 });            // the roof comb
-                part(p, 'box', [1.7, 1.1, 0.3], 'cloth', { y: 8.1, z: 0.3, team: true });
+                part(p, 'box', [1.47, 1.06, .16], 'cloth', { y: 8.1, z: .542, rx: -Math.atan(.4/2.2), team: true });
                 part(p, 'cylinder', [0.3, 0.22, 0.5, 8], 'masonry', { x: 1.6, y: 0.25, z: 4.3 }); // an incense brazier
                 part(p, 'cylinder', [0, 0.18, 0.4, 6], 'gold', { x: 1.6, y: 0.7, z: 4.3 });
             } else {
@@ -1258,150 +2500,301 @@
             }
             return p;
         },
-        // ---- The four Wonders (game types: pyramid / akropolis / firetemple /
-        // shrine). During the engine swap they all borrowed the generic ziggurat
-        // — Yamato's "shrine" rendered as a pyramid. Each is its own again.
-        pyramid: () => { // Egypt: stepped pyramid, gold capstone, obelisk pair
-            const p = [];
-            shadow(p, 10);
-            part(p, 'frustum', [13, 13, 10.4, 10.4, 2.2], 'masonry');
-            part(p, 'frustum', [10.4, 10.4, 7.8, 7.8, 2.0], 'masonry', { y: 2.2 });
-            part(p, 'frustum', [7.8, 7.8, 5.2, 5.2, 1.8], 'masonry', { y: 4.2 });
-            part(p, 'pyramid', [5.2, 5.2, 2.6], 'gold', { y: 6.0 });
-            [[-5.9, 6.0], [5.9, 6.0]].forEach(([x, z]) => {
-                part(p, 'frustum', [0.7, 0.7, 0.34, 0.34, 4.0], 'masonry', { x, z });
-                part(p, 'pyramid', [0.42, 0.42, 0.55], 'gold', { x, y: 4.0, z });
-            });
-            return p;
-        },
-        akropolis: () => { // Greece: great marble hall on a stepped crepidoma
-            const p = [];
-            shadow(p, 10);
-            part(p, 'frustum', [13, 10, 12.2, 9.2, 1.0], 'masonry');
-            part(p, 'frustum', [12.2, 9.2, 11.4, 8.4, 0.8], 'masonry', { y: 1.0 });
-            part(p, 'box', [7.4, 4.2, 4.6], 'plaster', { y: 3.9 });
-            [-4.9, -2.94, -0.98, 0.98, 2.94, 4.9].forEach(x => {
-                part(p, 'cylinder', [0.3, 0.35, 4.4, 8], 'plaster', { x, y: 4.0, z: 3.5 });
-                part(p, 'cylinder', [0.3, 0.35, 4.4, 8], 'plaster', { x, y: 4.0, z: -3.5 });
-            });
-            part(p, 'prism', [12.4, 9.6, 2.6], 'plaster', { y: 6.1 });
-            part(p, 'pyramid', [0.9, 0.9, 0.7], 'gold', { y: 8.7 }); // acroterion
-            return p;
-        },
-        firetemple: () => { // Persia: tiered round tower, the great flame on top
-            const p = [];
-            shadow(p, 10);
-            part(p, 'cylinder', [5.0, 5.6, 2.6, 10], 'masonry', { y: 1.3 });
-            part(p, 'cylinder', [3.5, 3.5, 0.6, 10], 'cloth', { y: 2.75, team: true }); // glazed band
-            part(p, 'cylinder', [3.4, 4.2, 3.4, 10], 'masonry', { y: 4.4 });
-            part(p, 'cylinder', [2.6, 2.6, 0.5, 10], 'cloth', { y: 6.0, team: true });
-            part(p, 'cylinder', [3.0, 1.9, 1.1, 10], 'masonry', { y: 6.75 }); // fire bowl
-            part(p, 'cylinder', [0, 1.6, 2.6, 8], 'gold', { y: 8.6 });        // the flame
-            [[-4.6, 0], [4.6, 0], [0, -4.6], [0, 4.6]].forEach(([x, z]) =>
-                part(p, 'cylinder', [0.45, 0.62, 3.2, 7], 'masonry', { x, y: 1.6, z }));
-            return p;
-        },
-        shrine: () => { // Yamato: the great torii before a raised honden
-            const p = [];
-            shadow(p, 10);
-            part(p, 'frustum', [13, 10, 12, 9, 1.0], 'masonry');
-            // great torii
-            part(p, 'cylinder', [0.55, 0.65, 7.2, 8], 'bark', { x: -3.4, y: 4.6, z: 3.0 });
-            part(p, 'cylinder', [0.55, 0.65, 7.2, 8], 'bark', { x: 3.4, y: 4.6, z: 3.0 });
-            part(p, 'box', [9.4, 0.55, 0.7], 'cloth', { y: 8.35, z: 3.0, team: true }); // kasagi
-            part(p, 'box', [7.6, 0.4, 0.5], 'wood', { y: 7.1, z: 3.0 });                // nuki
-            part(p, 'box', [0.4, 0.85, 0.4], 'wood', { y: 7.72, z: 3.0 });              // strut
-            // honden behind, raised on posts
-            [[-2.2, -3.2], [2.2, -3.2], [-2.2, -0.8], [2.2, -0.8]].forEach(([x, z]) =>
-                part(p, 'cylinder', [0.16, 0.18, 1.6, 6], 'bark', { x, y: 1.8, z }));
-            part(p, 'box', [5.2, 0.4, 3.8], 'wood', { y: 2.7, z: -2.0 });
-            part(p, 'box', [4.4, 2.4, 3.0], 'wood', { y: 4.1, z: -2.0 });
-            part(p, 'prism', [6.6, 4.8, 2.4], 'thatch', { y: 5.3, z: -2.0 });
-            [-3.15, 3.15].forEach(x => {
-                part(p, 'box', [0.12, 1.1, 0.12], 'bark', { x, y: 7.9, z: -2.0, rz: 0.45 });
-                part(p, 'box', [0.12, 1.1, 0.12], 'bark', { x, y: 7.9, z: -2.0, rz: -0.45 });
-            });
-            [-1.2, 0, 1.2].forEach(x =>
-                part(p, 'box', [0.24, 0.24, 1.2], 'bark', { x, y: 7.8, z: -2.0 }));
-            return p;
-        },
-        colosseum: () => { // Rome (b1058, opened b1061): an arcaded ring around a sunken arena
-            // A ring of wall segments, not solid drums: the arena floor is on the GROUND,
-            // with the seating stepping down to it, so from above it reads as a bowl.
-            // (b1058 stacked solid drums and laid the sand on top -- the floor on the roof.)
-            const p = [];
-            shadow(p, 10);
-            const N = 24, ring = (r, h, thick, tex, y0 = 0, extra = {}) => {
-                for (let i = 0; i < N; i++) {
-                    const a = (i + 0.5) / N * Math.PI * 2;
-                    part(p, 'box', [2 * Math.PI * r / N * 1.04, h, thick], tex,
-                        Object.assign({ x: Math.sin(a) * r, y: y0 + h / 2, z: Math.cos(a) * r, ry: a }, extra));
-                }
-            };
-            ring(6.2, 6.4, 0.7, 'masonry');                    // the outer wall
-            // Three tiers of arches on its face, and a cornice on top of each.
-            [[0.2, 2.0], [2.3, 1.9], [4.3, 1.7]].forEach(([y0, h], t) => {
-                for (let i = 0; i < N; i++) {
-                    const a = (i + 0.5 + (t % 2) * 0.5) / N * Math.PI * 2;
-                    part(p, 'box', [0.75, h * 0.7, 0.12], 'bark',
-                        { x: Math.sin(a) * 6.58, y: y0 + h * 0.45, z: Math.cos(a) * 6.58, ry: a });
-                }
-            });
-            ring(6.45, 0.22, 1.2, 'plaster', 6.4);              // the top cornice
-            ring(6.45, 0.4, 1.25, 'cloth', 5.1, { team: true });   // a band in the owner's colour
-            // The seating: three steps down from the wall to the arena.
-            ring(5.45, 4.6, 1.0, 'masonry');
-            ring(4.55, 3.0, 1.0, 'plaster');
-            ring(3.65, 1.5, 1.0, 'masonry');
-            part(p, 'cylinder', [3.15, 3.15, 0.25, 20], 'plaster', { y: 0.12, tint: [1.18, 1.0, 0.72] });   // the sand
-            part(p, 'box', [1.4, 0.3, 0.6], 'bark', { y: 0.35, z: 2.2 });   // a gate onto the floor
-            [0, 1, 2, 3, 4, 5].forEach(i => {   // the velarium's masts
-                const a = i / 6 * Math.PI * 2;
-                part(p, 'cylinder', [0.07, 0.08, 2.2, 6], 'wood', { x: Math.sin(a) * 6.2, y: 7.6, z: Math.cos(a) * 6.2 });
-            });
-            return p;
-        },
-        longhall: () => { // Vikings (b1059): the king's hall, a long turf-roofed hall with dragon gables
-            const p = [];
-            shadow(p, 10);
-            part(p, 'frustum', [12.6, 7.4, 12.0, 6.8, 0.6], 'masonry');                 // stone footing
-            part(p, 'box', [10.8, 3.0, 5.2], 'wood', { y: 2.1 });                         // the hall
-            // Bowed long walls: a slimmer box laid along each side reads as the curve.
-            for (const side of [-1, 1]) part(p, 'box', [8.6, 2.6, 0.5], 'bark', { y: 1.9, z: side * 2.75 });
-            part(p, 'prism', [11.6, 6.4, 3.4], 'turf', { y: 3.6 }); // turf roof
-            // Crossed gable boards ending in dragon heads at both ends.
-            for (const x of [-5.9, 5.9]) {
-                part(p, 'box', [0.22, 2.6, 0.22], 'wood', { x, y: 6.6, z: 0.55, rx: 0.5 });
-                part(p, 'box', [0.22, 2.6, 0.22], 'wood', { x, y: 6.6, z: -0.55, rx: -0.5 });
-                part(p, 'box', [0.5, 0.42, 0.8], 'wood', { x, y: 7.85, z: 1.25 });
+        // Egypt. Pale casing, a gilded pyramidion and a processional gate.
+        pyramid: () => monument(({add,box,round,flight})=>{
+            const sand=['limestone',[1.18,1.01,.70]], ochre=['masonry',[1.10,.81,.50]];
+            const w=y=>13*(1-y/8.9);
+            for(let i=0;i<5;i++){
+                const y=i*1.52;
+                add('frustum',[w(y),w(y),w(y+1.52),w(y+1.52),1.52],i===0?ochre:sand,0,y,0);
+                if(i>0) box(ochre,0,y,0,w(y)+.07,.062,w(y)+.07);
             }
-            // A row of round shields along each wall, in the owner's colour.
-            for (const side of [-1, 1]) for (let i = -3; i <= 3; i++)
-                part(p, 'cylinder', [0.42, 0.42, 0.12, 12], 'cloth', { x: i * 1.2, y: 2.0, z: side * 3.05, rx: Math.PI / 2, team: true });
-            part(p, 'box', [1.4, 2.0, 0.3], 'bark', { y: 1.6, x: 5.45, ry: Math.PI / 2 });   // the door
-            return p;
-        },
-        el_castillo: () => { // Maya (b1060): nine terraces, a stair up the front, the temple on top
-            const p = [];
-            shadow(p, 10);
-            const steps = 9, h = 0.72;
-            for (let i = 0; i < steps; i++) {
-                const w0 = 12.6 - i * 0.84, w1 = w0 - 0.5;
-                part(p, 'frustum', [w0, w0, w1, w1, h], 'masonry', { y: i * h });
+            add('pyramid',[w(7.6),w(7.6),1.3],brass,0,7.6,0);
+            box(blue,0,7.59,0,2.01,.095,2.01);
+            for(const s of [-1,1]){
+                const x=s*4.85;
+                box(ochre,x,.19,6.18,1.13,.38,1.14);
+                box(brass,x,.44,6.18,.92,.13,.92);
+                add('frustum',[.79,.79,.43,.43,4.24],sand,x,.50,6.18);
+                add('pyramid',[.47,.47,.63],brass,x,4.74,6.18);
+                for(const y of [1.32,2.22,3.12,4.02]){
+                    box(blue,x,y,6.575-(y-.5)*.0425,.115,.47,.05,0,-.0424);
+                    box(brass,x,y+.23,6.575-(y-.5)*.0425,.32,.073,.06);
+                }
+                add('frustum',[1.42,2.80,1.04,2.55,2.87],ochre,s*1.69,0,5.25);
+                box(blue,s*1.69,2.85,5.25,1.18,.2,2.65);
+                box(brass,s*1.69,3.01,5.25,1.32,.14,2.74);
+                box(blue,s*1.69,1.52,6.59,.43,1.74,.06,0,.044);
+                box(brass,s*1.69,2.39,6.56,.54,.11,.08);
             }
-            // The stair (steps since b1073, a slab before), out in front of the terraces,
-            // between its balustrades laid along the same line.
-            const top = steps * h, zBack = (12.6 - (steps - 1) * 0.84 - 0.5) / 2, zFront = 6.6, run = zFront - zBack;
-            stairs(p, { zFront, zBack, top, width: 2.4, steps: 18 });
-            const slope = Math.atan2(top, run), len = Math.hypot(top, run);
-            for (const x of [-1.35, 1.35]) part(p, 'box', [0.3, 0.5, len], 'masonry', { x, y: top / 2 + 0.15, z: zFront - run / 2, rx: slope });
-            // The temple: walls, a dark doorway, a roof comb in the owner's colour.
-            part(p, 'box', [3.4, 2.0, 3.0], 'plaster', { y: top + 1.0 });
-            part(p, 'box', [1.0, 1.4, 0.2], 'bark', { y: top + 0.7, z: 1.52 });
-            part(p, 'box', [3.8, 0.35, 3.4], 'masonry', { y: top + 2.15 });
-            part(p, 'box', [2.6, 1.2, 0.35], 'cloth', { y: top + 2.9, team: true });
-            return p;
-        },
+            box(deep,0,1.36,6.14,2.24,2.22,.13);
+            box(blue,0,2.42,5.98,2.44,.48,1.12);
+            box(brass,0,2.71,5.98,2.55,.10,1.24);
+            round(brass,0,2.42,6.59,.27,.27,.12,10,Math.PI/2);
+            for(const s of [-1,1])box(sand,s*.97,1.28,6.32,.3,1.97,.45);
+            flight(sand,2.40,7.14,6.11,0,.44,3);
+        }),
+        // Greece. A complete colonnade under a tiled roof with a carved pediment.
+        akropolis: () => monument(({add,box,round,beam})=>{
+            const marble=['limestone',[1.16,1.14,1.06]], tile=['rooftile',[1.12,.76,.58]];
+            for(let i=0;i<4;i++) box(marble,0,.18+i*.36,0,13-i*.49,.36,10.6-i*.49);
+            box(cream,0,3.42,0,7.95,4,4.6);
+            for(const s of [-1,1]){
+                box(deep,0,2.94,s*2.33,1.91,3,.13);
+                box(brass,0,4.45,s*2.43,2.27,.20,.21);
+                for(const x of [-1,1]) box(brass,x,2.91,s*2.43,.13,2.95,.18);
+            }
+            function column(x,z) {
+                box(marble,x,1.56,z,.98,.24,.98);
+                round(cream,x,3.37,z,.33,.41,3.4,10);
+                round(marble,x,5.13,z,.54,.33,.19);
+                box(marble,x,5.32,z,1.02,.21,1.02);
+            }
+            for(const s of [-1,1]){
+                for(const x of [-5,-3,-1,1,3,5]) column(x,s*3.68);
+                for(const z of [-1.84,0,1.84]) column(s*5,z);
+            }
+            box(marble,0,5.55,0,11.44,.29,8.64);
+            box(blue,0,5.87,0,11.37,.35,8.56);
+            box(cream,0,6.15,0,11.83,.24,8.97);
+            for(const s of [-1,1]){
+                for(let i=-5;i<=5;i++) box(cream,i,5.87,s*4.30,.26,.36,.13);
+                for(let i=-4;i<=4;i++) box(cream,s*5.7,5.87,i*.92,.12,.36,.24);
+                add('prism',[.23,10.84,1.89],cream,0,6.26,s*4.64,Math.PI/2);
+                add('prism',[.12,9.15,1.45],blue,0,6.29,s*4.79,Math.PI/2);
+                round(brass,0,6.94,s*4.90,.47,.47,.13,12,Math.PI/2);
+                for(const sign of [-1,1]){
+                    beam(cream,[0,8.28,s*4.79],[sign*5.97,6.23,s*4.79],.21,.19);
+                    for(let i=1;i<=3;i++) box(brass,sign*(.64+i*.78),6.82-i*.116,s*4.86,.34,.95-i*.22,.15);
+                    add('pyramid',[.40,.40,.6],brass,sign*5.78,6.27,s*4.55);
+                }
+                add('pyramid',[.55,.55,.73],brass,0,8.25,s*4.56);
+            }
+            add('prism',[9.20,12.13,2.08],tile,0,6.24,0,Math.PI/2);
+            box(tile,0,8.28,0,.31,.22,9.38);
+        }),
+        // Persia. A columned fire sanctuary with recessed bays and a copper brazier.
+        firetemple: () => monument(({add,box,round,flight})=>{
+            const glaze=['white',[.035,.52,.56]], copper=['white',[.50,.24,.13]];
+            const drum=(f,y,h,r,base=r)=>round(f,0,y+h/2,0,r,base,h,16,0,Math.PI/16);
+            drum(stone,0,.48,5.73,5.92);
+            drum(cream,.48,.21,5.84);
+            drum(stone,.69,2.58,3.54,3.99);
+            drum(glaze,3.24,.39,4.76);
+            drum(brass,3.63,.13,4.87);
+            drum(cream,3.76,.28,5.03);
+            drum(stone,4.04,1.94,2.83,3.07);
+            drum(glaze,5.92,.31,3.3);
+            drum(brass,6.23,.14,3.39);
+            for(let i=0;i<8;i++){
+                const a=i*Math.PI/4,b=a+Math.PI/8;
+                const at=(r,y)=>[Math.sin(a)*r,y,Math.cos(a)*r];
+                const x=Math.sin(b)*4.69,z=Math.cos(b)*4.69;
+                round(cream,x,.84,z,.58,.64,.34);
+                round(glaze,x,1.12,z,.47,.47,.23);
+                round(stone,x,2.09,z,.32,.40,1.8);
+                round(brass,x,2.96,z,.45,.32,.21);
+                box(cream,x,3.16,z,1.02,.23,1.02,b);
+                box(deep,...at(3.91,1.82),1.52,2.29,.19,a);
+                add('arcade',[2.15,2.48,.46,.74,1.48],cream,...at(4.10,.69),a);
+                box(brass,...at(4.35,3.08),.29,.3,.14,a);
+                box(deep,...at(2.98,4.97),1.16,1.83,.21,a);
+                add('arcade',[1.85,1.96,.41,.53,1.18],stone,...at(3.15,4.04),a);
+                box(glaze,...at(3.39,5.65),.23,.23,.14,a,0,Math.PI/4);
+            }
+            flight(cream,2.67,6.6,5.0,0,.69,4);
+            drum(copper,6.37,.78,2.77,1.69);
+            drum(brass,7.15,.21,2.84);
+            drum(deep,7.36,.1,2.48);
+            const ember=['white',[1.51,.49,.075]], core=['white',[1.59,.98,.30]];
+            const heights=[1.54,2.13,1.22,1.86,2.36,1.31,1.96];
+            for(let i=0;i<heights.length;i++){
+                const a=i*2*Math.PI/heights.length;
+                add('flame',[.81,heights[i],.52],ember,Math.sin(a)*1.14,7.40,Math.cos(a)*1.14,a-.54);
+            }
+            add('flame',[1.17,3.39,.56],core,0,7.40,0,.37);
+        }),
+        // Yamato. Elevated sanctuary, ridge ornaments and a swept vermilion gate.
+        shrine: () => monument(({add,box,round,beam,flight})=>{
+            const ink=['white',[.115,.15,.16]], vermilion=['white',[.72,.13,.06]];
+            add('frustum',[12.8,10.6,12,9.8,.82],stone,0,0,0);
+            flight(cream,3.48,6.16,4.79,0,.82,4);
+            box(cream,0,.86,2.62,2.95,.10,4.46);
+            for(const x of [-2.75,0,2.75])for(const z of [-3.6,.02]){
+                round(stone,x,1.04,z,.39,.45,.46);
+                round(vermilion,x,1.85,z,.23,.24,1.32);
+            }
+            box('wood',0,2.55,-1.92,6.75,.34,5.2);
+            box(vermilion,0,2.32,-1.92,6.56,.16,4.9);
+            flight('wood',2.45,2.98,.65,.90,2.72,7);
+            box(cream,0,4.01,-2.14,5.04,2.58,3.48);
+            for(const s of [-1,1]){
+                const x=s*3.47;
+                box('wood',s*.69,3.94,-.35,1.33,2.44,.19);
+                box(brass,s*.18,3.91,-.22,.11,.44,.08);
+                for(const z of [-3.9,-2.14,-.38])box(vermilion,s*2.52,4.00,z,.26,2.64,.24);
+                for(const z of [-4,-2,.42])box(vermilion,s*3.16,3.17,z,.13,.98,.14);
+                box(vermilion,s*3.16,3.54,-1.81,.16,.15,4.82);
+                box(vermilion,s*2.27,3.54,.43,1.87,.15,.15);
+                box(vermilion,s*1.41,3.17,.43,.15,.98,.14);
+                beam(vermilion,[s*1.41,3.54,.43],[s*1.41,1.74,2.91],.14);
+                box(vermilion,s*1.41,1.31,2.91,.15,.89,.14);
+                round(ink,x,1.25,3.46,.49,.59,.9);
+                round(vermilion,x,4.59,3.46,.35,.45,6.13,10);
+                round(brass,x,1.76,3.46,.47,.47,.16);
+                box(ink,x,7.63,3.46,1.05,.26,.88);
+                beam(ink,[s*3.61,8.38,3.46],[s*5.31,8.74,3.46],.91,.32);
+                beam(vermilion,[s*3.61,8.02,3.46],[s*5.08,8.32,3.46],.66,.37);
+                for(const sign of [-1,1]) beam('wood',[s*3.33,6.98,-2.1-sign*.58],[s*3.33,8.58,-2.1+sign*.73],.16);
+                // Stone lanterns on either side of the processional path.
+                const a=s*5.06;
+                box(stone,a,1.04,3.51,.91,.44,.91);
+                round(stone,a,1.67,3.51,.19,.28,.96);
+                box(ink,a,2.09,3.51,.89,.15,.89);
+                box(brass,a,2.43,3.51,.58,.56,.58);
+                add('pyramid',[1.09,1.09,.53],ink,a,2.71,3.51);
+            }
+            for(const x of [-1.4,0,1.4])box(vermilion,x,4,-.23,.12,2.57,.14);
+            box(vermilion,0,5.19,-2.14,6.15,.34,4.29);
+            add('prism',[7.24,5.44,2.17],'thatch',0,5.36,-2.10);
+            box(ink,0,7.47,-2.1,7.57,.27,.39);
+            for(const x of [-2,-1,0,1,2])round('wood',x,7.69,-2.10,.13,.13,1.26,6,Math.PI/2);
+            box(vermilion,0,6.71,3.46,8.41,.4,.39);
+            box(vermilion,0,7.91,3.46,7.4,.51,.65);
+            box(ink,0,8.33,3.46,7.45,.34,.92);
+            box(brass,0,7.26,3.49,.95,1.24,.52);
+            box(ink,0,7.27,3.78,.74,1.02,.10);
+            for(const s of [-1,1])beam(brass,[s*3.48,6.5,3.52],[0,6.03,3.52],.085);
+            for(const x of [-2,-1,0,1,2])box(cream,x,5.8+Math.abs(x)*.135,3.52,.19,.51,.08,0,0,.21);
+        }),
+        // Rome. Three open arcades around a stepped bowl. The radius at each
+        // face of the wall determines its chord, so the piers join at the corners.
+        colosseum: () => monument(({add,box,round,beam})=>{
+            const n=20, step=Math.PI*2/n, wall=6.67, inside=6.06;
+            const face=Math.cos(step/2), chord=r=>2*r*Math.sin(step/2);
+            const band=(f,outer,inner,y,h)=>add('ringCourse',[outer,inner,h,n],f,0,y,0);
+            const travertine=['limestone',[1.10,1.04,.90]], wine=['white',[.51,.085,.064]];
+            round(['plaster',[1.18,1,.72]],0,.1,0,3.14,3.14,.20,n);
+            band(stone,6.82,5.7,0,.22);
+            for(let t=0;t<3;t++){
+                const y=.22+t*2.08;
+                for(let i=0;i<n;i++){
+                    const a=(i+.5)*step, r=(wall+inside)*face/2;
+                    add('arcade',[chord(wall),1.89,(wall-inside)*face,.57,1.11,chord(inside)],
+                        travertine,Math.sin(a)*r,y,Math.cos(a)*r,a);
+                }
+                band(cream,6.84,5.79,y+1.89,.19);
+            }
+            for(let i=0;i<n;i++){
+                const a=i*step;
+                box(cream,Math.sin(a)*6.67,3.23,Math.cos(a)*6.67,.24,6.12,.19,a);
+                if(i%2===0) {
+                    const x=Math.sin(a)*6.49,z=Math.cos(a)*6.49;
+                    round('wood',x,7.27,z,.06,.085,2.1,6);
+                    round('wood',x,8.35,z,.12,.12,.13,6);
+                    box(wine,Math.sin(a)*6.84,5.89,Math.cos(a)*6.87,.49,1.31,.064,a);
+                }
+            }
+            band(travertine,6.67,5.85,6.46,.39);
+            band(cream,6.76,5.82,6.85,.13);
+            // Build seats in courses from the bottom. Each exposed tread
+            // supports the tier above it, without open shafts to the turf
+            // or coincident vertical faces along every row during the cut.
+            for(let i=0;i<5;i++){
+                const bottom=i ? 1.1+(i-1)*.87 : 0;
+                band(i%2?stone:travertine,5.96,2.96+i*.60,bottom,i ? .87 : 1.1);
+            }
+            // One side of the velarium is drawn back to leave a clear view of the sand.
+            add('ringCourse',[4.29,4.21,.17,n,8],wine,0,6.99,0,6*step);
+            for(let i=6;i<=14;i++){
+                if(i<14)add('ringCourse',[6.5,4.25,.075,n,1,1.03],i%2?travertine:cream,0,7.08,0,i*step);
+                if(i%2===0)beam('wood',[Math.sin(i*step)*6.49,8.19,Math.cos(i*step)*6.49],
+                    [Math.sin(i*step)*4.24,7.16,Math.cos(i*step)*4.24],.10);
+            }
+        }, -Math.PI/20),  // Center an open bay on the carpet.
+        // Vikings. Timber bays, an extended porch and carved ridge beasts.
+        longhall: () => monument(({add,box,round,beam,flight})=>{
+            const pine=['wood',[1.12,.87,.61]], tar=['wood',[.49,.37,.31]];
+            const moss=['turf',[.80,.98,.69]];
+            add('frustum',[12.8,7.9,12.23,7.38,.68],stone,0,0,0);
+            box(pine,0,2.18,0,10.36,3.02,5.60);
+            add('prism',[11.68,6.88,3.46],moss,0,3.67,0);
+            box(tar,0,7.12,0,12.47,.24,.31);
+            for(const s of [-1,1]){
+                const z=s*2.85;
+                for (const y of [.84,1.44,2.88,3.5]) box(tar,0,y,z,10.54,.21,.23);
+                box(tar,0,3.64,s*3.41,11.98,.25,.28);
+                for(let i=-3;i<=3;i++) {
+                    const x=i*1.6;
+                    beam(tar,[x,.66,s*3.48],[x,3.77,s*2.87],.24);
+                    beam(pine,[x,7.18,0],[x,3.7,s*3.5],.15);
+                    if(i===3)continue;
+                    round(i%2?'cloth':red,x+.8,2.16,s*2.88,.53,.53,.20,10,Math.PI/2);
+                    round(brass,x+.8,2.16,s*3.01,.16,.21,.15,8,Math.PI/2);
+                }
+                const x=s*5.87;
+                add('prism',[.22,6.71,3.41],pine,x,3.67,0,0);
+                box(tar,s*5.65,3.61,0,1.13,.26,6.93);
+                for(const sign of [-1,1]){
+                    beam(tar,[x,3.57,sign*3.59],[x,7.74,-sign*.55],.26);
+                    beam(brass,[s*6,4.01,sign*2.35],[s*6,6.27,0],.106);
+                    box(tar,s*5.29,2.11,sign*2.51,.29,2.92,.36);
+                }
+                add('cylinder',[.54,.54,.21,10],tar,s*6.02,4.97,0,0,0,Math.PI/2);
+                box(deep,s*5.24,1.97,0,.17,2.58,2.27);
+                for(const sign of [-1,1]) {
+                    box(pine,s*5.37,1.89,sign*.49,.14,2.40,.93);
+                    box(tar,s*5.68,2.02,sign*1.29,.34,2.78,.31);
+                    for(const y of [1.32,2.48])box(tar,s*5.47,y,sign*.65,.095,.135,.77);
+                }
+                box(pine,s*5.5,3.31,0,1,.26,3.14);
+                flight(stone,2.41,6.92,5.95,0,.68,3,s*Math.PI/2);
+                // The neck grows out of the ridge. Both muzzles face outwards.
+                beam(pine,[s*5.29,7.06,0],[s*6.47,7.55,0],.41,.4);
+                beam(pine,[s*6.41,7.47,0],[s*6.18,8.38,0],.37,.39);
+                box(pine,s*6.39,8.34,0,.69,.43,.45,0,0,-s*.10);
+                box(pine,s*6.87,8.21,0,.54,.25,.36,0,0,-s*.16);
+                box(brass,s*6.81,7.97,0,.55,.09,.26,0,0,-s*.32);
+                for(const side of [-1,1]) {
+                    box(brass,s*6.43,8.40,side*.228,.12,.12,.075);
+                    beam(tar,[s*6.19,8.42,side*.14],[s*5.87,8.88,side*.28],.14);
+                }
+            }
+        }, -Math.PI/2),  // Align the end doors with the entrance carpet.
+        // Maya. Nine recessed terraces, four processional stairways and a
+        // recessed sanctuary with a carved jade and ochre frieze.
+        el_castillo: () => monument(({add,box,beam,flight})=>{
+            const lime=['limestone',[1.13,1.01,.82]], jade=['white',[.055,.43,.33]];
+            const h=.72, top=9*h;
+            for(let i=0;i<9;i++){
+                const w=12.52-i*.86;
+                add('frustum',[w,w,w-.58,w-.58,h-.13],stone,0,i*h,0);
+                box(lime,0,(i+1)*h-.065,0,w-.32,.13,w-.32);
+            }
+            for(let j=0;j<4;j++){
+                const a=j*Math.PI/2, c=Math.cos(a),s=Math.sin(a);
+                const at=(x,y,z)=>[x*c+z*s,y,z*c-x*s];
+                flight(lime,1.94,6.86,2.48,0,top,18,a);
+                for(const side of [-1,1]){
+                    const x=side*1.13;
+                    beam(lime,at(x,.15,6.95),at(x,top+.13,2.53),.36,.51);
+                    box(stone,...at(x,.33,6.84),.61,.66,.86,a);
+                    box(lime,...at(x,.63,7.05),.60,.28,.59,a);
+                    box(jade,...at(x,.45,7.29),.39,.11,.08,a);
+                }
+                box(deep,...at(0,top+.94,1.73),1.34,1.88,.16,a);
+                for(const sign of [-1,1]){
+                    box(lime,...at(.74*sign,top+.94,1.86),.25,1.88,.42,a);
+                    box(red,...at(1.38*sign,top+1.05,1.73),.52,1.38,.12,a);
+                }
+                for(let i=-3;i<=3;i++)box(jade,...at(i*.53,top+2.35,1.97),.25,.25,.12,a,0,Math.PI/4);
+            }
+            box(cream,0,top+.99,0,3.4,1.98,3.4);
+            box(lime,0,top+1.98,0,4.12,.24,4.12);
+            box(stone,0,top+2.35,0,3.89,.5,3.89);
+            box(lime,0,top+2.70,0,4.19,.20,4.19);
+            add('frustum',[3.62,3.62,3.12,3.12,.38],cream,0,top+2.80,0);
+        }),
         wonder: () => { // generic fallback (engine-test / unknown wonder ids)
             const p = [];
             shadow(p, 10);
@@ -1443,7 +2836,8 @@
                 box('bark',x,(footY+seatY)/2,(wallZ+joistZ)/2,.115,.115,
                     Math.hypot(rise,run),-Math.atan2(rise,run));
             }
-            box('masonry',0,.085,2.34,1.48,.17,.57);
+            box('masonry',0,.10,2.44,1.48,.20,.68);
+            box('masonry',0,.30,2.26,1.35,.20,.32);
         } else if(type==='town_center') {
             // Projecting stone copings and shuttered openings break up the plaster.
             const tower=(x,z,r,h)=>{
@@ -1477,6 +2871,8 @@
     EngineBuildings.parts = (type, opts) => {
         const b = builders[type], options = opts || {};
         const parts = b ? b(options) : [];
+        // Each named monument supplies its own openings, roof trim and colors.
+        if (type!=='wonder' && EngineBuildings.MONUMENTS.includes(type)) return parts;
         const palette={
             egyptian:{wall:[1.12,1.02,.82],roof:[1.05,.88,.62],accent:[.21,.58,.64],hide:[1.4,1.21,.92]},
             greek:{wall:[1.08,1.08,1.03],roof:[1.08,.89,.78],accent:[.24,.43,.72],hide:[1.3,1.28,1.17]},
@@ -1487,7 +2883,7 @@
             // Tarred timber and grey stone under turf roofs (b1059), a brown-grey accent (b1075).
             viking:{wall:[.92,.90,.86],roof:[.70,.86,.60],accent:[.37,.32,.28],hide:[1.18,1.05,.88]},
             // White stucco over limestone, palm thatch, a jade accent (b1060).
-            maya:{wall:[1.14,1.10,.98],roof:[1.02,.92,.70],accent:[.05,.58,.42],hide:[1.25,1.10,.90]}
+            maya:{wall:[1.14,1.10,.98],roof:[.88,.89,.76],accent:[.05,.58,.42],hide:[1.25,1.10,.90]}
         }[options.civ];
         const tier=TIER[options.age] || 0,details=[];
         // Where a part reaches, in the building's own space: [lowX, lowY, lowZ, highX, highY, highZ].
@@ -1533,6 +2929,7 @@
                 // the age); the Vikings laid sod. Persia keeps its grey tiles.
                 if(p.tex==='rooftile'){p.tint=palette.roof;
                     if(options.civ==='yamato'){p.tex='thatch';p.tint=EngineBuildings.REED;}
+                    else if(options.civ==='maya')p.tex='thatch'; // Carry palm thatch onto porches and roof caps.
                     else if(options.civ==='viking'){p.tex='turf';p.tint=null;}
                     else if(options.civ==='persian')p.tex='neutralRoof';}
                 if(p.tex==='leather')p.tint=palette.hide;
@@ -1566,6 +2963,7 @@
                 // across: along the wall; out: 0 the front and back (the wall faces z), 1 the sides (it faces x).
                 const window_=(across,y,side,out)=>{
                     const off=(out?w:d)/2, place=(a,b,c)=>out?[side*c,b,a]:[a,b,side*c], size=(a,b,c)=>out?[c,b,a]:[a,b,c];
+                    if(!out && side===1 && (type==='stable' || (type==='temple' && options.civ==='yamato')))return; // entrance bay
                     if(!monument&&!free(p,place(across,y-.05,off+.25),size(.38,.46,.22)))return;
                     ornament(size(.58,.70,.065),'white',...place(across,y,off+.03),dark);
                     for(const o of [-.19,0,.19])ornament(size(.045,.7,.085),'wood',...place(across+o,y,off+.075),palette.wall);
@@ -1587,8 +2985,16 @@
         }
         if(palette&&tier>=2)EngineBuildings.carpentry(type,parts,details,palette,options.civ);
         if(options.civ==='roman' && options.age==='iron') romanDetails(type,details,palette);
+        // Apply custom trims after automatic windows and Greek roof detailing.
+        const custom=type==='town_center' && palette ? councilTrim(options,palette) :
+            type==='house' && palette ? houseDetails(options,palette) :
+            type==='farm' ? farmDetails(options) :
+            type==='temple' && palette ? templeDetails(options,palette) :
+            (type==='academy'||type==='market') && palette ? academyDetails(options,palette) :
+            palette && ['tower','barracks','stable','archery_range'].includes(type) ?
+                militaryDetails(type,options,palette,parts) : [];
         parts.push(...details);
-        if (options.civ !== 'greek' || tier < 2) return parts;
+        if (options.civ !== 'greek' || tier < 2) { parts.push(...custom); return parts; }
         // Refine existing architecture. Decorative parts are excluded from the
         // renderer's footprint measurement so visual work cannot change clearance.
         const ornaments=[];
@@ -1606,10 +3012,12 @@
                 // A house's shutters are painted the islands' blue (b1332); the rest keep the wood.
                 const shutter = type === 'house' ? { tex: 'white', tint: EngineBuildings.GREEK_BLUE } : { tex: 'wood' };
                 for (const side of [-1,1]) {
-                    ornaments.push({kind:'box',args:[.60,.82,.06],...shutter,
-                        m:M().multiply(p.m,M().translation(side*p.args[0]*.30,.12,p.args[2]/2+.015)),visualOnly:true});
-                    ornaments.push({kind:'box',args:[.78,.12,.16],tex:'limestone',
-                        m:M().multiply(p.m,M().translation(side*p.args[0]*.30,-.34,p.args[2]/2+.04)),visualOnly:true});
+                    if(type!=='stable' && type!=='temple'){
+                        ornaments.push({kind:'box',args:[.60,.82,.06],...shutter,
+                            m:M().multiply(p.m,M().translation(side*p.args[0]*.30,.12,p.args[2]/2+.015)),visualOnly:true});
+                        ornaments.push({kind:'box',args:[.78,.12,.16],tex:'limestone',
+                            m:M().multiply(p.m,M().translation(side*p.args[0]*.30,-.34,p.args[2]/2+.04)),visualOnly:true});
+                    }
                     // The same shutter and sill on the two side walls (build 1214), where
                     // nothing stands against them: an outside stair, a lean-to.
                     const x=side*(p.args[0]/2);
@@ -1635,7 +3043,7 @@
                 }
             }
         }
-        return parts.concat(ornaments);
+        return parts.concat(ornaments,custom);
     };
 
     // The carpentry and the masonry a roof and a wall are made of (b1326, the procedural
@@ -2412,6 +3820,43 @@
     };
     EngineBuildings.YARD_CIVS = Object.keys(YARDS);
 
+    // Completed dwellings only. Use existing yard materials and cache keys.
+    const jarColor=civ=>civ==='persian'?[.25,.58,.60]:civ==='egyptian'?[.75,.58,.35]:CLAY;
+    EngineBuildings.household=(out,civ,age,variant)=>{
+        if(age!=='bronze' && age!=='iron')return;
+        const iron=age==='iron', side=variant%2?1:-1;
+        const dark=['white',[.10,.07,.055]], terracotta=['white',CLAY];
+        const extras=architecture(({box,round})=>{
+            function pot(x,y,z,r){
+                const clay=['white',jarColor(civ)];
+                round(clay,x,y+.77*r,z,r,.74*r,1.54*r,7);
+                round(clay,x,y+1.74*r,z,.67*r,r,.42*r,7);
+                round(dark,x,y+1.96*r,z,.49*r,.49*r,.025,7);
+            }
+            if(civ==='roman'&&iron&&variant!==2){
+                // Fold a woven hanging over the balcony, clear of the doorway.
+                const x=side*.98,w=variant===4?.71:.83;
+                box(terracotta,x,3.28,2.64,w,.07,.25);
+                box(terracotta,x,2.91,2.746,w,.76,.062);
+                for(const y of [2.64,3.13])box(dark,x,y,2.777,w,.056,.025);
+            } else if(civ==='greek'&&iron&&variant!==3){
+                pot(1.34,2.74,-1.26,.24);
+                if(variant%2===0)pot(1.64,2.74,-.69,.176);
+            } else if(civ==='egyptian'&&variant!==4){
+                pot(iron?-1.57:side*1.56,iron?2.8:2.4,1.25,.25);
+                if(variant%2===0)pot(iron?-1.02:side*.99,iron?2.8:2.4,1.32,.18);
+            } else if(civ==='persian'&&iron&&variant!==1){
+                pot(1.6,2.8,side*.54,.226);
+            } else if(civ==='yamato'&&!iron&&variant!==5){
+                // Leave the left side clear for the lamp.
+                const x=1.25+(variant%3)*.14;
+                round('wood',x,1.089,2.24,.23,.19,.46,8);
+                for(const y of [.96,1.22])round('bark',x,y,2.24,.23,.23,.049,8);
+            }
+        });
+        out.push(...extras);
+    };
+
     EngineBuildings.settlement = (type, civ, foot, variant = 0) => {
         const parts=[], place=yardPlace(type, variant);
         // A yard may have a fire of its own (the Persian temple's): it burns like a hearth.
@@ -2423,7 +3868,7 @@
         const n1=place.seed?yardNoise(place.seed,91):0,n2=place.seed?yardNoise(place.seed,92):0,jarsRight=place.jars==='R';
         const x=-foot.ex-1.7-n1*.5,z=foot.ez*.35+n2*.5;
         const jx=jarsRight?foot.ex+1.3+n1*.6:x,jz=jarsRight?foot.ez*(.1-n2*.7)-.9:z;
-        const jarTint=civ==='persian'?[.25,.58,.60]:civ==='egyptian'?[.75,.58,.35]:[.68,.33,.20];
+        const jarTint=jarColor(civ);
         for(let i=0;i<2;i++) {
             const px=jx+i*.6,pz=jz+.9+i*.2,h=i?.55:.8;
             if(civ==='yamato') {
@@ -2454,10 +3899,14 @@
             }
             return {lo,hi};
         });
-        for(const y of [1.74,1.35,.95,.75])for(const x of [1.35,1.65,1.1,2.0,2.4,2.8].map(v=>v*side)){
+        const candidates=[1.35,1.65,1.1,2.0,2.4,2.8].map(v=>v*side);
+        // An offset hall can supply its actual doorpost as the first choice.
+        const post=parts.find(p=>p.lampSide===side);
+        if(post)candidates.unshift(post.m[12]);
+        for(const y of [1.74,1.35,.95,.75])for(const x of candidates){
             let front=-Infinity;
             for(const p of parts){
-                if(p.blend||p.visualOnly||['shadow','cloth'].includes(p.tex))continue;
+                if(p.blend||(p.visualOnly&&!p.lampFace)||['shadow','cloth'].includes(p.tex))continue;
                 const mesh=window.EngineMesh[p.kind](...p.args),m=p.m;
                 const point=i=>{const k=i*3,a=mesh.positions[k],b=mesh.positions[k+1],c=mesh.positions[k+2];
                     return [m[0]*a+m[4]*b+m[8]*c+m[12],m[1]*a+m[5]*b+m[9]*c+m[13],m[2]*a+m[6]*b+m[10]*c+m[14]];};
@@ -2510,7 +3959,8 @@
         part(parts,'box',[.48,.08,.48],tex,{x,y:1.74,z});
         for(const dx of [-.19,.19])for(const dz of [-.19,.19])
             part(parts,'box',[.045,.48,.045],tex,{x:x+dx,y:2,z:z+dz});
-        part(parts,'prism',[.61,.20,.58],civ==='yamato'?'wood':'gold',{x,y:2.24,z});
+        // Prism arguments are ridge length, eave depth and rise. Cover all four posts.
+        part(parts,'prism',[.61,.58,.20],civ==='yamato'?'wood':'gold',{x,y:2.23,z});
         return finish(1.98);
     };
 

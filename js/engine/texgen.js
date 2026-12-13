@@ -520,12 +520,16 @@
         const rand = TexGen.rng(seed), w = 16, h = 64;
         const c = canvas(w), ctx = c.getContext('2d');
         c.height = h;
-        // Maize (b1064): green up to V 0.75 -- stalk and leaves -- then gold, which only
-        // the cob and the tassel reach.
+        // GLCore uploads the canvas without flipping Y. Row zero is the foot of
+        // the stalk (V=0). Reserve the last quarter for the ear and tassel.
         if (kind === 'maize') {
             for (let y = 0; y < h; y++) {
-                const v = 1 - y / (h - 1), k = v < 0.75 ? v / 0.75 : (v - 0.75) / 0.25;
-                const col = v < 0.75 ? [40 + 50 * k, 92 + 62 * k, 34 + 26 * k] : [214 + 30 * k, 168 + 38 * k, 40 + 34 * k];
+                const v = y / (h - 1);
+                // Keep the fine tassel subdued so the ear stands out at game scale.
+                const k = v < .75 ? v / .75 : v < .92 ? (v - .75) / .17 : (v - .92) / .08;
+                const col = v < .75 ? [40 + 50*k, 92 + 62*k, 34 + 26*k]
+                    : v < .92 ? [218 + 34*k, 159 + 51*k, 28 + 29*k]
+                    : [127 + 63*k, 141 + 32*k, 59 + 34*k];
                 for (let x = 0; x < w; x++) {
                     const n = 0.9 + rand() * 0.2;
                     ctx.fillStyle = 'rgb(' + (col[0] * n | 0) + ',' + (col[1] * n | 0) + ',' + (col[2] * n | 0) + ')';
@@ -724,6 +728,42 @@
 
     // Soft round contact shadow (real alpha) — the blob that grounds buildings
     // and units on any terrain. Drawn blended, not lit.
+    // Fire sprites are generated once. The quad maps its top to row zero.
+    // Three independent, tileable fields. The fire material advects these
+    // through each plume at different speeds, with no per-frame uploads.
+    TexGen.fireNoise = () => {
+        const size=128, c=canvas(size), ctx=c.getContext('2d');
+        const image=ctx.createImageData(size,size), px=image.data;
+        const rand=TexGen.rng(7341);
+        for(let channel=0;channel<3;channel++){
+            const fields=[8,16,32,64].map(n=>TexGen.valueNoise(size,n,rand));
+            for(let i=0;i<size*size;i++){
+                px[4*i+channel]=255*(.56*fields[0][i]+.26*fields[1][i]+.13*fields[2][i]+.05*fields[3][i]);
+                px[4*i+3]=255;
+            }
+        }
+        ctx.putImageData(image,0,0);
+        return c;
+    };
+
+    TexGen.smokeSprite = () => {
+        const size=64, c=canvas(size), ctx=c.getContext('2d');
+        const image=ctx.createImageData(size,size), px=image.data;
+        const lobes=[[0,0,.92],[-.34,.16,.51],[.26,.32,.54],[.38,-.16,.45],[-.12,-.38,.43]];
+        for(let y=0;y<size;y++) for(let x=0;x<size;x++){
+            const u=(x+.5)/size*2-1, v=1-(y+.5)/size, k=(y*size+x)*4;
+            let a=0;
+            for(const [cx,cy,r] of lobes){
+                const d=Math.max(0,1-((u-cx)**2+(2*v-1-cy)**2)/(r*r));
+                a=1-(1-a)*(1-d*d*.78);
+            }
+            px[k]=px[k+1]=px[k+2]=255;
+            px[k+3]=255*a;
+        }
+        ctx.putImageData(image,0,0);
+        return c;
+    };
+
     TexGen.softMote = (size = 64) => {
         const c=canvas(size),ctx=c.getContext('2d');
         const g=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
@@ -773,7 +813,7 @@
             // spring green wants the trees and the undergrowth to go with it.
             waterDeep: [18, 64, 98], water: [40, 138, 150], wetSand: [166, 148, 108],
             sand: [218, 200, 150], soil: [142, 124, 88],
-            grass: [121, 148, 82], grassDark: [72, 112, 60]
+            grass: [118, 137, 95], grassDark: [80, 107, 73]
         },
         winter: {
             waterDeep: [26, 52, 74], water: [44, 84, 108], wetSand: [148, 158, 166],

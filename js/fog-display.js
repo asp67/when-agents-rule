@@ -67,7 +67,7 @@
     };
     // How much colour the land out of sight loses, 0 to 1 (the renderer's uSight): the
     // spectator's only; a player keeps the veil over what his seat no longer sees.
-    FogOfWarManager.OUT_OF_SIGHT = 0.72;
+    FogOfWarManager.OUT_OF_SIGHT = 0.50;
     FogOfWarManager.sightFade = game => (game && game.spectatorMode ? FogOfWarManager.OUT_OF_SIGHT : 0);
     FogOfWarManager.fogTones = game => FogOfWarManager.FOG_TONES[game && game.spectatorMode ? 'spectator' : 'player'];
 
@@ -136,6 +136,7 @@
         const data = imageData.data;
         const sight = this.sightCtx && FogOfWarManager.sightFade(this.game) > 0 ? this.sightCtx.createImageData(this.numTiles, this.numTiles) : null;
 
+        let visible = false;
         for (let i = 0; i < this.fogGrid.length; i++) {
             const idx = i * 4;
             const fogValue = this.fogGrid[i];
@@ -157,6 +158,7 @@
                 // Explored but not currently visible - lighter gray haze
                 for (let c = 0; c < 4; c++) data[idx + c] = T.explored[c];
             } else {
+                visible = true;
                 // Visible - transparent
                 data[idx] = 0;     // R
                 data[idx + 1] = 0; // G
@@ -171,7 +173,45 @@
             this.sightCtx.putImageData(sight, 0, 0);
             this._feather(this.sightCanvas, this.sightDisplayCtx, this.sightDisplayCanvas.width, false);
         }
+        if (visible) this._clearSight(!!sight);
         this.fogDirty = true; // renderer re-uploads the display canvases next frame
+    };
+
+    // Blur alone casts a veil back over a scout, even across the lower
+    // half of the model where the mist plane intersects it. Erase that
+    // spill from both display layers. The nearest ring covers the linear
+    // upsampling footprint. A short eased skirt keeps the edge soft.
+    // Reuse the margin canvas after both blurs, never touch the rules grid.
+    P._clearSight = function (spectator) {
+        const n = this.numTiles, grid = this.fogGrid;
+        const mask = this._clearMask || (this._clearMask = this._scratchCtx.createImageData(n,n));
+        const pixels = mask.data;
+        pixels.fill(0);
+        for (let i=0; i<grid.length; i++) {
+            if (grid[i] !== 2) continue;
+            pixels[i*4+3]=255;
+            const x=i%n, z=Math.floor(i/n);
+            if (x && z && x<n-1 && z<n-1 && grid[i-1]===2 && grid[i+1]===2 &&
+                grid[i-n]===2 && grid[i+n]===2) continue;
+            for (let dz=Math.max(-3,-z); dz<=3 && z+dz<n; dz++) {
+                for (let dx=Math.max(-3,-x); dx<=3 && x+dx<n; dx++) {
+                    const k=4*(i+dz*n+dx)+3;
+                    const t=Math.max(0,Math.min(1,(3.5-Math.sqrt(dx*dx+dz*dz))/2));
+                    pixels[k]=Math.max(pixels[k],Math.round(255*t*t*(3-2*t)));
+                }
+            }
+        }
+        this._scratchCtx.putImageData(mask,0,0);
+        const clear = (ctx,width) => {
+            const margin=this._marginCells*width/this._scratchCanvas.width;
+            ctx.save();
+            ctx.globalCompositeOperation='destination-out';
+            ctx.imageSmoothingEnabled=true;
+            ctx.drawImage(this._scratchCanvas,0,0,n,n,margin,margin,width-2*margin,width-2*margin);
+            ctx.restore();
+        };
+        clear(this.fogDisplayCtx,this.fogDisplayCanvas.width);
+        if (spectator) clear(this.sightDisplayCtx,this.sightDisplayCanvas.width);
     };
 
     // A grid canvas, one texel a fog cell, drawn soft onto a display canvas W across: the
@@ -244,6 +284,7 @@
         this.fogDisplayCanvas = null;
         this.fogCanvas = null;
         this._scratchCanvas = null;
+        this._clearMask = null;
         this.sightCanvas = this.sightDisplayCanvas = null;
         this._shoreCanvas = null; this._shoreKey = null;
     };

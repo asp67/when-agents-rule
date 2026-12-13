@@ -24,6 +24,12 @@ test('archived recaps use recorded victories, preserve seats and keep unknowns s
             if (!s.rated) { assert.equal(s.rate,null); unrated++; }
             else assert.equal(s.rate,100*s.ok/s.rated);
         }
+        if (ledger.match.matchId === 'match-20261205-100537') {
+            const raid=data.seats.find(s=>s.seat===2).incidents[0];
+            assert.deepEqual(raid.steps.map(s=>[s.turn,s.items[0].kind]),[[57,'attack'],[58,'lost'],[59,'order']]);
+            assert.deepEqual(raid.steps[1].items[0].detail,['archery_range']);
+            assert.equal(raid.steps[2].items[0].detail,'build_structure');
+        }
         if (ledger.match.matchId === 'match-20261205-185945') {
             assert.equal(data.outcome,'wonder');
             assert.equal(data.winner.power,2143);
@@ -253,4 +259,70 @@ test('series observations follow seat changes and sum opportunities only across 
     matches[0].seats[1].stats.idleSum=22;
     assert.doesNotMatch(render(),/wr-observed">[^<]*(orders accepted|raids|Idle workers)/);
     assert.match(render(),/Location errors · 0/);
+});
+
+test('incident links follow the actual decisions and only flag missing responses with complete evidence',()=>{
+    const s={id:'a',seat:0,decisions:3,grounding:{},macro:{},spatial:{},efficiency:{},
+        tactical:{judged:true,list:[{kind:'attack',decision:1,turn:5,decisions:1,what:['<fake>'],outcome:'held'}]}};
+    const turns=[5,9,17].map(turn=>({turn,sec:50+turn,commands:1,cmds:[{ok:true}],outcomes:[{verdict:'ok'}]}));
+    const other={...s,id:'b',seat:1,tactical:{}};
+    const ledger={results:{ranking:[]},profile:()=>({seats:[s,other]}),seats:new Map([['a',{turns}]])};
+    const render=()=>recap.html({escapeHtml:String},ledger);
+    assert.match(render(),/No matching order in 3 decisions/);
+    assert.match(render(),/View turn 17/);
+    assert.doesNotMatch(render(),/<fake>/);
+    turns[1].outcomes=null;
+    assert.doesNotMatch(render(),/No matching order/);
+    assert.match(render(),/Incomplete response record/);
+    turns.pop();
+    turns[1].outcomes=[{verdict:'ok'}];
+    assert.doesNotMatch(render(),/No matching order/);
+    turns[1].turn=5;
+    assert.doesNotMatch(render(),/View turn 5/);
+    s.tactical.list=[];
+    assert.doesNotMatch(render(),/wr-pressure/);
+});
+
+test('standings follow pooled WAR per difficulty after seat rotation, including the correct category cells',()=>{
+    const season=require('../js/eval/season.js');
+    const matches=['easy','hard'].map((difficulty,i)=>({round:i+1,difficulty,scale:'same',
+        seats:['A','B','C'].map((key,j)=>({
+            name:key,seriesKey:key,seat:(i+j)%3,rank:j+1,decisions:12,
+            scores:{macro:(i?[90,50,20]:[5,55,99])[j]}
+        }))
+    }));
+    const models=season.poolSeries(matches).models.reverse();
+    const data=recap.seriesModels(models,matches,season);
+    for(const level of [undefined,'easy','hard']){
+        const {entries,columns}=recap.groupResults(data,level);
+        const expected=season.poolSeries(matches.filter(m=>!level||m.difficulty===level)).models;
+        assert.deepEqual(entries.map(m=>m.name),expected.map(m=>m.name));
+        assert.deepEqual(entries.map(m=>m.rank),[1,2,3]);
+        assert.deepEqual(columns[1].map(cell=>cell.mean),expected.map(m=>m.pooled.macro));
+    }
+    const before=data.map(m=>m.name);
+    assert.equal(recap.groupResults(data,'easy').entries[0].name,'C');
+    assert.equal(recap.groupResults(data,'hard').entries[0].name,'A');
+    assert.deepEqual(data.map(m=>m.name),before);
+});
+
+test('tied scores use placement rating and firsts, exact ties share rank, mixed scales stay unranked',()=>{
+    const models=[[1300,2],[1500,1],[1500,1],[1500,0]].map(([plRating,firsts],i)=>({
+        name:'Player '+i,pooled:{index:62},plRating,firsts,
+        history:[1,2].map(round=>({round,seat:i,scores:{macro:20+i}}))
+    }));
+    const rows=(scale)=>recap.groupResults(recap.seriesModels(models,[{round:1,scale:'v1'},{round:2,scale}])).entries;
+    const entries=rows('v1');
+    assert.deepEqual(entries.map(m=>[m.name,m.rank]),[['Player 1',1],['Player 2',1],['Player 3',3],['Player 0',4]]);
+    assert.ok(entries[0].tied && entries[1].tied && !entries[2].tied);
+    assert.ok(rows('v2').every(m=>!m.rank));
+    models[1].history.pop();
+    assert.equal(rows('v1').find(m=>m.name==='Player 1').rank,undefined);
+});
+
+test('podium markers use the shared rank even when a tie skips a medal',()=>{
+    const models=[70,90,90,45].map((index,seat)=>({name:'Model '+seat,pooled:{index},
+        history:[{round:1,seat,scores:{macro:index}}]}));
+    const html=recap.series({escapeHtml:String},{pooled:{models}});
+    assert.deepEqual([...html.matchAll(/class="wr-rank rank-(\d+)"/g)].map(m=>m[1]),['1','1','3','4']);
 });

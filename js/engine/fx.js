@@ -1,13 +1,12 @@
-// EngineFx -- the Cinematic lighting style's building effects (review #12).
+// EngineFx -- building effects and ambient particles.
 //
-// Presentation only, and all of it optional: Simple and Atmospheric draw none of this.
+// Presentation only. Damage effects are opt-in outside the showcase preview.
 //   burning   a damaged building smokes (under 70 %), burns (under 45 %) and blazes
 //             (under 20 %), with a local light on its walls and, when blazing, embers
-//   rubble    soot and stones where a building fell, fading out over three minutes of
+//   rubble    ruins in every lighting style, fading out over three minutes of
 //             match time (the environment clock, so it waits while the match is paused)
-// Each fire sits at places fixed by the building's id, so it does not jump about from
-// frame to frame, and is built from the same soft sprites as the hearths. A viewer who
-// asked for reduced motion gets steady flames and no embers.
+// Fire sites are fixed to the building mesh. Hearths and damage share the fire material.
+// A viewer who asked for reduced motion gets steady flames and no embers.
 (function () {
     const frac = v => v - Math.floor(v);
     const rnd = (seed, i) => frac(Math.sin(seed * 0.0007 + i * 12.9898) * 43758.5453);
@@ -24,12 +23,123 @@
 
         tier(hpct) { return hpct < 0.2 ? 3 : hpct < 0.45 ? 2 : hpct < 0.7 ? 1 : 0; },
 
+        // Rasterize the upward faces in model space once, across all shadow
+        // batches. Retain the highest surface at each point, including ledges
+        // outside the old centre ring. No geometry queries during animation.
+        sampleRoof({positions:p, indices}, footprint) {
+            if (!footprint.roof) {
+                const step=Math.max(.10,footprint.ex/60,footprint.ez/60);
+                const nx=Math.ceil(footprint.ex/step), nz=Math.ceil(footprint.ez/step);
+                footprint.roof={step,nx,nz,heights:new Float32Array((2*nx+1)*(2*nz+1))};
+            }
+            const {step,nx,nz,heights}=footprint.roof, stride=2*nx+1;
+            for (let i=0; i<indices.length; i+=3) {
+                const a=indices[i]*3, b=indices[i+1]*3, c=indices[i+2]*3;
+                const x=p[a], z=p[a+2], ux=p[b]-x, uz=p[b+2]-z, vx=p[c]-x, vz=p[c+2]-z;
+                const det=uz*vx-ux*vz;
+                if (det <= 1e-7) continue;
+                const left=Math.max(-nx,Math.ceil(Math.min(x,p[b],p[c])/step));
+                const right=Math.min(nx,Math.floor(Math.max(x,p[b],p[c])/step));
+                const back=Math.max(-nz,Math.ceil(Math.min(z,p[b+2],p[c+2])/step));
+                const front=Math.min(nz,Math.floor(Math.max(z,p[b+2],p[c+2])/step));
+                for(let j=back;j<=front;j++) for(let k=left;k<=right;k++){
+                    const dx=k*step-x, dz=j*step-z;
+                    const u=(dz*vx-dx*vz)/det, v=(dx*uz-dz*ux)/det;
+                    if(u< -1e-6 || v< -1e-6 || u+v>1.000001)continue;
+                    const slot=(j+nz)*stride+k+nx;
+                    heights[slot]=Math.max(heights[slot],p[a+1]+u*(p[b+1]-p[a+1])+v*(p[c+1]-p[a+1]));
+                }
+            }
+        },
+
+        // Measure the space around each flame base in eight directions,
+        // allowing for the pitch of a tiled roof.
+        // A taller wall on one side of a ledge can shelter a fire there.
+        fireSites({step,nx,nz,heights}) {
+            const stride=2*nx+1, sites=[];
+            const at=(x,z)=>Math.abs(x)>nx||Math.abs(z)>nz?0:heights[(z+nz)*stride+x+nx];
+            const axes=[[1,0],[0,1],[1,1],[1,-1]];
+            let top=0;
+            for(const h of heights)top=Math.max(top,h);
+            for(let j=-nz;j<=nz;j+=2)for(let i=-nx;i<=nx;i+=2){
+                const y=at(i,j);
+                if(!y||y<top*.24)continue;
+                let room=1.2;
+                for(const [dx,dz] of axes){
+                    const unit=step*(dx&&dz?Math.SQRT2:1);
+                    for(let n=1;n*unit<room+unit*.5;n++){
+                        const low=Math.min(at(i+n*dx,j+n*dz),at(i-n*dx,j-n*dz));
+                        if(!low || y-low>.11+.86*n*unit){
+                            room=Math.min(room,(n-.5)*unit);
+                            break;
+                        }
+                    }
+                }
+                if(room<.13)continue;
+                // Keep the side flames on the same roof or stair tread.
+                // Choose the flattest direction, then anchor both independently.
+                let side=null, slope=Infinity;
+                for(const [dx,dz] of axes){
+                    const n=Math.max(1,Math.round(Math.min(room*.44,.38)/(step*Math.hypot(dx,dz))));
+                    const x=n*dx, z=n*dz, a=at(i-x,j-z), b=at(i+x,j+z);
+                    const diff=Math.max(Math.abs(a-y),Math.abs(b-y));
+                    if(a&&b&&diff<.26&&diff<slope){
+                        slope=diff;
+                        side={x:x*step,z:z*step,a,b};
+                    }
+                }
+                sites.push({x:i*step,y,z:j*step,room,side});
+            }
+            return sites;
+        },
+
+        // Prefer broad surfaces, then height and separation. Once the first
+        // fire occupies a narrow crown, look farther down the building.
+        roofSpots(roof, world, seed) {
+            const candidates=roof.sites || (roof.sites=EngineFx.fireSites(roof));
+            const chosen=[];
+            let high=0;
+            for(const q of candidates)high=Math.max(high,q.y);
+            for(let i=0;i<3;i++){
+                let best=null, score=-Infinity;
+                for(let j=0;j<candidates.length;j++){
+                    const q=candidates[j];
+                    let gap=Infinity;
+                    for(const p of chosen)gap=Math.min(gap,Math.hypot(q.x-p.x,q.z-p.z,(q.y-p.y)*.65));
+                    if(gap<1.3)continue;
+                    // A tall comb can hide everything on its rear ledge.
+                    // Favour a clear front edge, then spread around the sides.
+                    const front=q.z/Math.max(1,Math.hypot(q.x,q.z));
+                    const value=.79*q.y/high + .84*Math.min(1,q.room) + .17*Math.min(3,gap)
+                        + .13*rnd(seed,j) + (i===0?.23:i===1?.12:0)*front;
+                    if(value>score){best=q;score=value;}
+                }
+                if(!best)break;
+                chosen.push(best);
+            }
+            return chosen.map(({x,y,z,room,side},i)=>({
+                x:world[12]+x*world[0]+z*world[8],
+                y:world[13]+y*world[5],
+                z:world[14]+x*world[2]+z*world[10],
+                room:room*world[5],
+                side:side && {x:side.x*world[0]+side.z*world[8],z:side.x*world[2]+side.z*world[10],
+                    a:world[13]+side.a*world[5],b:world[13]+side.b*world[5]},
+                phase:rnd(seed,i+13)*10
+            }));
+        },
+
         // Where the fires of this building sit, in world units.
-        // `eye` is the camera's position: fires lean to the side of the roof that faces
-        // it, since a fire on the far slope would only ever show as a glow behind the ridge.
+        // Stand-ins without geometry retain the old camera-facing estimate.
         spots(b, tier, eye = null) {
-            const fb = b._fireBox, seed = EngineFx.seedOf(b.id || (b.x + ',' + b.z));
+            const fb = b._fireBox, eb = b._engine;
             const n = tier >= 3 ? 3 : tier === 2 ? 2 : 1;
+            const sites=eb?.fireSpots;
+            if(sites) return n>=sites.length ? sites : sites.slice(0,n);
+            const seed=EngineFx.seedOf([b.id,b.type,b.civilization,b.x,b.z].join('|'));
+            if(eb && eb.roof && eb.world){
+                eb.fireSpots=EngineFx.roofSpots(eb.roof,eb.world,seed);
+                return n>=eb.fireSpots.length ? eb.fireSpots : eb.fireSpots.slice(0,n);
+            }
             let fx = 0, fz = 0;
             if (eye) { const ex = eye[0] - b.x, ez = eye[2] - b.z, l = Math.hypot(ex, ez) || 1; fx = ex / l; fz = ez / l; }
             const out = [];
@@ -49,50 +159,117 @@
             return out;
         },
 
-        // Draw one building's smoke and fire into the frame. Returns the local lights
-        // (up to three, as the shader takes) for its walls, or null.
-        burning(b, hpct, t, still, { m3, bb, quad, ringBuf, tex, dl, eye }) {
-            const tier = EngineFx.tier(hpct);
-            if (!tier) return null;
-            // `side` shifts a sprite sideways as the camera sees it, so tongues stay apart
-            // from every angle.
-            const sprite = (x, y, z, w, h, tint, alpha, additive, side = 0) => dl.blended.push({ buf: quad, tex: tex.mote, tint, alpha, additive,
-                model: m3.multiply(m3.multiply(m3.multiply(m3.translation(x, y, z), bb), m3.translation(side, 0, 0)), m3.scaling(w, h, 1)) });
-            const lights = tier >= 2 ? new Float32Array(12) : null;
-            let li = 0;
-            const spots = EngineFx.spots(b, tier, eye);
-            // Flames scale with the building: a Wonder's fire is not a house's.
-            const scale = Math.max(0.8, Math.min(1.8, (b._fireBox.ey || 5) / 5));
-            spots.forEach((s, k) => {
-                // Smoke: darker and taller as it gets worse, drifting downwind.
-                const n = 3 + tier, rise = 3 + tier * 2.5, grey = tier >= 3 ? 0.24 : tier === 2 ? 0.34 : 0.46;
-                for (let i = 0; i < n; i++) {
-                    const age = frac(t * (0.1 + 0.03 * tier) + i / n + s.phase);
-                    const size = (0.8 + age * 2.2) * (1 + 0.3 * tier);
-                    sprite(s.x + age * rise * 0.35, s.y + 0.4 + age * rise, s.z + age * rise * 0.12, size, size * 1.1,
-                        [grey, grey * 0.97, grey * 0.94], Math.sin(age * Math.PI) * (0.22 + 0.07 * tier), false);
+        // Smoke follows the same prevailing wind as the grass. Each puff
+        // expands and fades independently on the simulation clock.
+        smoke(ctx, x, y, z, t, phase, count, rise, width, opacity, shade) {
+            // A fixed phase step keeps existing puffs on their paths as
+            // damage increases. Hearths and distant fires keep even spacing.
+            const step=count<=4?1/count:.618034;
+            for(let i=0;i<count;i++){
+                const age=frac(t*.23+i*step+phase), bend=Math.sin(phase*7+i*2.7+age*6);
+                const drift=age*age*rise*.42;
+                const size=width*(.43+age*1.41)*(1+.11*bend);
+                const grey=shade+.12*age;
+                fireSprite(ctx, SMOKE, x+.866*drift+.25*bend*age, y+rise*age, z+.5*drift-.16*bend*age,
+                    size,grey,grey*.97,grey*.94,Math.sin(age*Math.PI)*opacity*Math.min(1,count-i));
+            }
+        },
+
+        // Independent flow through a turbulent sheet, with a bright base
+        // over the fuel. Keep the two texture coordinates small on mediump.
+        plume(ctx,x,y,z,t,phase,size,width,alpha){
+            const rate=.32+.14*frac(phase*3.1);
+            const flow=frac(phase+t*rate), across=frac(phase*8.3+t*.041);
+            fireSprite(ctx,FIRE,x,y+size*.36,z,size,flow,across,width,alpha);
+        },
+
+        hearth(ctx, x, y, z, time, fade, still) {
+            const t=still?0:time, phase=x*.17+z*.11;
+            EngineFx.smoke(ctx,x,y+.34,z,t,phase,4,2.1,.69,.19*fade,.54);
+            const h=.88+.091*Math.sin(phase+t*9)+.064*Math.sin(phase*7+t*13);
+            fireSprite(ctx,GLOW,x,y+.26,z,1.17,1,.28,.036,.49*fade);
+            EngineFx.plume(ctx,x,y+.14,z,t,phase,h,.75,fade);
+        },
+
+        fireScale(b) {
+            return Math.max(.86,Math.min(1.34,(b._fireBox.ey||5)/5));
+        },
+
+        fireSize(scale,k,room,blaze) {
+            return Math.min(scale*(1.16+.2*blaze)*(k===0?1:k===1?.79:.61),room*3.4);
+        },
+
+        // Project the whole potential blaze onto camera up, even before
+        // ignition or when the effect budget is full. A bare crest can be
+        // taller than the burning ledges. The anchor stays plot-relative.
+        fireClearance(b,up,eye) {
+            if(!b._fireBox) return 0;
+            const spots=EngineFx.spots(b,3,eye), scale=EngineFx.fireScale(b);
+            let top=(b._fireBox.ey||0)*up[5];
+            for(let k=0;k<spots.length;k++){
+                const {x,y,z,room=Infinity}=spots[k];
+                const base=(x-b.x)*up[4]+y*up[5]+(z-b.z)*up[6];
+                // Tallest plume at full swell, from its base to the quad edge.
+                const peak=EngineFx.fireSize(scale,k,room,1)*(1.40+.21+.12)*(.36+.5);
+                top=Math.max(top,base+peak);
+            }
+            return top+.38;
+        },
+
+        burning(b, hpct, time, still, ctx) {
+            const tier=EngineFx.tier(hpct);
+            if(!tier)return null;
+            const {eye}=ctx, t=still?0:time;
+            // Keep the fire anchored through hits. Only a higher damage
+            // tier adds fuel, over 0.65 s of the same clock as the flames.
+            // Replays, newly seen buildings and reduced motion start settled.
+            const eb=b._engine;
+            let level=tier;
+            if(eb){
+                const dt=time-eb.fireTime;
+                if(!still && dt>=0 && dt<1 && tier>eb.fireLevel)
+                    level=Math.min(tier,eb.fireLevel+dt/.65);
+                eb.fireLevel=level;
+                eb.fireTime=time;
+            }
+            const smoke=Math.min(1,level), fire=Math.max(0,Math.min(1,level-1)), blaze=Math.max(0,level-2);
+            const spots=EngineFx.spots(b,tier,eye);
+            const lights=tier>=2?new Float32Array(12):null;
+            const scale=EngineFx.fireScale(b);
+            for(let k=0;k<spots.length;k++){
+                const {x,y,z,phase,room=Infinity,side}=spots[k], p=t+phase;
+                const strength=k===2?blaze:fire;
+                const peak=EngineFx.fireSize(scale,k,room,blaze);
+                const big=peak*(.45+.55*strength);
+                const width=Math.min(k===0?.65:.84,1.35*room/big);
+                const density=k===0?smoke:strength;
+                if(density>0) EngineFx.smoke(ctx,x,y+.12,z,t,phase,ctx.far?3:4+level,
+                    (2.3+level*1.58)*scale,(.98+level*.3)*scale,(.41+.026*level)*density,.36-.063*level);
+                if(!lights || !strength)continue;
+                const pulse=1+.1*Math.sin(p*9)+.05*Math.sin(p*13);
+                lights.set([x,y+.32,z,(1.42+.53*blaze)*pulse*strength],4*k);
+                fireSprite(ctx,GLOW,x,y+.24*big,z,big*1.65,1,.21,.036,.28*pulse*strength);
+                // One tall source and lower spreading pockets. Each has
+                // its own fuel width, burn rate and height envelope.
+                const h=big*(1.40+.21*Math.sin(p*5.2)+.12*Math.sin(p*9.3));
+                EngineFx.plume(ctx,x,y,z,t,phase,h,width,.96*strength);
+                if(!ctx.far && side!==null && room>.25){
+                    const dx=side ? side.x : big*.23*Math.cos(phase*4.3);
+                    const dz=side ? side.z : big*.23*Math.sin(phase*4.3);
+                    for(const sign of [-1,1]){
+                        const f=phase+sign*2.7;
+                        const swell=.5+.5*Math.sin(t*(4+frac(f)*4)+f*13);
+                        const base=side ? (sign<0?side.a:side.b) : y;
+                        EngineFx.plume(ctx,x+sign*dx,base,z+sign*dz,
+                            t,f,big*(.55+.58*swell),Math.min(.88,width*1.12),(.48+.4*swell)*strength);
+                    }
                 }
-                if (tier < 2) return;
-                // Flames: three tongues, each an orange body over a yellow core, flickering
-                // out of step unless the viewer asked for less motion.
-                const f = still ? 1 : 1 + 0.14 * Math.sin((t + s.phase) * 9) + 0.08 * Math.sin((t + s.phase) * 14);
-                const big = (tier >= 3 ? 1.7 : 1.1) * scale;
-                for (let j = 0; j < 3; j++) {
-                    const fj = still ? 1 : 1 + 0.18 * Math.sin((t + s.phase) * (8 + 3 * j) + j * 2.1);
-                    const h = (j === 1 ? 1.9 : 1.3) * big * fj, ox = (j - 1) * 0.32 * big;
-                    sprite(s.x, s.y + h * 0.42, s.z, 0.62 * big, h, [1, 0.32 + 0.05 * j, 0.05], 0.85, true, ox);
-                    sprite(s.x, s.y + h * 0.26, s.z, 0.3 * big, h * 0.5, [1, 0.8, 0.3], 0.95, true, ox);
+                if(blaze>0&&!still&&!ctx.far)for(let i=0;i<4;i++){
+                    const a=frac(t*(.47+.042*i)+i*.25+phase), drift=a*a*1.21;
+                    fireSprite(ctx,GLOW,x+drift+Math.sin(i*2.1+p*2)*a*.54,y+(.44+a*2.49)*big,
+                        z+drift*.55+Math.cos(i+p)*a*.41,.115*scale,1,.57,.13,(1-a*a)*.97*blaze);
                 }
-                if (li < 3) { lights.set([s.x, s.y + 0.4, s.z, (tier >= 3 ? 3.2 : 1.9) * f], 4 * li); li++; }
-                // Embers: sparks lifting off a blaze.
-                if (tier >= 3 && !still) for (let i = 0; i < 5; i++) {
-                    const age = frac(t * 0.6 + i / 5 + s.phase * 0.37);
-                    sprite(s.x + Math.sin(i * 2.1 + t) * 0.6 * age, s.y + 0.6 + age * 4.5, s.z + Math.cos(i * 1.7 + t) * 0.6 * age,
-                        0.12, 0.12, [1, 0.62, 0.18], (1 - age) * 0.9, true);
-                }
-                if (k === 0 && tier >= 3) dl.blended.push({ buf: ringBuf, tex: tex.mote, tint: [1, 0.36, 0.07], alpha: 0.35, additive: true,
-                    model: m3.multiply(m3.translation(b.x, 0.05, b.z), m3.scaling(b._fireBox.ex * 1.4 + 1.5, 1, b._fireBox.ez * 1.4 + 1.5)) });
-            });
+            }
             return lights;
         },
 
@@ -111,13 +288,18 @@
             const fade = age < 0.8 ? 1 : (1 - age) / 0.2;
             dl.blended.push({ buf: ringBuf, tex: tex.mote, tint: [0.05, 0.045, 0.04], alpha: 0.85 * fade,
                 model: m3.multiply(m3.translation(r.x, 0.04, r.z), m3.scaling(r.r * 1.15, 1, r.r * 1.15)) });
-            for (let i = 0; i < 9; i++) {
+            if (r.entries) {
+                if (!r.fall) for (const entry of r.entries) {
+                    if (fade < 1) dl.blended.push({ ...entry, alpha: fade });
+                    else dl.opaque.push(entry);
+                }
+            } else for (let i = 0; i < 9; i++) {
                 const a = rnd(r.seed, i) * Math.PI * 2, d = Math.sqrt(rnd(r.seed, i + 20)) * r.r * 0.85;
-                const s = 0.3 + rnd(r.seed, i + 40) * 0.7, h = s * (0.35 + rnd(r.seed, i + 60) * 0.5);
+                const s = 0.3 + rnd(r.seed, i + 40) * 0.7, h = r.timber ? s * 0.24 : s * (0.35 + rnd(r.seed, i + 60) * 0.5);
                 const model = m3.multiply(m3.multiply(m3.translation(r.x + Math.cos(a) * d, h / 2, r.z + Math.sin(a) * d),
-                    m3.rotationY(rnd(r.seed, i + 80) * Math.PI)), m3.scaling(s, h, s * 0.8));
+                    m3.rotationY(rnd(r.seed, i + 80) * Math.PI)), r.timber ? m3.scaling(s * 2, h, h) : m3.scaling(s, h, s * 0.8));
                 const shade = 0.36 + rnd(r.seed, i + 100) * 0.2;
-                const entry = { buf: boxBuf, tex: tex.rock || tex.masonry, tint: [shade + 0.25, shade + 0.22, shade + 0.18], model };
+                const entry = { buf: boxBuf, tex: r.timber ? tex.wood : tex.rock || tex.masonry, tint: [shade + 0.25, shade + 0.22, shade + 0.18], model };
                 if (fade < 1) dl.blended.push({ ...entry, alpha: fade }); else dl.opaque.push(entry);
             }
             // Still smouldering for the first thirty-six seconds.
@@ -143,6 +325,57 @@
     // Presentation only. A particle is born from something the renderer was already told
     // (a hit, a shot, a death) or already draws (a marching unit), never from a new rule,
     // and its chance comes from Math.random, not from the game's random numbers.
+    // Three textures share the particle shader. Building effects have their own
+    // fixed budget so a burning town never displaces a unit's action effects.
+    const SMOKE=0, FIRE=1, GLOW=2;
+    const brushes=['smoke','fire','mote'];
+    function fireSprite(ctx, kind, x,y,z,size,r,g,b,alpha) {
+        const {batch,dl,quad,tex,bb,m3}=ctx;
+        // A whole billboard follows its building. Sampling the height
+        // separately at each corner skews a flame on the edge of a plot.
+        y+=ctx.baseHeight || 0;
+        if(batch){
+            const data=batch.data[kind], i=batch.count[kind]*8;
+            if(i>=data.length)return;
+            data[i]=x;data[i+1]=y;data[i+2]=z;data[i+3]=size;
+            data[i+4]=r;data[i+5]=g;data[i+6]=b;data[i+7]=alpha;
+            batch.count[kind]++;
+        }else{
+            // WebGL 1 without ANGLE_instanced_arrays.
+            dl.blended.push({buf:quad,tex:tex[brushes[kind]]||tex.mote,tint:[r,g,b],alpha,foundation:-2,additive:kind===GLOW,material:kind===FIRE?8:0,
+                model:m3.multiply(m3.multiply(m3.translation(x,y,z),bb),m3.scaling(size,size,1))});
+        }
+    }
+
+    EngineFx.FireSprites=class {
+        constructor(){
+            // 12 blazes of 3 spots each and 8 hearths. Each spot needs
+            // 7 puffs, up to 3 plumes and 5 glow sprites at full detail.
+            this.data=[36*7+8*4,36*3+8,36*5+8].map(n=>new Float32Array(n*8));
+            this.count=[0,0,0];
+            this.entries=[];
+        }
+        flush(gl,{dl,quad,tex}){
+            for(let i=0;i<3;i++){
+                if(!this.count[i])continue;
+                const data=this.data[i].subarray(0,this.count[i]*8);
+                let entry=this.entries[i];
+                if(!entry){
+                    const buf=GLCore.createInstances(gl,quad,data,8);
+                    entry=this.entries[i]={buf,foundation:-2,additive:i===GLOW,material:i===FIRE?8:0,particles:true,model:window.M3D.identity()};
+                }else GLCore.setInstances(gl,entry.buf,data);
+                entry.tex=tex[brushes[i]]; // a terrain change can replace the texture set
+                dl.blended.push(entry);
+                this.count[i]=0;
+            }
+        }
+        dispose(gl){
+            for(const e of this.entries)if(e)GLCore.deleteMeshBuffers(gl,e.buf);
+            this.entries=[];
+            this.count.fill(0);
+        }
+    };
+
     const FIELDS = 16;   // x y z  vx vy vz  age life  size grow  r g b  alpha gravity kind
     class Particles {
         constructor(max = 1400) {
@@ -283,8 +516,39 @@
         }
     };
 
+    EngineFx.timber = b => b.age === 'stone' || b.age === 'neolithic' || b.type === 'farm';
+
+    // Events only identify the target. Find an exposed edge along a sightline
+    // using the same cached local height samples as the fire.
+    EngineFx.wallHit = (b, yaw) => {
+        const { roof, world: m, bs } = b._engine || {};
+        const a = yaw + rand(-0.74, 0.74), dx = Math.sin(a), dz = Math.cos(a);
+        const y = Math.min(b._fireBox?.ey * 0.42 || 1.5, rand(1.1, 2.3));
+        if (roof && m && bs && !b.underConstruction) {
+            const { nx, nz, step, heights } = roof;
+            const u = (m[0]*dx + m[2]*dz)/bs, v = (m[8]*dx + m[10]*dz)/bs;
+            for (let d = Math.ceil(Math.hypot(nx,nz)); d >= 0; d--) {
+                const x = Math.round(d*u), z = Math.round(d*v);
+                if (Math.abs(x)>nx || Math.abs(z)>nz) continue;
+                if (heights[(z+nz)*(2*nx+1)+x+nx]*bs < y) continue;
+                const r = (d+1)*step*bs;
+                return { x: b.x + dx*r, z: b.z + dz*r, y, dx, dz };
+            }
+        }
+        const r = Math.max(0, Math.min(b._grassFootprint.ex,b._grassFootprint.ez)-1);
+        return { x: b.x + dx*r, z: b.z + dz*r, y: Math.min(y,0.5), dx, dz };
+    };
     // A hit: sparks off a unit; chips of stone and a spark or two off a wall.
-    EngineFx.sparks = (P, x, y, z, wall) => {
+    EngineFx.sparks = (P, x, y, z, wall, hit) => {
+        if (hit) {
+            P.emit({ x,y,z, life:0.16, size:1.75, grow:-1.3, alpha:0.88, additive:true, tint:[1,0.72,0.36] });
+            for (let i=0; i<3; i++) {
+                const speed=rand(1.1,3.8);
+                P.emit({ x,y,z, vx:hit.dx*speed+rand(-0.8,0.8), vz:hit.dz*speed+rand(-0.8,0.8), vy:rand(0.3,1.3),
+                    life:rand(0.44,0.8), size:rand(0.7,1.2), grow:1.8, drag:1.5, alpha:0.56,
+                    tint:hit.timber ? [0.76,0.57,0.33] : [0.89,0.84,0.75] });
+            }
+        }
         const n = wall ? 3 : 6;
         for (let i = 0; i < n; i++) {
             const a = Math.random() * Math.PI * 2, s = rand(1.6, 4.2);
@@ -293,7 +557,7 @@
         }
         if (wall) for (let i = 0; i < 5; i++) {
             const a = Math.random() * Math.PI * 2, s = rand(1.2, 3.2), g = rand(0.5, 0.72);
-            P.emit({ x, y, z, vx: Math.cos(a) * s, vy: rand(1.2, 3.6), vz: Math.sin(a) * s, life: rand(0.45, 0.8), size: rand(0.4, 0.7), tint: [g, g * 0.97, g * 0.92], alpha: 1, gravity: 9 });
+            P.emit({ x, y, z, vx: Math.cos(a) * s + (hit?.dx || 0)*2, vy: rand(1.2, 3.6), vz: Math.sin(a) * s + (hit?.dz || 0)*2, life: rand(0.45, 0.8), size: rand(0.4, 0.7), tint: hit?.timber ? [g, g * 0.64, g * 0.32] : [g, g * 0.97, g * 0.92], alpha: 1, gravity: 9 });
         }
     };
 
@@ -438,7 +702,7 @@
     // How it breaks follows from the building's id, so a replay breaks it the same way.
     EngineFx.BREAK_SECONDS = 2.7;
     EngineFx.BREAK_FADE = 0.7;           // the heap fades over this long at the end
-    EngineFx.BREAK_MAX_PARTS = 140;      // a Wonder of more parts than this sinks as before
+    EngineFx.BREAK_MAX_PARTS = 220;      // a Wonder of more parts than this sinks as before
     EngineFx.BREAK_MAX_PIECES = 110;     // chunks a building, all its parts together
     EngineFx.BREAK_AT_ONCE = 4;          // buildings coming down at the same time; one more sinks as before
     EngineFx.CHUNK = { wall: 1.5, roof: 1.25 };   // a part longer than this is cut again
@@ -505,6 +769,12 @@
         }
         return [front, back];
     };
+    // Squared separation of box centres, in half-units. This inner loop
+    // runs thousands of times when several intricate buildings fall together.
+    const centreDistance2 = (a,b) => {
+        const x = a[0]+a[3]-b[0]-b[3], y = a[1]+a[4]-b[1]-b[4], z = a[2]+a[5]-b[2]-b[5];
+        return x*x + y*y + z*z;
+    };
     const boundsOf = tris => {
         const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
         for (let o = 0; o < tris.length; o += 8) for (let k = 0; k < 3; k++) { const v = tris[o + k]; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; }
@@ -551,12 +821,41 @@
         const top = Math.max(0.5, height * 0.55);
         let reach = 0.5;
         for (const s of solid) reach = Math.max(reach, Math.abs(s.b[0]), Math.abs(s.b[3]), Math.abs(s.b[2]), Math.abs(s.b[5]));
-        let spare = Math.max(0, EngineFx.BREAK_MAX_PIECES - solid.length);
+        // Reserve cuts for broad roofs and terraces, even on ornamented wonders.
+        // Small fittings travel with a nearby piece of the same material. Don't
+        // cut a group of disjoint shapes (the cap would bridge the gap).
+        if (bySize.length > 68) {
+            const fittings = bySize.splice(52);
+            for (const s of fittings) {
+                let nearest, best = Infinity;
+                for (const a of bySize) {
+                    if (a.p.tex !== s.p.tex || !!a.p.team !== !!s.p.team) continue;
+                    const d = centreDistance2(a.b, s.b);
+                    if (d < best) { best = d; nearest = a; }
+                }
+                if ((!nearest || best > 16) && bySize.length < 82) bySize.push(s);
+                else if (nearest) (nearest.fittings ||= []).push(s);
+                else if (bySize.length < EngineFx.BREAK_MAX_PIECES) bySize.push(s);
+            }
+        }
+        let spare = Math.max(0, EngineFx.BREAK_MAX_PIECES - bySize.length);
         const pieces = [];
         for (const s of bySize) {
             const high = s.b[1] >= height * 0.5;
             const made = EngineFx.chunks(s.tris, high ? EngineFx.CHUNK.roof : EngineFx.CHUNK.wall, 1 + Math.min(spare, high ? 12 : 16), seed + s.i * 31);
             spare -= made.length - 1;
+            if (s.fittings) {
+                const bounds = made.map(boundsOf);
+                for (const detail of s.fittings) {
+                    let nearest = 0, best = Infinity;
+                    for (let j = 0; j < bounds.length; j++) {
+                        const b = bounds[j], a = detail.b;
+                        const d = centreDistance2(b, a);
+                        if (d < best) { nearest = j; best = d; }
+                    }
+                    made[nearest] = made[nearest].concat(detail.tris);
+                }
+            }
             for (const tris of made) pieces.push({ s, tris, high });
         }
         return pieces.map(({ s, tris, high }, i) => {
@@ -622,14 +921,42 @@
         out[12] = x - (m00 * cx + m01 * cy + m02 * cz); out[13] = y - (r10 * cx + r11 * cy + r12 * cz); out[14] = z - (m20 * cx + m21 * cy + m22 * cz); out[15] = 1;
         return out;
     };
+    // A tall arch or a ridge tile should neither pierce the sky nor hover over
+    // the ruins. Use the actual turned vertices to seat the debris on the plot.
+    EngineFx.SETTLED = 2;
+    EngineFx.seatDebris = piece => {
+        piece.dur = Math.min(piece.dur, EngineFx.SETTLED - piece.delay);
+        const m = EngineFx.collapseMatrix(piece, EngineFx.SETTLED, piece.m);
+        const p = piece.mesh.positions;
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < p.length; i += 3) {
+            const y = m[1]*p[i] + m[5]*p[i+1] + m[9]*p[i+2] + m[13];
+            lo = Math.min(lo, y); hi = Math.max(hi, y);
+        }
+        const cap = (piece.high ? 1.28 : 0.82) + 0.32 * Math.abs(piece.yaw);
+        piece.rest += Math.min(-lo - 0.025, cap - hi);
+        return EngineFx.collapseMatrix(piece, EngineFx.SETTLED, m);
+    };
     // How much of the heap shows: all of it, then fading at the end.
     EngineFx.breakFade = t => Math.max(0, Math.min(1, (EngineFx.BREAK_SECONDS - t) / EngineFx.BREAK_FADE));
-    // The dust of a collapse: when the walls go, when the roof lands, and as it settles.
-    // Slow pale clouds that rise from inside the footprint and hang.
-    EngineFx.BREAK_DUST = [0.2, 0.75, 1.2];
-    EngineFx.rubbleDust = (P, x, z, ex, ez, n) => {
-        for (let i = 0; i < n; i++) P.emit({ x: x + rand(-ex, ex), y: rand(0.3, 1.2), z: z + rand(-ez, ez), vx: rand(-0.7, 0.7), vy: rand(0.5, 1.4), vz: rand(-0.7, 0.7),
-            life: rand(1.2, 2.0), size: rand(1.5, 2.3), grow: 1.5, tint: [0.80, 0.76, 0.68], alpha: 0.42, drag: 1 });
+    // First the walls release dust, then impacts spread it along the ground.
+    // Sample the falling pieces once. Large buildings use the same particle budget.
+    EngineFx.BREAK_DUST = [0.18, 0.78, 1.22];
+    EngineFx.rubbleDust = (P, x, z, ex, ez, n, fall) => {
+        for (let i = 0; i < n; i++) {
+            let px = rand(-ex,ex), pz = rand(-ez,ez);
+            if (fall) {
+                const m = fall.world, p = fall.pieces[Math.floor((i+0.5)*fall.pieces.length/n)];
+                const u = p.c[0] + (fall.dust ? p.mx : 0), v = p.c[2] + (fall.dust ? p.mz : 0);
+                px = m[0]*u + m[8]*v;
+                pz = m[2]*u + m[10]*v;
+            }
+            const a = Math.atan2(pz,px) + rand(-0.62,0.62);
+            const speed = fall?.dust === 2 ? rand(0.4,1.5) : rand(2.2,5.6);
+            P.emit({ x:x+px, y:rand(0.18,0.65), z:z+pz, vx:Math.cos(a)*speed, vy:rand(0.5,1.75), vz:Math.sin(a)*speed,
+                life:rand(1.0,1.85), size:rand(1.45,2.4), grow:2.1, drag:1.3,
+                tint:fall?.timber ? [0.76,0.63,0.43] : [0.80,0.76,0.68], alpha:0.54 });
+        }
     };
 
     window.EngineFx = EngineFx;

@@ -1,6 +1,6 @@
 // A finished building is drawn in batches (b1078): its parts merged into one mesh per
 // material and cached per model. Each part used to be its own draw call, twice a frame
-// with the shadow pass -- the Colosseum alone has 225 of them.
+// with the shadow pass -- the original Colosseum alone had 225 of them.
 const test = require('node:test'), assert = require('node:assert/strict');
 const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const src = f => fs.readFileSync(path.join(__dirname, '../js/engine/' + f + '.js'), 'utf8');
@@ -16,7 +16,8 @@ test('a finished building draws as a few merged meshes, the same parts in them',
     const fake = { gl: {} };
     const parts = scope.window.EngineBuildings.parts('colosseum', {});
     const batches = R.prototype._buildingBatches.call(fake, 'colosseum|iron|roman', parts);
-    assert.equal(parts.length, 225);
+    assert.equal(parts.filter(p => p.kind === 'arcade').length, 60);
+    assert.ok(parts.length < 225);
     assert.ok(batches.length <= 10, `${batches.length} draw calls`);
     assert.equal(batches.reduce((n, b) => n + b.count, 0), parts.length, 'every part in a batch');
     const verts = parts.reduce((n, p) => n + scope.window.EngineMesh[p.kind](...p.args).positions.length, 0);

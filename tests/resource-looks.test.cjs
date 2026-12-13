@@ -174,6 +174,34 @@ test('leaf fans and construction stages stay inside the mesh budgets',()=>{
     }
 });
 
+test('Egyptian Iron Age yards follow the house walls while the flag clears the palm', () => {
+    const {W,R}=load(), B=W.EngineBuildings;
+    W.GLCore.createMeshBuffers=(_,mesh)=>mesh;
+    W.GLCore.createShadowBuffers=(_,mesh)=>mesh;
+    const r=Object.assign(renderer(R),{_footprint:new Map(),_tintOf:()=>[1,0,0]});
+    r._flagTexture=()=>r.tex.cloth;
+    const parts=B.parts('house',{age:'iron',civ:'egyptian'});
+    const walls=r._meshFootprint(parts.filter(p=>p.kind!=='seasonalTree'),'walls');
+    const full=r._meshFootprint(parts,'house|iron|egyptian');
+    assert.ok(full.ex>2*walls.ex && full.ez>walls.ez,'the full lot still includes the canopy');
+    const trunk=r._meshFootprint(parts.filter(p=>p.tex==='palmBark'),'trunk');
+    const seen=new Set();
+    for(let x=0;x<100 && seen.size<B.YARD_VARIANTS.house;x++){
+        const v=B.yardVariant('house',x,0);
+        if(seen.has(v))continue;
+        seen.add(v);
+        const b={x,z:0,type:'house',civilization:'egyptian',age:'iron',rotationY:x*.4};
+        r._composeBuilding(b);
+        const {fire,world:m,flagAnchor}=b._engine;
+        const [fx,,fz]=B.settlement('house','egyptian',walls,v).fire;
+        assert.ok(Math.abs(fire[0]-(x+m[0]*fx+m[8]*fz))<1e-5);
+        assert.ok(Math.abs(fire[2]-(m[2]*fx+m[10]*fz))<1e-5);
+        const flagX=((flagAnchor[12]-x)*m[0]+flagAnchor[14]*m[2])/(m[0]**2+m[2]**2);
+        assert.ok(flagX>trunk.ex && flagX<full.ex);
+    }
+    assert.equal(seen.size,B.YARD_VARIANTS.house);
+});
+
 test('sites reveal the actual cached age and civilization model with matching shadows', () => {
     const {W,R}=load();
     W.GLCore.createMeshBuffers=(_,mesh)=>mesh;

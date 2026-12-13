@@ -124,9 +124,11 @@ test('a caster is where the corners are and nothing else', () => {
         : (k === 'createVertexArray' || String(k).startsWith('_')) ? undefined : (...a) => { calls.push(k); } });
     G.drawMesh(gl2, { attribs: { aPosition: 0, aBone: 1 } }, plain);
     assert.deepEqual(calls, ['bindBuffer', 'enableVertexAttribArray', 'vertexAttribPointer', 'disableVertexAttribArray', 'bindBuffer', 'drawElements']);
-    // The casters of buildings, units and forest chunks are all made this way.
+    // Forest, full unit, compact unit and building shadows all use the
+    // same lean buffer layout. A compact caster replaces the full one.
     const s = src('gamerenderer');
-    assert.equal((s.match(/GLCore\.createShadowBuffers\(/g) || []).length, 3);
+    const inputs = Array.from(s.matchAll(/GLCore\.createShadowBuffers\([^,]+,\s*([.\w]+)\)/g), m=>m[1]);
+    assert.deepEqual(inputs.sort(), ['built.caster','compact.caster','merged','shape']);
 });
 
 test('a forest chunk casts as one shape, and a felled tree leaves it too', () => {

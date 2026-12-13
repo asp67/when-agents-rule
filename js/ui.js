@@ -3310,6 +3310,55 @@ class UIManager {
         };
         this._intentRaf = requestAnimationFrame(tick);
     }
+    placeBroadcastIntents(svg,box,frame,panels,view) {
+        const {vw,vh,top}=view, n=frame.bubbles.length;
+        // offsetWidth ignores the CSS scale on the card. Read all transformed
+        // sizes together, before writing any positions or drawing leader lines.
+        const cards=Array.from(box.children,(el,i)=>{
+            const q=el.getBoundingClientRect();
+            const b=frame.bubbles[i];
+            const prev=box._broadcastPositions?.[i];
+            const previous=b && prev && prev.seat===b.seat && prev.text===b.text &&
+                Math.hypot(prev.x-b.x,prev.y-b.ay)<48 ? prev.rect : null;
+            return {el,b,previous,w:Math.ceil(q.width),h:Math.ceil(q.height),plan:!b,
+                x:b ? b.x : el.dataset.slot==='1' ? vw : 0, y:b ? b.ay : top,
+                away:b?.away, tall:b?.lift || b?.action==='train_unit' || b?.action==='research_tech'};
+        });
+        // Keep the edge plans in their slots when the corners are free.
+        const ordered=cards.slice(n).concat(cards.slice(0,n));
+        const layout=IntentLayer.broadcastLayout(ordered,panels,view);
+        box._broadcastPositions=frame.bubbles.map((b,i)=>({
+            seat:b.seat,text:b.text,x:b.x,y:b.ay,rect:layout[i+ordered.length-n]
+        }));
+        ordered.forEach((card,i)=>{
+            const q=layout[i], el=card.el;
+            if (card.plan) {
+                el.style.left=q.left+'px';
+                el.style.top=q.top+'px';
+                return;
+            }
+            el.style.left=(q.left+q.right)/2+'px';
+            el.style.top=(q.bottom+view.lift)+'px';
+            if (card.away) return;
+
+            // Link the nearest edge to the event, stopping short of the unit.
+            const x=Math.max(q.left,Math.min(q.right,card.x));
+            const y=Math.max(q.top,Math.min(q.bottom,card.y));
+            const dx=card.x-x,dy=card.y-y,len=Math.hypot(dx,dy);
+            if (len<40) return;
+            const b=card.b;
+            // Keep the pointer off roofs, nameplates and the ring itself.
+            const reach=Math.min(80,len*.5,Math.max(20,len-view.unit*(card.tall?9:2.5)));
+            const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+            line.setAttribute('class','intent-leader');
+            line.setAttribute('x1',x); line.setAttribute('y1',y);
+            line.setAttribute('x2',x+reach*dx/len); line.setAttribute('y2',y+reach*dy/len);
+            line.setAttribute('stroke',b.color);
+            line.setAttribute('opacity',b.opacity*.78);
+            svg.appendChild(line);
+        });
+    }
+
     drawIntentOverlay(svg, box, NS = 'http://www.w3.org/2000/svg') {
         const layer = this.intentLayer, r = this.game.renderer;
         svg.innerHTML = '';
@@ -3322,7 +3371,8 @@ class UIManager {
         // A point behind the camera still has a direction to pin its bubble to.
         const f = layer.frame((x, z) => r.worldToScreen(x, 0, z) || (r.offscreenDirection ? r.offscreenDirection(x, 0, z) : null), Date.now(),
             { focus: r.cameraTarget, w: r.canvas.clientWidth, h: r.canvas.clientHeight, mode: this.intentMode() });
-        const canJump = !(this.broadcastOn && this.broadcastOn()) && typeof this.openTranscriptTurn === 'function';
+        const broadcast = this.broadcastOn && this.broadcastOn();
+        const canJump = !broadcast && typeof this.openTranscriptTurn === 'function';
         box.innerHTML = f.bubbles.map(b => {
             const vCls = b.refused ? (' is-refused' + (b.verdict ? ' is-' + b.verdict : '')) : '';
             const jump = canJump && b.refused && b.turnNum != null
@@ -3338,6 +3388,7 @@ class UIManager {
                 + (q.objective ? '<span class="intent-objective">\u{1F3AF} ' + this.escapeHtml(q.objective) + '</span>' : '')
                 + (q.steps.length ? '<ol class="intent-steps">' + q.steps.map(x => '<li>' + this.escapeHtml(x) + '</li>').join('') + '</ol>' : '')
                 + '</div>').join('');
+        if (!box.children.length) { box._broadcastPositions=null; return; }
         // Laid out again with the sizes the bubbles were actually drawn at. Every bubble is
         // kept inside the view: one whose point is off screen rests on the edge in the
         // direction it lies, so a seat acting out of shot is still heard from. A bubble
@@ -3379,6 +3430,17 @@ class UIManager {
             .filter(el => el && el.offsetWidth > 0 && (el.offsetParent !== null || getComputedStyle(el).position === 'fixed'))
             .map(el => { const q = el.getBoundingClientRect();
                 return { left: q.left - ov.left, right: q.right - ov.left, top: q.top - ov.top, bottom: q.bottom - ov.top }; });
+        if (broadcast) {
+            for (const id of ['broadcastWonder','chronicleCaption','cameraControls']) {
+                const q=document.getElementById(id)?.getBoundingClientRect();
+                if (q?.width && q.height) panels.push({left:q.left-ov.left,right:q.right-ov.left,
+                    top:q.top-ov.top,bottom:q.bottom-ov.top});
+            }
+            return this.placeBroadcastIntents(svg,box,f,panels,{
+                vw,vh,top:TOP,pad,lift:LIFT,unit:r._halfH>0 ? vh/(2*r._halfH) : 0,
+                sources:f.shapes.map(s=>s.from)
+            });
+        }
         // The plans: slot 0 on the left edge, slot 1 on the right, under the top bar -- or
         // beside a panel standing there. Placed first, and then free ground no more: the
         // turn's bubbles keep off them as they keep off the panels.
@@ -7195,6 +7257,8 @@ class UIManager {
                 <h3>${esc(t(titleKey, { r: done, n: series.total }))}</h3>
             </div>
             <p class="series-meta">${esc(t(meta, { seed: series.seed }))}</p>
+            <details class="series-results"${el.querySelector?.('.series-results')?.open ? ' open' : ''}>
+                <summary>${esc(t('series.boardSummarySec'))}</summary>
             <div class="series-table-wrap">
                 <table class="series-table">
                     <thead><tr>
@@ -7209,6 +7273,7 @@ class UIManager {
                     <tbody>${rows}</tbody>
                 </table>
             </div>
+            </details>
             ${mcpBar}
             <div class="series-actions">${actions}</div>`;
         el.style.display = '';

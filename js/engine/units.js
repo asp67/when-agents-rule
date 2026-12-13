@@ -256,22 +256,49 @@
         for(const char of String(identity)) hash=(hash*131+char.charCodeAt(0))>>>0;
         return hash%HORSE_COATS.length;
     };
+    const AXLE_Z=-1.85, WHEEL_RADIUS=.35;
     const horse=(p,tier,coatIndex=0,cart=false)=>{
         const coat=HORSE_COATS[coatIndex]||'leather';
         const materials={coat, mane:coat==='hairBlack'||coat==='hairWhite'?'hairBrown':'hairBlack',
             harness:'hairBlack', brassTrim:'iron', blanket:'white', nose:'hairBrown', hairWhite:'white'};
         shadow(p,1.05);
         window.EngineMesh.mountParts().forEach(({label,mat,bone},index)=>{
-            if (cart && /^(saddle|trim|tail)/.test(label)) return;
+            if (cart && /^(saddle|trim)/.test(label)) return;
             part(p,'horsePart',[index],materials[mat]||mat,{bone,team:mat==='cloth'});
             p[p.length-1].horse=label;
-            bindLeg(p[p.length-1],label);
+            const piece=p[p.length-1];
+            bindLeg(piece,label);
+            if (label==='tail' || label==='mane') {
+                // Leave the roots embedded. Only the back edge of each
+                // six-sided mane ring flexes independently of the neck.
+                const {positions}=window.EngineMesh.horsePart(index);
+                piece.vertexBones=[];
+                for (let i=0;i<positions.length;i+=3) {
+                    const y=positions[i+1], j=i/3%6;
+                    piece.vertexBones.push(label==='tail' ?
+                        (y>1.20 ? '' : y>.65 ? 'tail' : 'tailTip') :
+                        (j>=4 && y<1.88 && y>1.32 ? 'mane' : 'head'));
+                }
+            }
         });
-        if(cart) return; // the shafts and front rail occupy the tail area
         for(const side of [-1,1]){
-          const path=[[side*.107,1.432,1.036],[side*.238,1.333,.692],[side*.22,1.345,.438],[side*.16,1.384,.279],[-.275,1.391,.245]];
-          for(let k=1;k<path.length;k++)riderLimb(p,null,'hairBlack',path[k-1],path[k],.009,.009,'head');
+            const handBone=cart?'':'rider';
+            const path=cart ?
+                [[side*.107,1.432,1.036],[side*.238,1.333,.692],[side*.30,1.26,.42],
+                 [side*.35,1.23,-.33],[side*.25,1.19,-1.03],[-.20,1.10,AXLE_Z+.27]] :
+                [[side*.107,1.432,1.036],[side*.238,1.333,.692],[side*.22,1.345,.438],[side*.16,1.384,.279],[-.29,1.40,.25]];
+            for(let k=1;k<path.length;k++) {
+                // Both ends of the crossing segment stay attached as the
+                // bridle and the hand move independently.
+                riderLimb(p,null,'hairBlack',path[k-1],path[k],.009,.009,k<3?'head':handBone);
+                if(k===3) {
+                    const link=p[p.length-1], mesh=window.EngineMesh.cylinder(...link.args);
+                    link.vertexBones=[];
+                    for(let i=1;i<mesh.positions.length;i+=3) link.vertexBones.push(mesh.positions[i]<0?'head':handBone);
+                }
+            }
         }
+        if (cart) return;
         part(p,'box',[.42,.065,.51],'cloth',{y:1.248,z:-.038,team:true});
         if(tier>=3){
           oval(p,'iron',0,1.765,1.047,.082,.14,.026,{rx:-.52,bone:'head'});
@@ -392,33 +419,47 @@
         },
         cavalry: (o = {}) => {
             if (o.unit === 'horse_carriage') {
-                // Egypt's chariot: a light horse pulling a two-wheeled cart with
-                // a standing, helmeted spearman. Rider and cart are rigid; the
-                // horse keeps its leg/head bones so the trot reads normally.
-                const p = [];
+                // Leave room for the hocks and tail at full extension. The
+                // shafts run outside the barrel up to a padded breast strap.
+                const p = [], z=AXLE_Z, y=WHEEL_RADIUS;
                 horse(p, 1, o.coat || 0, true);
-                part(p, 'disc', [0.7, 12], 'shadow', { y: 0.05, z: -1.15, blend: true });
-                part(p, 'cylinder', [0.035, 0.035, 0.86, 5], 'bark', { y: 0.34, z: -1.15, rz: Math.PI / 2 }); // axle
-                part(p, 'cylinder', [0.34, 0.34, 0.08, 10], 'wood', { x: -0.42, y: 0.34, z: -1.15, rz: Math.PI / 2 });
-                part(p, 'cylinder', [0.34, 0.34, 0.08, 10], 'wood', { x: 0.42, y: 0.34, z: -1.15, rz: Math.PI / 2 });
-                part(p, 'box', [0.55, 0.34, 0.62], 'wood', { y: 0.66, z: -1.18 });          // cart tub
-                part(p, 'box', [0.5, 0.14, 0.05], 'wood', { y: 0.87, z: -0.88 });           // front rail
-                part(p, 'cylinder', [0.022, 0.022, 0.62, 4], 'bark', { x: -0.2, y: 0.5, z: -0.72, rx: 1.45 }); // hitch shafts
-                part(p, 'cylinder', [0.022, 0.022, 0.62, 4], 'bark', { x: 0.2, y: 0.5, z: -0.72, rx: 1.45 });
-                part(p, 'cylinder', [0.14, 0.17, 0.44, 6], 'cloth', { y: 1.06, z: -1.18, team: true });        // rider
-                badge(p, o.badge, 1.10, -1.18, 0.06, 0.41, 0.38);                                              // rider chest badge
-                face(p,0,1.41,-1.18,.75,o);
-                headgear(p, o.civ, 'military', 0, 1.44, -1.18, 0.75);                                          // helmet
+                part(p,'disc',[.72,12],'shadow',{y:.05,z,blend:true});
+                part(p,'cylinder',[.044,.044,.98,8],'bark',{y,z,rz:Math.PI/2});
+                part(p,'box',[.64,.15,.65],'wood',{y:.48,z});
+                part(p,'box',[.62,.39,.07],'wood',{y:.71,z:z+.30});
+                part(p,'box',[.72,.05,.10],'bark',{y:.92,z:z+.30});
+                part(p,'box',[.63,.085,.12],'leather',{y:.99,z:.52});
                 for(const side of [-1,1]) {
-                    const suffix=side<0?'L':'R', shoulder=[side*.18,1.24,-1.18];
-                    const elbow=[side*.24,1.10,-1.12];
-                    const hand=side<0?[-.20,1.10,-.91]:[.22,1.07,-1.04];
+                    const x=.43*side,bone='wheels';
+                    part(p,'box',[.06,.36,.62],'wood',{x:side*.30,y:.71,z});
+                    part(p,'box',[.075,.055,.65],'cloth',{x:side*.30,y:.875,z,team:true});
+                    riderLimb(p,null,'bark',[side*.31,.73,z+.23],[side*.37,.98,.48],.031,.035);
+                    riderLimb(p,null,'leather',[side*.37,.98,.48],[side*.20,1.25,.25],.045,.045);
+                    riderLimb(p,null,'leather',[side*.37,.98,.48],[side*.18,.95,.69],.048,.045);
+                    part(p,'box',[.10,.087,.10],'iron',{x:side*.365,y:.98,z:.48});
+                    for(let i=0;i<16;i++) {
+                        const rx=i*Math.PI/8;
+                        part(p,'box',[.084,.055,.132],'bark',{x,y:y+.3225*Math.cos(rx),z:z+.3225*Math.sin(rx),rx,bone});
+                    }
+                    for(let i=0;i<3;i++) part(p,'box',[.045,.60,.038],'wood',{x,y,z,rx:i*Math.PI/3,bone});
+                    part(p,'cylinder',[.074,.074,.142,10],'wood',{x,y,z,rz:Math.PI/2,bone});
+                    part(p,'cylinder',[.046,.046,.025,8],'iron',{x:side*.505,y,z,rz:Math.PI/2,bone});
+                    part(p,'cylinder',[.072,.066,.36,7],'leather',{x:side*.085,y:.71,z});
+                }
+                part(p, 'cylinder', [0.14, 0.17, 0.44, 6], 'cloth', { y: 1.06, z, team: true });        // rider
+                badge(p, o.badge, 1.10, z, 0.06, 0.41, 0.38);                                              // rider chest badge
+                face(p,0,1.41,z,.75,o);
+                headgear(p, o.civ, 'military', 0, 1.44, z, 0.75);                                          // helmet
+                for(const side of [-1,1]) {
+                    const suffix=side<0?'L':'R', shoulder=[side*.18,1.24,z];
+                    const elbow=[side*.24,1.10,z+.06];
+                    const hand=side<0?[-.20,1.10,z+.27]:[.22,1.07,z+.14];
                     riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.070,.064);
                     oval(p,'leather',...elbow,.066,.067,.066);
                     riderLimb(p,'forearm'+suffix,'skin',elbow,hand,.061,.052);
                     oval(p,'skin',...hand,.065,.075,.067);
                 }
-                held(p,'chariot-spear',null,[.22,1.07,-1.04],q=>{
+                held(p,'chariot-spear',null,[.22,1.07,z+.14],q=>{
                     part(q,'cylinder',[.022,.022,1.35,8],'wood',{y:.555});
                     part(q,'cylinder',[0,.037,.14,6],'iron',{y:1.29});
                 });
@@ -429,8 +470,10 @@
             horse(p, tier, o.coat || 0);
             // A seated pelvis meets the saddle. Thighs wrap outward and forward
             // to the knees; calves hang outside the horse, with boots facing +Z.
+            const torso=p.length;
             part(p, 'cylinder', [0.19, 0.22, 0.46, 12], 'cloth', { y: 1.47, team: true });
             badge(p, o.badge, 1.52, 0, 0.07, 0.48, 0.45); // rider chest — torso r≈0.18 here
+            for(let i=torso;i<p.length;i++) p[i].bone='rider';
             for(const side of [-1,1]) {
                 const suffix=side<0?'L':'R',hip=[side*.14,1.32,-.08];
                 const knee=[side*.37,1.10,.22],ankle=[side*.38,.81,.14];
@@ -440,16 +483,16 @@
                 part(p,'shoe',[.20,.15,.32],'leather',{x:side*.38,y:.725,z:.22});
                 if(tier>=3) oval(p,'iron',side*.37,1.11,.285,.080,.090,.040);
             }
+            const upper=p.length;
             face(p,0,1.85,0,.8,o);
             if(tier>=2) {
                 oval(p,'iron',0,1.59,0,.20,.12,.18);
                 cape(p,1.68,-.16,.7);
             }
             headgear(p, o.civ, tier === 1 ? 'civil' : 'military', 0, 1.88, 0, 0.8);
+            for(let i=upper;i<p.length;i++) p[i].bone='rider';
             for(const side of [-1,1]) {
-                // The rein hand has always stayed seated. Bind it to the torso
-                // to leave room for both hoof pairs within the 12-matrix limit.
-                const suffix=side<0?'L':'R',bone=side<0?null:'armR';
+                const suffix=side<0?'L':'R',bone=side<0?'rider':'armR';
                 const shoulder=[side*.25,1.66,0],elbow=[side*.34,1.46,.06];
                 const hand=side<0?[-.29,1.40,.25]:[.35,1.31,.14];
                 riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.092,.083,bone);
@@ -564,6 +607,35 @@
         return parts;
     };
 
+    // Use the authored proportions and poses at all distances. At playing
+    // zoom a face is about five pixels across. Keep the head, clothing,
+    // insignia and outlines, and spend fewer triangles on rounded surfaces.
+    EngineUnits.distanceParts = (parts, far=false) => {
+        const out=[];
+        for (const p of parts) {
+            if (p.closeDetail) continue;
+            const a=p.args;
+            let args;
+            if (p.kind==='horsePart') {
+                if (/^(glint|nostril|stud)/.test(p.horse)) continue;
+                if (far && /^(eye|bridle|noseband|trim|forelock)/.test(p.horse)) continue;
+            } else if (p.kind==='sphere') {
+                const radius=a[0]*Math.max(Math.hypot(p.m[0],p.m[1],p.m[2]),
+                    Math.hypot(p.m[4],p.m[5],p.m[6]),Math.hypot(p.m[8],p.m[9],p.m[10]));
+                if (radius<(far ? .071 : .032) && !p.team && !p.attachment) continue;
+                args=radius<.12 ? [a[0],far?4:5,3] : [a[0],far?6:8,far?4:5];
+            } else if (p.kind==='cylinder' && !p.vertexBones && !p.badgePaint && !p.accent) {
+                // Rein links above have per-vertex bindings and stay intact.
+                const n=far ? 5 : Math.max(a[0],a[1])<.13 ? 6 : 8;
+                if (a[3]>n) args=[a[0],a[1],a[2],n];
+            } else if (p.kind==='dome') args=[a[0],far?6:8,far?2:3];
+            else if (p.kind==='shoe') args=[...a,far?4:6,4];
+            else if (p.wheelRim) args=[a[0],a[1],a[2],12];
+            out.push(args ? {...p,args,key:p.kind+':'+args.join(',')} : p);
+        }
+        return out;
+    };
+
     // Material/ownership/bone are all part of the batch key. Team and badge
     // colours stay per instance; cached geometry can be shared across seats.
     EngineUnits.batches = parts => {
@@ -586,7 +658,7 @@
         let offset=0;
         for(const part of list){
             const {y,width}=part.badgePaint;
-            const count=window.EngineMesh[part.kind](...part.args).positions.length/3;
+            const count=(part.mesh || window.EngineMesh[part.kind](...part.args)).positions.length/3;
             for(let i=offset;i<offset+count;i++){
                 mesh.uvs[i*2]=.5+mesh.positions[i*3]/width;
                 mesh.uvs[i*2+1]=.5+(y-mesh.positions[i*3+1])/width;
@@ -601,11 +673,15 @@
     // bone it hangs on, the shader moves it, and a unit is a draw per material: nine or
     // ten. Bone 0 is "none"; the names of the others come back in order. \`caster\` is
     // every solid part in one mesh, for the shadow pass, which has no materials.
-    EngineUnits.MAX_BONES = 12;
-    EngineUnits.skinned = parts => {
-        const names=[];
+    EngineUnits.MAX_BONES = 16;
+    EngineUnits.skinned = (parts, rig=[]) => {
+        // A reduced model must use the full rig's indices even if removing
+        // details changed the order in which the materials first occur.
+        const names=rig.slice();
         const boneOf=name=>{ if(!name)return 0; let i=names.indexOf(name); if(i<0){names.push(name);i=names.length-1;} return i+1; };
-        const countOf=p=>window.EngineMesh[p.kind](...p.args).positions.length/3;
+        // Build each primitive once. The colour and shadow batches use
+        // identical geometry, including the exact ring counts for rigging.
+        const items=parts.map(p=>({...p,mesh:window.EngineMesh[p.kind](...p.args)}));
         const withBones=(mesh,list)=>{
             const bones=new Float32Array(mesh.positions.length/3);
             let offset=0;
@@ -613,7 +689,7 @@
                 if (p.vertexBones) {
                     for (const name of p.vertexBones) bones[offset++]=boneOf(name);
                 } else {
-                    const n=countOf(p);
+                    const n=p.mesh.positions.length/3;
                     bones.fill(boneOf(p.bone),offset,offset+n);
                     offset+=n;
                 }
@@ -622,18 +698,18 @@
             return mesh;
         };
         const groups=new Map();
-        for(const p of parts) {
+        for(const p of items) {
             const key=JSON.stringify([p.tex,p.team,p.accent,p.blend,!!p.badgePaint]);
             if(!groups.has(key)) groups.set(key,{...p,bone:null,parts:[]});
             groups.get(key).parts.push(p);
         }
         const batches=[...groups.values()].map(group=>{
-            const mesh=withBones(window.EngineMesh.mergeParts(group.parts),group.parts);
+            const mesh=withBones(window.EngineMesh.mergeMeshes(group.parts),group.parts);
             if(group.badgePaint) paintBadge(mesh,group.parts);
             return {...group,mesh};
         });
-        const solid=parts.filter(p=>!p.blend);
-        const caster=solid.length?withBones(window.EngineMesh.mergeParts(solid),solid):null;
+        const solid=items.filter(p=>!p.blend);
+        const caster=solid.length?withBones(window.EngineMesh.mergeMeshes(solid),solid):null;
         if(names.length>EngineUnits.MAX_BONES) throw new Error('A unit model has '+names.length+' bones; the shader holds '+EngineUnits.MAX_BONES);
         return {batches,bones:names,caster};
     };
@@ -697,9 +773,12 @@
         return m;
     }
 
-    function trot(m3, mats, cycles, cart) {
+    // A shorter vertical throw at high playback rates keeps the seat
+    // quiet. The leg solver still plants every hoof at its original phase.
+    const trotLift = (beat,weight,fast) => weight*(.006-(.024-.016*fast)*Math.cos(beat-2*Math.PI*CONTACT));
+    function trot(m3, mats, cycles, cart, weight, fast) {
         const phase=cycles-Math.floor(cycles);
-        const bob=cart ? 0 : .006-.026*Math.cos((phase-CONTACT/2)*4*Math.PI);
+        const bob=cart ? 0 : trotLift(phase*4*Math.PI,weight,fast);
         for (let pair=0;pair<2;pair++) {
             const p=(phase+pair*.5)%1;
             let dz, lift=0, flex=0;
@@ -715,7 +794,9 @@
                 lift=.176*arc*arc;
                 flex=arc*arc*(1.22-.44*f);
             }
-            const dy=lift-bob;
+            dz*=weight;
+            flex*=weight;
+            const dy=lift*weight-bob;
             mats[footName(pair)]=m3.translation(0,dy,dz);
             for (let j=pair*2;j<pair*2+2;j++) {
                 const leg=horseLegs[j], hip=HORSE_HIP_Y, ankleY=.082;
@@ -735,6 +816,25 @@
         return bob;
     }
 
+
+    // Renderer-only history. Ease out of the last stride on a halt. A
+    // discontinuity (seek or teleport) must not create a spurious bank.
+    EngineUnits.rideMotion = (ue, walking, delta, dt, reset, travel=0) => {
+        let ride=ue.ride;
+        if (!ride || reset) return ue.ride={weight:walking?1:0, turn:0};
+        if (!(dt>0)) return ride;
+        // Measure displayed travel rather than a speed setting. Replays
+        // and live matches can advance different distances per frame.
+        // Smooth before clamping. Several display frames can share one
+        // simulation tick, followed by the whole tick's travel at once.
+        const speed = walking ? travel/dt : 0;
+        ride.speed = speed + ((ride.speed ?? 0)-speed)*Math.exp(-dt*8);
+        ride.weight=walking ? Math.min(1,ride.weight+dt*9) : Math.max(0,ride.weight-dt*6);
+        const angle=Math.atan2(Math.sin(delta),Math.cos(delta));
+        const target=walking && Math.abs(angle)<1 ? Math.max(-1,Math.min(1,angle/(dt*2.8))) : 0;
+        ride.turn+=(target-ride.turn)*(1-Math.exp(-dt*9));
+        return ride;
+    };
 
     // Cosmetic animation: returns { mats, bob } — mats maps bone name → matrix
     // (rotation about that limb's pivot), bob is a world-Y offset for the body.
@@ -766,22 +866,69 @@
         const strike = opts.strike != null ? opts.strike : null;
         const gait = (perUnit, perSecond) => (opts.stride != null ? opts.stride * perUnit : t * perSecond) + phase;
         if (type === 'cavalry') {
-            if (anim === 'walk') {
-                const cycles=gait(2*Math.PI/CYCLE,5*Math.PI)/(2*Math.PI);
-                bob=trot(m3,mats,cycles,opts.cart);
-                swing('head',m3.rotationX(.024*Math.sin(4*Math.PI*cycles+.4)));
-            } else if (anim === 'attack') {
-                // couch the spear forward: drawn back, then thrust home on the blow
+            const walk=anim==='walk', cart=opts.cart;
+            const mix=opts.ride?.weight ?? (walk ? 1 : 0);
+            const w=mix*mix*(3-2*mix);
+            const cycles=gait(2*Math.PI/CYCLE,5*Math.PI)/(2*Math.PI);
+            const step=2*Math.PI*cycles, beat=2*step;
+            const fast=Math.max(0,Math.min(1,((opts.ride?.speed || 0)-6)/6));
+            if (opts.far) {
+                // At map scale the merged silhouette has no animated vertices.
+                return {mats,bob:cart?0:trotLift(beat,w,fast)};
+            }
+            if (cart) {
+                const distance=opts.stride ?? t*6;
+                mats.wheels=m3.rotateAround(m3.rotationX(distance/WHEEL_RADIUS),0,WHEEL_RADIUS,AXLE_Z);
+            }
+            if (w>0) bob=trot(m3,mats,cycles,cart,w,fast);
+            const turn=opts.ride?.turn || 0;
+            const idle=walk || opts.still ? 0 : t*.9+phase;
+            const bow=anim==='idle' ? Math.max(0,Math.sin(idle))*.04*(1-w) : 0;
+            const nod=.024*Math.sin(beat+.4)*w+bow;
+            swing('head', m3.rotationX(nod));
+            if (turn) mats.head=m3.multiply(m3.rotateAround(m3.rotationY(turn*.10),0,.98,.50),mats.head);
+            if (!opts.still) {
+                // Flex just the free edge. A solid strip rotating away from
+                // the coat would leave daylight between mane and crest.
+                const flutter=.034*w*Math.sin(beat-.55)+.008*(1-w)*Math.sin(idle*2);
+                mats.mane=m3.multiply(mats.head,m3.translation(flutter,0,-.02*w));
+            } else mats.mane=mats.head;
+            if (!cart && !opts.still) {
+                // Torso pivots at the seat. The legs and saddle stay with the
+                // horse, and the right shoulder inherits the body lean.
+                // Follow one full stride through the hips, absorbing the
+                // second impact instead of throwing the head forward twice.
+                const pitch=w*(.105+(.032-.019*fast)*Math.sin(step-.58));
+                const roll=(.032-.019*fast)*w*Math.sin(step-.15)-.18*turn;
+                mats.rider=m3.rotateAround(m3.multiply(m3.rotationZ(roll),m3.rotationX(pitch)),0,1.28,-.04);
+                mats.armR=mats.rider;
+            }
+            if (!opts.still) {
+                // The dock lifts with speed. The lower switch follows with a
+                // phase lag, and swings outwards through a bend.
+                const swish=(1-w)*.16*Math.sin(idle*3)*Math.max(0,Math.sin(idle));
+                const sweep=w*.145*Math.sin(step-.8)-.22*turn+swish;
+                const lift=w*(.21+.068*Math.sin(beat-1.08));
+                mats.tail=m3.rotateAround(m3.multiply(m3.rotationZ(sweep),m3.rotationX(lift)),0,1.244,-.73);
+                const tip=w*.18*Math.sin(step-1.72)+swish*.65;
+                const trail=w*(.08+.11*Math.sin(beat-2.1));
+                mats.tailTip=m3.multiply(mats.tail,m3.rotateAround(m3.multiply(m3.rotationZ(tip),m3.rotationX(trail)),0,.745,-.93));
+            }
+            if (anim === 'attack') {
                 const thrust = strike != null ? (strike < 0.8 ? strike / 0.8 * 0.2 : 0.2 + (strike - 0.8) / 0.2 * 0.6)
                     : Math.max(0, Math.sin(t * 7.5 + phase)) * 0.5;
                 swing('armR', m3.rotationX(-0.3 - thrust));
-            } else { // idle: a slow grazing bow of the neck
-                swing('head', m3.rotationX(Math.max(0, Math.sin(t * 0.9 + phase)) * 0.04));
+                if (mats.rider) mats.armR=m3.multiply(mats.rider,mats.armR);
             }
-        } else if (anim === 'walk') {
-            const s = Math.sin(gait(2.2, 6.5));
+        } else if (anim === 'walk' || (anim==='idle' && opts.stepWeight>.005)) {
+            const w=opts.stepWeight ?? 1;
+            const beat=gait(2.2,6.5);
+            const s = Math.sin(beat)*w;
             swing('legL', m3.rotationX(s * 0.55)); swing('legR', m3.rotationX(-s * 0.55));
-            swing('armL', m3.rotationX(-s * 0.35)); swing('armR', m3.rotationX(s * 0.35));
+            // Hands trail the feet slightly. Keep the standing arm sway
+            // continuous as a worker comes to rest.
+            const arm=Math.sin(beat-.18)*.35*w - Math.sin(t*1.6+phase)*.06*(1-w);
+            swing('armL', m3.rotationX(-arm)); swing('armR', m3.rotationX(arm));
             // Ground the lower sole throughout the stride instead of lifting both feet.
             const angle=Math.abs(s*.55);
             const soleY=.68+(-.02-.68)*Math.cos(angle)-(.055+.19*.8)*Math.sin(angle);

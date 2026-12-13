@@ -174,7 +174,7 @@ test('the renderer cuts a falling building into chunks of their own and gives th
     assert.equal(make('cinematic')._breakApart(Object.assign(building('i'), { _engine: null })), false);
     assert.equal(make('cinematic')._breakApart(building('j', 'farm')), false, 'a field does not come down');
     const src = read('js/engine/gamerenderer.js');
-    assert.match(src, /if \(!this\._breakApart\(building\)\) this\._ghostFrom\(building, 'building'\);/);
+    assert.match(src, /if \(!this\._breakApart\(building, ruin\)\) \{\s+this\._ghostFrom\(building, 'building'\);/);
     assert.match(src, /const structural = parts\.filter\(p => !p\.trim\)\.length;\s+if \(!structural \|\| structural > EngineFx\.BREAK_MAX_PARTS\) return false;/);
     assert.match(src, /b\.t \+= once\(b\);\s+if \(b\.t >= EngineFx\.BREAK_SECONDS\) \{ this\._dropBreak\(b\); this\._breaks\.splice\(i, 1\); continue; \}/);
     assert.match(src, /while \(fxP && b\.dust < EngineFx\.BREAK_DUST\.length && b\.t >= EngineFx\.BREAK_DUST\[b\.dust\]\) \{/);
@@ -185,4 +185,90 @@ test('the renderer cuts a falling building into chunks of their own and gives th
 
 test('no rule file knows of the effects', () => {
     for (const f of ['js/game.js', 'js/units.js', 'js/buildings.js', 'js/ai.js']) assert.doesNotMatch(read(f), /EngineFx\.(collapse|unitMotion|Particles)/, f);
+});
+
+test('Cinematic ruins reuse the final transforms and release all buffers on expiry, rebuild or reset', () => {
+    const { R, F, M, made, freed } = engine();
+    const r = Object.assign(Object.create(R.prototype), { WHITE:[1,1,1], graphicsQuality:'cinematic',
+        _projectiles:[], _rings:[], _ghosts:[], _rubble:[], buildings:[], _composeBuilding(){}, gl:{},
+        tex:new Proxy({}, { get: (o,k) => (o[k] ||= { name:k }) }) });
+    for (const [type,civ] of [['el_castillo','maya'],['colosseum','roman'],['house','roman'],['temple','maya']]) {
+        const ruin = { x:10, z:20, r:4, born:1 };
+        const building = { type, id:type, x:10, z:20, age:'iron', civilization:civ, _engine:{ world:M.identity(), teamTint:[1,0,0] } };
+        r._rubble.push(ruin);
+        assert.ok(r._breakApart(building,ruin),type);
+        const fall = ruin.fall;
+        assert.ok(fall.pieces.length <= F.BREAK_MAX_PIECES && fall.pieces.length > 10);
+        assert.equal(ruin.entries.length,0);
+        const batches = ruin.pending.length;
+        assert.ok(batches > 1 && batches < 10);
+        for (const p of fall.pieces) F.collapseMatrix(p,0.2,p.m);
+        r._updateRubble(2);
+        assert.equal(ruin.entries.length,1);
+        assert.equal(ruin.fall,fall);
+        fall.t = F.SETTLED;
+        r._updateRubble(3);
+        assert.ok(fall.done && !ruin.fall);
+        assert.equal(ruin.pending.length,0);
+        assert.equal(ruin.entries.length,batches);
+        for (const en of ruin.entries) {
+            let at = 0;
+            const mesh = en.buf.mesh;
+            assert.ok(mesh.positions.length <= 65535*3);
+            for (const piece of fall.pieces.filter(p => p.entry.tex === en.tex)) {
+                const m = F.collapseMatrix(piece,F.SETTLED,new Float32Array(16));
+                const pos = piece.entry.buf.mesh.positions;
+                let lo = Infinity, hi = -Infinity;
+                for(let i=0;i<pos.length;i+=3) {
+                    for(let j=0;j<3;j++) {
+                        const v=m[j]*pos[i]+m[j+4]*pos[i+1]+m[j+8]*pos[i+2]+m[j+12];
+                        assert.ok(Math.abs(mesh.positions[at++]-v)<1e-5);
+                        if(j===1){lo=Math.min(lo,v);hi=Math.max(hi,v);}
+                    }
+                }
+                assert.ok(lo<=0 && hi<1.6);
+            }
+            assert.equal(at,mesh.positions.length);
+        }
+        if (type==='house') r.addBuilding(building);
+        if (type==='el_castillo') r._updateRubble(1+F.RUBBLE_SECONDS);
+        if (type==='colosseum') r._updateRubble(0);
+        if (type!=='temple') assert.equal(r._rubble.length,0);
+        r.resetEffects();
+        assert.equal(r._rubble.length,0);
+        assert.equal(freed.length,made.length);
+        assert.equal(new Set(freed).size,made.length);
+    }
+});
+
+test('wall impacts stay on the exposed edge of a rotated and scaled building', () => {
+    const {F,M} = engine();
+    const roof = {nx:20, nz:20, step:0.1, heights:new Float32Array(41*41)};
+    for(let i=0;i<41;i++) for(let j=10;j<=30;j++) roof.heights[41*i+j]=5;
+    const world = M.multiply(M.rotationY(Math.PI/2),M.scaling(0.8,0.8,0.8));
+    const b={x:7,z:4,_engine:{roof,world,bs:0.8}};
+    for(let i=0;i<24;i++) {
+        const p=F.wallHit(b,0);
+        assert.ok(p.z-b.z>0.79 && p.z-b.z<0.94);
+        assert.ok(p.y>0 && p.y<=4);
+    }
+});
+
+test('a destroyed house persists across lighting changes until the environment clock expires', () => {
+    const {R,F} = engine();
+    for (const style of ['classic','cinematic','film']) {
+        const r = Object.assign(Object.create(R.prototype),{
+            visualStyle:style, game:{_environmentSeconds:30}, _rubble:[],
+            _breakApart(){return false;}, _ghostFrom(){}, spawnDust(){}, removeBuilding(){}
+        });
+        const house={id:'house',type:'house',x:10,z:20,age:'iron',_fireBox:{ex:3,ez:4}};
+        r.killBuilding({...house,underConstruction:true});
+        assert.equal(r._rubble.length,0);
+        r.killBuilding(house);
+        r.setVisualStyle('classic');
+        r._updateRubble(30+F.RUBBLE_SECONDS-1);
+        assert.equal(r._rubble.length,1,style);
+        r._updateRubble(30+F.RUBBLE_SECONDS);
+        assert.equal(r._rubble.length,0,style);
+    }
 });

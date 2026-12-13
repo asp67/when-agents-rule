@@ -730,6 +730,11 @@ class OpenAIAIManager {
         const totalWorkers = wk && typeof wk.total === 'number' ? wk.total : (unitCountByType.worker || 0);
 
         switch (code) {
+            case 'noEngineer':
+                return typeof WarSnapshot !== 'undefined' && WarSnapshot.engineerAvailable(st, action, p, prior);
+            case 'cannotAfford':
+                return typeof WarSnapshot !== 'undefined' && WarSnapshot.affordable(st, action, p, prior);
+            case 'populationHardCap':
             case 'populationLimit': {
                 if (!pop || typeof pop.used !== 'number' || typeof pop.capacityNow !== 'number') return false;
                 const priorTrains = prior.filter(c => c && c.action === 'train_unit' && c.ok !== false)

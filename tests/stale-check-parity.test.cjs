@@ -22,7 +22,13 @@ const ok = (action, params = {}) => ({ action, params, ok: true });
 const TRAIN2 = [ok('train_unit', { unitType: 'militia' }), ok('train_unit', { unitType: 'militia' })];
 
 // [name, code, action, params, prior commands of the same reply, change to the state]
+const idleEngineer = s => { s.friendlyUnits = [{type:'engineer',healthPct:100,action:'idle'}]; };
+const siege = {buildingType:'trebuchet'};
 const CASES = [
+    ['idle engineer shown', 'noEngineer', 'build_structure', siege, [], idleEngineer],
+    ['engineer spent on a previous site', 'noEngineer', 'build_structure', siege, [ok('build_structure',siege)], idleEngineer],
+    ['idle engineer before a repair', 'noEngineer', 'repair_building', {}, [], idleEngineer],
+    ['busy engineer', 'noEngineer', 'build_structure', siege, [], s=>{idleEngineer(s);s.friendlyUnits[0].action='building';}],
     ['a free slot in the state', 'populationLimit', 'train_unit', { unitType: 'militia' }, [], null],
     ['the slots filled by the reply itself', 'populationLimit', 'train_unit', { unitType: 'militia' }, TRAIN2, null],
     ['the state was full', 'populationLimit', 'train_unit', { unitType: 'militia' }, [], s => { s.population.used = 10; }],
@@ -79,7 +85,14 @@ const CASES = [
     ['a research in the state', 'alreadyResearching', 'research_tech', { techId: 'farm' }, [], s => { s.research.current = { techId: 'house' }; }],
     ['a research started by the reply itself', 'alreadyResearching', 'research_tech', { techId: 'farm' }, [ok('research_tech', { techId: 'house' })], null],
     ['a state that says nothing of research', 'alreadyResearching', 'research_tech', { techId: 'farm' }, [], s => { delete s.research; }],
-    ['a code neither knows', 'cannotAfford', 'train_unit', { unitType: 'militia' }, [], null],
+    ['an affordable age upgrade', 'cannotAfford', 'upgrade_age', {}, [], s => {
+        s.epoch={upgradeInProgress:null,nextEpoch:'neolithic',nextEpochCost:{food:400,wood:400,stone:0,gold:0}};
+    }],
+    ['same reply spent the food', 'cannotAfford', 'upgrade_age', {}, TRAIN2, s => {
+        s.epoch={upgradeInProgress:null,nextEpoch:'neolithic',nextEpochCost:{food:400,wood:400,stone:0,gold:0}};
+        s.units.trainable.barracks.stone[0].cost={food:50,wood:0,stone:0,gold:0};
+    }],
+    ['no unit price on record', 'cannotAfford', 'train_unit', { unitType: 'militia' }, [], null],
 ];
 
 // The ledger's reading: the refusal as the last command of one recorded turn.

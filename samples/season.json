@@ -1,10 +1,10 @@
 {
  "kind": "war-season-entries/1",
- "scale": "v4.1",
+ "scale": "v4.3",
  "entries": [
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20260726-204805",
    "at": 1785091686017,
    "build": null,
@@ -220,7 +220,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20260809-223447",
    "at": 1786307687283,
    "build": null,
@@ -281,8 +281,8 @@
       "oppSum": 11,
       "prodUsedSum": 10,
       "passiveWaits": 1,
-      "justifiedWaits": 15,
-      "turns": 73,
+      "justifiedWaits": 10,
+      "turns": 68,
       "spatialOrders": 22,
       "spatialErrors": 0,
       "expScore": 31.2,
@@ -502,7 +502,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20260811-222813",
    "at": 1786480093550,
    "build": null,
@@ -563,8 +563,8 @@
       "oppSum": 151,
       "prodUsedSum": 146,
       "passiveWaits": 2,
-      "justifiedWaits": 13,
-      "turns": 215,
+      "justifiedWaits": 12,
+      "turns": 214,
       "spatialOrders": 107,
       "spatialErrors": 0,
       "expScore": 83.7,
@@ -664,11 +664,11 @@
      "decisions": 215,
      "scores": {
       "grounding": null,
-      "macro": 76.6,
+      "macro": 77.2,
       "spatial": 100,
       "tactical": 50,
       "strategy": 74.4,
-      "index": 75.3
+      "index": 75.5
      },
      "counts": {
       "rated": 0,
@@ -692,11 +692,11 @@
       "popTurns": 0,
       "floatSum": 154.81542857142853,
       "resTurns": 215,
-      "oppSum": 39,
+      "oppSum": 38,
       "prodUsedSum": 36,
-      "passiveWaits": 2,
+      "passiveWaits": 1,
       "justifiedWaits": 49,
-      "turns": 215,
+      "turns": 214,
       "spatialOrders": 231,
       "spatialErrors": 0,
       "expScore": 100,
@@ -718,7 +718,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20260817-195216",
    "at": 1786989136337,
    "build": null,
@@ -814,7 +814,7 @@
      "decisions": 166,
      "scores": {
       "grounding": null,
-      "macro": 56,
+      "macro": 56.1,
       "spatial": 64.3,
       "tactical": 50,
       "strategy": 44.1,
@@ -842,11 +842,11 @@
       "popTurns": 0,
       "floatSum": 139.9342857142857,
       "resTurns": 165,
-      "oppSum": 262,
+      "oppSum": 260,
       "prodUsedSum": 127,
-      "passiveWaits": 83,
+      "passiveWaits": 82,
       "justifiedWaits": 1,
-      "turns": 166,
+      "turns": 165,
       "spatialOrders": 73,
       "spatialErrors": 0,
       "expScore": 35.2,
@@ -1000,7 +1000,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20260826-200238",
    "at": 1787767358862,
    "build": null,
@@ -1096,11 +1096,11 @@
      "decisions": 96,
      "scores": {
       "grounding": null,
-      "macro": 72.2,
+      "macro": 74.2,
       "spatial": 74.6,
       "tactical": 50,
       "strategy": 43.5,
-      "index": 59.5
+      "index": 60.1
      },
      "counts": {
       "rated": 0,
@@ -1124,11 +1124,11 @@
       "popTurns": 0,
       "floatSum": 81.74857142857144,
       "resTurns": 96,
-      "oppSum": 95,
+      "oppSum": 91,
       "prodUsedSum": 91,
-      "passiveWaits": 3,
+      "passiveWaits": 0,
       "justifiedWaits": 0,
-      "turns": 96,
+      "turns": 93,
       "spatialOrders": 82,
       "spatialErrors": 0,
       "expScore": 53.8,
@@ -1282,7 +1282,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20260907-120324",
    "at": 1788775405443,
    "build": null,
@@ -1312,11 +1312,11 @@
      "decisions": 131,
      "scores": {
       "grounding": null,
-      "macro": 90.5,
+      "macro": 91.3,
       "spatial": 77.8,
       "tactical": 50,
       "strategy": 42.6,
-      "index": 65.6
+      "index": 65.8
      },
      "counts": {
       "rated": 0,
@@ -1340,11 +1340,11 @@
       "popTurns": 131,
       "floatSum": 42.19257142857145,
       "resTurns": 131,
-      "oppSum": 345,
+      "oppSum": 341,
       "prodUsedSum": 322,
-      "passiveWaits": 2,
+      "passiveWaits": 0,
       "justifiedWaits": 0,
-      "turns": 131,
+      "turns": 129,
       "spatialOrders": 133,
       "spatialErrors": 0,
       "expScore": 59.6,
@@ -1378,11 +1378,11 @@
      "decisions": 131,
      "scores": {
       "grounding": null,
-      "macro": 86.1,
+      "macro": 86.6,
       "spatial": 85.2,
       "tactical": 50,
       "strategy": 53.9,
-      "index": 69.1
+      "index": 69.3
      },
      "counts": {
       "rated": 0,
@@ -1406,11 +1406,11 @@
       "popTurns": 129,
       "floatSum": 85.63428571428571,
       "resTurns": 131,
-      "oppSum": 301,
+      "oppSum": 298,
       "prodUsedSum": 279,
-      "passiveWaits": 3,
+      "passiveWaits": 2,
       "justifiedWaits": 1,
-      "turns": 131,
+      "turns": 130,
       "spatialOrders": 138,
       "spatialErrors": 0,
       "expScore": 73.1,
@@ -1510,11 +1510,11 @@
      "decisions": 113,
      "scores": {
       "grounding": null,
-      "macro": 80.8,
+      "macro": 84.2,
       "spatial": 64.4,
       "tactical": 50,
       "strategy": 69.3,
-      "index": 68.4
+      "index": 69.4
      },
      "counts": {
       "rated": 0,
@@ -1538,11 +1538,11 @@
       "popTurns": 113,
       "floatSum": 78.63571428571429,
       "resTurns": 113,
-      "oppSum": 294,
+      "oppSum": 274,
       "prodUsedSum": 251,
-      "passiveWaits": 8,
+      "passiveWaits": 1,
       "justifiedWaits": 0,
-      "turns": 113,
+      "turns": 106,
       "spatialOrders": 89,
       "spatialErrors": 0,
       "expScore": 50.4,
@@ -1564,7 +1564,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20260909-211941",
    "at": 1788981581877,
    "build": null,
@@ -1846,7 +1846,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261001-200050",
    "at": 1790877651214,
    "build": 1023,
@@ -1876,11 +1876,11 @@
      "decisions": 190,
      "scores": {
       "grounding": 79.8,
-      "macro": 88.6,
+      "macro": 88.7,
       "spatial": 100,
       "tactical": 71.4,
       "strategy": 87.7,
-      "index": 85.7
+      "index": 85.8
      },
      "counts": {
       "rated": 440,
@@ -1904,7 +1904,7 @@
       "popTurns": 190,
       "floatSum": 110.44085714285714,
       "resTurns": 190,
-      "oppSum": 375,
+      "oppSum": 372,
       "prodUsedSum": 309,
       "passiveWaits": 6,
       "justifiedWaits": 0,
@@ -1942,11 +1942,11 @@
      "decisions": 29,
      "scores": {
       "grounding": 86.9,
-      "macro": 86.9,
+      "macro": 87.5,
       "spatial": 52.4,
       "tactical": 19.4,
       "strategy": 14,
-      "index": 53.4
+      "index": 53.5
      },
      "counts": {
       "rated": 72,
@@ -1970,7 +1970,7 @@
       "popTurns": 29,
       "floatSum": 3.5828571428571427,
       "resTurns": 29,
-      "oppSum": 54,
+      "oppSum": 52,
       "prodUsedSum": 45,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -2008,11 +2008,11 @@
      "decisions": 67,
      "scores": {
       "grounding": 89,
-      "macro": 87.6,
+      "macro": 88.4,
       "spatial": 51.5,
       "tactical": 45,
       "strategy": 40.8,
-      "index": 64.4
+      "index": 64.6
      },
      "counts": {
       "rated": 185,
@@ -2036,11 +2036,11 @@
       "popTurns": 67,
       "floatSum": 7.964571428571428,
       "resTurns": 67,
-      "oppSum": 169,
+      "oppSum": 167,
       "prodUsedSum": 147,
-      "passiveWaits": 1,
+      "passiveWaits": 0,
       "justifiedWaits": 0,
-      "turns": 67,
+      "turns": 66,
       "spatialOrders": 46,
       "spatialErrors": 0,
       "expScore": 27,
@@ -2074,11 +2074,11 @@
      "decisions": 133,
      "scores": {
       "grounding": 84.7,
-      "macro": 89.1,
+      "macro": 89.9,
       "spatial": 74.1,
       "tactical": 27.5,
       "strategy": 19.5,
-      "index": 59.3
+      "index": 59.5
      },
      "counts": {
       "rated": 317,
@@ -2102,11 +2102,11 @@
       "popTurns": 127,
       "floatSum": 1.4028571428571428,
       "resTurns": 123,
-      "oppSum": 187,
+      "oppSum": 181,
       "prodUsedSum": 171,
-      "passiveWaits": 1,
-      "justifiedWaits": 7,
-      "turns": 133,
+      "passiveWaits": 0,
+      "justifiedWaits": 6,
+      "turns": 131,
       "spatialOrders": 107,
       "spatialErrors": 0,
       "expScore": 52.9,
@@ -2128,7 +2128,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261003-234407",
    "at": 1791063847444,
    "build": 1049,
@@ -2157,27 +2157,27 @@
      "core": "dc18f44a3e2b",
      "decisions": 274,
      "scores": {
-      "grounding": 67,
-      "macro": 84.2,
+      "grounding": 67.7,
+      "macro": 84.6,
       "spatial": 77.7,
       "tactical": 68.6,
       "strategy": 82,
-      "index": 76.9
+      "index": 77.1
      },
      "counts": {
-      "rated": 374,
+      "rated": 373,
       "threats": 3,
       "parts": 5
      },
      "stats": {
-      "rated": 374,
+      "rated": 373,
       "okNonWait": 349,
-      "constraint": 23,
+      "constraint": 22,
       "reference": 2,
       "repeated": 4,
-      "contended": 21,
-      "stale": 18,
-      "avoidable": 25,
+      "contended": 22,
+      "stale": 19,
+      "avoidable": 24,
       "invalid": 0,
       "devScore": 100,
       "idleSum": 6.4264170789266135,
@@ -2186,7 +2186,7 @@
       "popTurns": 274,
       "floatSum": 55.655999999999985,
       "resTurns": 274,
-      "oppSum": 357,
+      "oppSum": 345,
       "prodUsedSum": 211,
       "passiveWaits": 40,
       "justifiedWaits": 32,
@@ -2224,11 +2224,11 @@
      "decisions": 88,
      "scores": {
       "grounding": 78.8,
-      "macro": 89.4,
+      "macro": 89.8,
       "spatial": 71,
       "tactical": 34,
       "strategy": 25.3,
-      "index": 60.2
+      "index": 60.3
      },
      "counts": {
       "rated": 247,
@@ -2252,7 +2252,7 @@
       "popTurns": 87,
       "floatSum": 24.30285714285715,
       "resTurns": 87,
-      "oppSum": 162,
+      "oppSum": 159,
       "prodUsedSum": 148,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -2290,11 +2290,11 @@
      "decisions": 71,
      "scores": {
       "grounding": 97.2,
-      "macro": 75.1,
+      "macro": 79.9,
       "spatial": 67.7,
       "tactical": 50.1,
       "strategy": 20,
-      "index": 60.9
+      "index": 62.1
      },
      "counts": {
       "rated": 152,
@@ -2318,11 +2318,11 @@
       "popTurns": 71,
       "floatSum": 2.224571428571428,
       "resTurns": 71,
-      "oppSum": 159,
+      "oppSum": 141,
       "prodUsedSum": 118,
-      "passiveWaits": 11,
-      "justifiedWaits": 3,
-      "turns": 71,
+      "passiveWaits": 3,
+      "justifiedWaits": 0,
+      "turns": 60,
       "spatialOrders": 58,
       "spatialErrors": 0,
       "expScore": 56.4,
@@ -2356,11 +2356,11 @@
      "decisions": 96,
      "scores": {
       "grounding": 95.1,
-      "macro": 90.1,
+      "macro": 91.3,
       "spatial": 63.6,
       "tactical": 52.4,
       "strategy": 46.5,
-      "index": 70.6
+      "index": 70.9
      },
      "counts": {
       "rated": 259,
@@ -2384,11 +2384,11 @@
       "popTurns": 96,
       "floatSum": 50.691428571428574,
       "resTurns": 96,
-      "oppSum": 201,
+      "oppSum": 196,
       "prodUsedSum": 188,
-      "passiveWaits": 2,
+      "passiveWaits": 0,
       "justifiedWaits": 0,
-      "turns": 96,
+      "turns": 94,
       "spatialOrders": 82,
       "spatialErrors": 0,
       "expScore": 33.8,
@@ -2410,7 +2410,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261004-120750",
    "at": 1791108470470,
    "build": 1053,
@@ -2440,11 +2440,11 @@
      "decisions": 160,
      "scores": {
       "grounding": 37.2,
-      "macro": 74.4,
+      "macro": 74.7,
       "spatial": 56.1,
       "tactical": 23.8,
       "strategy": 43.1,
-      "index": 48.8
+      "index": 48.9
      },
      "counts": {
       "rated": 224,
@@ -2468,7 +2468,7 @@
       "popTurns": 135,
       "floatSum": 63.50514285714286,
       "resTurns": 160,
-      "oppSum": 233,
+      "oppSum": 226,
       "prodUsedSum": 126,
       "passiveWaits": 23,
       "justifiedWaits": 19,
@@ -2506,11 +2506,11 @@
      "decisions": 25,
      "scores": {
       "grounding": 64.6,
-      "macro": 64.2,
+      "macro": 68,
       "spatial": 62.7,
       "tactical": 33.8,
       "strategy": 5.4,
-      "index": 44.8
+      "index": 45.7
      },
      "counts": {
       "rated": 59,
@@ -2534,11 +2534,11 @@
       "popTurns": 25,
       "floatSum": 0,
       "resTurns": 25,
-      "oppSum": 8,
+      "oppSum": 7,
       "prodUsedSum": 7,
-      "passiveWaits": 1,
+      "passiveWaits": 0,
       "justifiedWaits": 0,
-      "turns": 25,
+      "turns": 24,
       "spatialOrders": 22,
       "spatialErrors": 0,
       "expScore": 47.4,
@@ -2572,11 +2572,11 @@
      "decisions": 52,
      "scores": {
       "grounding": 83.2,
-      "macro": 79.2,
+      "macro": 80.5,
       "spatial": 51.9,
       "tactical": 27.6,
       "strategy": 13.3,
-      "index": 51.7
+      "index": 52
      },
      "counts": {
       "rated": 114,
@@ -2600,11 +2600,11 @@
       "popTurns": 52,
       "floatSum": 0.7302857142857143,
       "resTurns": 49,
-      "oppSum": 32,
+      "oppSum": 31,
       "prodUsedSum": 29,
-      "passiveWaits": 1,
-      "justifiedWaits": 7,
-      "turns": 52,
+      "passiveWaits": 0,
+      "justifiedWaits": 1,
+      "turns": 45,
       "spatialOrders": 45,
       "spatialErrors": 0,
       "expScore": 42.8,
@@ -2638,11 +2638,11 @@
      "decisions": 318,
      "scores": {
       "grounding": 88.4,
-      "macro": 86.7,
+      "macro": 88.1,
       "spatial": 99.6,
       "tactical": 73.4,
       "strategy": 83.8,
-      "index": 86.3
+      "index": 86.6
      },
      "counts": {
       "rated": 505,
@@ -2666,11 +2666,11 @@
       "popTurns": 318,
       "floatSum": 17.102857142857143,
       "resTurns": 318,
-      "oppSum": 245,
+      "oppSum": 232,
       "prodUsedSum": 198,
-      "passiveWaits": 13,
-      "justifiedWaits": 69,
-      "turns": 318,
+      "passiveWaits": 8,
+      "justifiedWaits": 68,
+      "turns": 312,
       "spatialOrders": 251,
       "spatialErrors": 1,
       "expScore": 100,
@@ -2692,7 +2692,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261005-194200",
    "at": 1791222121908,
    "build": 1054,
@@ -2750,7 +2750,7 @@
       "popTurns": 80,
       "floatSum": 45.513714285714286,
       "resTurns": 87,
-      "oppSum": 199,
+      "oppSum": 198,
       "prodUsedSum": 68,
       "passiveWaits": 3,
       "justifiedWaits": 4,
@@ -2788,7 +2788,7 @@
      "decisions": 128,
      "scores": {
       "grounding": 98.7,
-      "macro": 85.1,
+      "macro": 85.2,
       "spatial": 90.3,
       "tactical": 50.3,
       "strategy": 64,
@@ -2816,7 +2816,7 @@
       "popTurns": 128,
       "floatSum": 92.83428571428571,
       "resTurns": 128,
-      "oppSum": 339,
+      "oppSum": 338,
       "prodUsedSum": 307,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -2854,7 +2854,7 @@
      "decisions": 128,
      "scores": {
       "grounding": 94.1,
-      "macro": 87.1,
+      "macro": 87.2,
       "spatial": 88.6,
       "tactical": 60.3,
       "strategy": 35.9,
@@ -2882,7 +2882,7 @@
       "popTurns": 126,
       "floatSum": 82.41142857142857,
       "resTurns": 128,
-      "oppSum": 303,
+      "oppSum": 301,
       "prodUsedSum": 274,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -2920,11 +2920,11 @@
      "decisions": 126,
      "scores": {
       "grounding": 94.6,
-      "macro": 88.7,
+      "macro": 88.9,
       "spatial": 76.1,
       "tactical": 55.1,
       "strategy": 60.9,
-      "index": 76
+      "index": 76.1
      },
      "counts": {
       "rated": 319,
@@ -2948,7 +2948,7 @@
       "popTurns": 124,
       "floatSum": 61.919714285714285,
       "resTurns": 125,
-      "oppSum": 242,
+      "oppSum": 239,
       "prodUsedSum": 207,
       "passiveWaits": 5,
       "justifiedWaits": 0,
@@ -2974,7 +2974,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261008-115009",
    "at": 1791453010326,
    "build": 1080,
@@ -3136,11 +3136,11 @@
      "decisions": 117,
      "scores": {
       "grounding": 96.3,
-      "macro": 85.6,
+      "macro": 92.7,
       "spatial": 99.4,
       "tactical": 74.7,
       "strategy": 90.6,
-      "index": 89.4
+      "index": 91.2
      },
      "counts": {
       "rated": 293,
@@ -3164,11 +3164,11 @@
       "popTurns": 117,
       "floatSum": 65.86057142857143,
       "resTurns": 117,
-      "oppSum": 262,
+      "oppSum": 221,
       "prodUsedSum": 215,
-      "passiveWaits": 15,
+      "passiveWaits": 0,
       "justifiedWaits": 0,
-      "turns": 117,
+      "turns": 102,
       "spatialOrders": 161,
       "spatialErrors": 1,
       "expScore": 100,
@@ -3202,11 +3202,11 @@
      "decisions": 117,
      "scores": {
       "grounding": 45.3,
-      "macro": 80.8,
+      "macro": 81.3,
       "spatial": 45.6,
       "tactical": 35.5,
       "strategy": 20,
-      "index": 46.4
+      "index": 46.6
      },
      "counts": {
       "rated": 225,
@@ -3230,7 +3230,7 @@
       "popTurns": 104,
       "floatSum": 13.695714285714288,
       "resTurns": 100,
-      "oppSum": 139,
+      "oppSum": 134,
       "prodUsedSum": 104,
       "passiveWaits": 3,
       "justifiedWaits": 3,
@@ -3256,7 +3256,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261008-104823",
    "at": 1791449303421,
    "build": 1080,
@@ -3352,11 +3352,11 @@
      "decisions": 63,
      "scores": {
       "grounding": 91.6,
-      "macro": 66,
+      "macro": 66.3,
       "spatial": 51.3,
       "tactical": 20.5,
       "strategy": 6,
-      "index": 47.1
+      "index": 47.2
      },
      "counts": {
       "rated": 94,
@@ -3380,7 +3380,7 @@
       "popTurns": 55,
       "floatSum": 0.20857142857142857,
       "resTurns": 60,
-      "oppSum": 99,
+      "oppSum": 96,
       "prodUsedSum": 49,
       "passiveWaits": 16,
       "justifiedWaits": 5,
@@ -3406,7 +3406,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261008-111302",
    "at": 1791450783773,
    "build": 1080,
@@ -3556,7 +3556,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261015-194436",
    "at": 1792086277193,
    "build": 1100,
@@ -3586,11 +3586,11 @@
      "decisions": 82,
      "scores": {
       "grounding": 87.2,
-      "macro": 90.2,
+      "macro": 90.4,
       "spatial": 48.1,
       "tactical": 48.4,
       "strategy": 69.1,
-      "index": 71.7
+      "index": 71.8
      },
      "counts": {
       "rated": 222,
@@ -3614,7 +3614,7 @@
       "popTurns": 82,
       "floatSum": 45.04857142857143,
       "resTurns": 82,
-      "oppSum": 169,
+      "oppSum": 166,
       "prodUsedSum": 152,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -3652,11 +3652,11 @@
      "decisions": 83,
      "scores": {
       "grounding": 81.6,
-      "macro": 78,
+      "macro": 78.8,
       "spatial": 48.3,
       "tactical": 18.3,
       "strategy": 12.9,
-      "index": 49
+      "index": 49.2
      },
      "counts": {
       "rated": 147,
@@ -3680,7 +3680,7 @@
       "popTurns": 77,
       "floatSum": 1.637142857142857,
       "resTurns": 73,
-      "oppSum": 99,
+      "oppSum": 93,
       "prodUsedSum": 69,
       "passiveWaits": 1,
       "justifiedWaits": 15,
@@ -3772,7 +3772,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261017-105426",
    "at": 1792227266921,
    "build": 1103,
@@ -3802,7 +3802,7 @@
      "decisions": 82,
      "scores": {
       "grounding": 83.1,
-      "macro": 85.4,
+      "macro": 85.6,
       "spatial": 56.3,
       "tactical": 39.2,
       "strategy": 35.6,
@@ -3830,7 +3830,7 @@
       "popTurns": 80,
       "floatSum": 44.26285714285714,
       "resTurns": 82,
-      "oppSum": 153,
+      "oppSum": 151,
       "prodUsedSum": 141,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -3868,11 +3868,11 @@
      "decisions": 52,
      "scores": {
       "grounding": 100,
-      "macro": 87.3,
+      "macro": 87.6,
       "spatial": 59.5,
       "tactical": 20.4,
       "strategy": 39.9,
-      "index": 63.8
+      "index": 63.9
      },
      "counts": {
       "rated": 137,
@@ -3896,7 +3896,7 @@
       "popTurns": 52,
       "floatSum": 8.991428571428571,
       "resTurns": 52,
-      "oppSum": 98,
+      "oppSum": 96,
       "prodUsedSum": 85,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -3988,7 +3988,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261028-204554",
    "at": 1793216755012,
    "build": 1139,
@@ -4204,7 +4204,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261107-165308",
    "at": 1794066788947,
    "build": 1147,
@@ -4354,7 +4354,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261107-163435",
    "at": 1794065675176,
    "build": 1147,
@@ -4504,7 +4504,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261107-170708",
    "at": 1794067628620,
    "build": 1147,
@@ -4534,11 +4534,11 @@
      "decisions": 85,
      "scores": {
       "grounding": 3.7,
-      "macro": 70.1,
+      "macro": 70.7,
       "spatial": 56.5,
       "tactical": 34.3,
       "strategy": 4.2,
-      "index": 32.9
+      "index": 33.1
      },
      "counts": {
       "rated": 124,
@@ -4562,7 +4562,7 @@
       "popTurns": 85,
       "floatSum": 0.17142857142857143,
       "resTurns": 58,
-      "oppSum": 47,
+      "oppSum": 45,
       "prodUsedSum": 37,
       "passiveWaits": 2,
       "justifiedWaits": 13,
@@ -4654,7 +4654,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261125-202043",
    "at": 1795634443537,
    "build": 1261,
@@ -4684,7 +4684,7 @@
      "decisions": 148,
      "scores": {
       "grounding": 89.6,
-      "macro": 82.6,
+      "macro": 82.7,
       "spatial": 79.6,
       "tactical": 35.6,
       "strategy": 34.9,
@@ -4712,7 +4712,7 @@
       "popTurns": 148,
       "floatSum": 93.81885714285713,
       "resTurns": 148,
-      "oppSum": 409,
+      "oppSum": 407,
       "prodUsedSum": 363,
       "passiveWaits": 3,
       "justifiedWaits": 0,
@@ -4804,7 +4804,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261125-195412",
    "at": 1795632853455,
    "build": 1261,
@@ -4954,7 +4954,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261125-194128",
    "at": 1795632089416,
    "build": 1261,
@@ -4984,11 +4984,11 @@
      "decisions": 91,
      "scores": {
       "grounding": 90.6,
-      "macro": 85.3,
+      "macro": 85.7,
       "spatial": 95.8,
       "tactical": 64.5,
       "strategy": 80.1,
-      "index": 83.5
+      "index": 83.6
      },
      "counts": {
       "rated": 128,
@@ -5012,11 +5012,11 @@
       "popTurns": 91,
       "floatSum": 0.29428571428571426,
       "resTurns": 91,
-      "oppSum": 65,
+      "oppSum": 64,
       "prodUsedSum": 34,
-      "passiveWaits": 8,
-      "justifiedWaits": 9,
-      "turns": 91,
+      "passiveWaits": 7,
+      "justifiedWaits": 8,
+      "turns": 89,
       "spatialOrders": 40,
       "spatialErrors": 0,
       "expScore": 93.3,
@@ -5104,7 +5104,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261202-123432",
    "at": 1796211272393,
    "build": 1321,
@@ -5200,11 +5200,11 @@
      "decisions": 41,
      "scores": {
       "grounding": 35.3,
-      "macro": 80.1,
+      "macro": 80.7,
       "spatial": 58.9,
       "tactical": 40.5,
       "strategy": 44.5,
-      "index": 53.1
+      "index": 53.3
      },
      "counts": {
       "rated": 113,
@@ -5228,7 +5228,7 @@
       "popTurns": 38,
       "floatSum": 19.125714285714285,
       "resTurns": 36,
-      "oppSum": 91,
+      "oppSum": 88,
       "prodUsedSum": 81,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -5266,11 +5266,11 @@
      "decisions": 32,
      "scores": {
       "grounding": 100,
-      "macro": 72.5,
+      "macro": 73.6,
       "spatial": 58.6,
       "tactical": 24.2,
       "strategy": 21.8,
-      "index": 56
+      "index": 56.3
      },
      "counts": {
       "rated": 84,
@@ -5294,7 +5294,7 @@
       "popTurns": 32,
       "floatSum": 9.814285714285713,
       "resTurns": 32,
-      "oppSum": 80,
+      "oppSum": 75,
       "prodUsedSum": 71,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -5320,7 +5320,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261202-140426",
    "at": 1796216666573,
    "build": 1321,
@@ -5350,7 +5350,7 @@
      "decisions": 79,
      "scores": {
       "grounding": 94.2,
-      "macro": 73.8,
+      "macro": 73.9,
       "spatial": 64.9,
       "tactical": 49.6,
       "strategy": 42.1,
@@ -5378,7 +5378,7 @@
       "popTurns": 77,
       "floatSum": 64.25714285714287,
       "resTurns": 79,
-      "oppSum": 220,
+      "oppSum": 218,
       "prodUsedSum": 202,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -5416,7 +5416,7 @@
      "decisions": 69,
      "scores": {
       "grounding": 97.7,
-      "macro": 78,
+      "macro": 78.2,
       "spatial": 60.9,
       "tactical": 18.9,
       "strategy": 19.4,
@@ -5444,7 +5444,7 @@
       "popTurns": 69,
       "floatSum": 52.92142857142858,
       "resTurns": 69,
-      "oppSum": 176,
+      "oppSum": 174,
       "prodUsedSum": 166,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -5536,7 +5536,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261202-131510",
    "at": 1796213710260,
    "build": 1321,
@@ -5566,11 +5566,11 @@
      "decisions": 55,
      "scores": {
       "grounding": 92.7,
-      "macro": 75.2,
+      "macro": 75.5,
       "spatial": 47.9,
       "tactical": 34.3,
       "strategy": 39,
-      "index": 59.4
+      "index": 59.5
      },
      "counts": {
       "rated": 141,
@@ -5594,7 +5594,7 @@
       "popTurns": 54,
       "floatSum": 34.69428571428571,
       "resTurns": 55,
-      "oppSum": 146,
+      "oppSum": 143,
       "prodUsedSum": 127,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -5698,11 +5698,11 @@
      "decisions": 46,
      "scores": {
       "grounding": 93.5,
-      "macro": 77.8,
+      "macro": 78.2,
       "spatial": 59.7,
       "tactical": 30.9,
       "strategy": 21.8,
-      "index": 57.2
+      "index": 57.3
      },
      "counts": {
       "rated": 125,
@@ -5726,7 +5726,7 @@
       "popTurns": 46,
       "floatSum": 29.697142857142858,
       "resTurns": 46,
-      "oppSum": 123,
+      "oppSum": 120,
       "prodUsedSum": 113,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -5752,7 +5752,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-150939",
    "at": 1796479779533,
    "build": 1322,
@@ -5782,11 +5782,11 @@
      "decisions": 77,
      "scores": {
       "grounding": 79.4,
-      "macro": 82.1,
+      "macro": 82.3,
       "spatial": 87.5,
       "tactical": 55.4,
       "strategy": 75.2,
-      "index": 76.6
+      "index": 76.7
      },
      "counts": {
       "rated": 207,
@@ -5810,7 +5810,7 @@
       "popTurns": 77,
       "floatSum": 35.81771428571429,
       "resTurns": 77,
-      "oppSum": 159,
+      "oppSum": 157,
       "prodUsedSum": 143,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -5848,11 +5848,11 @@
      "decisions": 79,
      "scores": {
       "grounding": 81.1,
-      "macro": 83.3,
+      "macro": 83.6,
       "spatial": 65.7,
       "tactical": 61.7,
       "strategy": 38.9,
-      "index": 65.9
+      "index": 66
      },
      "counts": {
       "rated": 175,
@@ -5876,7 +5876,7 @@
       "popTurns": 67,
       "floatSum": 31.476857142857142,
       "resTurns": 69,
-      "oppSum": 123,
+      "oppSum": 121,
       "prodUsedSum": 118,
       "passiveWaits": 0,
       "justifiedWaits": 3,
@@ -5914,11 +5914,11 @@
      "decisions": 76,
      "scores": {
       "grounding": 84,
-      "macro": 80.6,
+      "macro": 80.9,
       "spatial": 65.9,
       "tactical": 33.9,
       "strategy": 18.8,
-      "index": 56.6
+      "index": 56.7
      },
      "counts": {
       "rated": 198,
@@ -5942,7 +5942,7 @@
       "popTurns": 76,
       "floatSum": 31.484571428571428,
       "resTurns": 76,
-      "oppSum": 163,
+      "oppSum": 160,
       "prodUsedSum": 140,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -5968,7 +5968,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-185945",
    "at": 1796493585456,
    "build": 1322,
@@ -6064,7 +6064,7 @@
      "decisions": 94,
      "scores": {
       "grounding": 76.6,
-      "macro": 89.6,
+      "macro": 89.7,
       "spatial": 98,
       "tactical": 44.6,
       "strategy": 67.5,
@@ -6092,7 +6092,7 @@
       "popTurns": 94,
       "floatSum": 53.34,
       "resTurns": 94,
-      "oppSum": 187,
+      "oppSum": 186,
       "prodUsedSum": 167,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -6130,11 +6130,11 @@
      "decisions": 33,
      "scores": {
       "grounding": 63.8,
-      "macro": 83.8,
+      "macro": 84.4,
       "spatial": 58.4,
       "tactical": 30.7,
       "strategy": 15.2,
-      "index": 50.9
+      "index": 51
      },
      "counts": {
       "rated": 77,
@@ -6158,7 +6158,7 @@
       "popTurns": 28,
       "floatSum": 4.665714285714286,
       "resTurns": 28,
-      "oppSum": 55,
+      "oppSum": 53,
       "prodUsedSum": 45,
       "passiveWaits": 3,
       "justifiedWaits": 0,
@@ -6184,7 +6184,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-085921",
    "at": 1796457561475,
    "build": 1322,
@@ -6280,7 +6280,7 @@
      "decisions": 39,
      "scores": {
       "grounding": 92.3,
-      "macro": 76,
+      "macro": 76.2,
       "spatial": 44.9,
       "tactical": 26,
       "strategy": 40.3,
@@ -6308,7 +6308,7 @@
       "popTurns": 39,
       "floatSum": 14.69742857142857,
       "resTurns": 39,
-      "oppSum": 77,
+      "oppSum": 76,
       "prodUsedSum": 72,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -6400,7 +6400,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-042847",
    "at": 1796441327540,
    "build": 1322,
@@ -6430,11 +6430,11 @@
      "decisions": 57,
      "scores": {
       "grounding": 93,
-      "macro": 77.6,
+      "macro": 78,
       "spatial": 61.9,
       "tactical": 28.6,
       "strategy": 40.5,
-      "index": 61.7
+      "index": 61.8
      },
      "counts": {
       "rated": 148,
@@ -6458,7 +6458,7 @@
       "popTurns": 55,
       "floatSum": 29.820285714285717,
       "resTurns": 57,
-      "oppSum": 112,
+      "oppSum": 109,
       "prodUsedSum": 97,
       "passiveWaits": 2,
       "justifiedWaits": 0,
@@ -6496,7 +6496,7 @@
      "decisions": 60,
      "scores": {
       "grounding": 88.8,
-      "macro": 84.2,
+      "macro": 84.3,
       "spatial": 61.4,
       "tactical": 30,
       "strategy": 26.6,
@@ -6524,7 +6524,7 @@
       "popTurns": 60,
       "floatSum": 41.77571428571429,
       "resTurns": 60,
-      "oppSum": 142,
+      "oppSum": 141,
       "prodUsedSum": 130,
       "passiveWaits": 2,
       "justifiedWaits": 0,
@@ -6616,7 +6616,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-054534",
    "at": 1796445934595,
    "build": 1322,
@@ -6778,11 +6778,11 @@
      "decisions": 76,
      "scores": {
       "grounding": 74.6,
-      "macro": 76.4,
+      "macro": 76.6,
       "spatial": 79.5,
       "tactical": 33.1,
       "strategy": 36,
-      "index": 59.9
+      "index": 60
      },
      "counts": {
       "rated": 176,
@@ -6806,7 +6806,7 @@
       "popTurns": 72,
       "floatSum": 39.34514285714286,
       "resTurns": 76,
-      "oppSum": 170,
+      "oppSum": 168,
       "prodUsedSum": 135,
       "passiveWaits": 1,
       "justifiedWaits": 1,
@@ -6832,7 +6832,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-012548",
    "at": 1796430348859,
    "build": 1322,
@@ -6862,7 +6862,7 @@
      "decisions": 74,
      "scores": {
       "grounding": 79.2,
-      "macro": 68.7,
+      "macro": 68.8,
       "spatial": 66.8,
       "tactical": 27.5,
       "strategy": 33.6,
@@ -6890,7 +6890,7 @@
       "popTurns": 71,
       "floatSum": 36.66457142857143,
       "resTurns": 74,
-      "oppSum": 181,
+      "oppSum": 180,
       "prodUsedSum": 141,
       "passiveWaits": 6,
       "justifiedWaits": 0,
@@ -6928,7 +6928,7 @@
      "decisions": 74,
      "scores": {
       "grounding": 82,
-      "macro": 73.9,
+      "macro": 74.1,
       "spatial": 71.3,
       "tactical": 51.3,
       "strategy": 20.9,
@@ -6956,7 +6956,7 @@
       "popTurns": 72,
       "floatSum": 46.269999999999996,
       "resTurns": 74,
-      "oppSum": 155,
+      "oppSum": 153,
       "prodUsedSum": 139,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -7048,7 +7048,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-100537",
    "at": 1796461537569,
    "build": 1322,
@@ -7106,7 +7106,7 @@
       "popTurns": 118,
       "floatSum": 83.00171428571429,
       "resTurns": 118,
-      "oppSum": 309,
+      "oppSum": 308,
       "prodUsedSum": 277,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -7144,11 +7144,11 @@
      "decisions": 96,
      "scores": {
       "grounding": 96.6,
-      "macro": 81.7,
+      "macro": 81.9,
       "spatial": 74.2,
       "tactical": 33.5,
       "strategy": 39.2,
-      "index": 65.7
+      "index": 65.8
      },
      "counts": {
       "rated": 253,
@@ -7172,7 +7172,7 @@
       "popTurns": 95,
       "floatSum": 73.80542857142856,
       "resTurns": 96,
-      "oppSum": 213,
+      "oppSum": 210,
       "prodUsedSum": 182,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -7210,7 +7210,7 @@
      "decisions": 119,
      "scores": {
       "grounding": 91.5,
-      "macro": 75.6,
+      "macro": 75.7,
       "spatial": 69.9,
       "tactical": 41.1,
       "strategy": 47.6,
@@ -7238,7 +7238,7 @@
       "popTurns": 117,
       "floatSum": 98.45971428571428,
       "resTurns": 118,
-      "oppSum": 307,
+      "oppSum": 305,
       "prodUsedSum": 252,
       "passiveWaits": 3,
       "justifiedWaits": 0,
@@ -7264,7 +7264,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-171256",
    "at": 1796487176786,
    "build": 1322,
@@ -7294,11 +7294,11 @@
      "decisions": 49,
      "scores": {
       "grounding": 89.4,
-      "macro": 86.9,
+      "macro": 87.4,
       "spatial": 61.1,
       "tactical": 42.6,
       "strategy": 32,
-      "index": 63.2
+      "index": 63.3
      },
      "counts": {
       "rated": 132,
@@ -7322,7 +7322,7 @@
       "popTurns": 44,
       "floatSum": 16.14142857142857,
       "resTurns": 44,
-      "oppSum": 94,
+      "oppSum": 91,
       "prodUsedSum": 88,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -7360,11 +7360,11 @@
      "decisions": 56,
      "scores": {
       "grounding": 97.2,
-      "macro": 72.4,
+      "macro": 73,
       "spatial": 66.7,
       "tactical": 28.6,
       "strategy": 18,
-      "index": 56.3
+      "index": 56.5
      },
      "counts": {
       "rated": 149,
@@ -7388,7 +7388,7 @@
       "popTurns": 55,
       "floatSum": 22.612571428571428,
       "resTurns": 56,
-      "oppSum": 117,
+      "oppSum": 113,
       "prodUsedSum": 102,
       "passiveWaits": 3,
       "justifiedWaits": 0,
@@ -7480,7 +7480,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-130839",
    "at": 1796472519916,
    "build": 1322,
@@ -7510,11 +7510,11 @@
      "decisions": 78,
      "scores": {
       "grounding": 75.2,
-      "macro": 78.4,
+      "macro": 78.9,
       "spatial": 56.5,
       "tactical": 30.2,
       "strategy": 27.6,
-      "index": 54.5
+      "index": 54.7
      },
      "counts": {
       "rated": 158,
@@ -7538,7 +7538,7 @@
       "popTurns": 58,
       "floatSum": 35.573142857142855,
       "resTurns": 60,
-      "oppSum": 137,
+      "oppSum": 133,
       "prodUsedSum": 121,
       "passiveWaits": 0,
       "justifiedWaits": 17,
@@ -7642,11 +7642,11 @@
      "decisions": 63,
      "scores": {
       "grounding": 88.8,
-      "macro": 83.8,
+      "macro": 84.2,
       "spatial": 64.8,
       "tactical": 26.5,
       "strategy": 14,
-      "index": 55.9
+      "index": 56
      },
      "counts": {
       "rated": 162,
@@ -7670,7 +7670,7 @@
       "popTurns": 61,
       "floatSum": 19.996857142857138,
       "resTurns": 63,
-      "oppSum": 142,
+      "oppSum": 139,
       "prodUsedSum": 115,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -7696,7 +7696,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-180827",
    "at": 1796490508216,
    "build": 1322,
@@ -7726,11 +7726,11 @@
      "decisions": 128,
      "scores": {
       "grounding": 85.2,
-      "macro": 85.7,
+      "macro": 85.8,
       "spatial": 99.3,
       "tactical": 75.6,
       "strategy": 82.5,
-      "index": 85.3
+      "index": 85.4
      },
      "counts": {
       "rated": 287,
@@ -7754,7 +7754,7 @@
       "popTurns": 128,
       "floatSum": 62.70314285714286,
       "resTurns": 128,
-      "oppSum": 257,
+      "oppSum": 256,
       "prodUsedSum": 208,
       "passiveWaits": 18,
       "justifiedWaits": 0,
@@ -7912,7 +7912,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-033121",
    "at": 1796437881399,
    "build": 1322,
@@ -7941,27 +7941,27 @@
      "core": "70935aec06f6",
      "decisions": 37,
      "scores": {
-      "grounding": 75.1,
-      "macro": 77.2,
+      "grounding": 78.3,
+      "macro": 77.4,
       "spatial": 56.3,
       "tactical": 27.7,
       "strategy": 39,
-      "index": 56.7
+      "index": 57.4
      },
      "counts": {
-      "rated": 94,
+      "rated": 93,
       "threats": 1,
       "parts": 5
      },
      "stats": {
-      "rated": 94,
+      "rated": 93,
       "okNonWait": 89,
-      "constraint": 4,
+      "constraint": 3,
       "reference": 1,
       "repeated": 0,
-      "contended": 3,
-      "stale": 0,
-      "avoidable": 5,
+      "contended": 4,
+      "stale": 1,
+      "avoidable": 4,
       "invalid": 0,
       "devScore": 74,
       "idleSum": 3.2824897324897324,
@@ -7970,7 +7970,7 @@
       "popTurns": 36,
       "floatSum": 20.538285714285713,
       "resTurns": 36,
-      "oppSum": 77,
+      "oppSum": 76,
       "prodUsedSum": 66,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -8074,11 +8074,11 @@
      "decisions": 42,
      "scores": {
       "grounding": 96.3,
-      "macro": 74.7,
+      "macro": 75.2,
       "spatial": 66.3,
       "tactical": 52.2,
       "strategy": 35.6,
-      "index": 64.6
+      "index": 64.7
      },
      "counts": {
       "rated": 112,
@@ -8102,7 +8102,7 @@
       "popTurns": 42,
       "floatSum": 23.890857142857143,
       "resTurns": 42,
-      "oppSum": 93,
+      "oppSum": 90,
       "prodUsedSum": 88,
       "passiveWaits": 0,
       "justifiedWaits": 0,
@@ -8128,7 +8128,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.1",
+   "scale": "v4.3",
    "matchId": "match-20261205-073152",
    "at": 1796452312385,
    "build": 1322,
@@ -8158,7 +8158,7 @@
      "decisions": 59,
      "scores": {
       "grounding": 84.3,
-      "macro": 71.4,
+      "macro": 71.6,
       "spatial": 76.7,
       "tactical": 43.2,
       "strategy": 24.8,
@@ -8186,7 +8186,7 @@
       "popTurns": 57,
       "floatSum": 32.93485714285714,
       "resTurns": 59,
-      "oppSum": 127,
+      "oppSum": 126,
       "prodUsedSum": 112,
       "passiveWaits": 2,
       "justifiedWaits": 0,
@@ -8224,7 +8224,7 @@
      "decisions": 58,
      "scores": {
       "grounding": 85.2,
-      "macro": 80.9,
+      "macro": 81,
       "spatial": 78.8,
       "tactical": 69.9,
       "strategy": 73.8,
@@ -8252,7 +8252,7 @@
       "popTurns": 58,
       "floatSum": 32.176,
       "resTurns": 58,
-      "oppSum": 139,
+      "oppSum": 138,
       "prodUsedSum": 128,
       "passiveWaits": 1,
       "justifiedWaits": 0,
@@ -8290,7 +8290,7 @@
      "decisions": 56,
      "scores": {
       "grounding": 97,
-      "macro": 72.2,
+      "macro": 72.4,
       "spatial": 64.2,
       "tactical": 46.6,
       "strategy": 40.1,
@@ -8318,7 +8318,7 @@
       "popTurns": 56,
       "floatSum": 27.744,
       "resTurns": 56,
-      "oppSum": 129,
+      "oppSum": 127,
       "prodUsedSum": 110,
       "passiveWaits": 3,
       "justifiedWaits": 0,

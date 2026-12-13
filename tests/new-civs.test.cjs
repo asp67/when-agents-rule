@@ -298,12 +298,15 @@ test('Maya stairs are steps clear of the terraces, and the Iron house lintel is 
         const parts = B.parts(type, { civ: 'maya', age });
         // No ramp: no plaster slab tilted about X.
         assert.ok(!parts.some(p => p.kind === 'box' && p.tex === 'plaster' && Math.abs(p.m[6]) > 0.1 && p.args[1] <= 0.3), `${type} ${age}: a ramp`);
-        const steps = parts.filter(p => p.kind === 'box' && p.tex === 'plaster' && Math.abs(p.m[13] - p.args[1] / 2) < 1e-4);
+        const finish = type === 'el_castillo' ? 'limestone' : 'plaster';
+        const steps = parts.filter(p => p.kind === 'box' && p.tex === finish && Math.abs(p.m[13] - p.args[1] / 2) < 1e-4);
+        if (type === 'el_castillo') assert.equal(steps.length, 4 * 18);
         assert.ok(steps.length >= 9, `${type} ${age}: ${steps.length} steps standing on the ground`);
         // Each tread is in front of every terrace corner at its height.
         const terraces = parts.filter(p => p.kind === 'frustum');
         for (const s of steps) {
-            const tread = s.args[1], front = s.m[14] + s.args[2] / 2;
+            // The four El Castillo flights face outward along their local Z axes.
+            const tread = s.args[1], front = s.m[12] * s.m[8] + s.m[14] * s.m[10] + s.args[2] / 2;
             for (const t of terraces) {
                 const y0 = t.m[13], y1 = y0 + t.args[4], topFront = t.m[14] + t.args[3] / 2;
                 if (y1 <= tread + 1e-6 || y0 >= tread) continue;   // a terrace whose top is below the tread, or above it

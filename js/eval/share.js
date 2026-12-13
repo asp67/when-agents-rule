@@ -162,7 +162,65 @@
     // The picture. spec: { title, sub, x: label, y: label, yTop, points, heat: { title, none,
     // seats: [{ name, ink, grid }] } | null, legend: { raw, harness, whisker }, notShown:
     // label for points that could not be placed, foot: [left, right] }.
+    // Match comparison. Columns have independent scales, always starting
+    // at zero. Keep a seat in the picture when only some metrics are known.
+    function comparison(spec) {
+        const {columns, rows}=spec;
+        const bg='#111c1b', text='#f5f0e2', quiet='#b3c9c1', gold='#f5ce8e', line='#364844';
+        // SVGs are also downloaded and opened without the game's styles.
+        const label=(x,y,value,size,fill=text,weight=500,anchor='start',width=0)=>{
+            const chars=Array.from(String(value));
+            const units=chars.reduce((n,c)=>n+(/[^\u0000-\u024f]/.test(c)?1:/[MW@%]/.test(c)?.88:/[il ,'.]/.test(c)?.31:.59),0);
+            const fit=width && units*size>width ? ' textLength="'+width+'" lengthAdjust="spacingAndGlyphs"' : '';
+            return `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}"${fit}>${esc(value)}</text>`;
+        };
+        const rect=(x,y,w,h,fill,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"/>`;
+        const cellX=500, cw=(W-cellX-50)/columns.length, height=510/Math.max(2,rows.length);
+        const scale=columns.map((col,i)=>col.max || Math.max(1,...rows.map(row=>row.cells[i].value || 0)));
+        let body=rect(0,0,W,H,bg)+rect(0,0,W,7,gold)
+            +label(55,56,'WHEN AGENTS RULE',22,gold,750)+label(W-55,56,spec.mode,22,quiet,550,'end',830)
+            +label(53,121,spec.title,52,text,700,'start',835)+label(W-55,116,spec.sub,21,quiet,500,'end',615)
+            +rect(54,151,W-108,2,line)+label(60,211,spec.model,25,quiet,600);
+        columns.forEach((c,i)=>{
+            const x=cellX+cw*(i+.5);
+            body+=label(x,201,c.title,25,text,650,'middle',cw-17)
+                +label(x,231,c.hint,20,quiet,500,'middle',cw-16);
+        });
+        rows.forEach((row,j)=>{
+            const top=251+j*height, y=top+height/2;
+            const ink=['#8cddc4','#f4c783','#9cc9fa','#d3b1fa'][j%4];
+            const name=Array.from(String(row.name));
+            const lines=[];
+            if(name.length>31){
+                const first=name.slice(0,27).join('');
+                const k=Math.max(first.lastIndexOf(' '),first.lastIndexOf('-'));
+                const split=k>=15?k+1:27;
+                lines.push(name.slice(0,split).join('').trim(),name.slice(split).join('').trim());
+            }else lines.push(name.join(''));
+            body+=rect(53,top+2,W-106,height-5,j%2?'#192824':'#1c2f2a',6)+rect(53,top+2,6,height-5,ink,3);
+            lines.forEach((name,k)=>{body+=label(80,y-9-21*(lines.length-1)+36*k,name,27,text,650,'start',405);});
+            body+=label(80,y+24+17*(lines.length-1),row.note,20,row.winner?gold:quiet,row.winner?700:500,'start',400);
+            row.cells.forEach((cell,i)=>{
+                const x=cellX+cw*(i+.5), w=cw-54, valid=Number.isFinite(cell.value);
+                const mid=y+(row.cells.some(c=>c.detail)?0:12);
+                body+=label(x,mid-6,valid?cell.display:'—',rows.length>3?36:42,valid?ink:quiet,700,'middle',cw-22);
+                if(valid){
+                    body+=rect(x-w/2,mid+9,w,7,'#3b4e47',3);
+                    if(cell.value>0)body+=rect(x-w/2,mid+9,Math.min(1,cell.value/scale[i])*w,7,ink,3);
+                }
+                if(cell.detail)body+=label(x,y+44,cell.detail,20,quiet,500,'middle',cw-14);
+            });
+        });
+        const bottom=rows.length===1 ? 558 : 804;
+        body+=label(55,bottom,spec.notes[0],22,text,500,'start',1490)
+            +label(55,bottom+34,spec.notes[1],21,quiet,500,'start',1490)
+            +label(55,878,spec.foot[0],19,quiet,500,'start',700)
+            +label(1545,878,spec.foot[1],19,gold,550,'end',748);
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}" role="img"><title>${esc(spec.title)}</title>${body}</svg>`;
+    }
+
     function card(spec) {
+        if (spec.kind==='comparison') return comparison(spec);
         const withHeat = !!(spec.heat && spec.heat.seats && spec.heat.seats.length);
         const plot = scatter(spec.points || [], { x0: 150, y0: 170, w: withHeat ? 850 : 1370, h: 560, xLabel: spec.x, yLabel: spec.y, yTop: spec.yTop || 100, sweetSpot: !!spec.sweetSpot });
         const any = (spec.points || []).length - plot.left.length;

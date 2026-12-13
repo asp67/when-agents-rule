@@ -138,7 +138,7 @@
             // (EngineAtmosphere.sunDirection). false: it stands where it always has.
             this.movingSun = true;
             // Lighting: 'classic' (Simple), 'cinematic' (Atmospheric) or 'film' (Cinematic:
-            // Atmospheric plus bloom, burning buildings and rubble). Remembered per browser.
+            // Atmospheric plus bloom and smoke over ruins). Remembered per browser.
             let style = null;
             try { style = localStorage.getItem('warLightStyle'); } catch (e) {}
             this.visualStyle = ['classic', 'cinematic', 'film'].includes(style) ? style : 'cinematic';
@@ -235,7 +235,6 @@
         setVisualStyle(value) {
             if (!['classic', 'cinematic', 'film'].includes(value)) return;
             this.visualStyle = value;
-            if (value !== 'film') this._rubble.length = 0;
             try { localStorage.setItem('warLightStyle', value); } catch (e) {}
         }
 
@@ -397,6 +396,8 @@
                 crop_wheat: T(TexGen.crop('wheat', 146), { clamp: true }),
                 crop_maize: T(TexGen.crop('maize', 147), { clamp: true }),   // the Maya's (b1064)
                 shadow: T(TexGen.shadowBlob(), { clamp: true }),
+                smoke: T(TexGen.smokeSprite(), { clamp: true }),
+                fire: T(TexGen.fireNoise()),
                 mote: T(TexGen.softMote(), { clamp: true }),
                 cloth: T(TexGen.cloth(155)),
                 runner: T(TexGen.runner()),
@@ -481,6 +482,7 @@
             let ex = 0, ez = 0, ey = 0, front = 0, top = 0;
             // Separate construction clearances from the grass and fire bounds.
             let outerX = 0, rearZ = 0, frontZ = 0;
+            let yardX = 0, yardZ = 0, trunkX = 0;
             for (const p of parts) {
                 if (p.blend || p.tex === 'shadow') continue;
                 const gen = EngineMesh[p.kind];
@@ -499,12 +501,24 @@
                     frontZ = Math.max(frontZ, depth);
                     if (wy < .32 && Math.abs(m[12]) <= .9) front = Math.max(front, depth);
                     if (p.visualOnly) continue;
+                    // A palm canopy extends the lot and scaffold, but the hearth,
+                    // pots and banner belong beside the walls on the ground.
+                    if (p.kind !== 'seasonalTree') {
+                        yardX = Math.max(yardX, wx);
+                        yardZ = Math.max(yardZ, wz);
+                    } else if (p.args[2] === 'bark') {
+                        // Only the banner on the right needs to clear the trunk.
+                        trunkX = Math.max(trunkX, wx);
+                    }
                     if (wx > ex) ex = wx;
                     if (wz > ez) ez = wz;
                     if (wy > ey) ey = wy;
                 }
             }
             const fp = { ex, ez, ey, front: front || ez, top, outerX, rearZ, frontZ };
+            if (yardX && yardZ && (yardX !== ex || yardZ !== ez)) {
+                fp.yard = { ex: yardX, ez: yardZ, front: front || yardZ, bannerX: Math.max(yardX, trunkX) };
+            }
             this._footprint.set(key, fp);
             return fp;
         }
@@ -625,10 +639,18 @@
             const lift = this._land ? this._land.at(this.cameraTarget.x, this.cameraTarget.z) : 0;
             const targetY = (this._lookY || 0) + lift;
             let cam = m3.dimetricView(this.cameraTarget.x, this.cameraTarget.z, dist, this._yaw, this._pitch, targetY);
-            // At grazing angles a ridge behind the subject can swallow the camera.
-            // Raise only the eye, keeping the focus and the user's tilt setting.
-            if (this._land && cam.eye[1] < this._land.ceiling + .5) {
-                const floor = this._land.at(cam.eye[0], cam.eye[2]) + .5;
+            // Clear the foreground crest as well as the point under the eye.
+            // The target stays fixed, so the lift remaining at fraction t
+            // of the sightline is (1-t) times the lift at the camera.
+            const probe = Math.min(20, dist * .6);
+            if (this._land && cam.eye[1] + Math.min(0,cam.dir[1])*probe < this._land.ceiling + .5) {
+                const [x,y,z] = cam.eye;
+                let floor = y;
+                for (let i=0; i<=16; i++) {
+                    const d = probe*i/16, t = d/dist;
+                    const h = this._land.at(x+cam.dir[0]*d, z+cam.dir[2]*d);
+                    floor = Math.max(floor, targetY + (h-targetY)/(1-t) + .5);
+                }
                 if (cam.eye[1] < floor) {
                     cam.eye[1] = floor;
                     const target = [this.cameraTarget.x, targetY, this.cameraTarget.z];
@@ -637,6 +659,19 @@
                 }
             }
             const v = cam.view;
+            // Keep the normal depth precision unless the frame can reach
+            // the ground before the near plane. The bottom corners drop
+            // fastest and the diagonal accounts for ultrawide canvases.
+            let near = Math.max(2, dist * 0.05);
+            const drop = Math.max(0, tanHalf * v[5] - cam.dir[1]);
+            if (this._land && cam.eye[1] - near * drop < this._land.ceiling + .02) {
+                const [x,y,z] = cam.eye;
+                const reach = Math.hypot(1, tanHalf, tanHalf * aspect);
+                // Unmodified hills are limited to 11.2% on either axis.
+                const slope = this._land.maxSlope?.(x,z,near*reach) ?? .16;
+                const clearance = y - this._land.at(x,z) - .02;
+                near = Math.min(near, clearance / (drop + slope * reach));
+            }
             this._cam = {
                 view: v, eye: cam.eye, dir: cam.dir,
                 localEye: lift ? [cam.eye[0], cam.eye[1]-lift, cam.eye[2]] : cam.eye,
@@ -650,14 +685,10 @@
                 // planes made units pop out of sight at the frame edges.
                 // Keep foreground sea inside the frustum at maximum zoom and low
                 // pitch. Subtracting a fixed 1400 from dist clipped the lower view.
-                proj: m3.perspective(FOVY, aspect, Math.max(2, dist * 0.05), FAR),
-                // Haze tied to the far plane, so geometry is fully faded BEFORE it is
-                // clipped at EVERY zoom — otherwise the cut moves with dist and the
-                // horizon slides. On the 800 map the eye sits ~dist away and land never
-                // reaches the start of it; only the open sea does. On the 1200 map the
-                // far corner does, seen from the opposite one at a low angle, and fades
-                // a little: still short of the far plane (looked at on build 1295).
-                haze: [FAR * 0.55, FAR * 0.97]
+                near, proj: m3.perspective(FOVY, aspect, near, FAR),
+                // A fixed fraction of FAR caught the island itself on wide
+                // shots. Reserve the last stretch beyond the focus for sea.
+                haze: [dist + 1200, FAR - 64]
             };
             return this._cam;
         }
@@ -730,10 +761,11 @@
                 this._yaw = Math.PI / 4;
                 this._pitch = Math.atan(0.5);
                 this._halfH = 34;
-            } else if (action === 'selection') {
+            } else if (action === 'selection' || action === 'incident') {
                 if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return;
                 this.cameraTarget.set(point.x, 0, point.z);
-                this._halfH = Math.min(this._halfH, 55);
+                // Use the same scale on successive observations of a raid.
+                this._halfH = action === 'incident' ? 22 : Math.min(this._halfH, 55);
             } else if (action === 'zoomIn' || action === 'zoomOut') {
                 this._halfH *= action === 'zoomIn' ? 1 / 1.25 : 1.25;
             } else if (action === 'turnLeft' || action === 'turnRight') {
@@ -990,8 +1022,8 @@
             gl.bindTexture(gl.TEXTURE_2D,land.texture);
             gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,land.bytes);
             for (const {i,j,width,buf} of land.tiles) {
-                if (!changed.some(k=>Math.abs(k%(n+1)-i-width/2)<=width/2+1 &&
-                    Math.abs(Math.floor(k/(n+1))-j-width/2)<=width/2+1)) continue;
+                if (!changed.some(k=>Math.abs(k%(n+1)-i-width/2)<=width/2+land.normalRadius &&
+                    Math.abs(Math.floor(k/(n+1))-j-width/2)<=width/2+land.normalRadius)) continue;
                 const normals=land.scratch || (land.scratch=new Float32Array(3*(width+1)**2));
                 land.normals(i,j,width,normals);
                 gl.bindBuffer(gl.ARRAY_BUFFER,buf.normal);
@@ -2317,22 +2349,25 @@
             unit.baseY = 0;
         }
 
-        // A unit's model on the card (overhaul step A4). skin: a mesh per material, the bones
-        // in its vertices (EngineUnits.skinned); caster: every solid part in one mesh, for
-        // the shadow pass; bones: the names of the bones, in the order their numbers were
-        // given; cpu: the same parts batched per bone and kept in memory, which is what the
-        // far model is merged from at rest.
-        _unitModel(parts) {
+        // Keep only reduced geometry on the CPU until each view uploads it.
+        _unitModel(parts, separateFar=true) {
             const built = EngineUnits.skinned(parts);
             return {
-                skin: built.batches.map(p => ({ buf: GLCore.createMeshBuffers(this.gl, p.mesh), texName: p.tex,
-                    team: p.team, accent: p.accent, bone: null, blend: p.blend, badgePaint: p.badgePaint })),
-                meshes: built.batches.map(p => p.mesh),      // the same batches in memory: the middle-distance model is merged from them
+                skin: built.batches.map(p => this._uploadUnitBatch(p)),
                 caster: built.caster ? GLCore.createShadowBuffers(this.gl, built.caster) : null,
                 bones: built.bones,
-                cpu: EngineUnits.batches(parts).map(p => ({ mesh: p.mesh, texName: p.tex, team: p.team, accent: p.accent, bone: p.bone, blend: p.blend, badgePaint: p.badgePaint }))
+                compact: EngineUnits.skinned(EngineUnits.distanceParts(parts),built.bones),
+                // Prepare the small map geometry alongside the model, so
+                // changing zoom never has to regenerate a whole army.
+                cpu: separateFar ? EngineUnits.batches(EngineUnits.distanceParts(parts,true)) : null
             };
         }
+
+        _uploadUnitBatch(p) {
+            return { buf: GLCore.createMeshBuffers(this.gl,p.mesh), texName:p.tex,
+                team:p.team, accent:p.accent, bone:null, blend:p.blend, badgePaint:p.badgePaint };
+        }
+
         // A unit at middle distance (see unitPalette). Up close each of a unit's
         // materials has its own texture, and so its own draw: skin, hair, leather, iron,
         // wood. From a little way off their grain cannot be seen, only their colour. Here
@@ -2344,26 +2379,29 @@
             if (!this._unitMid) this._unitMid = new Map();
             if (this._unitMid.has(modelKey)) return this._unitMid.get(modelKey);
             const model = this._unitModels.get(modelKey), plain = [], kept = [];
-            model.skin.forEach((p, i) => {
-                const slot = (!p.team && !p.accent && !p.blend && !p.badgePaint) ? this._paletteSlot(p.texName) : null;
-                if (slot == null) kept.push(p); else plain.push({ batch: p, mesh: model.meshes[i], slot });
-            });
-            const corners = plain.reduce((n, q) => n + q.mesh.positions.length / 3, 0);
-            let out;
-            if (plain.length < 2 || corners > 65535) out = model.skin;       // nothing to gain, or too large for one mesh
-            else {
+            const compact=model.compact;
+            const corners=compact.batches.reduce((n,b)=>n+b.mesh.positions.length/3,0);
+            for (const p of compact.batches) {
+                const slot = corners<=65535 && !p.team && !p.accent && !p.blend && !p.badgePaint ? this._paletteSlot(p.tex) : null;
+                if (slot == null) kept.push(this._uploadUnitBatch(p));
+                else plain.push({mesh:p.mesh,slot});
+            }
+            let out=kept;
+            if (plain.length) {
                 const merged = EngineMesh.mergeMeshes(plain.map(q => {
                     const uvs = new Float32Array(q.mesh.positions.length / 3 * 2), u = (q.slot + 0.5) / EngineRenderer.PALETTE_SLOTS;
                     for (let i = 0; i < uvs.length; i += 2) { uvs[i] = u; uvs[i + 1] = 0.5; }
                     return { mesh: { positions: q.mesh.positions, normals: q.mesh.normals, indices: q.mesh.indices, uvs }, m: M().identity() };
                 }));
-                const bones = new Float32Array(corners);
+                const bones = new Float32Array(merged.positions.length/3);
                 let at = 0;
                 for (const q of plain) { bones.set(q.mesh.bones, at); at += q.mesh.bones.length; }
                 merged.bones = bones;
                 this._unitPalette();
                 out = [{ buf: GLCore.createMeshBuffers(this.gl, merged), texName: null, team: false, accent: null, bone: null, blend: false, badgePaint: null, palette: true }].concat(kept);
             }
+            model.midShadow = compact.caster ? GLCore.createShadowBuffers(this.gl,compact.caster) : null;
+            model.compact=null; // Only the GPU buffers are needed after the first zoom change.
             this._unitMid.set(modelKey, out);
             return out;
         }
@@ -2371,13 +2409,13 @@
         // What one unit of that model carries: its bones' matrices (number 0, "none", stays
         // the identity) and the one entry it casts its shadow with.
         _unitRig(model) {
-            const boneMats = new Float32Array(16 * (EngineUnits.MAX_BONES + 1)), one = M().identity();
-            for (let i = 0; i <= EngineUnits.MAX_BONES; i++) boneMats.set(one, i * 16);
-            return { boneNames: model.bones, boneMats, caster: model.caster ? { buf: model.caster, model: one, bones: boneMats } : null };
+            const boneMats = new Float32Array(16 * (model.bones.length + 1)), one = M().identity();
+            for (let i = 0; i <= model.bones.length; i++) boneMats.set(one, i * 16);
+            return { rigModel:model, boneNames: model.bones, boneMats, caster: model.caster ? { buf: model.caster, model: one, bones: boneMats } : null };
         }
 
-        // A trebuchet on wheels (b1110): its engine's building model, with its flag on the
-        // frame's front-left, drawn as one rigid unit that turns and travels.
+        // The mobile model shares the construction geometry. At map scale
+        // it keeps the compact moving silhouette, including its wheels.
         _addSiegeUnit(unit) {
             const m3 = M();
             const tint = this._tintOf(window.WarIdentity ? WarIdentity.color(unit.owner, unit.civilization, unit.seat, unit.color) : unit.color);
@@ -2392,15 +2430,18 @@
                 const lift = 0.35 * k;
                 parts.push({ kind: 'cylinder', args: [0.07, 0.09, 2.6, 5], tex: 'bark', m: at(-1.0 * k, 1.3 + lift, 2.6 * k * 0.85) });
                 parts.push({ kind: 'box', args: [0.04, 0.5, 0.8], tex: 'cloth', team: true, m: at(-1.0 * k, 2.25 + lift, 2.6 * k * 0.85 + 0.42) });
-                this._unitModels.set(key, this._unitModel(parts));
+                this._unitModels.set(key, this._unitModel(parts,false));
             }
             const model = this._unitModels.get(key);
-            const entries = model.skin.map(p => ({
-                buf: p.buf, tex: this.tex[p.texName], tint: p.team ? tint : this.WHITE,
+            const makeEntries = list => list.map(p => ({
+                buf: p.buf, tex: p.palette ? this._unitPalette().tex : this.tex[p.texName], tint: p.team ? tint : this.WHITE,
                 base: M().identity(), bone: null, blend: p.blend, model: M().identity(), skin: true }));
             // The arm turns about the axle: 3.95 model units up (axle 3.6 + 0.35 on wheels),
             // scaled like the rest of the engine.
-            unit._engine = Object.assign(this._unitRig(model), { type: 'siege', static: true, entries, phase: 0, far: () => entries,
+            const wheels=EngineBuildings.wheelLayout(adv);
+            const compact=()=>makeEntries(this._unitMidModel(key));
+            unit._engine = Object.assign(this._unitRig(model), { type: 'siege', static: true, entries:makeEntries(model.skin), phase:0,
+                mid:compact, far:compact, wheelRadius:wheels.radius*BSCALE, wheelOffset:wheels.offset*BSCALE,
                 pivotY: 3.95 * (adv ? 1.25 : 1) * BSCALE });
             unit.mesh = { visible: true, position: { set: () => {}, x: 0, y: 0, z: 0 }, rotation: { z: 0 } };
             unit.healthBar = { material: { color: { setHex: () => {} } } };
@@ -2425,7 +2466,13 @@
                 beta = OVER * (1 - e * e * (3 - 2 * e)); loaded = false;
             }
             const armM = beta ? m3.rotateAround(m3.rotationX(beta), 0, ue.pivotY, 0) : m3.identity();
-            return { arm: armM, stone: loaded ? armM : m3.scaling(0, 0, 0) };
+            const pose = { arm: armM, stone: loaded ? armM : m3.scaling(0, 0, 0) };
+            if (ue.wheelRadius && ue.roll) {
+                const turn=m3.rotationX(ue.roll/ue.wheelRadius);
+                pose.frontWheels=m3.rotateAround(turn,0,ue.wheelRadius,ue.wheelOffset);
+                pose.rearWheels=m3.rotateAround(turn,0,ue.wheelRadius,-ue.wheelOffset);
+            }
+            return pose;
         }
 
         // A unit seen from far away (b1082): its bones merged at rest into one mesh per
@@ -2438,7 +2485,8 @@
         _unitFarModel(modelKey, engineType) {
             if (!this._unitFar) this._unitFar = new Map();
             if (this._unitFar.has(modelKey)) return this._unitFar.get(modelKey);
-            const model = this._unitModels.get(modelKey).cpu;
+            const source=this._unitModels.get(modelKey);
+            const model=source.cpu;
             const rest = { ...EngineUnits.pose(engineType, 'idle', 0, 0, { strike: null, stride: 0 }).mats };
             if (model.some(p => p.bone === 'parrot') && EngineUnits.parrotPose) Object.assign(rest, EngineUnits.parrotPose(0, 0, 0));
             // The plainly textured parts -- skin, hair, leather, iron, feathers -- share ONE
@@ -2446,9 +2494,9 @@
             // the seat colour tints, the badge, and the blended shadow keep their own.
             const groups = new Map();
             for (const p of model) {
-                const slot = (!p.team && !p.accent && !p.blend && !p.badgePaint) ? this._paletteSlot(p.texName) : null;
-                const key = slot != null ? 'palette' : JSON.stringify([p.texName, !!p.team, p.accent || null, !!p.blend, !!p.badgePaint]);
-                if (!groups.has(key)) groups.set(key, { texName: p.texName, team: p.team, accent: p.accent, blend: p.blend, badgePaint: p.badgePaint, palette: slot != null, items: [] });
+                const slot = (!p.team && !p.accent && !p.blend && !p.badgePaint) ? this._paletteSlot(p.tex) : null;
+                const key = slot != null ? 'palette' : JSON.stringify([p.tex, !!p.team, p.accent || null, !!p.blend, !!p.badgePaint]);
+                if (!groups.has(key)) groups.set(key, { texName: p.tex, team: p.team, accent: p.accent, blend: p.blend, badgePaint: p.badgePaint, palette: slot != null, items: [] });
                 let mesh = p.mesh;
                 if (slot != null) {
                     const uvs = new Float32Array(mesh.positions.length / 3 * 2), u = (slot + 0.5) / EngineRenderer.PALETTE_SLOTS;
@@ -2462,6 +2510,7 @@
                 buf: GLCore.createMeshBuffers(this.gl, EngineMesh.mergeMeshes(g.items)),
                 texName: g.texName, team: g.team, accent: g.accent, bone: null, blend: g.blend, badgePaint: g.badgePaint, palette: g.palette
             }));
+            source.cpu=null;
             this._unitFar.set(modelKey, far);
             return far;
         }
@@ -2518,6 +2567,13 @@
         }
 
         addBuilding(building) {
+            // Rebuilding clears only the ruins under this new plot.
+            if (this._rubble?.length) this._rubble = this._rubble.filter(r => {
+                if (Math.hypot(building.x - r.x, building.z - r.z) > r.r) return true;
+                if (r.fall) r.fall.done = true;
+                this._dropRubble(r);
+                return false;
+            });
             this.buildings.push(building);
             this._composeBuilding(building);
         }
@@ -2551,7 +2607,14 @@
             if (this._buildingCasters.has(modelKey)) return this._buildingCasters.get(modelKey);
             const out = [];
             let group = [], count = 0;
-            const flush = () => { if (group.length) out.push(GLCore.createShadowBuffers(this.gl, EngineMesh.mergeParts(group))); group = []; count = 0; };
+            const footprint = this._footprint && this._footprint.get(modelKey);
+            const flush = () => {
+                if (!group.length) return;
+                const shape = EngineMesh.mergeParts(group);
+                if (footprint && window.EngineFx?.sampleRoof) EngineFx.sampleRoof(shape, footprint);
+                out.push(GLCore.createShadowBuffers(this.gl, shape));
+                group = []; count = 0;
+            };
             for (const p of parts) {
                 if (p.blend) continue;
                 const gen = EngineMesh[p.kind];
@@ -2589,6 +2652,7 @@
             const type = known ? building.type : (building.isWonder ? 'wonder' : 'house');
             const parts = EngineBuildings.parts(type, { age: building.age, civ: building.civilization });
             const modelKey = `${type}|${building.age}|${building.civilization}`;
+            const variant=EngineBuildings.yardVariant(building.type,building.x,building.z);
             const eb = { opaque: [], blended: [], world, bs, teamTint: tint };
             const grassFoot = this._meshFootprint(parts, modelKey);
             const lot = building._grassFootprint = this._plotSize(grassFoot,bs,building.rotationY);
@@ -2601,13 +2665,16 @@
             const foundation = this._land ? this._land.at(building.x, building.z) : -1;
             for (const g of this._buildingBatches(modelKey, parts)) {
                 // noShadow: the batches are drawn for their materials; the shadow is the caster's.
-                const entry = { buf: g.buf, tex: this.tex[g.texName], tint: g.team ? tint : (g.tint || this.WHITE),
+                const finish=g.tint || this.WHITE;
+                const color=g.team ? tint : type==='house' ? EngineBuildings.houseTint(g.texName,finish,variant) : finish;
+                const entry = { buf: g.buf, tex: this.tex[g.texName], tint: color,
                     model: world, base: m3.identity(), noShadow: true, foundation };
                 // Relief on the patterned materials, laid at their size in the world (b1329).
                 if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
                 (g.blend ? eb.blended : eb.opaque).push(entry);
             }
             eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world, foundation }));
+            eb.roof = grassFoot.roof;
             if (building.underConstruction) {
                 // Both passes clip the same cached final geometry. No mesh
                 // rebuilding, vertical scaling or texture stretching per tick.
@@ -2631,16 +2698,16 @@
                 // far below those roofs. So every large building simply swallowed its
                 // own flag, and ownership stopped reading at a glance exactly where it
                 // mattered most.
-                const fp = this._meshFootprint(parts, `${building.type}|${building.age}|${building.civilization}`);
+                const fp = grassFoot.yard || grassFoot;
                 // A trebuchet carries its flag on the front-left of its frame (b1110), so
                 // it turns and travels with the engine.
                 const trebK = building.type === 'trebuchet_advanced' ? 1.25 : building.type === 'trebuchet' ? 1 : 0;
-                const offX = trebK ? -1.0 * trebK : fp.ex + 0.55, offZ = trebK ? 2.6 * trebK * 0.85 : fp.ez + 0.55;
+                const offX = trebK ? -1.0 * trebK : (fp.bannerX || fp.ex) + 0.55, offZ = trebK ? 2.6 * trebK * 0.85 : fp.ez + 0.55;
                 const offY = trebK ? 0.35 * trebK : 0;   // a trebuchet stands raised on its wheels
                 // A house, a tower and a farm have several layouts of yard (b1201): which one
                 // is the building's place's, so a row of houses is not a row of the same yard.
-                const variant=EngineBuildings.yardVariant(building.type,building.x,building.z);
                 const dressing=EngineBuildings.settlement(building.type,building.civilization,fp,variant);
+                if(type==='house')EngineBuildings.household(dressing.parts,building.civilization,building.age,variant);
                 eb.lamps=[];
                 for(const side of (building.type==='town_center'||building.isWonder?[-1,1]:[-1])){
                     const lamp=EngineBuildings.entranceLamp(building.type,building.age,building.civilization,fp,parts,side,!!building.isWonder);
@@ -2686,12 +2753,14 @@
                 // Count the visible length from the entry, including plinths
                 // and steps. On a town centre most of the old strip was buried.
                 if (building.type !== 'farm' && !trebK) {
-                    const rz = building.type === 'town_center' ? fp.front + 1.88 : building.isWonder ? 6.8 : 5.1;
+                    const rz = ['town_center','house','barracks','stable','archery_range','tower','academy','market','temple'].includes(building.type)
+                        ? fp.front + 1.88 : building.isWonder ? 6.8 : 5.1;
                     const rw = building.isWonder ? 2.2 : 1.7;
+                    const entryX = type === 'temple' && building.civilization === 'viking' ? -.8 : 0;
                     eb.opaque.push({
                         // Small facets follow the transition from the pad to the hillside.
                         buf: this._buf('gridPlane', [1, 8, 1]), tex: this.tex.runner, tint, noShadow: true,
-                        model: m3.multiply(world, m3.multiply(m3.translation(0,.085,rz),m3.scaling(rw,1,3.8)))
+                        model: m3.multiply(world, m3.multiply(m3.translation(entryX,.085,rz),m3.scaling(rw,1,3.8)))
                     });
                 }
             }
@@ -2768,7 +2837,16 @@
                 let p = prev.get(u);
                 if (!p) prev.set(u, p = { x: 0, z: 0 });
                 p.x = u.x; p.z = u.z;
+                p.attack = u.isAttacking ? u.attackTimer : null;
             }
+        }
+        _strikePhase(u) {
+            const end=u.attackTimer || 0, alpha=this._drawAlpha;
+            const start=alpha<1 ? this._stepFrom?.get(u)?.attack : null;
+            // A blow wraps through zero. A new target can instead reset
+            // the timer, which must not look like a fast forward swing.
+            const elapsed=(end-start+1000)%1000;
+            return ((Number.isFinite(start) && elapsed<=51 ? start+elapsed*alpha : end)/1000)%1;
         }
         _smoothUnits(alpha) {
             const prev = this._stepFrom;
@@ -2841,14 +2919,15 @@
         }
 
         killBuilding(building) {
-            // Cinematic: soot and stones stay where it stood, for a few minutes of match time.
-            if (this.visualStyle === 'film' && !building.underConstruction && building._fireBox) {
+            let ruin;
+            if (!building.underConstruction && building._fireBox) {
                 const fb = building._fireBox;
-                this._rubble.push({ x: building.x, z: building.z, r: Math.max(1.5, Math.min(7, Math.max(fb.ex, fb.ez))),
-                    born: this.game?._environmentSeconds || 0, seed: EngineFx.seedOf(building.id || (building.x + ',' + building.z)) });
-                if (this._rubble.length > 40) this._rubble.shift();
+                ruin = { timber: EngineFx.timber(building), x: building.x, z: building.z, r: Math.max(1.5, Math.min(7, Math.max(fb.ex, fb.ez))),
+                    born: this.game?._environmentSeconds || 0, seed: EngineFx.seedOf(building.id || (building.x + ',' + building.z)) };
+                this._rubble.push(ruin);
+                if (this._rubble.length > 40) this._dropRubble(this._rubble.shift());
             }
-            // ...and where a building came down, the ground stays bare for a long while.
+            // Grass grows back on the preserved level plot.
             if (this._occl && this._occlStrength() && !(this.replayMode && !this.resimPlaying)) {
                 const fp = building._grassFootprint;
                 this._occl.tread(building.x, building.z, EngineRenderer.TREAD.ruin, (fp ? Math.max(fp.ex, fp.ez) : 5) + 1.2); this._occl.treads++;
@@ -2857,13 +2936,48 @@
             // roof dropping onto them and breaking up (EngineFx.collapse). Where the tier has no
             // effects, for a site still being built, a farm, a Wonder of too many parts, or one
             // building more than may fall at once: it sinks into the ground as it always did.
-            if (!this._breakApart(building)) this._ghostFrom(building, 'building');
+            if (!this._breakApart(building, ruin)) {
+                this._ghostFrom(building, 'building');
+                this.spawnDust(building.x, 0.6, building.z, 12, ruin?.timber ? 0xb59468 : 0xb0a48e);
+            }
             this.removeBuilding(building);
             building.healthBar = null;
-            this.spawnDust(building.x, 1.4, building.z, 24, 0xb0a48e);
         }
 
-        _breakApart(building) {
+        _updateRubble(time) {
+            for (let i = this._rubble.length - 1; i >= 0; i--) {
+                const r = this._rubble[i];
+                if (time < r.born || time - r.born >= EngineFx.RUBBLE_SECONDS) {
+                    this._dropRubble(r);
+                    this._rubble.splice(i, 1);
+                } else if (r.fall) {
+                    // Spread the extra uploads over the fall. If a slow frame
+                    // crosses the handoff, finish before changing draw lists.
+                    const settled = r.fall.t >= EngineFx.SETTLED;
+                    while (r.pending.length) {
+                        this._mergeDebris(r, r.pending.pop(), r.fall.world);
+                        if (!settled) break;
+                    }
+                    if (settled) {
+                        r.fall.done = true;
+                        r.fall = null;
+                    }
+                }
+            }
+        }
+
+        _dropRubble(r) {
+            if (r.fall) r.fall.keep = false;
+            for (const entry of r.entries || []) GLCore.deleteMeshBuffers(this.gl, entry.buf);
+        }
+
+        _clearRubble() {
+            if (!this._rubble) return;
+            for (const r of this._rubble) this._dropRubble(r);
+            this._rubble.length = 0;
+        }
+
+        _breakApart(building, ruin) {
             const eb = building._engine;
             if (!eb || !eb.world || building.underConstruction || this._fxLevel() < 1 || typeof EngineFx === 'undefined' || !EngineFx.collapse) return false;
             // A farm is a field and a fence: there is nothing in it to come down.
@@ -2877,18 +2991,47 @@
             const structural = parts.filter(p => !p.trim).length;
             if (!structural || structural > EngineFx.BREAK_MAX_PARTS) return false;
             // Its parts cut into chunks (EngineFx.collapse), each a small mesh of its own in the
-            // building's space, made now and thrown away when the heap has faded.
+            // building's space. Keep one merged copy per material at rest.
             const pieces = EngineFx.collapse(parts, EngineFx.seedOf(building.id || (building.x + ',' + building.z)), (kind, args) => EngineMesh[kind](...args));
             if (!pieces.length) return false;
+            const groups = ruin ? new Map() : null;
             for (const piece of pieces) {
                 const p = piece.p;
                 piece.entry = { buf: GLCore.createMeshBuffers(this.gl, piece.mesh), tex: this.tex[p.tex] || this.tex.white, tint: p.team ? eb.teamTint : (p.tint || this.WHITE) };
-                piece.mesh = null;
                 piece.m = new Float32Array(16);
+                const m = EngineFx.seatDebris(piece);
+                if (ruin) {
+                    const tex = piece.entry.tex;
+                    let group = groups.get(tex);
+                    const n = piece.mesh.positions.length / 3;
+                    if (!group || group.vertices + n > 65535) {
+                        if (group) this._mergeDebris(ruin, group, eb.world);
+                        group = { tex, tint: [0.61, 0.55, 0.49], items: [], vertices: 0 };
+                        groups.set(tex, group);
+                    }
+                    group.vertices += n;
+                    // The moving piece overwrites its matrix every frame.
+                    group.items.push({ mesh: piece.mesh, m: m.slice() });
+                    piece.soot = group.tint;
+                    piece.color = new Float32Array(3);
+                }
+                piece.mesh = null;
             }
             const fp = building._grassFootprint;
-            breaks.push({ pieces, world: eb.world, t: 0, dust: 0, x: building.x, z: building.z, ex: fp ? fp.ex * 0.6 : 2, ez: fp ? fp.ez * 0.6 : 2 });
+            const fall = { pieces, timber: EngineFx.timber(building), world: eb.world, t: 0, dust: 0, x: building.x, z: building.z, ex: fp ? fp.ex * 0.6 : 2, ez: fp ? fp.ez * 0.6 : 2 };
+            breaks.push(fall);
+            if (ruin) {
+                ruin.entries = [];
+                ruin.pending = Array.from(groups.values());
+                ruin.fall = fall;
+                fall.keep = true;
+            }
             return true;
+        }
+
+        _mergeDebris(ruin, group, model) {
+            const buf = GLCore.createMeshBuffers(this.gl, EngineMesh.mergeMeshes(group.items));
+            ruin.entries.push({ buf, model, tex: group.tex, tint: group.tint });
         }
 
         // The chunks of collapsing buildings are meshes of their own: given back when a heap
@@ -2971,14 +3114,15 @@
         flashHit(entity) {
             if (!entity) return;
             const now = performance.now();
-            // Sparks off what was hit (overhaul step A9): off a unit at chest height; off a
-            // building chips of stone too, from the wall on a side chosen by chance. Not for
-            // every blow of a melee: one a tenth of a second for each thing hit.
+            // Limit repeated bursts during a melee to ten per second per target.
             if (this._fxLevel() > 0 && !(now < entity._sparkUntil) && !this._cull(entity.x, entity.z, 4)) {
                 const P = this._fx(), fp = entity._grassFootprint;
                 entity._sparkUntil = now + 100;
-                if (P && fp) { const a = Math.random() * Math.PI * 2; EngineFx.sparks(P, entity.x + Math.cos(a) * (fp.ex - 0.8), 1.2 + Math.random() * 1.6, entity.z + Math.sin(a) * (fp.ez - 0.8), true); }
-                else if (P) EngineFx.sparks(P, entity.x, 1.0, entity.z, false);
+                if (P && fp) {
+                    const hit = EngineFx.wallHit(entity, this._yaw || 0);
+                    hit.timber = EngineFx.timber(entity);
+                    EngineFx.sparks(P, hit.x, hit.y, hit.z, true, hit);
+                } else if (P) EngineFx.sparks(P, entity.x, 1.0, entity.z, false);
             }
             entity._flashUntil = now + 130;
             this.spawnBattleRing(entity.x, entity.z);   // a hit is a damage wave, within its cooldown
@@ -3007,9 +3151,11 @@
             this._ghosts = [];
             if (this._breaks) for (const b of this._breaks) this._dropBreak(b);
             this._breaks = [];
+            this._clearRubble();
         }
 
         clearScene() {
+            if(this._fireSprites){this._fireSprites.dispose(this.gl);this._fireSprites=null;}
             this._resetPlots();
             this.selectedNode = null;
             if(this._flagTextures){this._flagTextures.forEach(tex=>this.gl.deleteTexture(tex));this._flagTextures.clear();}
@@ -3505,9 +3651,10 @@
             // across, asked about by their middle with a margin of some 59; a close-up
             // stands 20 units from its subject, so the middle of the subject's own block
             // lay behind the eye more often than not, and the block went with its trees.
-            if (vz - margin > -2) return true;        // all of it at or behind the eye
+            const near = c.near ?? 2;
+            if (vz - margin > -near) return true;     // entirely before the near plane
             // How far out the picture reaches at the far side of the margin.
-            const d = Math.max(0, -vz) + (vz > -2 - margin ? margin : 0);
+            const d = Math.max(0, -vz) + (vz > -near - margin ? margin : 0);
             if (Math.abs(vx) > d * c.tanHalf * c.aspect + margin) return true;
             if (vy > d * c.tanHalf + margin) return true;             // above the top edge
             if (vy < -(d * c.tanHalf) - margin - 14) return true;     // below, +14 tall-object headroom
@@ -3573,11 +3720,13 @@
             const once = e => { if (e.frameNo === frameNo) return 0; e.frameNo = frameNo; return frameDt; };
             if (inset) dt = 0;
             const now = performance.now();
-            const FLASH = [1, 0.28, 0.22];
+            const UNIT_FLASH = [1, 0.28, 0.22];
+            const FLASH = [1.18, 0.80, 0.59];
             const quad = this._buf('quad', [1, 1]);
             const ringBuf = this._buf('disc', [1, 22]);
-            const pushBar = (x, y, z, w, pct, tint) => {
-                const anchor = fm.multiply(fm.translation(x, y, z), bb);
+            const barAnchor = (x,y,z,lift) => fm.multiply(fm.translation(x+lift*bb[4], y+lift*bb[5], z+lift*bb[6]), bb);
+            const pushBar = (x, y, z, w, pct, tint, lift=0) => {
+                const anchor = barAnchor(x,y,z,lift);
                 // Both halves of a screen-facing bar share one ground anchor.
                 const foundation = this._land ? this._land.at(x,z) : -1;
                 dl.bars.push({ foundation, buf: quad, tex: this.tex.white, tint: [0.06, 0.07, 0.09], model: fm.multiply(anchor, fm.scaling(w, 0.22, 1)) });
@@ -3624,8 +3773,11 @@
             // resources (fog toggles handle visibility; depletion nulls res.mesh)
             if (this.terrain && this.terrain.resources) this._pushResourceChunks(dl);
 
-            // Cosmetic motion pauses with the simulation. Keep a hard particle
-            // budget: at most eight hearths, five two-triangle sprites each.
+            // Hearths and damage share three bounded lists for this camera pass.
+            const fireContext={m3:fm,bb,quad,ringBuf,tex:this.tex,dl,eye:this._cam?.eye,
+                far:this.graphicsQuality==='low'||this._halfH>EngineRenderer.FAR_UNIT_HALF_H,batch:null};
+            if(window.EngineFx?.FireSprites && this.buildings.length && typeof GLCore!=='undefined' && GLCore.instancingOf?.(this.gl))
+                fireContext.batch=this._fireSprites || (this._fireSprites=new EngineFx.FireSprites());
             const ambientTime=this.game?._environmentSeconds||0;
             const lightTime=this.game?._showcaseCivilization?(this.game._showcaseLightSeconds||0):ambientTime;
             const lampNight=window.EngineAtmosphere.daylight(lightTime,[1,1,1],[1,1,1],this._theme).night;
@@ -3660,13 +3812,14 @@
                         model: fm.multiply(fm.translation(w.x, 0.1, w.z), fm.scaling(r * 0.6, 1, r * 0.6)) });
                 }
             }
-            if (this.visualStyle === 'film' && this._rubble.length) {
+            if (this._rubble.length) {
                 const boxBuf = this._buf('box', [1, 1, 1]);
-                this._rubble = this._rubble.filter(r => ambientTime - r.born < EngineFx.RUBBLE_SECONDS && ambientTime >= r.born);
+                this._updateRubble(ambientTime);
                 for (const r of this._rubble) {
                     if (this._cull(r.x, r.z, r.r + 2)) continue;
                     if (this._fow() && !this._fow().isPositionVisible(r.x, r.z)) continue;   // explored or in sight
-                    EngineFx.rubble(r, ambientTime, { m3, bb, quad, ringBuf, boxBuf, tex: this.tex, dl });
+                    // The heap is common to all styles. Smoke stays cinematic.
+                    EngineFx.rubble(r, ambientTime, { m3, bb, quad: this.visualStyle === 'film' ? quad : null, ringBuf, boxBuf, tex: this.tex, dl });
                 }
             }
             // buildings
@@ -3685,6 +3838,9 @@
                     const cloth=this.graphicsQuality==='cinematic'?[flag[12],flag[14],flag[0]/(eb.bs||BSCALE),flag[2]/(eb.bs||BSCALE)]:null;
                     for(const p of eb.flagParts){p.entry.model=m3.multiply(flag,p.local);p.entry.cloth=cloth;}
                 }
+                // Fire uses absolute elevations. Local lighting and the
+                // health bar still use coordinates relative to the plot.
+                fireContext.baseHeight=Math.max(0,eb.opaque[0]?.foundation ?? 0);
                 const bFade = b._fade != null ? b._fade : (this.entityFade ? this.entityFade(b, 'building') : null);
                 if(this.graphicsQuality==='cinematic'&&detailFade>0&&!(bFade!=null&&bFade<1)) {
                     if(eb.wear&&this._halfH<=EngineRenderer.FAR_UNIT_HALF_H)dl.blended.push({...eb.wear,alpha:eb.wear.alpha*detailFade});
@@ -3714,25 +3870,29 @@
                             if(detailFade===1&&eb.detailCasters)for(const en of eb.detailCasters)dl.casters.push(en);
                         }
                         const visible=eb.fire&&(!this._fow()||this._fow().isPositionVisible(eb.fire[0],eb.fire[2]));
-                        if(eb.fire&&visible&&hearths++<8){
-                            const [x,y,z]=eb.fire,phase=ambientTime+b.x*.17+b.z*.11;
+                        if(eb.fire&&visible&&window.EngineFx?.hearth&&hearths++<8){
+                            const [x,y,z]=eb.fire;
                             addLight(x,y+.55,z,3*detailFade);
                             dl.blended.push({buf:ringBuf,tex:this.tex.mote,tint:[1,.38,.07],alpha:.4*detailFade,additive:true,
                                 model:fm.multiply(fm.translation(x,.04,z),fm.scaling(2.4,1,2.4))});
-                            const mote=(px,py,pz,w,h,tint,alpha,emission=0)=>dl.blended.push({buf:quad,tex:this.tex.mote,tint,alpha:alpha*detailFade*(emission||1),additive:!!emission,
-                                model:fm.multiply(fm.multiply(fm.translation(px,py,pz),bb),fm.scaling(w,h,1))});
-                            for(let i=0;i<3;i++){
-                                const age=((phase*.18+i/3)%1+1)%1;
-                                mote(x+age*.65,y+.5+age*2.8,z+age*.25,.45+age*.8,.6+age*.9,[.43,.44,.45],Math.sin(age*Math.PI)*.18);
-                            }
-                            const flicker=1+.12*Math.sin(phase*9)+.08*Math.sin(phase*13);
-                            mote(x,y+.42,z,.5,.65*flicker,[1,.30,.035],.85,3);
-                            mote(x,y+.29,z,.23,.32*flicker,[1,.78,.22],.95,3);
+                            EngineFx.hearth(fireContext,x,y,z,ambientTime,detailFade,this._reducedMotion);
                         }
                     }
                 }
                 if (eb.structure) this._setBuildHeight(b, eb);
                 const flash = b._flashUntil && now < b._flashUntil;
+                const hpct = b.health / b.maxHealth;
+                // Damage must be readable in every lighting style. Only
+                // where the viewer can see, and never more than twelve at once.
+                const preview=this.game?._showcaseCivilization && this.game._showcaseFire===b;
+                if (!preview && hpct>=.7 && eb.fireLevel) eb.fireLevel=0;
+                if ((preview || hpct < 0.7) && !b.underConstruction && b._fireBox && burning < 12
+                    && !(bFade != null && bFade < 1)
+                    && (!this._fow() || this._fow().isPositionVisible(b.x, b.z))) {
+                    burning++;
+                    const lights = EngineFx.burning(b, preview ? 0.12 : hpct, ambientTime, this._reducedMotion, fireContext);
+                    if (lights) for (const en of eb.opaque) en.localLights = en.localLights ? EngineFx.mergeLights(en.localLights, lights) : lights;
+                }
                 // Same persistent fade as units: a remembered position renders
                 // translucent through the blended pass, since alpha in the opaque
                 // pass has nothing to blend against.
@@ -3740,23 +3900,19 @@
                     for (const en of eb.opaque) dl.blended.push({ ...en, alpha: bFade });
                     for (const en of eb.blended) dl.blended.push({ ...en, alpha: bFade });
                 } else {
-                for (const en of eb.opaque) dl.opaque.push(flash ? { ...en, tint: FLASH } : en);
-                for (const en of eb.blended) dl.blended.push(en);
-                if (eb.casters) for (const en of eb.casters) dl.casters.push(en);
-                }
-                const hpct = b.health / b.maxHealth;
-                // Cinematic: a damaged building smokes, then burns, then blazes. Only
-                // where the viewer can see, and never more than twelve at once.
-                if (this.visualStyle === 'film' && !b.underConstruction && hpct < 0.7 && b._fireBox && burning < 12
-                    && !(bFade != null && bFade < 1)
-                    && (!this._fow() || this._fow().isPositionVisible(b.x, b.z))) {
-                    burning++;
-                    const lights = EngineFx.burning(b, hpct, ambientTime, this._reducedMotion, { m3, bb, quad, ringBuf, tex: this.tex, dl, eye: this._cam && this._cam.eye });
-                    if (lights) for (const en of eb.opaque) en.localLights = en.localLights ? EngineFx.mergeLights(en.localLights, lights) : lights;
+                    // The amber flash uses copies. Make them after attaching
+                    // the roof lights so the walls stay lit throughout a hit.
+                    for (const en of eb.opaque) dl.opaque.push(flash ? { ...en, tint: FLASH } : en);
+                    for (const en of eb.blended) dl.blended.push(en);
+                    if (eb.casters) for (const en of eb.casters) dl.casters.push(en);
                 }
                 const by = (b.isWonder ? 10 * WONDER_SCALE : 6) * BSCALE + 1.2;
+                const showHealth=!b.underConstruction && hpct<.999 && !(bFade!=null && bFade<1);
+                const banner=b.type==='town_center' && !b.underConstruction && !preview ? this._bannerFor(b) : null;
+                const clearance=(showHealth || banner) ? window.EngineFx?.fireClearance?.(b,bb,fireContext.eye) || 0 : 0;
+                const lift=Math.max(0,clearance-by*bb[5]);
+                if (showHealth) pushBar(b.x, by, b.z, 4.6, hpct, this._barColor(hpct), lift);
                 if (!(bFade != null && bFade < 1)) {
-                    if (!b.underConstruction && hpct < 0.999) pushBar(b.x, by, b.z, 4.6, hpct, this._barColor(hpct));
                     if (b.type === 'farm' && !b.underConstruction && b.maxFoodAmount > 0) {
                         pushBar(b.x, 3.1, b.z, 3.4, b.foodAmount / b.maxFoodAmount, [0.85, 0.66, 0.2]);
                     }
@@ -3774,20 +3930,24 @@
                         model: fm.multiply(fm.translation(b.x, 0.12, b.z), fm.scaling(8.4 * WONDER_SCALE, 1, 8.4 * WONDER_SCALE))
                     });
                 }
-                if (b.type === 'town_center' && !b.underConstruction) {
-                    const bt = this._bannerFor(b);
-                    if (bt) dl.bars.push({
-                        buf: quad, tex: bt, tint: this.WHITE, foundation: this._land ? this._land.at(b.x,b.z) : -1,
-                        model: fm.multiply(fm.multiply(fm.translation(b.x, by + 2.4, b.z), bb), fm.scaling(7.5, 1.9, 1))
-                    });
-                }
+                if (banner) dl.bars.push({
+                    buf: quad, tex: banner, tint: this.WHITE, foundation: this._land ? this._land.at(b.x,b.z) : -1,
+                    model: fm.multiply(barAnchor(b.x, by, b.z, lift+Math.max(1.35,2.4*bb[5])), fm.scaling(7.5, 1.9, 1))
+                });
             }
+
+            if(fireContext.batch)fireContext.batch.flush(this.gl,fireContext);
 
             // units
             // What this tier draws of the effects (EngineFx.level), and the particles for them.
             const fxLevel = this._fxLevel(), fxP = fxLevel > 0 ? this._fx() : null;
             // How many were on the move last frame: an army's dust is thinned by its own size.
             const marching = this._marching || 0;
+            const movers=this._movers || (this._movers=[]);
+            movers.length=0;
+            const shutter=!inset && !this._reducedMotion && this.graphicsQuality==='cinematic'
+                && this.tiltShift && this._halfH<EngineRenderer.FOCUS.far && this.gl?.warVersion===2
+                && !(this.sceneScale<1) && !(this.replayMode && !this.resimPlaying);
             let onTheMove = 0;
             for (const u of this.units) {
                 const ue = u._engine;
@@ -3805,6 +3965,7 @@
                 const udt = once(ue);
                 let dir = this._unitDir.get(u);
                 if (dir === undefined) { dir = u._spawnDir || 0; this._unitDir.set(u, dir); }
+                const beforeTurn = dir;
                 const prev = this._unitPrev.get(u);
                 // isMoving gates it so the separation nudges can't spin an idle
                 // unit on the spot; the delta then says which way it truly went.
@@ -3860,9 +4021,25 @@
                     : (ue.type === 'priest' && now < (ue.channelUntil || 0)) ? 'channel'
                     : (u.isMoving && !u._formWait ? 'walk' : 'idle');   // waiting for a trebuchet: standing (b1110)
                 const still = !!this.replayMode && !this.resimPlaying;   // the re-simulated replay moves, so it animates
+                const ride = ue.type === 'cavalry' && EngineUnits.rideMotion
+                    ? EngineUnits.rideMotion(ue, anim==='walk', dir-beforeTurn, udt, still || !prev || moved>=3 || this._reducedMotion, moved)
+                    : null;
+                if (ue.wheelRadius && u.isMoving && prev && moved<3 && !still) {
+                    // Signed travel in the displayed heading. Ignore sideways
+                    // separation, camera passes, rest and replay discontinuities.
+                    const travel=(u.x-prev.x)*Math.sin(dir)+(u.z-prev.z)*Math.cos(dir);
+                    ue.roll=((ue.roll||0)+travel)%(2*Math.PI*ue.wheelRadius);
+                }
+                // Settle a walking pose over a fraction of a stride. Other
+                // actions still take control immediately on their own clocks.
+                const footWalk=ue.type!=='cavalry' && !ue.static && (anim==='walk' || anim==='idle');
+                const target=anim==='walk'?1:0;
+                if (!footWalk || !prev || moved>=3 || still || this._reducedMotion) ue.stepWeight=target;
+                else ue.stepWeight=target+((ue.stepWeight ?? target)-target)*Math.exp(-udt*19);
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
-                    strike: fighting ? (still ? 0.5 : ((u.attackTimer || 0) / 1000) % 1) : null,
-                    stride: still ? 0 : ue.stride, cart: u.type === 'horse_carriage', m3: fm });
+                    strike: fighting ? (still ? 0.5 : this._strikePhase(u)) : null,
+                    stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride, cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
+                    far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, m3: fm });
                 // The Maya spotter's parrot (b1065): up and circling while its spotter
                 // walks, back on the shoulder when it stands -- about a second each way.
                 if (ue.hasParrot === undefined) ue.hasParrot = !!(ue.boneNames && ue.boneNames.includes('parrot'));
@@ -3924,7 +4101,15 @@
                 const bones = ue.boneMats, names = ue.boneNames;
                 if (bones) for (let k = 0; k < names.length; k++) bones.set(pose.mats[names[k]] || this._one || (this._one = m3.identity()), (k + 1) * 16);
                 const solid = !(u._fade != null && u._fade < 1);
-                if (solid && ue.caster && parts.length && parts[0].skin) { ue.caster.model = world; dl.casters.push(ue.caster); }
+                if (solid && ue.caster && parts.length && parts[0].skin) {
+                    const compact=parts!==ue.entries && ue.rigModel?.midShadow;
+                    const caster=compact ? (ue.midCaster ||= {buf:compact,bones}) : ue.caster;
+                    caster.model=world;
+                    dl.casters.push(caster);
+                    if (shutter && anim==='walk' && !flash) {
+                        this._trackMotion(ue,caster,u,frameNo,frameDt,movers);
+                    }
+                }
                 for (const e of parts) {
                     // A skinned batch holds every limb and is moved as a whole; the far model's
                     // parts were merged at rest and have no bones.
@@ -3940,7 +4125,7 @@
                         dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, alpha: u._fade, bones: rigged });
                     } else if (e.blend) dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, bones: rigged });
                     // noShadow: a rigged unit casts as one shape (its caster, above), not batch by batch.
-                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: flash ? FLASH : e.tint, model, localLights:workerLights, bones: rigged, noShadow: !!rigged });
+                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: flash ? UNIT_FLASH : e.tint, model, figure: !flash, localLights:workerLights, bones: rigged, noShadow: !!rigged });
                 }
                 if (u.selected) {
                     // Deliberately the same shape as the building ring above: same texture,
@@ -4015,15 +4200,25 @@
                     const b = this._breaks[i];
                     b.t += once(b);
                     if (b.t >= EngineFx.BREAK_SECONDS) { this._dropBreak(b); this._breaks.splice(i, 1); continue; }
+                    if (b.done) { this._dropBreak(b); this._breaks.splice(i, 1); continue; }
+                    if (this._fow() && !this._fow().isPositionVisible(b.x, b.z)) continue;
                     while (fxP && b.dust < EngineFx.BREAK_DUST.length && b.t >= EngineFx.BREAK_DUST[b.dust]) {
-                        EngineFx.rubbleDust(fxP, b.x, b.z, b.ex, b.ez, b.dust === 1 ? 9 : 5);
+                        EngineFx.rubbleDust(fxP, b.x, b.z, b.ex, b.ez, b.dust === 1 ? 18 : 10, b);
                         b.dust++;
                     }
-                    const fade = EngineFx.breakFade(b.t);
+                    const fade = b.keep ? 1 : EngineFx.breakFade(b.t);
+                    const soot = Math.min(1, b.t / 1.35);
                     for (const piece of b.pieces) {
                         const model = fm.multiply(b.world, EngineFx.collapseMatrix(piece, b.t, piece.m));
                         if (fade < 1) dl.blended.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint: piece.entry.tint, alpha: fade, model });
-                        else dl.opaque.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint: piece.entry.tint, model });
+                        else {
+                            let tint = piece.entry.tint;
+                            if (piece.soot) {
+                                for (let j = 0; j < 3; j++) piece.color[j] = tint[j] + (piece.soot[j] - tint[j]) * soot;
+                                tint = piece.color;
+                            }
+                            dl.opaque.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint, model });
+                        }
                     }
                 }
             }
@@ -4450,7 +4645,7 @@
                 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
                 this._clutterFow=fow;this._clutterFogVersion=fow.visibilityVersion;
             }
-            if (!fow || !fow.fogDisplayCanvas) { this._fogEntry = null; return; }
+            if (!fow || !fow.fogDisplayCanvas) { this._fogEntry = null; this._sightFade = 0; return; }
             const gl = this.gl;
             if (this._fogCanvas !== fow.fogDisplayCanvas || !this._fogEntry) {
                 this._fogCanvas = fow.fogDisplayCanvas;
@@ -4577,6 +4772,7 @@
             // geometry is built from unit positions in _assembleFrame and nowhere after,
             // so the smoothed positions exist only for that call, and the true ones are
             // back before anything else can read them -- even if building the frame throws.
+            this._drawAlpha=alpha;
             const shown = alpha < 1 ? this._smoothUnits(alpha) : null;
             try {
                 // The second picture goes first: into a corner of this same frame, and from
@@ -4592,6 +4788,35 @@
             this._completedFrames=(this._completedFrames || 0)+1;
             if (this.perf) this.perf.frameEnd();
             this._govern(now);
+        }
+
+        // Compare the same point on the moving body in successive main
+        // cameras. A tracking shot can follow a rider almost exactly.
+        _trackMotion(ue,caster,u,frame,dt,out) {
+            const c=this._cam, v=c.view, x=u.x, z=u.z;
+            const y=(this._land?.at(x,z) || 0)+(ue.type==='cavalry'?1.15:.8);
+            const depth=-(v[2]*x+v[6]*y+v[10]*z+v[14]);
+            if (depth<=.5) return;
+            const scale=.5/(depth*c.tanHalf);
+            const sx=(v[0]*x+v[4]*y+v[8]*z+v[12])*scale;
+            const sy=(v[1]*x+v[5]*y+v[9]*z+v[13])*scale;
+            const p=ue.screen || (ue.screen={});
+            const dx=sx-p.x, dy=sy-p.y, consecutive=p.frame===frame-1;
+            // The inset can already have consumed the stride delta.
+            // Keep the main camera's own positions for this comparison.
+            const moved=Math.hypot(x-p.wx,z-p.wz);
+            p.x=sx; p.y=sy; p.frame=frame; p.wx=x; p.wz=z;
+            if (!consecutive || !(dt>0 && dt<.1) || !(moved>.001 && moved<3)
+                || Math.abs(sx)>.5*c.aspect+.05 || Math.abs(sy)>.55 || out.length>=16) return;
+            const length=Math.hypot(dx,dy);
+            if (length>scale*moved*2.5 || !(length>0)) return;
+            // Up to 1.65 pixels either side at 1080p. A 6 ms half
+            // exposure stays stable with varying frame rates.
+            const radius=Math.min(.006*length/dt,1.65/1080);
+            if (radius*(this.PH || this.H)<.28) return;
+            caster.dx=dx*radius/(length*c.aspect);
+            caster.dy=dy*radius/length;
+            out.push(caster);
         }
 
         // One picture: this camera, this light, the lists standing in this._dl, into this
@@ -4721,10 +4946,11 @@
             // when switching to cinematic?"). It now fades out as the real shadows fade in, and
             // once it is gone it is not drawn at all (EngineRenderer.DISC_UNDER_SHADOW).
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
+            const figureFill = this.visualStyle === 'classic' ? 0 : window.EngineAtmosphere.figureFill(atmosphere.night, this._halfH, this._theme);
             let foundation = -1, buildHeight = 0;
             gl.uniform1f(U.uBuildHeight, 0);
             const draw = (list, unlit) => {
-                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump, both = false;
+                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump, fill, both = false;
                 for (const obj of list) {
                     if (discShow <= 0 && obj.tex === disc) continue;
                     if (buildHeight !== (obj.buildHeight || 0)) {
@@ -4759,11 +4985,13 @@
                     if (obj.tex !== tex) { gl.bindTexture(gl.TEXTURE_2D, obj.tex); tex = obj.tex; }
                     // Only the open, depth-writing shell needs an inside.
                     // Never change a texture shared with a finished building.
-                    const two = (!unlit && buildHeight > 0) || !!(obj.tex && obj.tex._twoSided);
+                    const two = !!(obj.tex && obj.tex._twoSided);
                     if (two !== both) { if (two) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); both = two; }
                     const metal = obj.tex === this.tex.gold || obj.tex === this.tex.iron || obj.tex === this.tex.bronze;
                     const m = obj.material || (obj.tex && obj.tex._mat) || (metal ? 3 : 0);
                     if (m !== mat) { gl.uniform1f(U.uMaterial, m); mat = m; }
+                    const nextFill = obj.figure ? figureFill : 0;
+                    if (nextFill !== fill) { gl.uniform1f(U.uFigureFill, nextFill); fill = nextFill; }
                     const bp = obj.bump || 0;
                     if (bp !== bump) { gl.uniform1f(U.uBump, bp); bump = bp; }
                     const t = obj.tint || this.WHITE;
@@ -4779,12 +5007,24 @@
                     gl.uniformMatrix4fv(U.uModel, false, obj.model);
                     if(obj.additive)gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
                     GLCore.drawMesh(gl, this.prog, obj.buf);
+                    if (!unlit && buildHeight > 0 && !two) {
+                        // Only the open shell needs reverse faces. Bias them
+                        // behind the finished surfaces, including other batches
+                        // that share a floor or wall. Restore state immediately.
+                        gl.cullFace(gl.FRONT);
+                        gl.enable(gl.POLYGON_OFFSET_FILL);
+                        gl.polygonOffset(.5, 3);
+                        GLCore.drawMesh(gl, this.prog, obj.buf);
+                        gl.disable(gl.POLYGON_OFFSET_FILL);
+                        gl.cullFace(gl.BACK);
+                    }
                     if(obj.additive)gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
                 }
                 if (both) gl.enable(gl.CULL_FACE);
             };
 
             draw(this._dl.opaque, 0);
+            if (own && this._movers?.length) this._postFx.soften(this,cam,this._movers);
 
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -4949,7 +5189,7 @@
     // (step B5); pullRate: how fast the line travels to where it is wanted, per second.
     EngineRenderer.FOCUS = { near: 14, far: 28, line: 0.5, band: 0.17, blur: 5, lineMin: 0.24, lineMax: 0.76, pullRate: 3 };
     EngineRenderer.CONTACT = 0.7;
-    EngineRenderer.GROUND_VARY = { summer: [0.11, 1.0], desert: [0.09, 0.3], winter: [0.07, 0.0], none: [0, 0] };
+    EngineRenderer.GROUND_VARY = { summer: [0.11, 0.55], desert: [0.09, 0.3], winter: [0.07, 0.0], none: [0, 0] };
     // Worn ground. What one pass adds, of 255 (so some twenty workers' passes show and
     // forty make a path); what a death and a fallen building leave; what a new building
     // packs around itself and before its door; and what a standing building is topped up

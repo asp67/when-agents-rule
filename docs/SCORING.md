@@ -1,8 +1,18 @@
-# The evaluation profile (`Scale v4.1`)
+# The evaluation profile (`Scale v4.3`)
 
 WAR scores a model seat on how it played across five orthogonal RTS dimensions, measured deterministically from the recorded match transcript (`js/eval/ledger.js`) and nothing else. Live on-screen panels and post-match exports read the exact same ledger, so numbers shown during a match never diverge from exported reports or season tables.
 
-**Status: Scale `v4.1`.** Builds on `v4` (`20 / 25 / 15 / 15 / 25` fixed weights, situational `3/turn` command batching, passive-vs-justified waits, home-asset raid filtering, Bradley-Terry dominance trajectories, long-horizon context drift, and duration-invariant cognitive efficiency) with three deterministic fairness improvements:
+**Scale `v4.3`** keeps all five weights. From build 1405, a refusal for lack of an engineer counts as contention when the model saw a living idle engineer for that task and no earlier accepted command in the reply could have committed it. Live and replay evaluation use the same check. Older saved scores keep their original scale.
+
+**After a refusal** is an unscored comparison in the single-match recap. It covers worker group refusals and documented shortages for construction or research. It matches the same requested location and resource or building type, or the same research ID. The first matching retry within three subsequent decisions by that seat can show a changed worker source, later acceptance or the same obstacle. A response cut off before any call does not consume a decision in this window. A gap or ambiguous outcome prevents linking across it. Changes in stock, missing retries and accepted orders cannot establish intent, learning or completion. The separate error-code statistic measures how often an error code was absent in the previous two decisions.
+
+**Scale `v4.2`** introduced the following evidence rules in build 1401.
+
+- An output limit reported by the provider before any tool call, with no parsed command and no outcome, removes the turn from passive waiting and command opportunities. A saved plan alone is different. The game clock, outcomes, tokens, latency and actual economic development remain recorded.
+- For an affordability refusal, check the prices and resources in the snapshot shown to the model after deducting successful purchases in the same reply. A proven change counts as contention. Contention alone supplies no grounding score. A proven stale command removes one otherwise unused opportunity without displacing other submitted commands. It never counts as a successful order.
+- The age comparison uses the first eligible snapshot covering every recorded cost. It separates the decision clock from the completion event. Timeline annotations carry no points. Recompute old transcripts on the same scale before combining results.
+
+**Scale `v4.1` history.** Builds on `v4` (`20 / 25 / 15 / 15 / 25` fixed weights, situational `3/turn` command batching, passive-vs-justified waits, home-asset raid filtering, Bradley-Terry dominance trajectories, long-horizon context drift, and duration-invariant cognitive efficiency) with three deterministic fairness improvements:
 1. **Snapshot-grounded stale-state reconciliation:** Rejections whose preconditions were valid in the exact `o.state` snapshot the model received (after subtracting earlier commands in the same reply) are classified as `contended` (stale world drift), not penalized as model errors — while intra-turn self-conflicts and hallucinated handles (`orderedUnitsGone` for IDs not in `o.state`) remain `avoidable`.
 2. **Remnant-mode survival & post-elimination Dominance cap:** Cornered seats without a Town Center or production buildings that hide surviving units and call `wait` are not penalized as passive waiters or stranded idle workers, and post-elimination `pw = 0` ticks in Dominance are capped at `POST_ELIM_CAP_SEC = 300` seconds so dying early no longer depends on how long survivors stalemate afterward.
 3. **Fixed-seed rotating Arena Series:** Supports multi-match series (`2–4` matches) on a locked map seed with rotating spawn seats and civilizations, pooled sufficient-statistic pillar aggregation, and deterministic regularized Plackett-Luce ratings (`WarSeason.poolSeries` / `WarSeason.plackettLuce`).
@@ -17,7 +27,7 @@ WAR scores a model seat on how it played across five orthogonal RTS dimensions, 
 |---|---|
 | Spectator seat cards | Compact 5-column horizontal strip (`Grd · Mac · Spa · Tac · Dom`), `WAR` badge (`Early` in warmup), and batching/cost footer. |
 | Live mini card (**B** key / Bench) | Execution mode / warmup badge, 2-line sparkline (`WAR Score` solid + `Dominance` dashed), 5 vertical `G M S T D` equalizer bars, `WAR Score`, and batching footer. |
-| Full Comparison Board | Header pills (`LOCKSTEP · Capability` vs `REAL-TIME · Deployment`, the scale `v4.1`, `WARMUP`), 5 pillar + `WAR Score` curves, Decision Inspector (`Loop`, `Awareness`, `Constraint`, `Passive wait`, `Home raid`, `Refused`), rolling cost/error sparklines, and a 5-part diagnostic summary table. |
+| Full Comparison Board | Header pills (`LOCKSTEP · Capability` vs `REAL-TIME · Deployment`, the scale `v4.3`, `WARMUP`), 5 pillar + `WAR Score` curves, Decision Inspector (`Loop`, `Awareness`, `Constraint`, `Passive wait`, `Home raid`, `Refused`), rolling cost/error sparklines, and a 5-part diagnostic summary table. |
 | Left Bench Drawer | **Plan Tracker (Qualitative · Unscored)** showing raw `objective`, plain `steps`, and revision ticks, plus the **Home Threat Clock**. |
 | Broadcast Lower-Third (**C** key) | Cycles through all 5 pillars plus two spotlight slides (**Action bandwidth** and **Long-horizon drift**). |
 | Results Screen & Markdown (`.md`) | Interactive 5-pillar matrix with turn-level evidence drilldowns and shareable `1600 × 900` Pareto scatter SVG (`WAR Score` vs `Output tok / valid order`, `Speed`, or `Tokens / dec`). |

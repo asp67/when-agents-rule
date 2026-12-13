@@ -45,5 +45,10 @@ test('a block of resources is drawn when any of it can be in the picture, though
     const game = at(0, 0, 30, Math.PI / 4, 0.46);
     assert.equal(game._cull(0, 0, 6), false); assert.equal(game._cull(20, -10, 6), false);
     assert.equal(game._cull(300, 300, 6), true); assert.equal(game._cull(-200, 150, 18), true);
-    assert.match(read('js/engine/gamerenderer.js'), /if \(vz - margin > -2\) return true;/);
+    // A ridge pulls the near plane closer. Keep anything crossing it.
+    const low = at(0, 0, 5, 0, 0);
+    low._cam.near = .8;
+    const depth = d => low._cull(0,low._cam.eye[2]-d,.2);
+    assert.equal(depth(1.1),false);
+    assert.equal(depth(.4),true);
 });

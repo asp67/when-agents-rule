@@ -125,6 +125,22 @@
                 : heights[a+row+1]*(f+g-1)+heights[a+1]*(1-g)+heights[a+row]*(1-f));
         };
 
+        // A flattened plot can have a steeper skirt than the original
+        // hills. Bound both triangles of every cell within reach of the
+        // camera's near plane, using the same samples as the vertex shader.
+        function maxSlope(x,z,radius) {
+            const i0=Math.max(0,Math.floor((x-radius)/step+n/2));
+            const j0=Math.max(0,Math.floor((z-radius)/step+n/2));
+            const i1=Math.min(n-1,Math.floor((x+radius)/step+n/2));
+            const j1=Math.min(n-1,Math.floor((z+radius)/step+n/2));
+            let maxSquared=0;
+            for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++) {
+                const k=4*(j*n+i), a=bytes[k], b=bytes[k+1], c=bytes[k+2], d=bytes[k+3];
+                maxSquared=Math.max(maxSquared,(a-b)**2+(a-c)**2,(d-b)**2+(d-c)**2);
+            }
+            return Math.sqrt(maxSquared)*unit/step;
+        }
+
         // Pads sharing a grid vertex have one common grade. The eased skirt
         // changes only nearby samples, always starting from the untouched map.
         let previous = new Set();
@@ -198,13 +214,21 @@
 
         // Tiles keep the indices within WebGL 1's unsigned-short range. They
         // share border samples and UVs, including across a freshly graded site.
+        // The base hills are linear triangles, four small cells per
+        // original edge. Average the light over that span, including
+        // across tile borders. Contact and picking keep the exact grid.
+        const normalRadius=3;
         function normals(i0,j0,width,out) {
             let k=0;
+            const scale=unit/((2*normalRadius)*4);
+            const across=b=>heights[b-row]+2*heights[b]+heights[b+row];
+            const along=b=>heights[b-1]+2*heights[b]+heights[b+1];
             for(let j=j0;j<=j0+width;j++) for(let i=i0;i<=i0+width;i++) {
                 const a=j*row+i;
-                out[k++] = i && i<n ? (heights[a-1]-heights[a+1])*unit/(2*step) : 0;
+                const inner=i>=normalRadius && i<=n-normalRadius && j>=normalRadius && j<=n-normalRadius;
+                out[k++] = inner ? (across(a-normalRadius)-across(a+normalRadius))*scale : 0;
                 out[k++] = 1;
-                out[k++] = j && j<n ? (heights[a-row]-heights[a+row])*unit/(2*step) : 0;
+                out[k++] = inner ? (along(a-normalRadius*row)-along(a+normalRadius*row))*scale : 0;
             }
         }
         function tile(i0,j0,width) {
@@ -218,7 +242,7 @@
             normals(i0,j0,width,mesh.normals);
             return {mesh,x,z};
         }
-        return {n,step,ceiling,at,hit:groundRay(at,step,ceiling),grade,tile,normals,bytes,baseN:base.n};
+        return {n,step,ceiling,at,hit:groundRay(at,step,ceiling),grade,tile,normals,normalRadius,maxSlope,bytes,baseN:base.n};
     };
 
     // Axis-aligned box centred at the origin; every face gets the full [0,1] UV
@@ -414,8 +438,8 @@
     };
 
     // A closed curved shell. Used for sculpted helmets and crest plumes.
-    EngineMesh.dome = (r, segments = 16) => {
-        const mesh=EngineMesh.sphere(r,segments,12), count=7*(segments+1);
+    EngineMesh.dome = (r, segments = 16, rings = 6) => {
+        const mesh=EngineMesh.sphere(r,segments,rings*2), count=(rings+1)*(segments+1);
         mesh.positions=mesh.positions.slice(0,count*3);
         mesh.normals=mesh.normals.slice(0,count*3);
         mesh.uvs=mesh.uvs.slice(0,count*2);
@@ -612,7 +636,7 @@
     // stretched once over a face, its cracks grew with the wall. Rock, leather and cloth have
     // no rows to count: they keep the texture once a face.
     EngineMesh.TEX_METRES = { masonry: 3.0, limestone: 3.0, plaster: 4.0, rooftile: 2.8, neutralRoof: 2.8, wood: 2.7, thatch: 3.2, turf: 3.0 };
-    EngineMesh.FLAT_KINDS = ['box', 'prism', 'pyramid', 'frustum', 'quoins', 'merlons', 'ringRoof'];
+    EngineMesh.FLAT_KINDS = ['box', 'prism', 'pyramid', 'frustum', 'quoins', 'merlons', 'ringRoof', 'arcade', 'ringCourse'];
     // A part's texture coordinates at S metres a repeat, in the space it is placed in (m).
     // A flat face is mapped across itself: u along it level, v up its slope, its rows
     // starting at its lowest edge (the eave of a roof, the foot of a wall) and its left
@@ -726,8 +750,8 @@
     };
 
     // Rounded uppers, broad planar sole; the resting sole overlaps ground by 0.02.
-    EngineMesh.shoe = (width=.23,height=.20,length=.38) => {
-        const out=EngineMesh.sphere(1,10,8);
+    EngineMesh.shoe = (width=.23,height=.20,length=.38,segments=10,rings=8) => {
+        const out=EngineMesh.sphere(1,segments,rings);
         for(let i=0;i<out.positions.length;i+=3){
             const y=out.positions[i+1];
             out.positions[i]*=width/2;out.positions[i+2]*=length/2;
@@ -1164,6 +1188,82 @@
         return { positions, normals, uvs, indices };
     };
 
+    // Faceted masonry. Reference normals choose the outside for the two
+    // mirrored faces of an opening and both rims of a circular course.
+    function architecturalMesh(build) {
+        const positions=[], normals=[], uvs=[], indices=[];
+        function quad(a,b,c,d,ref) {
+            const u=b.map((v,k)=>v-a[k]), v=d.map((x,k)=>x-a[k]);
+            const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+            const flip=n[0]*ref[0]+n[1]*ref[1]+n[2]*ref[2]<0;
+            const length=Math.hypot(...n)*(flip?-1:1);
+            const i=positions.length/3;
+            for (const point of flip?[a,d,c,b]:[a,b,c,d]) {
+                positions.push(...point);
+                normals.push(n[0]/length,n[1]/length,n[2]/length);
+            }
+            uvs.push(0,1,1,1,1,0,0,0);
+            indices.push(i,i+1,i+2,i,i+2,i+3);
+        }
+        build(quad);
+        return {positions,normals,uvs,indices};
+    }
+
+    // One bay, floor at y=0. The jambs taper in plan so adjacent bays
+    // meet on a radial plane. The curved soffit is visible from below.
+    EngineMesh.arcade = (width,h,depth,r,spring,backWidth=width) => architecturalMesh(quad=>{
+        const z=depth/2;
+        for (const side of [-1,1]) {
+            const x=side*r, front=side*width/2, back=side*backWidth/2;
+            for (const s of [-1,1]) {
+                const end=s>0?front:back;
+                quad([x,0,s*z],[end,0,s*z],[end,h,s*z],[x,h,s*z],[0,0,s]);
+            }
+            quad([x,0,z],[x,0,-z],[x,spring,-z],[x,spring,z],[-side,0,0]);
+            // Tapered bays join in a closed ring. Only freestanding bays need end faces.
+            if(backWidth===width)quad([front,0,z],[back,0,-z],[back,h,-z],[front,h,z],[side,0,0]);
+            for(const y of [0,h]) quad([x,y,z],[front,y,z],[back,y,-z],[x,y,-z],[0,y?1:-1,0]);
+        }
+        const arc=i=>[r*Math.cos(i*Math.PI/6),spring+r*Math.sin(i*Math.PI/6)];
+        for(let i=0;i<6;i++) {
+            const [x,y]=arc(i), [u,v]=arc(i+1);
+            for(const s of [-1,1]) quad([x,y,s*z],[u,v,s*z],[u,h,s*z],[x,h,s*z],[0,0,s]);
+            quad([x,y,z],[u,v,z],[u,v,-z],[x,y,-z],[0,-1,0]);
+        }
+        quad([-r,h,z],[r,h,z],[r,h,-z],[-r,h,-z],[0,1,0]);
+    });
+
+    // A continuous course avoids the overlapping top faces of a ring of boxes.
+    // A partial sweep with a raised outer edge also makes a taut awning.
+    EngineMesh.ringCourse = (outer,inner,h,n,count=n,rise=0) => architecturalMesh(quad=>{
+        const at=(i,r,y)=>[Math.sin(i*2*Math.PI/n)*r,y,Math.cos(i*2*Math.PI/n)*r];
+        for(let i=0;i<count;i++) {
+            for(const y of [0,h]) quad(at(i,outer,y+rise),at(i+1,outer,y+rise),
+                at(i+1,inner,y),at(i,inner,y),[0,y?1:-1,0]);
+            for(const r of [outer,inner]) {
+                const y=r===outer?rise:0;
+                quad(at(i,r,y),at(i+1,r,y),at(i+1,r,y+h),at(i,r,y+h),at(i+.5,r===outer?1:-1,0));
+            }
+        }
+        if(count<n) for(const i of [0,count]) quad(at(i,outer,rise),at(i,inner,0),
+            at(i,inner,h),at(i,outer,h+rise),at(i+n/4,i?1:-1,0));
+    });
+
+    // A crooked, faceted tongue of fire. Each ring shifts sideways so the
+    // silhouette bends at both the shoulder and the tip.
+    EngineMesh.flame = (radius,h,bend) => architecturalMesh(quad=>{
+        const profile=[[0,.68,0],[.24,1,.10],[.55,.59,-.13],[.78,.30,.15],[1,.018,bend]];
+        const at=([y,r,x],a)=>[radius*(x+r*Math.cos(a)),y*h,radius*r*Math.sin(a)];
+        for(let i=0;i<6;i++) {
+            const a=i*Math.PI/3,b=(i+1)*Math.PI/3;
+            const outward=[Math.cos((a+b)/2),0,Math.sin((a+b)/2)];
+            for(let j=1;j<profile.length;j++){
+                const lo=profile[j-1],hi=profile[j];
+                quad(at(lo,a),at(lo,b),at(hi,b),at(hi,a),outward);
+            }
+        }
+    });
+
     // Gabled roof prism: ridge along the X axis at height h, eaves at y=0 over a
     // w×d rectangle. Two sloped quads, two triangular gables, downward base.
     EngineMesh.prism = (w, d, h) => {
@@ -1374,46 +1474,55 @@
         const rnd = () => ((st = (Math.imul(st, 1664525) + 1013904223) >>> 0) / 4294967296);
         const out = { positions: [], normals: [], uvs: [], indices: [] };
         const rice = crop === 'rice', H = rice ? 0.62 : 0.85, R = 3.05;
-        // One two-sided quad, V from v0 at its base edge to v1 at its far edge.
-        const quad = (pts, vs, undersideFirst = false) => {
+        // A blade or leaf ends in one point. Emit the second triangle only
+        // for a four-cornered panel, including for the back face.
+        const panel = (pts, vs, undersideFirst = false) => {
             const ux = pts[1][0] - pts[0][0], uz = pts[1][2] - pts[0][2], ul = Math.hypot(ux, uz) || 1;
+            const tip = pts.length === 3;
             for (const sign of [1, -1]) {
                 const base = out.positions.length / 3;
-                // Upright stalks take light on both sides. A horizontal maize
-                // leaf has a distinct underside, wound first in this mesh.
-                const ny = undersideFirst ? -0.97 * sign : 0.97;
+                // Keep both sides of the blades bright. The sideways component
+                // must still dominate the slope on the back of a splayed blade.
+                const ny = undersideFirst ? -.97 * sign : .91;
+                const horizontal = (undersideFirst ? .25 : .41) * sign / ul;
                 pts.forEach((p, k) => {
-                    out.positions.push(p[0], p[1], p[2]);
-                    out.normals.push(-uz / ul * 0.25 * sign, ny, ux / ul * 0.25 * sign);
-                    out.uvs.push(k === 0 || k === 3 ? 0 : 1, vs[k]);
+                    out.positions.push(...p);
+                    out.normals.push(-uz * horizontal, ny, ux * horizontal);
+                    out.uvs.push(tip && k===2 ? .5 : k===0 || k===3 ? 0 : 1, vs[k]);
                 });
-                if (sign === 1) out.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-                else out.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+                if (sign === 1) {
+                    out.indices.push(base,base+1,base+2);
+                    if(!tip)out.indices.push(base,base+2,base+3);
+                } else {
+                    out.indices.push(base,base+2,base+1);
+                    if(!tip)out.indices.push(base,base+3,base+2);
+                }
             }
         };
-        // Maize (b1064, the Maya): one tall stalk, broad leaves arching out from it, a
-        // cob on its side and a tassel on top. The texture paints V up to 0.75 green
-        // and the rest gold, so the stalk and leaves stay green and the cob and the
-        // tassel are the yellow tips.
+        // TexGen.crop paints green below V=.75, a gold ear up to .92 and
+        // a muted straw tassel above it. Leave space for texture filtering.
         const maize = (x, z, scale) => {
             const h = 1.5 * scale * (0.85 + rnd() * 0.25), turn = rnd() * Math.PI;
             for (const a of [turn, turn + Math.PI / 2]) {   // the stalk, crossed for volume
                 const dx = Math.cos(a) * 0.035, dz = Math.sin(a) * 0.035;
-                quad([[x - dx, 0.02, z - dz], [x + dx, 0.02, z + dz], [x + dx * 0.7, h, z + dz * 0.7], [x - dx * 0.7, h, z - dz * 0.7]], [0, 0, 0.72, 0.72]);
+                panel([[x - dx, 0, z - dz], [x + dx, 0, z + dz], [x + dx * 0.7, h, z + dz * 0.7], [x - dx * 0.7, h, z - dz * 0.7]], [0, 0, 0.72, 0.72]);
             }
             for (let l = 0; l < 4; l++) {   // the leaves, spiralling up
                 const a = turn + l * 2.4, y = h * (0.25 + l * 0.17), len = 0.5 + rnd() * 0.15;
                 const dx = Math.cos(a), dz = Math.sin(a), w = 0.08;
-                const ex = x + dx * len, ez = z + dz * len, ey = y + 0.12 - len * 0.25;
-                quad([[x - dz * w, y, z + dx * w], [x + dz * w, y, z - dx * w], [ex + dz * 0.01, ey, ez - dx * 0.01], [ex - dz * 0.01, ey, ez + dx * 0.01]], [0.15, 0.15, 0.7, 0.7], true);
+                const mx=x+dx*len*.52, mz=z+dz*len*.52, my=y+len*.29;
+                const left=[mx-dz*w,my,mz+dx*w], right=[mx+dz*w,my,mz-dx*w];
+                panel([[x-dz*w*.44,y,z+dx*w*.44],[x+dz*w*.44,y,z-dx*w*.44],right,left],
+                    [.15,.15,.46,.46],true);
+                panel([left,right,[x+dx*len,y-.07,z+dz*len]],[.46,.46,.7],true);
             }
             const ca = turn + 1.2, sx = Math.sin(ca), cs = Math.cos(ca);   // the cob
-            const cx = x + cs * 0.09, cz = z + sx * 0.09, cy = h * 0.55;
-            quad([[cx - sx * 0.07, cy, cz + cs * 0.07], [cx + sx * 0.07, cy, cz - cs * 0.07],
+            const cx = x + cs * 0.028, cz = z + sx * 0.028, cy = h * 0.55;
+            panel([[cx - sx * 0.07, cy, cz + cs * 0.07], [cx + sx * 0.07, cy, cz - cs * 0.07],
                   [cx + sx * 0.05 + cs * 0.06, cy + 0.26, cz - cs * 0.05 + sx * 0.06],
-                  [cx - sx * 0.05 + cs * 0.06, cy + 0.26, cz + cs * 0.05 + sx * 0.06]], [0.82, 0.82, 1, 1]);
-            const tx = Math.cos(turn) * 0.06, tz = Math.sin(turn) * 0.06;   // the tassel
-            quad([[x - tx, h, z - tz], [x + tx, h, z + tz], [x + tx * 0.3, h + 0.2, z + tz * 0.3], [x - tx * 0.3, h + 0.2, z - tz * 0.3]], [0.85, 0.85, 1, 1]);
+                  [cx - sx * 0.05 + cs * 0.06, cy + 0.26, cz + cs * 0.05 + sx * 0.06]], [.79, .79, .89, .89]);
+            const tx = Math.cos(turn) * .032, tz = Math.sin(turn) * .032;   // the tassel
+            panel([[x - tx, h, z - tz], [x + tx, h, z + tz], [x + tx * 0.3, h + 0.2, z + tz * 0.3], [x - tx * 0.3, h + 0.2, z - tz * 0.3]], [.95, .95, 1, 1]);
         };
         const plant = (x, z, scale) => {
             if (crop === 'maize') return maize(x, z, scale);
@@ -1422,22 +1531,18 @@
                 const a = turn + b * Math.PI * 2 / blades + (rnd() - 0.5) * 0.5;
                 const dx = Math.cos(a), dz = Math.sin(a);
                 const h = H * scale * (0.75 + rnd() * 0.35), w = rice ? 0.075 : 0.05;
-                const lean = (rice ? 0.22 : 0.1) * h;
-                const tipX = x + dz * lean, tipZ = z - dx * lean;
-                // Rice: one blade, base to tip. Wheat: a stalk and a broader ear on top.
-                const segs = rice ? [[0, 1, w, 0]] : [[0, 0.7, w * 0.6, w * 0.6], [0.7, 1, w * 2, w * 0.4]];
-                for (const [v0, v1, w0, w1] of segs) {
-                    const y0 = 0.02 + h * v0, y1 = 0.02 + h * v1;
-                    const bx = x + (tipX - x) * v0, bz = z + (tipZ - z) * v0, ex = x + (tipX - x) * v1, ez = z + (tipZ - z) * v1;
-                    const pts = [[bx - dx * w0, y0, bz - dz * w0], [bx + dx * w0, y0, bz + dz * w0],
-                                 [ex + dx * w1, y1, ez + dz * w1], [ex - dx * w1, y1, ez - dz * w1]];
-                    const vs = [v0, v0, v1, v1];
-                    for (const sign of [1, -1]) {
-                        const base = out.positions.length / 3;
-                        pts.forEach((p, k) => { out.positions.push(p[0], p[1], p[2]); out.normals.push(-dz * 0.25 * sign, 0.97, dx * 0.25 * sign); out.uvs.push(k === 0 || k === 3 ? 0 : 1, vs[k]); });
-                        if (sign === 1) out.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-                        else out.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
-                    }
+                // Splay the sheaf out from a common root. Preserve the plant
+                // positions and random sequence in both field layouts.
+                const rise = h + .02, lean = (rice ? .37 : .17) * h;
+                const tx=x+dz*lean, tz=z-dx*lean;
+                if(rice) {
+                    panel([[x-dx*w,0,z-dz*w],[x+dx*w,0,z+dz*w],[tx,rise,tz]],[0,0,1]);
+                } else {
+                    const mx=x+dz*lean*.57, mz=z-dx*lean*.57, my=rise*.68;
+                    panel([[x-dx*w*.62,0,z-dz*w*.62],[x+dx*w*.62,0,z+dz*w*.62],
+                        [mx+dx*w*.52,my,mz+dz*w*.52],[mx-dx*w*.52,my,mz-dz*w*.52]],[0,0,.68,.68]);
+                    panel([[mx-dx*w*1.72,my,mz-dz*w*1.72],[mx+dx*w*1.72,my,mz+dz*w*1.72],
+                        [tx,rise,tz]],[.68,.68,1]);
                 }
             }
         };

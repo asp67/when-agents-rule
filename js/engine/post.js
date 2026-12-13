@@ -71,6 +71,19 @@
             gl_FragColor = vec4(clamp(c, 0.0, 1.0), here.a);
         }`;
 
+    // A short exposure centred on the current pose. Sample this frame
+    // only, so no old positions survive a camera cut or a change of sight.
+    const SHUTTER = `
+        precision highp float;
+        uniform sampler2D uSrc;
+        uniform vec2 uTexel, uDelta;
+        void main() {
+            vec2 p = gl_FragCoord.xy * uTexel;
+            vec4 c = texture2D(uSrc,p);
+            vec3 sides = texture2D(uSrc,p-uDelta).rgb + texture2D(uSrc,p+uDelta).rgb;
+            gl_FragColor = vec4(c.rgb*0.58 + sides*0.21, c.a);
+        }`;
+
     const EnginePost = {
         // How strongly a scene drawn smaller than the canvas is sharpened on its way up.
         // Nothing at full size: a picture that was not stretched needs no repair.
@@ -81,7 +94,7 @@
         },
         create(gl) {
             if (!EnginePost.supported(gl)) return null;
-            let prog;
+            let prog, shutter;
             try { prog = GLCore.compileProgram(gl, VERT, FRAG); } catch (e) { return null; }
             const quad = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, quad);
@@ -137,6 +150,40 @@
                     gl.viewport(0, 0, w, h);
                     return true;
                 },
+                // Draw only at samples already occupied by the moving mesh.
+                // Reuse the existing colour and depth targets, before particles,
+                // fog, labels and health bars. No history or velocity buffer.
+                soften(renderer, cam, movers) {
+                    if (!size || !movers.length || shutter===null) return;
+                    if (!shutter) {
+                        const prefix=renderer._rolling ? '#define ROLLING_GROUND\n' : '';
+                        try { shutter=GLCore.compileProgram(gl,prefix+EngineAtmosphere.motionVertex,SHUTTER); }
+                        catch { shutter=null; return; }
+                    }
+                    const [w,h]=size, U=shutter.uniforms;
+                    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,readFb);
+                    gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+                    gl.bindFramebuffer(gl.FRAMEBUFFER,drawFb);
+                    gl.useProgram(shutter);
+                    if (renderer._land) renderer._bindLand(U);
+                    gl.activeTexture(gl.TEXTURE0);
+                    gl.bindTexture(gl.TEXTURE_2D,tex);
+                    gl.uniform1i(U.uSrc,0);
+                    gl.uniform2f(U.uTexel,1/w,1/h);
+                    gl.uniformMatrix4fv(U.uView,false,cam.view);
+                    gl.uniformMatrix4fv(U.uProj,false,cam.proj);
+                    gl.depthMask(false);
+                    gl.depthFunc(gl.EQUAL);
+                    for (const m of movers) {
+                        gl.uniform2f(U.uDelta,m.dx,m.dy);
+                        gl.uniformMatrix4fv(U.uModel,false,m.model);
+                        gl.uniformMatrix4fv(U.uBones,false,m.bones);
+                        GLCore.drawMesh(gl,shutter,m.buf);
+                    }
+                    gl.depthFunc(gl.LESS);
+                    gl.depthMask(true);
+                    gl.useProgram(renderer.prog);
+                },
                 // The scene as a texture (its samples resolved), and onto the canvas of
                 // W x H. Leaves the canvas bound with its whole viewport, blending off and
                 // depth testing on; the caller restores its program.
@@ -170,7 +217,7 @@
                 // What present() resolved: { tex, w, h }, for the bloom to read.
                 get scene() { return size ? { tex, w: size[0], h: size[1] } : null; },
                 get size() { return size; },
-                dispose() { release(); gl.deleteBuffer(quad); },
+                dispose() { release(); if (shutter) gl.deleteProgram(shutter); gl.deleteBuffer(quad); },
             };
         },
     };

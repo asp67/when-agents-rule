@@ -111,7 +111,7 @@ test('the scores of a running match never hold the game up: a budget, the newest
     assert.deepEqual([rounds, p.ledger._live.pending, p.timers.length], [18, 0, 0]);
     // Scoring the match is cheap enough to do so: Scale v4.1 drops heuristic step scanning completely.
     const src = fs.readFileSync(path.join(root, 'js/eval/ledger.js'), 'utf8');
-    assert.match(src, /SCALE: 'v4\.1'/);
+    assert.match(src, /SCALE: 'v4\.3'/);
     assert.doesNotMatch(src, /checksOf|settle = 600/);
 });
 
@@ -161,7 +161,7 @@ test('at full size the models stand side by side, and the sections run gameplay,
     const { u, els, ledger } = match();
     u.toggleBenchFull(true);
     const html = els.benchFull.innerHTML;
-    assert.match(html, /^<div class="bf-box" onclick="event\.stopPropagation\(\)"><div class="bf-head"><b>bench\.matrix<\/b><span class="bf-pill">bench\.mode\.realtime<\/span><span class="bf-pill">v4\.1<\/span><button type="button" class="bf-close" onclick="game\.ui\.toggleBenchFull\(false\)"[^>]*>✕<\/button><\/div><div class="bf-body"><div class="bb" style="--n:2">/);
+    assert.match(html, /^<div class="bf-box" onclick="event\.stopPropagation\(\)"><div class="bf-head"><b>bench\.matrix<\/b><span class="bf-pill">bench\.mode\.realtime<\/span><span class="bf-pill">v4\.3<\/span><button type="button" class="bf-close" onclick="game\.ui\.toggleBenchFull\(false\)"[^>]*>✕<\/button><\/div><div class="bf-body"><div class="bb" style="--n:2">/);
     // A column a model: every row holds one cell a model, behind one label.
     const rows = rowsOf(html);
     assert.ok(rows.length >= 25, rows.length + ' rows');
@@ -477,15 +477,15 @@ test('the board opens without the Bench panels: from the results screen and in t
         els.arenaSummaryScreen = sum; els.summaryProfile = card;
         u.game.openAIAIManager.transcripts.hasData = () => true;
         u.updateSummaryProfile();
-        assert.match(card.innerHTML, /<table class="bm">.*<button type="button" class="summary-board-btn" onclick="game\.ui\.toggleBenchFull\(true\)">bench\.b\.fullBtn<\/button><p class="summary-profile-note">sum\.profileNote<\/p><div class="bf-share"><h4>share\.title/s);
+        assert.match(card.innerHTML, /<table class="bm">.*<button type="button" class="summary-board-btn" onclick="game\.ui\.toggleBenchFull\(true, 'metrics'\)">bench\.b\.fullBtn<\/button><p class="summary-profile-note">sum\.profileNote<\/p><div class="bf-share"><h4>share\.title/s);
         assert.match(card.innerHTML, /<div class="bs-pic"><svg xmlns.*<\/svg><\/div><\/div>$/s, 'the picture that sums the match up, with its buttons');
-        assert.match(card.innerHTML, /class="bs-btn is-on" onclick="game\.ui\.benchShareAxis\('outPerOk'\)"/);
-        assert.match(card.innerHTML, /<rect class="sweet-spot"/);
+        assert.match(card.innerHTML, /class="bs-btn is-on" aria-pressed="true" onclick="game\.ui\.benchShareAxis\('performance'\)"/);
+        assert.match(card.innerHTML, /share\.profileTitle/);
         // Another axis is drawn on the card, where the picture is.
         u.benchShareAxis('tokens');
-        assert.match(card.innerHTML, /class="bs-btn is-on" onclick="game\.ui\.benchShareAxis\('tokens'\)"/);
+        assert.match(card.innerHTML, /class="bs-btn is-on" aria-pressed="true" onclick="game\.ui\.benchShareAxis\('tokens'\)"/);
         assert.match(card.innerHTML, />share\.xTokens<\/text>/);
-        u.toggleBenchFull(true);
+        u.toggleBenchFull(true, 'metrics');
         assert.equal(els.benchFull.style.display, '');
         assert.match(els.benchFull.innerHTML, /<div class="bb" style="--n:2">/);
         assert.doesNotMatch(els.benchFull.innerHTML, /bf-share|<svg xmlns/, 'the chart to share is not on the board');

@@ -156,3 +156,45 @@ test('the frame: a picture of its own only when one is wanted, never for the sec
     // Focus is on (build 1190, switched on from stills); the measuring switch is not.
     assert.match(s, /this\.postUpscale = true;\s+this\.tiltShift = true;\s+this\.postAlways = false;/);
 });
+
+test('a short exposure affects moving bodies only and is bounded across zoom and cuts',()=>{
+    const s=load(['js/simulation/island.js','math3d','mesh','texgen','buildings','units','atmosphere','post','gamerenderer']);
+    const r=Object.create(s.EngineRenderer.prototype);
+    r.PH=1080;
+    const view=s.M3D.identity();
+    r._cam={view,tanHalf:.2,aspect:1.6};
+    const ue={type:'infantry'}, out=[], caster={};
+    const step=(frame,x)=>r._trackMotion(ue,caster,{x,z:-20},frame,1/60,out);
+    step(1,0); step(2,0);
+    assert.equal(out.length,0);
+    step(3,.2);
+    assert.equal(out.length,1);
+    assert.ok(caster.dx>0 && caster.dx*1080*1.6<=1.651);
+    assert.equal(caster.dy,0);
+    view[12]=-.2; step(4,.4); // camera matches the unit
+    step(6,.5); step(7,4); // missed a frame, then jumped
+    assert.equal(out.length,1);
+    const gl=card(), post=s.EnginePost.create(gl);
+    post.begin(1280,720);
+    post.soften(r,r._cam,[]);
+    assert.equal(named(gl,'blitFramebuffer').length,0);
+    post.soften(r,r._cam,out);
+    assert.equal(named(gl,'blitFramebuffer').length,1);
+    assert.deepEqual(named(gl,'depthFunc'),[['EQUAL'],['LESS']]);
+    assert.deepEqual(named(gl,'depthMask'),[[false],[true]]);
+});
+
+test('swing interpolation crosses the timer wrap but ignores target resets and frozen views',()=>{
+    const s=load(['js/simulation/island.js','math3d','mesh','texgen','buildings','units','atmosphere','post','gamerenderer']);
+    const r=Object.create(s.EngineRenderer.prototype);
+    const u={isAttacking:true,attackTimer:950};
+    r.units=[u]; r.beginSimStep(); u.attackTimer=0;
+    r._drawAlpha=.5;
+    assert.equal(r._strikePhase(u),.975);
+    r._drawAlpha=1;
+    assert.equal(r._strikePhase(u),0);
+    u.attackTimer=450; r.beginSimStep(); u.attackTimer=0;
+    r._drawAlpha=.5;
+    assert.equal(r._strikePhase(u),0);
+    assert.equal(u.attackTimer,0);
+});

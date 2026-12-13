@@ -34,3 +34,27 @@ test('a crop mesh is valid, stays on its field, and the evenly filled one is den
     }
     assert.ok(n.rowsrice > n.scatterrice * 1.5 && n.rowswheat > n.scatterwheat * 1.5, 'evenly filled is denser: ' + JSON.stringify(n));
 });
+
+test('Maya maize samples green stalks and leaves, gold ears and subdued tassels', () => {
+    // GLCore uploads the canvas without flipping it, so row zero is V=0.
+    const rows = [];
+    const ctx = { fillRect(x, y) {
+        (rows[y] ??= []).push(this.fillStyle.match(/\d+/g).map(Number));
+    }};
+    const painter = { window: {}, document: { createElement: () => ({ getContext: () => ctx }) } };
+    vm.createContext(painter);
+    for (const file of ['simulation/rng', 'simulation/math', 'simulation/island', 'engine/texgen']) {
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/' + file + '.js'), 'utf8'), painter);
+    }
+    const texture = painter.window.TexGen.crop('maize', 147);
+    const green = ([r,g,b]) => g > r && g > b;
+    const gold = ([r,g,b]) => r > g && g > 2*b;
+    assert.equal(rows.length, texture.height);
+    for (const [y, row] of rows.entries()) {
+        const v = y / (texture.height - 1);
+        assert.equal(row.length, texture.width);
+        if (v <= .72) assert.ok(row.every(green), 'green stalk or leaf at V=' + v);
+        if (v >= .79 && v <= .89) assert.ok(row.every(gold), 'gold ear at V=' + v);
+        if (v >= .95) assert.ok(row.every(([r,g]) => r < 215 && g > 120), 'muted tassel at V=' + v);
+    }
+});

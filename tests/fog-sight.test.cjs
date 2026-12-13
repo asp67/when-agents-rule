@@ -33,7 +33,7 @@ test('a spectator sees unscouted land as a thick cloud, and land out of sight wi
     assert.deepEqual(Array.from(T.player.explored), [64, 68, 76, 110]);
     assert.equal(Fog.sightFade({ spectatorMode: true }), Fog.OUT_OF_SIGHT);
     assert.equal(Fog.sightFade({ spectatorMode: false }), 0);
-    assert.ok(Fog.OUT_OF_SIGHT > 0.5 && Fog.OUT_OF_SIGHT < 0.9);
+    assert.equal(Fog.OUT_OF_SIGHT, 0.50, 'spectator terrain retains half its colour outside sight');
 });
 
 test('the out-of-sight map is opaque wherever nothing is in sight, and drawn for a spectator only', () => {
@@ -50,9 +50,32 @@ test('the out-of-sight map is opaque wherever nothing is in sight, and drawn for
 test('the shader fades the land out of sight from that map, not the mist and not what is drawn unlit', () => {
     const shader = read('js/engine/atmosphere.js'), renderer = read('js/engine/gamerenderer.js');
     assert.match(shader, /uniform sampler2D uSightMap;/);
-    assert.match(shader, /if \(uSight\.y > 0\.0 && uMist < 0\.5\) \{\s+float away = texture2D\(uSightMap, vWorld\.xz\*uSight\.x \+ 0\.5\)\.a\*uSight\.y\*\(1\.0-uUnlit\);/);
+    assert.match(shader, /if \(uSight\.y > 0\.0 && uMist < 0\.5\) \{\s+float away = texture2D\(uSightMap, vWorld\.xz\*uSight\.x \+ 0\.5\)\.a\*\(1\.0-uUnlit\);/);
+    assert.match(shader, /mix\(col, vec3\(gray\), away\*uSight\.y\)\*\(1\.0 - 0\.1152\*away\)/,
+        'the visibility mask controls dimming independently of the desaturation setting');
     // Its own texture unit, over the fog plane's square.
     assert.match(renderer, /gl\.activeTexture\(gl\.TEXTURE6\);[\s\S]{0,200}gl\.uniform1i\(this\.prog\.uniforms\.uSightMap, 6\);/);
     assert.match(renderer, /this\._sightSize = fow\.displayWorldSize \|\| fow\.mapSize \|\| 800;/);
     assert.equal((renderer.match(/TEXTURE6/g) || []).length, 1, 'no other map on that unit');
+});
+
+test('the player and spectator clear both the visible cell and its filter footprint',()=>{
+    for (const spectator of [false,true]) {
+        const {f,N,puts}=fogFor(spectator);
+        const mask=puts.find(p=>p.canvas===f._scratchCanvas).data;
+        const alpha=x=>mask[(N*5+x)*4+3];
+        assert.equal(alpha(9),255);
+        assert.equal(alpha(10),255);
+        assert.ok(alpha(11)<255 && alpha(11)>alpha(12) && alpha(12)>0);
+        assert.equal(alpha(13),0);
+        const old=f._clearMask;
+        f.fogGrid.fill(1);
+        f.fogGrid[0]=2;
+        f.paintFog();
+        assert.equal(f._clearMask,old);
+        assert.equal(alpha(9),0,'an old opening disappears when the unit moves');
+        assert.equal(f.fogGrid[9],1,'the display mask never changes exploration');
+        assert.equal(mask[3],255);
+        assert.equal(mask[(N-1)*4+3],0,'no wrap at the map edge');
+    }
 });

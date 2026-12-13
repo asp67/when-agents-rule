@@ -85,7 +85,7 @@
                 floatSum: m.floatSum || 0, resTurns: m.resTurns || 0,
                 oppSum: m.oppSum || 0, prodUsedSum: m.prodUsedSum || 0,
                 passiveWaits: m.passiveWaits || 0, justifiedWaits: m.justifiedWaits || 0,
-                turns: (m.batch && m.batch.total) || p.decisions || 0,
+                turns: m.batch?.total ?? p.decisions ?? 0,
                 spatialOrders: sp.spatialOrders || 0, spatialErrors: sp.spatialErrors || 0,
                 expScore: sp.expScore == null ? null : sp.expScore, discScore: sp.discScore == null ? null : sp.discScore,
                 discTerm: sp.discTerm == null ? null : sp.discTerm,

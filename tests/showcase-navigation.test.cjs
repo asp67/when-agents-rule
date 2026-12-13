@@ -54,3 +54,25 @@ test('showcase selectors preserve terrain and age in the URL and menu clears the
  const url=new URL(calls[0][1]);assert.equal(url.searchParams.get('terrain'),'winter');assert.equal(url.searchParams.get('age'),'bronze');
  const next=setup(url.href);next.game.reloadToMenu();assert.equal(next.calls[0][1],'http://localhost:5173/');
 });
+
+test('previewing fire changes the view without damaging the building or changing lighting',()=>{
+ const {game}=setup('http://localhost:5173/?showcase=1');
+ const target={x:3,z:8,set(x,y,z){this.x=x;this.z=z;}};
+ game.renderer={cameraTarget:target,_halfH:62,_yaw:0,_pitch:.6,_cameraMoveId:0,
+   visualStyle:'classic',_clampTarget(){}};
+ game.disableActionCam=()=>{};
+ const b=Object.freeze({x:40,z:64,health:120,_fireBox:{ex:3,ey:5,ez:4}});
+ game.previewShowcaseFire(b);
+ assert.equal(game._showcaseFire,undefined);
+ game._showcaseCivilization='roman';
+ game.previewShowcaseFire(b);
+ assert.equal(game._showcaseFire,b);
+ assert.equal(target.x,40);
+ game.previewShowcaseFire({...b,x:20});
+ assert.equal(target.x,20);
+ game.previewShowcaseFire(null);
+ assert.equal(game._showcaseFire,null);
+ assert.deepEqual([target.x,target.z,game.renderer._halfH],[3,8,62]);
+ assert.equal(game.renderer.visualStyle,'classic');
+ assert.equal(b.health,120);
+});

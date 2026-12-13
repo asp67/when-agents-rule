@@ -215,7 +215,7 @@ test('civilization facial hair covers every human class, with stable color varia
         for(const variant of variants) for(const type of s.EngineUnits.TYPES) {
             const parts=s.EngineUnits.parts(type,{civ,variant});
             assert.equal(parts.filter(p=>p.tex==='mouth'||p.tex==='cleanFace').length,0,civ+'/'+type);
-            const beard=parts.filter(p=>p.tex===colors[variant] && p.kind==='sphere' && !p.bone && p.m[13]<(type==='cavalry'?1.78:1.42));
+            const beard=parts.filter(p=>p.tex===colors[variant] && p.kind==='sphere' && p.bone===(type==='cavalry'?'rider':null) && p.m[13]<(type==='cavalry'?1.78:1.42));
             assert.ok(beard.length,civ+'/'+type+' beard');
         }
     }
@@ -247,7 +247,7 @@ test('Roman and Maya faces use a painted mouth, leaving hands and noses unpainte
         const painted=parts.filter(p=>p.tex==='cleanFace');
         assert.equal(painted.length,1);
         assert.equal(painted[0].kind,'sphere');
-        assert.equal(painted[0].bone,null);
+        assert.equal(painted[0].bone,type==='cavalry'?'rider':null);
         assert.ok(parts.some(p=>p.tex==='skin'));
         assert.ok(!parts.some(p=>p.tex==='mouth'));
     }
@@ -308,7 +308,7 @@ test('mounted riders have complete, equally substantial arms and connected seate
                 const a=pose.mats[upper.bone]||m.identity(),b=pose.mats[forearm.bone]||m.identity();
                 near(point(m.multiply(a,upper.m),[0,upper.args[2]/2,0]),
                     point(m.multiply(b,forearm.m),[0,-forearm.args[2]/2,0]),'animated elbow');
-                near(point(a,upper.jointStart),upper.jointStart,'shoulder pivot stays attached');
+                near(point(a,upper.jointStart),point(pose.mats.rider||m.identity(),upper.jointStart),'shoulder pivot stays attached to the torso');
             }
             const thigh=limbs.get('thigh'+side),calf=limbs.get('calf'+side);
             near(thigh.jointEnd,calf.jointStart,'joined knee');
@@ -575,7 +575,7 @@ test('trot plants both diagonal pairs, with flat soles and no slide on a straigh
 test('horse joints connect at the bend and the ankle through an entire stride',()=>{
     const {EngineUnits:U,EngineMesh:E}=context();
     const parts=U.parts('cavalry',{civ:'greek',unit:'cavalry'});
-    const joints=parts.filter(p=>p.vertexBones);
+    const joints=parts.filter(p=>/^(foreleg|hindleg)/.test(p.horse));
     assert.equal(joints.length,4);
     const point=(m,y,z)=>[m[5]*y+m[9]*z+m[13],m[6]*y+m[10]*z+m[14]];
     for (const p of joints){
@@ -606,6 +606,85 @@ test('horse joints connect at the bend and the ankle through an entire stride',(
 });
 
 
+
+test('mounted motion stays anchored at the seat, tail root, bridle and rein hand',()=>{
+    const {EngineUnits:U,EngineMesh:E}=context();
+    const parts=U.parts('cavalry',{unit:'heavy_cavalry',civ:'persian'});
+    const tail=parts.find(p=>p.horse==='tail'),mane=parts.find(p=>p.horse==='mane');
+    assert.deepEqual([...new Set(tail.vertexBones)],['','tail','tailTip']);
+    assert.deepEqual([...new Set(mane.vertexBones)],['head','mane']);
+    const links=parts.filter(p=>p.kind==='cylinder' && p.vertexBones);
+    assert.equal(links.length,2);
+    for(const p of links){
+        const {positions}=E.cylinder(...p.args);
+        assert.equal(p.vertexBones.length,positions.length/3);
+        p.vertexBones.forEach((name,i)=>assert.equal(name,positions[3*i+1]<0?'head':'rider'));
+    }
+    const point=(m,x,y,z)=>[0,1,2].map(j=>m[j]*x+m[j+4]*y+m[j+8]*z+m[j+12]);
+    const samples=new Set();
+    for(let i=0;i<48;i++){
+        const opts={stride:i*.05,ride:{weight:1,turn:Math.sin(i*Math.PI/24)}};
+        const {mats}=U.pose('cavalry','walk',0,0,opts);
+        const seat=point(mats.rider,0,1.28,-.04),dock=point(mats.tail,0,1.244,-.73);
+        assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<1e-6);
+        assert.ok(Math.hypot(dock[0],dock[1]-1.244,dock[2]+.73)<1e-6);
+        const tip=point(mats.tailTip,0,.324,-1.14);
+        assert.ok(tip[1]>.22 && tip[2]<-1);
+        samples.add(tip[0].toFixed(2));
+        const cart=U.pose('cavalry','walk',0,0,{...opts,cart:true});
+        assert.ok(!cart.mats.rider && cart.mats.wheels && cart.bob===0);
+    }
+    assert.ok(samples.size>15);
+});
+
+test('chariot wheels roll by distance and the cart clears both the hind legs and the tail',()=>{
+    const {EngineUnits:U,EngineMesh:E}=context();
+    const parts=U.parts('cavalry',{unit:'horse_carriage',civ:'egyptian'});
+    const hubs=parts.filter(p=>p.bone==='wheels' && p.kind==='cylinder' && p.tex==='wood');
+    assert.equal(hubs.length,2);
+    const y=hubs[0].m[13],z=hubs[0].m[14];
+    const pose=stride=>U.pose('cavalry','walk',0,0,{cart:true,stride});
+    const {wheels}=pose(Math.PI*y/2).mats;
+    assert.ok(Math.abs(wheels[5])<1e-6 && wheels[6]>.9999);
+    assert.ok(Math.abs(wheels[5]*y+wheels[9]*z+wheels[13]-y)<1e-6);
+    assert.ok(Math.abs(wheels[6]*y+wheels[10]*z+wheels[14]-z)<1e-6);
+    const rear=parts.filter(p=>/^(hindleg|hoofB|tail)/.test(p.horse));
+    const rail=parts.find(p=>p.kind==='box' && p.tex==='wood' && p.args[1]>.38);
+    const front=rail.m[14]+rail.args[2]/2;
+    for(let i=0;i<96;i++){
+        const {mats}=pose(i*U.TROT.cycle/96);
+        for(const p of rear){
+            const pos=E.horsePart(p.args[0]).positions;
+            for(let k=0;k<pos.length;k+=3){
+                const m=mats[p.vertexBones?.[k/3]??p.bone];
+                const at=m?m[2]*pos[k]+m[6]*pos[k+1]+m[10]*pos[k+2]+m[14]:pos[k+2];
+                assert.ok(at>front+.03,p.horse+' clears cart, '+at+' versus '+front);
+            }
+        }
+    }
+});
+
+test('a halt eases out of the last stride, and replay jumps reset the turn',()=>{
+    const {EngineUnits:U}=context(),ue={};
+    const motion=(walk,delta=0,dt=1/60,reset=false)=>U.rideMotion(ue,walk,delta,dt,reset);
+    motion(true);
+    for(let i=0;i<15;i++) motion(true,.05);
+    assert.ok(ue.ride.turn>.8);
+    const old=ue.ride.turn;
+    assert.equal(motion(true,.25,0).turn,old,'second view cannot integrate twice');
+    let height=.176;
+    for(let i=0;i<12;i++){
+        const ride=motion(false);
+        const {mats,bob}=U.pose('cavalry','idle',0,0,{stride:.64*U.TROT.cycle,ride});
+        const lift=(mats.footA?.[13]||0)+bob;
+        assert.ok(lift>=-1e-6 && lift<=height+1e-6);
+        height=lift;
+    }
+    assert.equal(height,0);
+    assert.equal(motion(true,2,1/60,true).turn,0);
+    const frozen=U.pose('cavalry','walk',0,0,{still:true,stride:1});
+    assert.ok(!frozen.mats.tail && !frozen.mats.rider);
+});
 
 test('rolling ground shares its triangles with packed height samples and stops before the beach',()=>{
     const s=context();
@@ -785,5 +864,84 @@ test('level lots share terrain, picking and packed heights and reset to the orig
             assert.deepEqual(left.positions.slice(l,l+3),right.positions.slice(r,r+3));
             assert.deepEqual(left.normals.slice(l,l+3),right.normals.slice(r,r+3));
         }
+    }
+});
+
+test('double-speed cavalry absorbs the trot without shifting foot contact or the seat pivot',()=>{
+    const U=context().EngineUnits;
+    function travel(speed,framesPerTick){
+        const ue={};
+        U.rideMotion(ue,true,0,1/60,true);
+        for(let i=0;i<120;i++) U.rideMotion(ue,true,0,1/60,false,i%framesPerTick===0?speed*framesPerTick/60:0);
+        return ue.ride;
+    }
+    const walk=travel(6,1), fast=travel(12,1), stepped=travel(12,3);
+    assert.ok(stepped.speed>10 && stepped.speed<13);
+    const point=(m,x,y,z)=>[0,1,2].map(j=>m[j]*x+m[j+4]*y+m[j+8]*z+m[j+12]);
+    const amplitude=ride=>{
+        const heights=[], pitch=[];
+        for(let i=0;i<120;i++){
+            const stride=i*U.TROT.cycle/120;
+            const {bob,mats}=U.pose('cavalry','walk',0,0,{stride,ride});
+            heights.push(bob);pitch.push(mats.rider[6]);
+            assert.ok(Math.abs(U.pose('cavalry','walk',0,0,{stride,ride,far:true}).bob-bob)<1e-6);
+            if(i/120<U.TROT.contact) assert.ok(Math.abs(mats.footA[13]+bob)<1e-6);
+            const seat=point(mats.rider,0,1.28,-.04);
+            assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<1e-6);
+        }
+        return [heights,pitch].map(a=>Math.max(...a)-Math.min(...a));
+    };
+    const normal=amplitude(walk), quicker=amplitude(fast);
+    assert.ok(quicker.every((v,i)=>v>0 && v<.5*normal[i]));
+});
+
+test('the horizon starts beyond the island at maximum zoom on both map sizes',()=>{
+    const s=context(),R=s.EngineRenderer;
+    for(const size of [800,1200]){
+        const r=Object.assign(Object.create(R.prototype),{cameraTarget:{x:0,z:0},_halfH:size*.65,
+            canvas:{clientWidth:1600,clientHeight:900},_pitch:1.35,_yaw:.4});
+        const cam=r._computeCam();
+        assert.ok(cam.haze[0]>cam.dist+size/Math.sqrt(2));
+        assert.ok(cam.haze[1]>cam.haze[0] && cam.haze[1]<cam.dist+2200);
+    }
+});
+
+test('downhill views keep the full lower edge above terrain at the near plane',()=>{
+    const s=context();
+    for (const size of [800,1200]) {
+        const land=s.EngineMesh.settledGround(size*1.25,size);
+        const r=Object.assign(Object.create(s.EngineRenderer.prototype),{
+            terrain:{size},_land:land,W:1600,H:900,canvas:{clientWidth:1600,clientHeight:900}
+        });
+        let tightened=0;
+        for (const graded of [false,true]) {
+            if (graded) land.grade([{x:-45,z:-134,ex:7,ez:6},{x:197,z:-159,ex:5,ez:4}]);
+            for (const [x,z,zoom,yaw,pitch,look] of [
+                [-8,-86,12,3.78,Math.PI/36,0],[-8,-99,10,3.78,Math.PI/36,0],
+                [213,-190,5,5.67,Math.PI/36,0],[-190,317,3.6,3.15,.02,1],
+                [70,-99,2,0,.04,1],[0,0,.8,0,.02,0],[-8,-86,18,3.78,.49,0]
+            ]) for (const width of [540,1600,3200]) {
+                r.W=r.canvas.clientWidth=width;
+                Object.assign(r,{cameraTarget:{x,z},_halfH:zoom,_yaw:yaw,_pitch:pitch,_lookY:look});
+                const c=r._computeCam(), near=c.proj[14]/(c.proj[10]-1);
+                const normal=Math.max(2,c.dist*.05);
+                assert.ok(near>0 && Math.abs(near-c.near)<1e-5);
+                if(c.near<normal) tightened++;
+                if(pitch===.49) assert.equal(c.near,normal,'ordinary camera keeps depth precision');
+                for(let i=-16;i<=16;i++) {
+                    const ray=c.dir.map((v,k)=>v+c.tanHalf*(c.aspect*i/16*c.right[k]-c.up[k]));
+                    const hit=land.hit(c.eye,...ray);
+                    assert.ok(hit>near,'foreground clipped at '+[size,graded,x,z,width,i]);
+                }
+                const p=r.worldToScreen(x,look,z);
+                assert.ok(Math.hypot(p.x-width/2,p.y-450)<.02);
+                if(x===-8 && pitch<.1 && !graded) {
+                    const hit=land.hit(c.eye,...c.dir);
+                    assert.ok(Math.abs(hit-Math.hypot(c.eye[0]-x,c.eye[1]-land.at(x,z),c.eye[2]-z))<.01,
+                        'a foreground crest still obscures the valley');
+                }
+            }
+        }
+        assert.ok(tightened>0,'exercise adaptive clipping');
     }
 });
