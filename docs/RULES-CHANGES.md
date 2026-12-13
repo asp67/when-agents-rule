@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1415: "host" and "pop" are explained, and a lost base has no position (13 December 2026)
+
+**What a model is told changes; nothing plays differently.** A Viking seat lost all its buildings with 80 of the 100 gold a Town Center costs. Without one it could gather nothing, but it had the food and wood for houses, barracks and an army. It waited about forty minutes instead.
+
+- **"host" was never explained.** The state marks a unit `blockedBy: ["host"]` when the building that trains it is missing. The prompt listed the word without its meaning, and the seat read it as "no Town Center" for every unit. Several other recorded seats did the same. The prompt now says: no finished building of the kind that trains or researches it. `"pop"` gets its meaning too: no free population slot.
+- **A wrong position is gone.** `map.yourSpawnArea` is the middle of the seat's buildings. With none standing it read (0, 0), the middle of the map, and the seat took that for its spawn. The field is now left out until a building stands again.
+- **Not changed:** the refusal "No finished Town Center" is right as it is, and no text points the seat to the barracks. What to do is the model's decision.
+- **Hashes:** the rules hash does not move. The harness hash and the prompt version (`agents-rule-v115`) do.
+
+`tests/lost-base-state.test.cjs`.
+
 ## Build 1322: a seat reads speed in map units per second (4 December 2026)
 
 **What a model is told changes; no unit moves differently.** A unit's `speed` reached the seats as the bare stat, a multiple of a worker's pace ("a worker is 1.0"), next to `sight` and `reach` in map units. Seats read it as map units per second.

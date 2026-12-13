@@ -3608,7 +3608,9 @@ class OpenAIAIManager {
         const mapObj = {
             size: game.terrain.size,
             bounds: { minX: -halfMap, maxX: halfMap, minZ: -halfMap, maxZ: halfMap },
-            yourSpawnArea: this.getAIBuildingCenter(ai),
+            // Left out while nothing of the seat stands. It read (0, 0) then, the middle of the
+            // map, and a seat that had lost its base took that for its spawn (b1415).
+            ...(ai.buildings.length ? { yourSpawnArea: this.getAIBuildingCenter(ai) } : {}),
             // Which tiles you occupy, and how many buildings sit in each. Was a single
             // yourBaseTile derived from getAIBuildingCenter — a CENTROID, so a player
             // holding D1 and G7 was told "E4", a tile it has nothing in. Averaging
@@ -4700,7 +4702,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
 
 "plan" saves your objective (one line) and plan (up to ${OpenAIAIManager.PLAN_MAX_STEPS} short steps). Call it only when something changed. Both persist across turns, so omit it to keep them and still issue up to ${OpenAIAIManager.MAX_COMMANDS_PER_TURN} game commands.
 
-"units" and "buildings" each split in two: "units.trainable" / "buildings.buildable" are what you can order now, and "units.blocked" / "buildings.blocked" are what you cannot, each entry carrying "blockedBy" ("age", "tech", "host", "alreadyBuilt", or "builder": no worker left, or no engineer for a trebuchet) and, for buildings, "requiresTech" and "requiredAge". Entries on the open side carry "cost", and a "blockedBy" of "cost" or "pop" when that is all that stands in the way.{{actions}}`;
+"units" and "buildings" each split in two: "units.trainable" / "buildings.buildable" are what you can order now, and "units.blocked" / "buildings.blocked" are what you cannot, each entry carrying "blockedBy" ("age", "tech", "host": no finished building of the kind that trains or researches it, "alreadyBuilt", or "builder": no worker left, or no engineer for a trebuchet) and, for buildings, "requiresTech" and "requiredAge". Entries on the open side carry "cost", and a "blockedBy" of "cost" or "pop" (no free population slot) when that is all that stands in the way.{{actions}}`;
     }
 
     // ----------------------------------------------------------------

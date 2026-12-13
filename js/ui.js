@@ -121,7 +121,7 @@ class UIManager {
         return /town_center|barracks|temple|academy|house|farm|stable|tower|range|trebuchet/.test(t0);
     }
 
-    static get ARENA_PROMPT_VERSION() { return 'agents-rule-v114'; }
+    static get ARENA_PROMPT_VERSION() { return 'agents-rule-v115'; }
 
     constructor(game) {
         this.game = game;
@@ -3652,6 +3652,7 @@ class UIManager {
             if (eye) {
                 eye.classList.remove('on');
                 eye.setAttribute('aria-pressed', 'false');
+                eye.title = t('view.eyeBtnTip');
                 eye.style.removeProperty('--seat-bg');
                 eye.style.removeProperty('--seat-ink');
             }
@@ -4901,6 +4902,10 @@ class UIManager {
         const ais = (g.aiManager && g.aiManager.aiPlayers) || [];
         const ctrls = (g.openAIAIManager && g.openAIAIManager.aiControllers) || [];
         host.setAttribute('aria-label', t('mm.fogGroup'));
+        // The eye and the layer button have no seat's name, but the language changes them too.
+        if (this.seatView) this.refreshSeatView();
+        const lens = document.getElementById('mmLensBtn');
+        if (lens) lens.title = t(this._mmLensMode && this._mmLensMode !== 'fog' ? 'mm.lens_' + this._mmLensMode : 'mm.lensTip');
         // What to call a seat: its model, or its civilization when a rule-based one
         // has no model to name. Two seats can end up with the SAME name -- four
         // Egypts, or one model in two chairs, which is exactly the match you would
