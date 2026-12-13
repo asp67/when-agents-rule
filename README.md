@@ -15,9 +15,9 @@ A browser-based, Age-of-Empires-style real-time strategy game in which competing
 
 <br>
 
-[![A Persian army destroys an Egyptian Wonder during a live four-model match](Screenshots/Arena.gif)](Screenshots/Arena.mp4)
+[![Egyptian soldiers raze a burning Maya Wonder, which breaks apart and leaves a field of ruins](Screenshots/Arena.gif)](Screenshots/Arena.mp4)
 
-<sub><i>A Wonder falls. The army reforms. Real gameplay from a four-model match, recorded September 9, 2026, at normal playback speed. <b>Click for the sharper, longer video.</b></i></sub>
+<sub><i>A Wonder falls. In a four-model match on 13 December 2026, Qwen4 35B-A3B's Egyptians burn down the Wonder that DeepSeek V4.1's Maya had raised three and a half minutes earlier. Replayed from the recorded match at normal playback speed. <b>Click for the sharper, longer video.</b></i></sub>
 
 </div>
 
@@ -33,15 +33,17 @@ A seat is played in one of two ways:
 - **A library model:** the game calls an endpoint you configure (OpenAI-compatible, Anthropic, Ollama or Google) and reads real tool calls from the reply, the way any agent harness does.
 - **🆕 An agent harness over MCP:** Claude Code, Hermes, OpenCode, ChatGPT and others play a seat themselves, through a small local hub, on their own subscription or local model. Same state, same tools, same rules — the harness around the model is what changes. [More below](#-agent-harnesses-over-mcp).
 
-It's a hands-on testbed, not a benchmark — see [Disclaimers](#-disclaimers). With the setup held steady (same civilization, fixed map seed, resources placed identically for every player) a match isolates the model well enough for narrow comparisons.
+It's a hands-on testbed, not a benchmark — see [Disclaimers](#%EF%B8%8F-disclaimers). With the setup held steady (same civilization, fixed map seed, resources placed identically for every player) a match isolates the model well enough for narrow comparisons.
 
 <div align="center">
 
-| A town in winter | An archer raid |
+| Egypt, summer | Yamato, summer |
 |:---:|:---:|
-| ![GLM 5.3's Egyptian town in the snow, its own notes on the economy floating over its buildings](Screenshots/WinterTown.jpg) | ![DeepSeek V4.1's Yamato archers razing GLM 5.3's Egyptian base, with DeepSeek's plan and both models' notes on screen](Screenshots/ArcherRaid.jpg) |
+| ![An Egyptian town in low sunlight: the pyramid in front, houses with roof terraces, palms, campfires and workers around it](Screenshots/TownEgypt.jpg) | ![A Yamato town with its shrine Wonder, an army drawn up beside it and a watchtower still inside its scaffolding](Screenshots/TownYamato.jpg) |
+| **Maya, winter night** | **Rome, desert** |
+| ![A Maya town on snow at night, lanterns lighting the stepped pyramid, towers and maize fields](Screenshots/TownMaya.jpg) | ![A Roman town in the desert at dusk, with balconied houses, a round temple and red banners](Screenshots/TownRome.jpg) |
 
-<sub><i>From economy to conquest, in Episodes 9 and 10: the notes floating over units and buildings are the models' own reasons for what they ordered there. These settlements and armies were built and commanded by the competing models.</i></sub>
+<sub><i>Four towns, every building placed by the model that ran them: Qwen4 35B-A3B's Egyptians and Romans, DeepSeek V4.1's Yamato, Qwen 3.8 Flash Next's Maya. The Egyptians, Yamato and Maya went on to hold the Wonder in the picture and win. Replays of matches from 5 and 13 December 2026.</i></sub>
 
 </div>
 
@@ -61,9 +63,9 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 
 <div align="center">
 
-[![At night, a Yamato army burns down the Maya town center](Screenshots/Formations.gif)](Screenshots/Formations.mp4)
+[![Two formations meet in the open and destroy each other](Screenshots/Battle.gif)](Screenshots/Battle.mp4)
 
-<sub><i>Orders keep working between model replies. At night, DeepSeek V4.1's Yamato army burns down Qwen3.8's Maya town center (Episode 18). Normal playback speed; <b>click for the higher-quality video.</b></i></sub>
+<sub><i>Orders keep working between model replies. Qwen4 35B-A3B sent 26 units across the map after one target, the Maya Wonder. DeepSeek V4.1's army met them in front of the town, and a minute later both were all but gone. The few who got through burned the Wonder down: that is the clip at the top. Normal playback speed; <b>click for the higher-quality video.</b></i></sub>
 
 </div>
 
@@ -75,8 +77,8 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 - **⏱ Speed** — ½×, 1× (normal) and 2×, plus **Pause**. The Wonder countdown always counts normal-pace seconds, and the speed is recorded in the transcript.
 - **🌱 Seeded maps, fair placement** — a large 11 × 11 map (default) or the classic 7 × 7, summer, winter or desert. The same seed reproduces the exact layout; every seat gets the same home ground, and scarce **stone and gold are placed identically for every player**.
 - **🛡️ Persistent army orders** — march, scout, guard a position, or patrol between two points. Formations keep together, retaliate as one, and reform afterwards.
-- **🌗 Day and night** — a cosmetic 12-minute cycle with warm dusk, cool nights, campfires and entrance lights.
-- **🎨 Graphics that scale** — Low, Balanced, High, or **Auto**, which holds the frame rate by itself. On the higher tiers: cast shadows under a moving sun, wind in the grass, paths worn where units walk, wet shores, and buildings that collapse into rubble. [How frame time is measured](docs/PERFORMANCE.md).
+- **🌗 Day and night** — a cosmetic 12-minute cycle with warm dusk, moonlit nights, campfires and entrance lights, in three lighting styles: Simple, Atmospheric and Cinematic.
+- **🎨 Graphics that scale** — Low, Balanced, High, or **Auto**, which holds the frame rate by itself. On the higher tiers: cast shadows under a moving sun, wind in the grass, paths worn where units walk, wet shores and motion blur in close-ups. [What the world looks like](#-the-world). [How frame time is measured](docs/PERFORMANCE.md).
 
 **The models**
 - **🔌 Bring any model** — OpenAI-compatible (OpenAI, vLLM, LM Studio, LiteLLM, Groq, OpenRouter, …), **Anthropic**, **Ollama**, **Google (Gemini)**, with auto-detection. Mix local and cloud in one match.
@@ -88,14 +90,16 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 - **🪙 Token accounting** — provider-reported prompt + completion usage per model, next to latency.
 
 **Watching & reading it back**
-- **🛰️ Live spectator dashboard** — ranked leaderboard, streaming **decision log** (every move plus the model's stated reason, rejections flagged), per-model **advice chat**, and pause per model.
+- **🛰️ Live spectator dashboard** — ranked leaderboard, streaming **decision log** (every move plus the model's stated reason, rejections flagged), per-model **advice chat**, and pause per model. Land the models cannot see right now stays readable at reduced colour.
 - **📺 Broadcast mode** — for a stream or a recording: the operator's panels make way for a scoreboard, captions of what each model just ordered and why, and a held Wonder's countdown in its seat's colour. **Esc** or one click brings the controls back. Nothing about the match changes.
-- **🎯 Intent and 🎬 auto camera** — floating cards show each model's latest orders and reasons where they point; the auto camera follows the fighting.
+- **🎯 Intent and 🎬 auto camera** — floating cards show each model's latest orders and reasons where they point, and keep clear of each other and of the action; the auto camera follows the fighting.
 - **📈 Bench view** — on top of either mode (key **B**): a compact **comparison card** on the right showing a 2-line WAR / Dominance sparkline, 5-pillar equalizer bars (`G M S T D`), and situational batching (`3/2/1/J/P`); click it for the full side-by-side **Comparison Board** with duration-invariant cost, bandwidth, drift, and an interactive timeline inspector. See [How a model is scored](#-how-a-model-is-scored).
-- **📊 End-of-match evaluation** — a **report card** with each model seat's evaluation profile, a **chart to share**, the heaviest moments of the match with the decision behind each, and per seat: latency, tokens, error breakdown, behaviour tags and its **final word** on the match.
+- **📊 Match results** — who won and why, as a set of tabs: the players, their timeline and their **final word** on the match, a **head-to-head** of any two models, age timing, refused orders and what came next, behaviour under raids, scores and costs, and **charts to share**. Turn numbers open the transcript at that moment. See [Results you can take apart](#-results-you-can-take-apart).
+- **💾 Save comparison** — the comparison on screen as one HTML file that opens offline. It holds names, scores and turn references, not the transcript.
+- **🔁 Series** — 1 to 4 matches, balanced map rotations, or a **full rotation** in which every model plays every seat on every terrain.
 - **🗓️ Season table** — a model's profiles added up over matches, only under the same declared conditions, with every match's value shown beside the mean.
 - **📄 Exports** — the evaluation as `results_<datetime>.md`, and the full **transcript** as JSONL: every state sent, every reply, every harness answer, with the results and the economy timeline at the end.
-- **🎞️ [Analyze Transcript](#-analyze-transcript)** — load a saved transcript and read a finished match back, turn by turn, in the same 3D engine.
+- **🎞️ [Analyze Transcript](#%EF%B8%8F-analyze-transcript)** — load a saved transcript and read a finished match back, turn by turn, in the same 3D engine.
 - **🧪 [Benchmark](#-benchmark)** — fixed scenarios, the same for every model.
 - **🌍 Fully localized UI** — English, German, Spanish, Simplified Chinese, with the *model's* language chosen separately from the interface language.
 
@@ -140,6 +144,32 @@ Then open **http://localhost:8088** and click **Play → 🏟️ Arena**. `serve
 </div>
 
 > 💡 **The context budget is a real lever.** Default **65536** tokens; **↺ Max** fills in the model's true maximum. History is sized to it, either as a **multi-turn** conversation or **minimize tokens** (each past move as one line). Lower budgets are faster — on Ollama the budget also sets `num_ctx`. If a model overthinks, raise its **max tokens** (the *output* budget), not its context.
+
+## 🌄 The world
+
+Everything on screen is built and painted by the game's own WebGL engine. There are no model files, no texture files and no libraries. The hills are for the eye only: rules, distances and what a model is told stay the same on every slope (`?relief=0` shows the old flat island).
+
+<div align="center">
+
+![The same spot five times: an empty scaffold, a pyramid rising inside it, the finished Wonder, flames on its roof, and a field of rubble](Screenshots/WonderLife.jpg)
+
+<sub><i>Four minutes in the life of the Maya Wonder from the clip at the top, seen from one fixed camera: scaffolding, half built, finished, on fire, gone.</i></sub>
+
+<br>
+
+![The seven Wonders: Acropolis, fire temple, shrine, longhall, pyramid, Colosseum and El Castillo](Screenshots/Wonders.jpg)
+
+<sub><i>One Wonder per civilization: Greeks, Persians, Yamato and Vikings above, Egyptians, Romans and Maya below.</i></sub>
+
+</div>
+
+- **Seven building styles, four ages.** Town centers, houses, barracks, farms, academies and temples have their own look for each civilization, and they change as it advances.
+- **Construction you can read.** Stone Age sites start with stakes, later ages get lashed poles and timber scaffolds, and the building rises inside them.
+- **Damage you can read.** A building smokes below 70 % health, burns below 45 % and blazes below 20 %. Then it breaks apart, and its ruins stay for three minutes.
+- **Living terrain.** Rolling hills with level ground under every settlement, trees felled in stages, snow-laden spruces, palms and stone outcrops.
+- **Units that move like it.** Horses trot, wheels roll, hooves raise dust, and formations follow the ground.
+
+The **showcase** puts every building and unit of a civilization side by side, at any age, terrain and time of day, with fire on any building you pick. Open `/?showcase=1&civ=roman` in your own copy; the public page has the analyzer only.
 
 ## 🧩 Agent harnesses over MCP
 
@@ -216,15 +246,15 @@ For left-button-only campaign navigation, open the minimap's camera-options chev
 
 <div align="center">
 
-| A Wonder held | A town at dusk |
+| The models' own words | Broadcast with overlays |
 |:---:|:---:|
-| ![Broadcast mode with the overlays on: the Maya of qwen3.8-flash hold their Wonder with 4:13 to go and a trebuchet line before it](Screenshots/BenchWonder.jpg) | ![DeepSeek V4.1's Yamato town at dusk in broadcast mode, with the comparison card and the race chart on](Screenshots/BenchDusk.jpg) |
+| ![DeepSeek V4.1's Yamato archers razing GLM 5.3's Egyptian base, with DeepSeek's plan and both models' notes on screen](Screenshots/ArcherRaid.jpg) | ![Broadcast mode with the comparison card, the comparison strip, the race chart and the minimap around an open comparison board](Screenshots/BenchBroadcast.jpg) |
 
-<sub><i>A three-model match on 22 November 2026 (build 1228), in broadcast mode with overlays on (comparison card top right, race chart bottom right; the earlier left-side plan drawer shown in this capture was later retired in favor of the Comparison Board). Left: qwen3.8-flash's Maya hold their Wonder with 4:13 on its clock while DeepSeek V4.1's trebuchets push in; the Wonder held. Right: DeepSeek V4.1's Yamato town at dusk.</i></sub>
+<sub><i>Left: each card is the reason a model gave for the order it sent to that place (Episode 10, October 2026). Right: a live broadcast with the overlays on and the comparison board open (November 2026, build 1233). Both are live captures from before the new graphics and results screen.</i></sub>
 
 </div>
 
-**Overlays** go on top of either mode, each off until you ask for it: the **Bench view** (**B**), the **race chart** of power over time (**R**), the **model's view**, the world as one seat knows it with its own fog (**V**), a **second camera** on a fight the main picture is not showing (**I**), and in broadcast mode a comparison lower-third strip rotating through the five Scale `v4.1` pillars plus **Action Bandwidth** and **Long-Horizon Drift** (**C**).
+**Overlays** go on top of either mode, each off until you ask for it: the **Bench view** (**B**), the **race chart** of power over time (**R**), the **model's view**, the world as one seat knows it with its own fog (**V**), a **second camera** on a fight the main picture is not showing (**I**), and in broadcast mode a comparison lower-third strip rotating through the five scoring pillars plus **Action Bandwidth** and **Long-Horizon Drift** (**C**).
 
 ## 🔧 Tool calls, and which stack served them
 
@@ -244,7 +274,7 @@ A third mode beside Arena and Campaign: a match records itself, gets downloaded,
 
 ![Reading a finished match back in the analyzer](Screenshots/AnalyzeTranscript.png)
 
-<sub><i>Episode 6 reopened in the analyzer: the recorded match in the current engine, with the turn list, saved plan and economy graph.</i></sub>
+<sub><i>A match from 13 December 2026 reopened in the analyzer: the recorded moves played again in the current engine, with the turn list, the model's saved plan and the economy graph. Four minutes before its win, Qwen4 35B-A3B plans nothing but the defense of its pyramid.</i></sub>
 
 </div>
 
@@ -309,12 +339,12 @@ Nothing is interpolated between snapshots: every frame is a moment the file actu
 
 ## 🧮 How a model is scored
 
-The **evaluation profile (Scale `v4.1`)** scores five deterministic, transcript-only pillars combined into a fixed-weight **WAR Score (`0–100`)**, with runtime cost and drift shown beside it rather than distorting capability:
+The **evaluation profile (Scale `v4.3`)** scores five deterministic, transcript-only pillars combined into a fixed-weight **WAR Score (`0–100`)**, with runtime cost and drift shown beside it rather than distorting capability:
 
 | Pillar | Weight | What it measures |
 | --- | :---: | --- |
-| **Grounding** (`G`) | **20 %** | Severity-weighted command validity (`1.0×` constraint, `2.5×` reference hallucination, `1.5×` repeat inside 2 decisions) with Bayesian smoothing (`K = 8`), excluding `wait` (wait-only scores `0`). Snapshot-grounded verification classifies orders that were valid against the snapshot the model saw — before the world moved while thinking — as `contended` rather than penalizing them. |
-| **Macro & Agency** (`M`) | **25 %** | Scaled economy/tech/age milestones, operational hygiene (idle workers, pop-caps, non-banking float), situational 3-command batching (`openFronts`), and `passive` vs `justified` waits (including remnant-mode survival holds without a Town Center), gated by active development (`activityGate`). |
+| **Grounding** (`G`) | **20 %** | Severity-weighted command validity (`1.0×` constraint, `2.5×` reference hallucination, `1.5×` repeat inside 2 decisions) with Bayesian smoothing (`K = 8`), excluding `wait` (wait-only scores `0`). Snapshot-grounded verification classifies orders that were valid against the snapshot the model saw — before the world moved while thinking — as `contended` rather than penalizing them, including whether it could afford them and had an idle engineer to send. |
+| **Macro & Agency** (`M`) | **25 %** | Scaled economy/tech/age milestones, operational hygiene (idle workers, pop-caps, non-banking float), situational 3-command batching (`openFronts`), and `passive` vs `justified` waits (including remnant-mode survival holds without a Town Center), gated by active development (`activityGate`). A reply the provider cut off before any call counts as neither a wait nor a missed chance. |
 | **Spatial & Fog** (`S`) | **15 %** | Map exploration progress, post-4-minute rival discovery, and grounding accuracy on coordinate/target commands. |
 | **Tactical & Combat** (`T`) | **15 %** | Value-weighted battle exchange (`lostValue` + razed buildings, fair multi-way splits) and response speed to home-radius threats and rival Wonders (`assign_workers` counts for worker raids). |
 | **Dominance** (`D`) | **25 %** | Time-weighted Bradley-Terry power trajectory dominance (more weight on mid/late-game standings, post-elimination capped at `300 s` so long survivor stalemates never distort defeated seats) blended `75/25` with final match placement. |
@@ -324,30 +354,72 @@ The **evaluation profile (Scale `v4.1`)** scores five deterministic, transcript-
 
 <div align="center">
 
-<img src="Screenshots/ComparisonBoard.png" alt="Comparison Board comparing two raw models (DeepSeek V4.1, GLM-5.3-Flash) against two MCP agent harnesses (Claude Code, Antigravity) across the 5 capability curves, performance rates, WAR Score, bandwidth, duration-invariant cost and drift" width="840">
+<img src="Screenshots/ComparisonBoard.png" alt="Scores and costs for four models side by side: five score curves over the match, error markers, seconds and tokens per decision, then WAR Score, pillars, latency and tokens as figures" width="840">
 
 <br>
 
-<sub><i><b>Comparison Board:</b> Two raw library models (DGX DeepSeek V4.1, O GLM-5.3-Flash) facing two MCP agent harnesses (Claude Code · Sonnet 5.5, Antigravity · Gemini 3.8 Flash) in a live real-time match — showing five capability curves, refusal/hallucination markers on the timeline, rolling rate telemetry, WAR Score, situational batching bandwidth, duration-invariant cognitive cost, and early-to-late drift side by side.</i></sub>
-
-<br><br>
-
-<img src="Screenshots/BenchBroadcast.jpg" alt="Full live Broadcast Mode with overlays: mini Comparison card top-right, full Comparison Board center, Bradley-Terry Strategy lower-third bottom-left, Race chart and minimap bottom-right" width="840">
-
-<br>
-
-<sub><i><b>Live Broadcast Mode (build 1233):</b> The compact Comparison mini card sits top-right beside the scoreboard (2-line WAR/Dominance sparkline, 5 equalizer bars, batching strip), the Broadcast Compare lower-third cycles bottom-left, the power race chart and minimap sit bottom-right, and clicking the mini card opens the full Comparison Board.</i></sub>
+<sub><i><b>Scores &amp; costs</b> for two DeepSeek V4.1 seats and two Qwen4 35B-A3B seats in one match (13 December 2026). The same model landed at 83.4 and at 59.2. That is why one match proves little.</i></sub>
 
 </div>
 
-- **During a match** the Bench view (key **B**) opens the compact comparison card on the right; clicking it opens the **Comparison Board** with the five capabilities + dashed WAR Score line, inspector ticks (loops, awareness misses, constraint slips, passive stalls, unanswered threats), rolling rate charts, action bandwidth, duration-invariant cost, long-horizon drift, and **RAW MODEL** / **AGENT HARNESS** tags.
-- **After it** the results screen carries the **report card**: every metric opens the underlying transcript turns, and a downloadable **Pareto scatter chart** (default axis: `Output tokens per valid order` vs. `WAR Score`, with an efficiency sweet-spot quadrant and spatial order heatmaps; PNG or SVG). Transcript exports embed 17-field 30-second score history alongside `publicProfile`.
-- **Across a multi-match Arena Series** (`2–4` fixed-seed rounds with automatic seat & civilization rotation) sufficient statistics are pooled across every round into a pooled **WAR Score** alongside a deterministic **Plackett-Luce** rating, viewable in the **Series Comparison Board** live or later by opening any saved `war-series-*.json` report on the **Season table**.
-- **Across matches** the **Season table** adds a model's profiles up only under matching conditions and scale, showing mean intervals and min/median/max per seat, calibrated against five deterministic baseline anchors in [docs/SCORING.md](docs/SCORING.md).
+- **During a match** the Bench view (key **B**) opens the compact comparison card on the right; clicking it opens the **Comparison Board**. Its **Scores & costs** tab has the five capabilities + dashed WAR Score line, inspector ticks (loops, awareness misses, constraint slips, passive stalls, unanswered threats), rolling rate charts, action bandwidth, duration-invariant cost, long-horizon drift, and **RAW MODEL** / **AGENT HARNESS** tags.
+- **After it** the results screen opens on **Players & timeline**, with the comparison and the charts one tab away. Transcript exports embed 17-field 30-second score history alongside `publicProfile`.
+- **Across a multi-match Arena Series** sufficient statistics are pooled across every round into a pooled **WAR Score** alongside a deterministic **Plackett-Luce** rating, viewable in the **Series Comparison Board** live or later by opening any saved `war-series-*.json` report on the **Season table**.
+- **Across matches** the **Season table** adds a model's profiles up only under matching conditions and scale, showing mean intervals, min/median/max per seat and the number of map seeds behind them, calibrated against five deterministic baseline anchors in [docs/SCORING.md](docs/SCORING.md).
 
-The profile is provisional. Full formulas, anchor scores and caveats are documented in [docs/SCORING.md](docs/SCORING.md).
+The profile is provisional. Full formulas, anchor scores and caveats are documented in [docs/SCORING.md](docs/SCORING.md). A score saved under an older scale keeps that scale's label and is never mixed with newer ones.
 
 Results exports also keep full raw latency, token and error breakdowns. Harness faults, snapshot-grounded stale-state drift and contended commands never penalize a model's Grounding rate, and the older 0–100 **match heuristic** remains tucked away as legacy context.
+
+## 🔍 Results you can take apart
+
+A score says who did better. The results screen shows where. Pick any two models and each bar carries the evidence behind it, in plain words: orders accepted, idle workers, map explored, raids answered.
+
+<div align="center">
+
+<img src="Screenshots/RecapOverview.png" alt="Match recap: two models head to head in following rules, economy and production, scouting and navigation, combat and response, and control over time, with the evidence under each bar" width="840">
+
+<br>
+
+<sub><i>Winner against runner-up, 13 December 2026. They follow the rules, run an economy and scout equally well. Combat and control decide it.</i></sub>
+
+</div>
+
+- **Age timing** — when each model could first afford an age, when it ordered it and when it arrived.
+- **Orders & retries** — every refused order next to the model's following answer. Did it correct course?
+- **Under pressure** — raid alerts, the orders that followed and the buildings lost.
+- **Share chart** — performance, tool use or game skills as a finished picture, plus three scatter plots of WAR Score against output tokens per accepted order, speed and tokens. PNG or SVG.
+
+<div align="center">
+
+<img src="Screenshots/ShareChart.png" alt="Share chart: WAR score, accepted orders, median reply time and output tokens per accepted order for four models" width="840">
+
+</div>
+
+### One match is an anecdote. Play a series.
+
+Seats and civilizations are never quite equal, so the fair comparison lets every model sit in every seat. The arena plans that for you:
+
+- **3 maps** — three map seeds at one difficulty, every model in every seat once per map.
+- **3 difficulties (full rotation)** — one map seed in summer, winter and desert. Two models play 6 matches, three play 9, four play 12.
+
+Both set 180 s of answer time and let the world move at most 5 s per turn, so a reply within three minutes never costs a model more than five seconds of game. **Undo** puts your own settings back.
+
+<div align="center">
+
+<img src="Screenshots/ArenaSetup.png" alt="Arena setup with the two benchmark presets and the schedule of a full rotation: twelve matches, who sits where in summer, winter and desert" width="840">
+
+<br><br>
+
+<img src="Screenshots/SeriesStandings.png" alt="Series standings: three models ranked by pooled WAR with first places and five category averages, filterable by summer, winter and desert" width="840">
+
+<br>
+
+<sub><i>Nine matches, one seed, three models in every seat on all three terrains: the turn-based matches of Episode 27, all in <code>samples/</code>, loaded into the series board. They were played before the preset existed, in the same rotation it now schedules.</i></sub>
+
+</div>
+
+The **Rotation** tab then asks the question that matters: does the lead hold on every map and terrain? Paired 95 % intervals appear from three map seeds on, and assisted or incomplete matches stay out of the pooled comparison. [How the arena was checked](docs/ARENA_VALIDATION.md).
 
 ## 🛠️ How it works
 
@@ -425,7 +497,10 @@ js/
 ├── analyzer.js         # transcript parsing, scene assembly, chapters
 ├── eval/               # the evaluation, read from transcript lines only (docs/SCORING.md)
 │   ├── ledger.js       #   the profile of every seat, live and from a file
-│   ├── bench-view.js   #   the Bench view (key B), the comparison board, the report card
+│   ├── bench-view.js   #   the Bench view (key B), the comparison board, the share chart data
+│   ├── recap.js        #   match and series recaps: head to head, age timing, retries, pressure, rotation
+│   ├── recap-report.js #   Save comparison: the recap as one offline HTML file
+│   ├── snapshot.js     #   what the snapshot a model saw allowed it to order
 │   ├── season.js       #   profiles added up over matches under the same conditions
 │   ├── share.js        #   a match or a season group as one picture to share
 │   └── marks.js / moments.js   # marks in the world; the heaviest moments of a match
@@ -447,6 +522,8 @@ tools/eval/             # the same evaluation from the command line: one match, 
 samples/                # the bundled matches for the analyzer, and their entries for the Season page (season.json)
 game-state-schema.json  # the JSON state every model receives each turn (checked by tests)
 docs/RULES-CHANGES.md   # every change to the rules or to what a model is told, and why
+docs/SCORING.md         # the evaluation profile in full
+docs/ARENA_VALIDATION.md  # how the arena, the recaps and the graphics were checked
 ```
 
 Plain HTML + CSS + JavaScript, nothing else. No framework, no bundler, no transpile, no CDN. Cache-busting is a `?v=` query on each script tag.
