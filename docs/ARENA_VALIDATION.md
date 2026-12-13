@@ -2,6 +2,10 @@
 
 This local branch starts at main commit a2fa158. It contains an initial implementation of the rendering and evaluation proposals. It has no new runtime dependencies.
 
+## Terrain-following alarms in build 1407
+
+Trigger a damage alert beside a graded plot, then check both sides of the hill at close and overview zoom. The red pulse should spread from the actual hit without clipped patches, including when a neighbouring plot changes elevation. Both parts of the alert share one draw. Reduced motion holds their radii while the colour fades. Compare with `?relief=0` for the flat fallback.
+
 ## Try it locally
 
 Run `node serve.cjs --host 127.0.0.1 --port 8097` from the checkout. The links below use only the local server. Press Ctrl+C in the terminal to stop it.

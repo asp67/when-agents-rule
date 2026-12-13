@@ -354,6 +354,16 @@
             return mix(1.0, lit/weightSum, uShadowStrength*edge);
         }
         void main() {
+            // The two radial fades of TexGen.softMote, evaluated together.
+            // vUv is relative to the hit. uTint.xy holds the inverse radii.
+            if (uMaterial == 9.0) {
+                vec2 d = length(vUv) * uTint.xy;
+                vec2 pulse = max(vec2(0.0), max(0.8 - 0.875*d, 0.75 - 0.75*d));
+                vec3 light = vec3(1.0, 0.22, 0.16) * (0.55 * pulse.x)
+                           + vec3(0.85, 0.10, 0.08) * (0.35 * pulse.y);
+                gl_FragColor = vec4(light, uAlpha);
+                return;
+            }
             if (uBuildHeight > 0.0 && vWorld.y > uBuildHeight) discard;
             if (uVegetation > 0.5 && uClutterFog > 0.5) {
                 vec2 fogUv = vWorld.xz / uClutterMapSize + 0.5;

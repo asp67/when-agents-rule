@@ -2932,6 +2932,23 @@
         // One colour for whatever is picked -- a unit, a building, a resource node (b1037):
         // pale yellow. The green it used to be is a seat's colour.
         static get SELECT_TINT() { return [1, 0.93, 0.62]; }
+        // Snap the mesh, never the hit. Match the spacing and diagonals of
+        // settledGround so the existing vertex shader follows every grade.
+        // Leave half a cell for snapping and share buffers in eight-cell steps.
+        _terrainAlarm(x, z, outer, inner, fade) {
+            const step = this._land.step;
+            const cx = Math.round(x / step) * step, cz = Math.round(z / step) * step;
+            const cells = 8 * Math.ceil((outer / step + 0.5) / 4);
+            const width = cells * step;
+            return {
+                buf: this._buf('gridPlane', [width, cells, width]),
+                model: M().translation(cx, 0.16, cz),
+                uvOff: [cx - x - width / 2, cz - z - width / 2],
+                material: 9, tex: this.tex.mote, tint: [1 / outer, 1 / inner, 1],
+                alpha: fade, additive: true
+            };
+        }
+
         spawnBattleRing(x, z) {
             const cells = this._pingCells || (this._pingCells = new Map());
             const key = Math.round(x / 35) + ':' + Math.round(z / 35), now = performance.now();
@@ -4305,11 +4322,8 @@
                     model: fm.multiply(fm.translation(node.x, 0.15, node.z), fm.scaling(r, 1, r)) });
             }
 
-            // Damage pings (a unit or building hit), drawn after the fog so they show through
-            // it. Exactly the age-up wave, in red: the same ring, the same 2.4 s pulse out
-            // and fade, the same reach -- from the walls, for a building. The flat textured
-            // ring before it read as a sticker on the ground. Kept in every lighting style;
-            // a still ring for a viewer who asked for less motion.
+            // Damage alerts remain readable through fog at every zoom.
+            // Both red pulses share one draw. Reduced motion holds their radii.
             this._ringEntries = [];
             for (const r of this._rings) {
                 if (!r.active) continue;
@@ -4320,10 +4334,13 @@
                 const r0 = r.r0 || 4;
                 const s = this._reducedMotion ? r0 + 6 : r0 + 38 * Math.sqrt(k);
                 const si = r0 + (s - r0) * 0.6;   // the inner ring trails it, also from the walls
-                this._ringEntries.push({ buf: ringBuf, tex: this.tex.mote, tint: [1, 0.22, 0.16], alpha: 0.55 * fade, additive: true,
-                    model: m3.multiply(m3.translation(r.x, 0.7, r.z), m3.scaling(s, 1, s)) });
-                this._ringEntries.push({ buf: ringBuf, tex: this.tex.mote, tint: [0.85, 0.1, 0.08], alpha: 0.35 * fade, additive: true,
-                    model: m3.multiply(m3.translation(r.x, 0.72, r.z), m3.scaling(si, 1, si)) });
+                if (this._land) {
+                    this._ringEntries.push(this._terrainAlarm(r.x, r.z, s, si, fade));
+                    continue;
+                }
+                // The flat fallback already has a disc with UV radius 0.5.
+                this._ringEntries.push({ buf: ringBuf, tex: this.tex.mote, material: 9, uvOff: [-0.5, -0.5], tint: [2, 2 * s / si, 1], alpha: fade, additive: true,
+                    model: m3.multiply(m3.translation(r.x, 0.16, r.z), m3.scaling(s, 1, s)) });
             }
 
             // building placement ghost
