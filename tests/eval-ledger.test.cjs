@@ -240,6 +240,18 @@ test('lines that are not a seat\'s decisions are not counted as one', () => {
     assert.deepEqual(p.match, { matchId: 'm', build: 7, promptVersion: null, turnBased: false, lockstepSliceMs: null, roundTimeoutMs: null, mode: 'realtime', maxCommands: 3 });
 });
 
+test('a turn-based match without a lockstep slice is not filed under real time', () => {
+    const mode = header => {
+        const l = WarEval.createLedger();
+        l.addLine(JSON.stringify({ type: 'match', matchId: 'm', players: [], ...header }));
+        return l.profile().match.mode;
+    };
+    assert.equal(mode({ turnBased: true, lockstepSliceMs: null }), 'turnbased');
+    assert.equal(mode({ turnBased: true, lockstepSliceMs: 5000 }), 'lockstep');
+    assert.equal(mode({ turnBased: false }), 'realtime');
+    assert.equal(mode({}), 'realtime');
+});
+
 test('the command-line report says so when a file predates recorded outcomes', async () => {
     const old = samples.find(f => f.startsWith('2026-08-17'));
     const text = report(old, await profileFile(sample(old)));

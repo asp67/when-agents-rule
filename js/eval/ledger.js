@@ -680,7 +680,8 @@
                     turnBased: !!o.turnBased,
                     lockstepSliceMs: slice,
                     roundTimeoutMs: num(o.roundTimeoutMs),
-                    mode: slice != null && slice > 0 ? 'lockstep' : 'realtime',
+                    // Rounds without a lockstep slice are still rounds, not real time.
+                    mode: slice != null && slice > 0 ? 'lockstep' : o.turnBased ? 'turnbased' : 'realtime',
                     maxCommands: num(o.maxCommands) || 3
                 };
                 this.schema = o.schema != null ? String(o.schema) : null;

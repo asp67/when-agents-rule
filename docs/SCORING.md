@@ -27,7 +27,7 @@ WAR scores a model seat on how it played across five orthogonal RTS dimensions, 
 |---|---|
 | Spectator seat cards | Compact 5-column horizontal strip (`Grd · Mac · Spa · Tac · Dom`), `WAR` badge (`Early` in warmup), and batching/cost footer. |
 | Live mini card (**B** key / Bench) | Execution mode / warmup badge, 2-line sparkline (`WAR Score` solid + `Dominance` dashed), 5 vertical `G M S T D` equalizer bars, `WAR Score`, and batching footer. |
-| Full Comparison Board | Header pills (`LOCKSTEP · Capability` vs `REAL-TIME · Deployment`, the scale `v4.3`, `WARMUP`), 5 pillar + `WAR Score` curves, Decision Inspector (`Loop`, `Awareness`, `Constraint`, `Passive wait`, `Home raid`, `Refused`), rolling cost/error sparklines, and a 5-part diagnostic summary table. |
+| Full Comparison Board | Header pills (`LOCKSTEP · Capability`, `TURN-BASED` for rounds without a lockstep slice, or `REAL-TIME · Deployment`, the scale `v4.3`, `WARMUP`), 5 pillar + `WAR Score` curves, Decision Inspector (`Loop`, `Awareness`, `Constraint`, `Passive wait`, `Home raid`, `Refused`), rolling cost/error sparklines, and a 5-part diagnostic summary table. |
 | Left Bench Drawer | **Plan Tracker (Qualitative · Unscored)** showing raw `objective`, plain `steps`, and revision ticks, plus the **Home Threat Clock**. |
 | Broadcast Lower-Third (**C** key) | Cycles through all 5 pillars plus two spotlight slides (**Action bandwidth** and **Long-horizon drift**). |
 | Results Screen & Markdown (`.md`) | Interactive 5-pillar matrix with turn-level evidence drilldowns and shareable `1600 × 900` Pareto scatter SVG (`WAR Score` vs `Output tok / valid order`, `Speed`, or `Tokens / dec`). |

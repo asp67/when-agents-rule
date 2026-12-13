@@ -1426,7 +1426,7 @@
             (a.rank??Infinity)-(b.rank??Infinity));
         const meta=ledger.match || {};
         const build=meta.build==null ? null : typeof t==='function' ? t('share.build',{n:meta.build}) : '#'+meta.build;
-        const mode=['lockstep','realtime'].includes(meta.mode) && typeof t==='function' ? t('bench.mode.'+meta.mode) : null;
+        const mode=meta.mode && typeof t==='function' ? t('bench.mode.'+meta.mode) : null;
         const save=saveButton([meta.matchId,build,mode,ledger.profile().scale,meta.promptVersion]);
         return '<section class="war-recap">'+save+'<small>'+w[0]+'</small><h3>'+hero+'</h3>'+duel(models.map(({nextTurn,errors,...s})=>s))+
             '<details class="wr-all"><summary>'+lang().all+'</summary><div class="wr-facts">'+facts.join('')+

@@ -29,16 +29,19 @@ Wonders.jpg is the exception: it shows the **showcase** (`/?showcase=1`), not a 
 Wonder stands in its own showcase scene: Greeks, Yamato, Romans and Maya in summer,
 Persians and Egyptians in the desert, Vikings in winter.
 
-## Results and setup (build 1412)
+## Results and setup (builds 1412 and 1413)
 
 | Asset | Source | Content |
 | --- | --- | --- |
 | RecapOverview.png | `match-20261213-134435` | Match recap, winner against runner-up |
-| ComparisonBoard.png | the same match | The Scores & costs tab. The match ran in 90 s rounds without lockstep, which the board files under Real-Time |
+| ComparisonBoard.png | the same match | The Scores & costs tab |
 | ShareChart.png | the same match | The Performance chart as the game exports it |
 | SeriesStandings.png | The nine turn-based Episode 27 matches, from `samples/season.json` | Three models, one seed, every seat on all three terrains, loaded into the series board. They were single matches played in this rotation, not one automatic series |
 | ArenaSetup.png | Fresh browser profile | The "3 difficulties" preset with four seats |
 | ModelLibrary.png | Fresh browser profile | Connection controls, no private endpoints or credentials |
+
+The recap, the comparison board and the share chart are from build 1413, which labels rounds without
+a lockstep slice as turn-based. The others are from build 1412.
 
 ## Earlier recordings still in use
 

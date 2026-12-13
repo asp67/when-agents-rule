@@ -731,7 +731,7 @@
         const prof = ledger ? ledger.profile() : null;
         const seats = prof ? prof.seats.filter(s => s.decisions > 0) : [];
         const any = seats.length > 0, warmup = seats.some(s => s.warmup);
-        const mode = (ledger && ledger.match && ledger.match.mode === 'lockstep') ? 'bench.mode.lockstepShort' : 'bench.mode.realtimeShort';
+        const mode = 'bench.mode.' + ((ledger && ledger.match && ledger.match.mode) || 'realtime') + 'Short';
         const badge = !any ? t('eval.provisional') : warmup ? t('bench.warmupShort') : t(mode);
         return `<div class="bench-head">${esc(t('bench.matrix'))}<span${warmup ? ' class="bf-warmup"' : ''}>${esc(badge)} · ${esc(t('bench.b.open'))}</span></div>` + this.benchBoardHtml(ledger, data, { mini: true });
     };
@@ -740,7 +740,7 @@
         const esc = x => this.escapeHtml(String(x == null ? '' : x));
         const prof = ledger ? ledger.profile() : null;
         const seats = prof ? prof.seats.filter(s => s.decisions > 0) : [];
-        const modeKey = (ledger && ledger.match && ledger.match.mode === 'lockstep') ? 'bench.mode.lockstep' : 'bench.mode.realtime';
+        const modeKey = 'bench.mode.' + ((ledger && ledger.match && ledger.match.mode) || 'realtime');
         const warmup = seats.some(s => s.warmup);
         const close = `<button type="button" class="bf-close" onclick="game.ui.toggleBenchFull(false)" title="${esc(t('bench.b.close'))}" aria-label="${esc(t('bench.b.close'))}">✕</button>`;
         const scale = (prof && prof.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.3';
@@ -1115,7 +1115,7 @@
             }
             return {name:s.name || s.model || s.id, rank:row?.rank, winner:!!row?.winner, note:notes.join(' · '),cells};
         }).sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
-        const mode=match.mode==='lockstep' ? t('bench.mode.lockstep') : match.mode==='realtime' ? t('bench.mode.realtime') : '';
+        const mode=match.mode ? t('bench.mode.'+match.mode) : '';
         return {
             kind:'comparison',title:t(tool?'share.toolTitle':skills?'share.skillTitle':'share.profileTitle'),
             model:t('share.model'),mode,columns,rows,

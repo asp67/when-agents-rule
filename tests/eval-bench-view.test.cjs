@@ -97,11 +97,12 @@ test('D2: every string of the Bench view is keyed in all four languages', () => 
         keys.add('bench.t.' + kind);
         keys.add('bench.t.' + kind + 'Tip');
     }
-    for (const k of ['bench.mode.lockstep', 'bench.mode.realtime', 'bench.mode.lockstepShort', 'bench.mode.realtimeShort',
+    for (const k of ['bench.mode.lockstep', 'bench.mode.turnbased', 'bench.mode.realtime',
+        'bench.mode.lockstepShort', 'bench.mode.turnbasedShort', 'bench.mode.realtimeShort',
         'bench.warmup', 'bench.warmupShort', 'bench.early', 'bench.leadWon', 'bench.leadLost',
         'eval.index', 'eval.indexTip', 'eval.indexShort', 'sum.openAnalyzer', 'sum.legacy',
         'age.neolithic', 'age.bronze', 'age.iron', 'spec.compareTitle']) keys.add(k);
-    for (const prefix of ['eval.', 'eval.glyph.', 'bench.cmp.', 'bench.t.', 'age.']) keys.delete(prefix);
+    for (const prefix of ['eval.', 'eval.glyph.', 'bench.cmp.', 'bench.t.', 'bench.mode.', 'age.']) keys.delete(prefix);
     assert.ok(keys.size >= 40, 'only ' + keys.size + ' keys found: did the pattern change?');
     for (const lang of ['en', 'de', 'es', 'zh']) for (const k of keys) assert.ok(k in context.I[lang], lang + ' lacks ' + k);
     // No sentence is written into the markup itself.
