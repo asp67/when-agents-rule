@@ -129,6 +129,30 @@ test('in a replay, a jump to an event goes to its second, a few seconds early', 
     assert.equal(ui._anEvent, null, 'no note: the world is at the event');
 });
 
+// Build 1414: the panel ran up to fifteen minutes off the replay for a seat that missed rounds.
+test('a replay input finds the turn that answered it, past missed rounds and failed requests', () => {
+    const context = vm.createContext({ console, document: { getElementById: () => null } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
+    const U = context.UI, u = Object.create(U.prototype);
+    // Asks 1..6, a minute apart: 3 ran out of time, 5 failed. Between 5 and 6 a round passed
+    // while the harness was away, which is no ask.
+    const turn = (n, ask) => ({ playerId: 'a', turn: n, at: ask * 60000 + 20000, _sec: ask * 60, ask });
+    const order = [turn(1, 1), turn(2, 2), { playerId: 'a', type: 'round_missed', at: 239000, _sec: 239 },
+        turn(3, 4), { playerId: 'a', type: 'request_failed', at: 310000, _sec: 310 },
+        { playerId: 'a', type: 'round_missed', away: true, at: 330000, _sec: 330 }, turn(4, 6),
+        { playerId: 'b', turn: 1, at: 400000, _sec: 360 }];   // another seat loses nothing by it
+    const inputs = [];
+    for (let ask = 1; ask <= 6; ask++) {
+        inputs.push({ kind: 'observe', playerId: 'a', turnCount: ask, step: ask * 2400 });
+        if (ask !== 3 && ask !== 5) inputs.push({ kind: 'batch', playerId: 'a', turnCount: ask, step: ask * 2400 + 800 });
+    }
+    const a = { order, inputs, header: { build: 1414, normalSimSpeed: 2 } };
+    const marks = u.anResimMarks(a);
+    assert.deepEqual(Array.from(marks, m => order[m.idx].ask + ':' + m.step), ['1:3200', '2:5600', '4:10400', '6:15200']);
+    assert.equal(U.askIndex(order).get('b#1'), order.length - 1);
+    for (const ask of [1, 2, 4, 6]) assert.equal(u.anResimStepAtSec(ask * 60, a), ask * 2400);
+});
+
 // Build 1216 (asp67, 22 November 2026): "Jumping to a scene by clicking view in the results
 // screen jumps to the wrong timestamp sometimes 20 or more minutes before the action".
 test('a seat that lost turns does not pull a jump back: its marks claim later seconds for earlier steps', () => {

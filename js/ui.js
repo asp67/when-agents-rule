@@ -8808,13 +8808,32 @@ class UIManager {
         if (render) this.anRender();
     }
     // Where each recorded answer landed: the step of its batch input, and its turn record
-    // in the list (same seat, same turn number). Sorted by step, so the decision on screen
+    // in the list (same seat, same ask). Sorted by step, so the decision on screen
     // can follow the re-simulated world, and a decision picked in the list can be sought.
     anResimMarks(a) {
-        const at = new Map(a.order.map((r, i) => [r.playerId + '#' + r.turn, i]));
+        const at = UIManager.askIndex(a.order);
         return (a.inputs || []).filter(x => x.kind === 'batch')
             .map(x => ({ step: x.step, idx: at.get(x.playerId + '#' + x.turnCount) }))
             .filter(m => m.idx != null).sort((p, q) => (p.step - q.step) || (p.idx - q.idx));
+    }
+    // Seat and number of the ask -> list index of the turn that answered it. The inputs
+    // count every ask (turnCount), the records only the answers (turn), so a record's ask
+    // is its turn plus the asks lost before it: a round missed or a request that failed.
+    // A round missed while the harness was away was never asked. Joined by the turn number
+    // alone, a seat that had missed eight rounds had the panel fifteen minutes off the world.
+    static askIndex(order) {
+        const lost = new Map(), index = new Map();
+        for (const r of order) {
+            if ((r.type !== 'round_missed' && r.type !== 'request_failed') || r.away) continue;
+            if (!lost.has(r.playerId)) lost.set(r.playerId, []);
+            lost.get(r.playerId).push(r.at);
+        }
+        order.forEach((r, i) => {
+            if (r.type) return;
+            const before = (lost.get(r.playerId) || []).filter(at => at < r.at).length;
+            index.set(r.playerId + '#' + (r.turn + before), i);
+        });
+        return index;
     }
     // The step at which the decision at list index `i` was played (or the next one that was).
     anResimStepOf(i) {
@@ -9462,9 +9481,9 @@ class UIManager {
     anResimStepAtSec(sec, a = this.analyzer) {
         if (!a || !a.inputs || !a.inputs.length) return null;
         if (!a._timeMap || a._timeMap.inputs !== a.inputs) {
-            const at = new Map(a.order.filter(r => !r.type).map(r => [r.playerId + '#' + r.turn, r._sec]));
+            const at = UIManager.askIndex(a.order);
             const pairs = UIManager.timePairs(a.inputs.filter(x => x.kind === 'observe')
-                .map(x => [at.get(x.playerId + '#' + x.turnCount), x.step]).filter(([s]) => Number.isFinite(s)));
+                .map(x => [a.order[at.get(x.playerId + '#' + x.turnCount)]?._sec, x.step]).filter(([s]) => Number.isFinite(s)));
             a._timeMap = { inputs: a.inputs, pairs };
         }
         const P = a._timeMap.pairs, h = a.header || {};
@@ -9480,10 +9499,11 @@ class UIManager {
     // Which match second belongs to which step, from the seats' observations: [second, step],
     // in step order, the seconds never going back.
     //
-    // A seat's observation is joined to its transcript record by the number of the turn.
-    // A seat that lost turns has fewer records than observations, so from the first loss
-    // on its record of that number is a later one: its marks claim a later second for an
-    // earlier step, by a round for every turn it lost. A harness seat that sat out ten
+    // A seat's observation is joined to its transcript record by the number of the ask
+    // (askIndex). Until build 1414 it was the number of the turn, and a seat that lost turns
+    // has fewer records than observations, so from the first loss on its marks claimed a
+    // later second for an earlier step, by a round for every turn it lost. A recording that
+    // does not note its losses still does. A harness seat that sat out ten
     // rounds was twenty minutes ahead of itself, and a jump to an event stopped at its
     // first false mark, that far before the event (asp67, 22 November 2026: "sometimes 20
     // or more minutes before the action"). So a mark is kept only if nothing after it
