@@ -492,7 +492,10 @@ class Director {
     candidates(now) {
         const g = this.game, out = [];
         this.scanThreats(now);
-        const push = (type, key, score, make) => out.push({ type, key, score, make });
+        // Hints are plain points. Evaluating a shot factory early would consume
+        // close-up cooldowns, advance the camera angle or modify a queue.
+        const push = (type, key, score, make, point) => out.push({ type, key, score, make,
+            ground: point && { x: point.x, z: point.z } });
 
         // A fight is the show -- and each fight is its OWN candidate, so two at once
         // compete for the camera instead of averaging into the empty ground between
@@ -528,7 +531,7 @@ class Director {
                     halfH: this.fightHalf(f),
                     subject: { kind: 'point', x: f.x, z: f.z, combat: true, key }
                 };
-            });
+            }, f);
             Object.assign(out[out.length - 1], { priority: f.priority, encounter: f.encounter });
             // Inside the fight: a fighter, close (b1010) -- once the battle has had its
             // usual angle twice, and then not again for a while.
@@ -543,7 +546,7 @@ class Director {
                 }
                 const pose = fighter ? this.closeupPose(fighter) : null;
                 if (pose) {
-                    push('clash', key + ':close', f.score - 4, () => { this._closeFight[key] = now; pose.x = fighter.x; pose.z = fighter.z; return pose; });
+                    push('clash', key + ':close', f.score - 4, () => { this._closeFight[key] = now; pose.x = fighter.x; pose.z = fighter.z; return pose; }, fighter);
                     Object.assign(out[out.length - 1], { priority: f.priority, encounter: f.encounter });
                 }
             }
@@ -573,7 +576,7 @@ class Director {
                         halfH: Math.max(26, Math.min(70, L * 0.9 + 20)),
                         subject: { kind: 'ent', ent: b }, second: threat
                     };
-                });
+                }, b);
             }
 
             // A Wonder is a countdown everyone can see. Worth its own beat.
@@ -586,7 +589,7 @@ class Director {
                         yaw: this.snapYaw(h ? this.yawAlong(h.x - wonder.x, h.z - wonder.z) : 0),
                         halfH: 48, subject: { kind: 'ent', ent: wonder }
                     };
-                });
+                }, wonder);
             }
 
             // An army crossing the map. Two ways to shoot it, alternating: a wide
@@ -603,7 +606,7 @@ class Director {
                         yaw: this.snapYaw(this.yawAlong(head.x, head.z)),
                         halfH: wide ? Math.max(40, this.spread(cluster, c) * 1.6 + 30) : 20,
                         subject: { kind: 'units', units: cluster }
-                    }));
+                    }), c);
                 }
             }
 
@@ -622,7 +625,7 @@ class Director {
                         yaw: this.snapYaw(far ? this.yawAlong(dx, dz) : 0),
                         halfH: 26, subject: { kind: 'units', units: [scout] }
                     };
-                });
+                }, scout);
             }
 
             // A face, now and then (b1010).
@@ -637,7 +640,7 @@ class Director {
                     // would, instead of travelling along beside it to the drop-off.
                     if (pick.kind === 'work' && pick.u.isHarvesting) pose.eye = this.closeupEye(pose);
                     return pose;
-                });
+                }, pick.u);
             }
 
             // Something new going up, shown once, with a slow push in.
@@ -651,7 +654,7 @@ class Director {
                         yaw: this.snapYaw(h ? this.yawAlong(h.x - site.x, h.z - site.z) : Math.PI / 4),
                         halfH: 34, subject: { kind: 'ent', ent: site }
                     };
-                });
+                }, site);
             }
 
             // The economy, which is most of what an RTS actually is: a real crowd of
@@ -667,7 +670,7 @@ class Director {
                         halfH: Math.max(34, Math.min(80, this.spread(wrk, c) * 1.3 + 26)),
                         subject: { kind: 'units', units: wrk }
                     };
-                });
+                }, c);
             }
 
             // The fallback, and the old behaviour: their town. Still worth showing,
@@ -681,7 +684,7 @@ class Director {
                         yaw: this.snapYaw(h ? this.yawAlong(h.x - tc.x, h.z - tc.z) : Math.PI / 4),
                         halfH: 62, subject: { kind: 'ent', ent: tc }
                     };
-                });
+                }, tc);
             }
 
             // An age-up is a fact worth comparing everyone on, so it starts a sweep.
@@ -744,7 +747,7 @@ class Director {
                         halfH: Math.max(26, Math.min(42, 24 + L * 0.22)),
                         subject: { kind: 'ent', ent: mine }, second: them
                     };
-                });
+                }, { x: (mine.x+them.x)/2, z: (mine.z+them.z)/2 });
                 break;   // one contact shot offered at a time, the closest
             }
         }
@@ -760,7 +763,7 @@ class Director {
                 push('compare', 'cmp:' + ai.id, 84, () => {
                     this.compareQueue.shift();
                     return { x: tc.x, z: tc.z, yaw: 0, halfH: 90, subject: { kind: 'ent', ent: tc } };
-                });
+                }, tc);
             } else this.compareQueue.shift();
         }
         if (calm && now - this.lastOverview > DIR_OVERVIEW_EVERY * this.lapse) {
@@ -913,6 +916,10 @@ class Director {
                 .sort((a, b) => (b.priority || 0) - (a.priority || 0) || b.adj - a.adj);
             this.debugRows = cands.slice(0, 6);
             const top = cands[0];
+            // Warm a likely *different* view while the current shot is held.
+            // No forecast is needed for shots without a known destination.
+            const next = cands.find(c => c.ground && c.key !== this.shot?.key);
+            g.renderer?._grass?.anticipate?.(next?.ground);
             if (top) {
                 const age = this.shot ? now - this.shot.born : Infinity;
                 const margin = DIR_INTERRUPT_MARGIN * (this.lapse > 1 ? 2 : 1);

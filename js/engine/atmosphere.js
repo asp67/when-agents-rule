@@ -217,9 +217,28 @@
                 if (stone) p *= size;
                 else if (p.y > 0.1) { p.y *= size; p.xz *= size; }
                 float c = aInstance.z / size, s = aInstance.w / size;
+                // The horizontal normal is 0.2 long and points opposite the lean.
+                // Move both ends equally, independent of the tuft's height.
+                if (!stone) p.xz -= aNormal.xz * (5.0 * aUv.x);
+                if (aUv.y < 0.0) {
+                    // Dry straw takes its cooler or warmer tint from the underlying
+                    // snow or sand and has a darker base than the summer meadow.
+                    vInst.rgb = -aUv.y * (aPosition.y > 0.1 ? vec3(1.09,.94,.68) : vec3(.54,.44,.30));
+                } else if (aUv.y > 0.0) {
+                    // Three oblique bands and a little variation from the tuft's
+                    // turn. Anchor the colour at the root so it stays put in wind.
+                    vec3 bands = abs(fract(aInstance.x * vec3(.22,-.13,.37)
+                                         + aInstance.y * vec3(.13,.22,.28)) - .5);
+                    float warmth = smoothstep(.15,.83,dot(bands,vec3(.85,.55,.60)) + .08*s);
+                    // Multipliers for the summer terrain palette. Interpolate the
+                    // darker roots and straw-tinted tips in the existing colour slot.
+                    vec3 root = mix(vec3(.41,.69,.55),vec3(.78,.87,.52),warmth);
+                    vec3 tip = mix(vec3(.85,1.12,.88),vec3(1.61,1.49,.85),warmth);
+                    vInst.rgb = aUv.y * (aPosition.y > 0.1 ? tip : root);
+                }
                 local.xyz = vec3(c*p.x + s*p.z + aInstance.x, p.y, c*p.z - s*p.x + aInstance.y);
                 normal = vec3(c*normal.x + s*normal.z, normal.y, c*normal.z - s*normal.x);
-                stoneShade = fract(sin(dot(aInstance.xy, vec2(12.9898, 78.233))) * 43758.5453);
+                if (stone) stoneShade = fract(sin(dot(aInstance.xy, vec2(12.9898, 78.233))) * 43758.5453);
             }
             vec4 world = uModel * local;
             // Pole edge stays pinned; the ownership badge follows the same fold.
@@ -461,6 +480,9 @@
                 mix(vec3(.19,.175,.15),vec3(.32,.30,.265),vUv.y),
                 vec3(mix(.40,.50,vUv.y)),uGrayGravel);
             vec3 n = normalize(vNormal);
+            // Both sides of the one blade face the sky. Mirror only its lean
+            // on the back, as on the old reverse-wound triangle.
+            if (uVegetation > 0.5 && vPebble < 0.5 && !gl_FrontFacing) n.xz = -n.xz;
             // Relief from the texture (b1329, look step 3): mortar, the edges of tiles, the
             // seams of planks are lower than what they part, so they turn from the sun. The
             // height is the texel's brightness; its slope comes from two more taps, along the

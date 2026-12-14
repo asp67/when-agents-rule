@@ -20,9 +20,60 @@ const renderer = R => Object.assign(Object.create(R.prototype), { WHITE: [1, 1, 
 const terrain = seed => ({ seed, resources: [...Array(180)].map((_, i) => ({ type: 'wood', amount: 100, x: -300 + (i % 15) * 42, z: -300 + Math.floor(i / 15) * 50 })).concat([{ type: 'stone', amount: 500, x: 0, z: 0 }]) });
 const kindOf = p => p.parts.some(q => q.texName === 'worldBark') ? 'log'
     : p.parts.some(q => q.kind === 'sphere' && q.args[1] === 5 && q.model[5] < 0.2 && q.noCast && p.parts.some(s => s.kind === 'cylinder' && s.args[0] === 0.02)) ? 'flowers'
-    : p.parts.every(q => q.kind === 'sphere') ? 'bed' : p.parts.every(q => q.kind === 'cylinder' && q.args[0] === 0) ? 'tufts' : 'other';
+    : p.parts.every(q => q.kind === 'stoneChip') ? 'bed' : p.parts.every(q => q.kind === 'cylinder' && q.args[0] === 0) ? 'tufts' : 'other';
 const count = list => list.reduce((n, p) => { const k = kindOf(p); n[k] = (n[k] || 0) + 1; return n; }, {});
 const flat = list => JSON.parse(JSON.stringify(list));
+
+test('loose stone chips have eight outward faces, their foot buried and their ridge above ground', () => {
+    const { R, I, W } = load(), r = renderer(R), M = W.EngineMesh;
+    I.setMapSize(800);
+    const chips = [0, 1, 2].map(v => M.stoneChip(v));
+    for (const mesh of chips) {
+        assert.equal(mesh.indices.length, 8 * 3);
+        assert.equal(M.auditWinding(mesh), 0);
+        assert.ok(mesh.normals.every((v, i) => Number.isFinite(v) && (i % 3 !== 1 || v > 0)));
+        assert.equal(mesh.uvs.length, mesh.positions.length / 3 * 2);
+    }
+    Object.assign(r, { gl: {}, _geo: new Map(), _buildTextures(theme) { this._theme = theme; },
+        units: [], buildings: [], _projectiles: [], _rings: [], _ghosts: [] });
+    for (const difficulty of ['easy', 'medium', 'hard']) {
+        r.setTerrain({ difficulty, size: 800, seed: 'pebbles', resources: [] });
+        const singles = r._props.filter(p => p.kind === 'stoneChip');
+        const beds = r._props.filter(p => p.parts && kindOf(p) === 'bed').flatMap(p => p.parts);
+        assert.equal(singles.length, difficulty === 'hard' ? 240 : 150);
+        assert.ok(beds.length > 0 && beds.every(q => q.noCast));
+        for (const p of [...singles, ...beds]) {
+            const m = p.model, heights = chips[p.args[0]].positions.filter((v, i) => i % 3 === 1).map(y => y * m[5] + m[13]);
+            assert.ok(Math.min(...heights) < 0 && Math.max(...heights) > 0);
+        }
+    }
+});
+
+test('Low paints the cover channel reproducibly without moving gravel or changing the other tiers', () => {
+    const { T, scope } = load(), size = 64;
+    scope.document = { createElement: () => {
+        const c = { getContext: () => ({ putImageData: img => { c.pixels = img.data; } }) };
+        return c;
+    }};
+    const pixels = new Uint8ClampedArray(size * size * 4).fill(128);
+    for (let i = 0; i < pixels.length; i += 4) {
+        pixels[i+2] = i % 20 ? 0 : 255;
+        pixels[i+3] = 255;
+    }
+    const detail = { width: size, getContext: () => ({ getImageData: () => ({ data: pixels.slice() }) }) };
+    const channel = (data, c) => data.filter((v, i) => i % 4 === c);
+    for (const theme of ['summer', 'desert', 'winter']) {
+        const painted = T.paintedCover(theme, detail).pixels;
+        assert.deepEqual(painted, T.paintedCover(theme, detail).pixels);
+        assert.deepEqual(channel(painted, 2), channel(pixels, 2));
+        assert.deepEqual(channel(painted, 3), channel(pixels, 3));
+        assert.equal(channel(painted, 1).some(v => v !== 128), theme !== 'winter');
+        const red = channel(painted, 0);
+        assert.ok(red.some(v => v > 135) && red.some(v => v < 121));
+        assert.ok(Math.abs(red.reduce((a,b) => a+b, 0) / red.length - 128) < 3, 'no major brightness shift');
+    }
+    assert.match(read('js/engine/gamerenderer.js'), /graphicsQuality === 'low' \? this\.tex\.paintedCover : this\.tex\.groundDetail/);
+});
 
 test('every land has its own ground: flowers in summer, dry tufts in winter and desert, beds of pebbles and logs in all', () => {
     const { R, I } = load(), r = renderer(R);

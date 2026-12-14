@@ -359,10 +359,13 @@
             // built some forty textures more and kept the old ones, match after match.
             const old = this.tex;
             if (old) for (const k of Object.keys(old)) { try { gl.deleteTexture(old[k]); } catch (e) {} }
+            // Bake both looks once so Auto can change tier without repainting mid-frame.
+            const detail = TexGen.groundDetail(theme);
             this.tex = {
                 coast: T(TexGen.coastMask(Math.round(512 * texScale)), { clamp: true }),
                 terrain: T(TexGen.terrain(theme, TERRAIN_SEED, Math.round(1024 * texScale), TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND), { clamp: true }),
-                groundDetail: T(TexGen.groundDetail(theme)),
+                groundDetail: T(detail),
+                paintedCover: T(TexGen.paintedCover(theme, detail)),
                 // The trees' own (b1347): furrowed bark; the leaves and needles as cut-out sprays
                 // on cards (b1348, EngineMesh.leafCrown).
                 worldBark: T(TexGen.treeBark(theme,44)),
@@ -554,6 +557,7 @@
             const want = Math.max(shot.closeup ? CLOSE_MIN_HALF : MIN_HALF, Math.min(maxHalf(), shot.halfH));
             const lookY = shot.lookY || 0;
             if (shot.cut) {
+                this._grassCut = true;
                 // The cut IS the feature. No travel, no ease, no sailing
                 // across whatever happens to lie between two subjects --
                 // which is what made half of a recorded match dead air.
@@ -1129,7 +1133,7 @@
             const pebble = (tint, texture='worldStone') => {
                 const x = (rng() * 2 - 1) * HALF, z = (rng() * 2 - 1) * HALF;
                 const s = 0.14 + rng() * 0.14;
-                prop('sphere', [1, 6, 4], texture, tint, x, s * 0.5, z, s * 1.4, s * 0.6, s, rng() * 6.28);
+                prop('stoneChip', [Math.floor(Math.abs(x)) % 3], texture, tint, x, s * 0.5, z, s * 1.4, s * 0.6, s, rng() * 6.28);
             };
             if (theme === 'winter') {
                 for (let i = 0, n = many(220); i < n; i++) bush(true);
@@ -1231,8 +1235,8 @@
                 for (let k = 0; k < count; k++) {
                     const a = rng() * 6.283, d = Math.sqrt(rng()) * 1.3, s = 0.10 + rng() * 0.17;
                     const model = TR(at[0] + Math.cos(a) * d, s * 0.3, at[1] + Math.sin(a) * d, s * 1.3, s * 0.55, s, rng() * 6.283);
-                    if (theme === 'desert') parts.push({ kind: 'sphere', args: [1, 5, 3], texName: 'worldStone', tint: rng() < 0.6 ? EngineRenderer.DESERT_STONE[0] : EngineRenderer.DESERT_STONE[1], model, noCast: true });
-                    else { const g = 0.40 + 0.02 * ((rng() * 6) | 0); parts.push(small('sphere', [1, 5, 3], [g, g, g], model)); }
+                    if (theme === 'desert') parts.push({ kind: 'stoneChip', args: [k % 3], texName: 'worldStone', tint: rng() < 0.6 ? EngineRenderer.DESERT_STONE[0] : EngineRenderer.DESERT_STONE[1], model, noCast: true });
+                    else { const g = 0.40 + 0.02 * ((rng() * 6) | 0); parts.push(small('stoneChip', [k % 3], [g, g, g], model)); }
                 }
                 member(at[0], at[1], parts);
             }
@@ -4960,7 +4964,8 @@
             gl.bindTexture(gl.TEXTURE_2D,this.tex.coast || this.tex.white);
             gl.uniform1i(this.prog.uniforms.uCoast,2);
             gl.activeTexture(gl.TEXTURE3);
-            gl.bindTexture(gl.TEXTURE_2D,this.tex.groundDetail || this.tex.white);
+            const detail = this.graphicsQuality === 'low' ? this.tex.paintedCover : this.tex.groundDetail;
+            gl.bindTexture(gl.TEXTURE_2D,detail || this.tex.white);
             gl.uniform1i(this.prog.uniforms.uGroundDetail,3);
             // The gravel painted into dry ground, on every tier since b1360 (High's alone before):
             // it costs nothing more, the texel is read for the grain anyway.
@@ -5023,9 +5028,9 @@
                     const v = obj.vegetation ? 1 : 0;
                     if (v !== veg) { gl.uniform1f(U.uVegetation, v); veg = v; }
                     if (obj.tex !== tex) { gl.bindTexture(gl.TEXTURE_2D, obj.tex); tex = obj.tex; }
-                    // Only the open, depth-writing shell needs an inside.
-                    // Never change a texture shared with a finished building.
-                    const two = !!(obj.tex && obj.tex._twoSided);
+                    // Blades and ground share a texture. Only the blade draw
+                    // needs both faces, so do not mark the terrain texture.
+                    const two = !!(obj.grassBlades || (obj.tex && obj.tex._twoSided));
                     if (two !== both) { if (two) gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE); both = two; }
                     const metal = obj.tex === this.tex.gold || obj.tex === this.tex.iron || obj.tex === this.tex.bronze;
                     const m = obj.material || (obj.tex && obj.tex._mat) || (metal ? 3 : 0);

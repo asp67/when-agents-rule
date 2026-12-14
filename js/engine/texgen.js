@@ -958,6 +958,43 @@
         return c;
     };
 
+    // Low has no grass pass. Put the dark foot and lighter tips of each little
+    // fan into the cover channel of the existing 16-unit detail repeat. The
+    // shader already fades that channel over bare soil, water and worn paths.
+    // Keep the original blue gravel mask, shading its edges in the soil channel.
+    TexGen.paintedCover = (theme, detail) => {
+        const size = detail.width, mask = size - 1;   // repeating mipmaps are power-of-two
+        const image = detail.getContext('2d').getImageData(0, 0, size, size), d = image.data;
+        const at = (x, y) => ((y & mask) * size + (x & mask)) * 4;
+        const rand = TexGen.rng(1249), drift = TexGen.noiseSampler(8, rand);
+        const snow = theme === 'winter', sand = theme === 'desert';
+        if (!snow) {
+            for (let y = 0; y < size; y++) for (let x = 0; x < size; x++)
+                d[at(x, y) + 1] += (d[at(x + 1, y + 1) + 2] - d[at(x - 1, y - 1) + 2]) * .075;
+        }
+        // Wrap each brush mark over the sheet's edges. Subpixel strokes are
+        // shared between two texels, fading into the mip chain at wide zoom.
+        const count = size * size / (snow ? 140 : sand ? 90 : 38);
+        const mark = snow || sand ? (x, y) => at(y, x) : at;
+        for (let i = 0; i < count; i++) {
+            const x = rand() * size, y = Math.floor(rand() * size);
+            const bend = (drift(x / size, y / size) - .5) * 1.1 + (rand() - .5) * .32;
+            const strength = (snow ? 13 : sand ? 20 : 37) * (.65 + rand() * .6);
+            for (let j = -1; j <= 1; j++) {
+                const length = 2 + Math.floor(rand() * 3);
+                for (let k = 0; k <= length; k++) {
+                    const u = x + (bend + j * .48) * k, left = Math.floor(u), f = u - left;
+                    const ink = strength * (k / length * 1.45 - .6);
+                    d[mark(left, y - k)] += ink * (1 - f);
+                    d[mark(left + 1, y - k)] += ink * f;
+                }
+            }
+        }
+        const c = canvas(size);
+        c.getContext('2d').putImageData(image, 0, 0);
+        return c;
+    };
+
     // World-only materials. The existing bark/rock/foliage painters are also used
     // by costumes and architecture, so those shared materials stay independent.
     TexGen.worldSurface = (kind, theme, seed=77, size=128) => {

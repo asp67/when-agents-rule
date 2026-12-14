@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
-// The clutter builds tiles against a time budget and grows new tiles in over time (b1007).
+// The clutter builds tiles against a time budget and grows released roots in place.
 // The tests own the clock: every reading advances it 1 ms (a stand-in for the work done
 // between readings), and a test moves it on between frames with `later()`.
 //
@@ -143,6 +143,9 @@ test('the tiles obey upload, draw and cache budgets on both tiers and give back 
         assert.ok(r.grassStats.batches<=r.grassStats.patches*2);
     }
     assert.ok(grass.cache.size>0);
+    // At one simulated ms per layer, breadth-first construction can take
+    // longer than 20 frames. Compare the same settled tiles at both zooms.
+    for(let i=0;i<100;i++)frame();
     const near=r.grassStats.tufts;r._halfH=70;frame();assert.ok(r.grassStats.tufts<near);
     r._halfH=80;assert.ok(frame().length>0);
     r._halfH=90;frame();const wide=r.grassStats.tufts;
@@ -177,16 +180,122 @@ test('the default tier has grass since build 1202: fewer tiles, half the tufts, 
     assert.ok(mid.last.every(e=>e.vegetation&&e.noShadow&&e.buf.instance),'grass entries are instanced, cast nothing and sway');
 });
 
-test('a cut fills faster than one tile a frame, and new tiles grow in instead of popping',()=>{
-    const {G,renderer:r,later}=setup();const grass=new G.Grass(r);grass.cover=()=>1;r._halfH=110;
+test('a cut shows mature centre grass immediately, then adds a stable prefix without stretching blades',()=>{
+    const {G,renderer:r,later}=setup();const grass=new G.Grass(r);grass.cover=()=>1;
     const first=grass.frame();
-    assert.ok(r.grassStats.uploaded>1,'right after a cut, several tiles a frame: '+r.grassStats.uploaded);
-    assert.ok([...grass.cache.values()].every(t=>t.counts.length===1),'a wide view builds base layers only');
-    assert.equal(first.length,0,'nothing pops up at full height the frame it is built');
-    const fresh=[...grass.cache.values()][0];
-    later(150);grass.frame();const half=fresh.tufts.instances;
-    later(400);grass.frame();const full=fresh.tufts.instances;
-    assert.ok(half>0&&half<full,'it grows in: '+half+' then '+full);
+    assert.ok(r.grassStats.uploaded>1,'several centre tiles fit in the cut budget');
+    assert.ok([...grass.cache.values()].every(t=>t.counts.length===1),'base layers take priority over dense layers');
+    assert.ok(first.length>0&&first.every(e=>e.grassBlades&&e.model[1]===1),'full height on frame one');
+    const before=new Set(grass.cache.keys());
+    later(16);grass.frame();
+    const fresh=[...grass.cache].find(([key])=>!before.has(key))[1];
+    later(60);const halfway=grass.frame();
+    assert.ok(halfway.includes(fresh.entry)&&fresh.tufts.instances>0&&fresh.tufts.instances<fresh.counts[0]);
+    assert.equal(fresh.entry.model[1],1,'late arrivals are scattered at full height');
+    later(160);grass.frame();assert.equal(fresh.tufts.instances,fresh.counts[0]);
+    r.cameraTarget={x:240,z:240};
+    const jumped=grass.frame();
+    assert.ok(jumped.length>0&&jumped.every(e=>e.model[1]===1),'manual jumps work without a director');
+});
+
+test('a prepared destination has established coverage, even on a short director cut',()=>{
+    const {G,renderer:r,later}=setup();const grass=new G.Grass(r);grass.cover=()=>1;
+    r._cull=(x,z)=>x!==8||z!==8;r.cameraTarget={x:8,z:8};
+    grass.frame();later();
+    grass.anticipate({x:232,z:232});
+    const old=grass.frame(),prepared=grass.cache.get('14:14');
+    assert.ok(prepared&&!old.includes(prepared.entry));
+    assert.equal(prepared.counts.length,1);
+    r._cull=(x,z)=>x!==232||z!==232;r.cameraTarget={x:232,z:232};r._grassCut=true;
+    const after=grass.frame();
+    assert.ok(after.includes(prepared.entry));
+    assert.equal(prepared.entry.model[1],1);
+    assert.ok(prepared.tufts.instances>=G.TUFTS);
+    assert.equal(r._grassCut,false);
+    r.game={fogOfWar:{fogGrid:new Uint8Array(160000),mapSize:800,gridSize:2,numTiles:400,visibilityVersion:1}};
+    grass.anticipate({x:-232,z:-232});
+    assert.equal(grass.frame().length,0);
+    assert.ok(!grass.cache.has('-15:-15'),'never warm unexplored terrain');
+});
+
+test('only newly exposed roots grow after a clearing and the temporary buffer is released',()=>{
+    const {G,renderer:r,later,deleted}=setup();r.cameraTarget={x:8,z:8};r._cull=(x,z)=>x!==8||z!==8;
+    const grass=new G.Grass(r);grass.cover=()=>1;
+    const node={x:8,z:8,type:'wood',amount:100};r.terrain.resources=[node];
+    grass.frame();later();grass.frame();
+    const old=r.grassStats.tufts;
+    node.amount=0;grass.frame();
+    const t=grass.cache.get('0:0'),extra=t.growing;
+    assert.ok(extra&&extra.buf.instances>0);
+    assert.equal(t.entry.buf.instances,old);
+    assert.equal(t.entry.model[1],1);
+    assert.ok(extra.model[1]<.1);
+    later(160);grass.frame();
+    assert.ok(extra.model[1]>.4&&extra.model[1]<.6);
+    assert.equal(t.entry.model[1],1);
+    const count=r.grassStats.tufts;
+    later(220);grass.frame();
+    assert.ok(!t.growing&&deleted.includes(extra.buf.instance));
+    assert.equal(r.grassStats.tufts,count);assert.equal(r.grassStats.batches,1);
+    assert.equal(count,3*G.TUFTS);
+});
+
+test('winter and desert group existing roots without moving a surviving root or pebble',()=>{
+    for (const theme of ['winter','desert']) {
+        const {G,renderer:r}=setup();
+        r._theme=theme;
+        const grass=new G.Grass(r);
+        const args=['arena',0,0,theme,390,[],x=>x<8?1:0,0,true,null];
+        const plainTile=G.instances(...args);
+        const grouped=G.instances(...args,grass.clusters);
+        assert.deepEqual(grouped,G.instances(...args,new G.Grass(r).clusters));
+        for (const kind of ['tufts','stones']) {
+            if (kind==='stones' && theme==='winter') {assert.equal(grouped.stones.length,0);continue;}
+            const a=plainTile[kind], b=grouped[kind];
+            assert.ok(b.length>0 && b.length<a.length);
+            for (let i=0;i<b.length;i+=4) {
+                const j=a.indexOf(b[i]);
+                assert.ok(j>=0 && j%4===0 && a[j+1]===b[i+1]);
+                if(kind==='stones')assert.deepEqual(a.slice(j,j+4),b.slice(i,i+4));
+                else assert.ok(Math.hypot(b[i+2],b[i+3])<=Math.hypot(a[j+2],a[j+3])+1e-9);
+            }
+        }
+    }
+});
+
+test('a dry pebble at a fading tile edge stays solid and keeps face culling',()=>{
+    const {G,renderer:r}=setup();r._theme='desert';
+    const grass=new G.Grass(r);grass.cover=()=>0;
+    const list=grass.frame();assert.ok(list.length);
+    assert.ok(list.every(e=>!e.grassBlades&&e.model[1]===1));
+    assert.equal(r.grassStats.triangles,list.reduce((s,e)=>s+12*e.buf.instances,0));
+});
+
+test('conservative tile rejection retains wind-blown edges and hilly terrain',()=>{
+    const {G}=setup();
+    const cam={view:[1,0,0,0,0,1,0,0,0,0,1,0,0,-12,0,1],aspect:1,tanHalf:.5,near:1};
+    assert.equal(G.tileInView(cam,0,-10,0),false,'flat land is below the picture');
+    assert.equal(G.tileInView(cam,0,-10,6),true,'hilltop remains visible');
+    assert.equal(G.tileInView(cam,18,-10,6),true,'edge of a gust reaches the frame');
+    assert.equal(G.tileInView(cam,19,-10,6),false,'beyond the side');
+    assert.equal(G.tileInView(cam,0,12,6),false,'behind the near plane');
+    assert.equal(G.tileInView(null,0,12,6),true);
+});
+
+test('coalesced layers share one upload, appended layers send just their new suffix',()=>{
+    const {G,renderer:r,lists,GLCore}=setup();r._cull=(x,z)=>x!==8||z!==8;
+    const grass=new G.Grass(r);grass.cover=()=>1;
+    grass.frame();
+    assert.deepEqual(lists,[G.TUFTS*3*4]);
+    assert.equal(r.grassStats.triangles,G.TUFTS*3*8);
+    const writes=[];
+    r.gl.bufferData=(_t,data)=>writes.push(['reserve',data]);
+    r.gl.bufferSubData=(_t,off,data)=>writes.push([off,Array.from(data)]);
+    const buf=GLCore.createInstances(r.gl,grass.tuft,new Float32Array([1,2,3,4]),4,3);
+    buf.instances=0;
+    GLCore.extendInstances(r.gl,buf,[1,2,3,4,5,6,7,8]);
+    assert.deepEqual(writes,[['reserve',48],[0,[1,2,3,4]],[16,[5,6,7,8]]]);
+    assert.equal(buf.capacity,2);
 });
 test('resource clearings are circular, half-width, and refill after depletion or removal',()=>{
     const {G,renderer:r,deleted}=setup();r.cameraTarget={x:8,z:8};r._cull=(x,z)=>x!==8||z!==8;
@@ -249,7 +358,7 @@ test('three lush layers are one list, the denser ones after the first, and they 
     assert.notDeepEqual(plain(layers[0]),plain(layers[1]));
     assert.ok(Math.max(...layers[0].map((_,i)=>i%4===2?Math.hypot(layers[0][i],layers[0][i+1]):0))>.4);
     const grass=new G.Grass(r);grass.cover=()=>1;
-    for(let i=0;i<40;i++){later();grass.frame();}
+    for(let i=0;i<120;i++){later();grass.frame();}
     const tile=grass.cache.get('0:0');
     assert.deepEqual(plain(tile.counts),[G.TUFTS,G.TUFTS*2,G.TUFTS*3],'a close tile has sown all three');
     assert.equal(tile.list.length,G.TUFTS*3*4);

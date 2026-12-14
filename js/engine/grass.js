@@ -12,7 +12,7 @@
 // just how far into the list the draw goes: one draw a tile, where High made up to three.
 // That is what lets the default tier have grass at all.
 (function () {
-    const TILE = 16, TUFTS = 1024, MAX_VISIBLE = 108, MAX_CACHED = 216, INDICES_PER_TUFT = 36;
+    const TILE = 16, TUFTS = 1024, MAX_VISIBLE = 108, MAX_CACHED = 216, INDICES_PER_TUFT = 24;
     const DRAW_RADIUS = 150;
     // What a tier draws. share: the part of a tile's tufts that is drawn; layers: how
     // many of a tile's layers a close view may add; pebbles: the dry ground's stones.
@@ -28,9 +28,9 @@
     // over ~110 frames. BUILD_MS is spent per frame (at least one layer always) -- twice
     // that right after a cut, while more than CUT_MISSING tiles are missing: a frame
     // that cuts already reads as a change, a field filling for a second does not. A
-    // tile's denser layers are built only when the camera is close enough to draw them,
-    // and a new tile grows in over GROW_MS instead of popping up at full height.
-    const BUILD_MS = 4, CUT_BUILD_MS = 8, CUT_MISSING = 24, GROW_MS = 350;
+    // tile's denser layers are built only when the camera is close enough to draw them.
+    // Only roots uncovered by a real clearing use the vertical growth clock.
+    const BUILD_MS = 4, CUT_BUILD_MS = 8, CUT_MISSING = 24, GROW_MS = 350, ARRIVE_MS = 135;
     const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
     // Is the ground here explored? Explored is any value above 0, not 1 and up (build 1231). The live game knows
     // three tiers (0, 1 explored, 2 in sight), but the transcript analyzer only learns how much of
@@ -57,23 +57,29 @@
         return n >>> 0;
     }
 
-    // The one tuft: six blades round a point, each a triangle seen from both sides, a
-    // unit tall at its tallest. Its base corners keep their place; the shader moves the
-    // tips out and up by the tuft's height (EngineAtmosphere.vertex, uInstanced). The
-    // blades differ in height and width by fixed amounts, not by chance: every tuft is
-    // this one, turned and stretched.
-    const BLADES = [[1, .040], [.78, .030], [.92, .055], [.72, .035], [.88, .050], [.82, .028]];
-    function tuftMesh() {
+    // Each blade is one triangle. Only the grass draw sees both faces.
+    // U carries root spread in world units. V carries brightness and its
+    // sign selects meadow (positive) or dry straw (negative) in the shader.
+    const SIX = [[1,.040], [.78,.030], [.92,.055], [.72,.035], [.88,.050], [.82,.028]];
+    const EIGHT = [SIX[0], [.52,.0375,.60], SIX[1], SIX[2], SIX[3], [.66,.03375,.55], SIX[4], SIX[5]];
+    // The dry tuft has a tall middle and shorter, more widely leaning leaves.
+    const STRAW = [[1,.062,.31,.024], [.69,.040,.78,.081], [.86,.053,.51,.048],
+        [.60,.036,.88,.093], [.78,.047,.64,.063]];
+    const LIGHT = [.93,1.08,.88,1.04,.97,1.10,.86,1.03];
+    function tuftMesh(theme = 'summer', quality = 'cinematic') {
+        const summer = theme === 'summer';
+        const blades = !summer ? STRAW : quality === 'cinematic' ? EIGHT : SIX;
         const out = { positions: [], normals: [], uvs: [], indices: [] };
-        BLADES.forEach(([h, w], blade) => {
-            const a = blade * Math.PI / 3, dx = Math.cos(a), dz = Math.sin(a);
-            const p = [-dx*w, 0.018, -dz*w, dx*w, 0.018, dz*w, dz*h*.28, h, -dx*h*.28];
-            for (const sign of [1, -1]) {
-                const base = out.positions.length / 3;
-                out.positions.push(...p);
-                for (let k = 0; k < 3; k++) { out.normals.push(-dz*0.2*sign, 0.98, dx*0.2*sign); out.uvs.push(0, 0); }
-                out.indices.push(base, base + (sign === 1 ? 1 : 2), base + (sign === 1 ? 2 : 1));
+        blades.forEach(([h, w, lean = .28, spread = .15], blade) => {
+            const a = blade * (summer ? 2 * Math.PI / blades.length : 2.4);
+            const dx = Math.cos(a), dz = Math.sin(a);
+            const base = out.positions.length / 3;
+            out.positions.push(-dx*w, .018, -dz*w, dx*w, .018, dz*w, dz*h*lean, h, -dx*h*lean);
+            for (let k = 0; k < 3; k++) {
+                out.normals.push(-dz*.2, .98, dx*.2);
+                out.uvs.push(spread, summer ? LIGHT[blade] : -LIGHT[blade]);
             }
+            out.indices.push(base, base+1, base+2);
         });
         return out;
     }
@@ -100,34 +106,114 @@
         return out;
     }
 
-    // Where a tile's tufts and pebbles stand: four numbers each: x, z, and the size times
-    // the cosine and the sine of the turn. A tuft's size is its height; a pebble's is 1 for
-    // the pebble mesh as made. By the map's seed: the same tile has the same grass. A layer
-    // is a second and third sowing of the same tile.
-    function instances(seed, tx, tz, theme, bounds, obstacles, cover = () => 1, layer = 0, pebbles = false) {
+    // Each 16-unit summer tile keeps 64 local sequences. Continue each sequence
+    // across layers so zooming in only appends roots. Start afresh on a rebuild.
+    const CELL = 2, SIDE = TILE / CELL;
+    function spreadState(seed) {
+        return { salt: seedOf(String(seed)), cells: new Array(SIDE * SIDE) };
+    }
+    function spreadCell(salt, cx, cz) {
+        // A world-cell shift, reflection and axis swap break up repeating rows.
+        let s = salt ^ Math.imul(cx, 0x85ebca6b) ^ Math.imul(cz, 0x27d4eb2f);
+        const next = () => ((s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d)) >>> 0) / 4294967296;
+        const u = next(), v = next(), flip = next() > .5 ? -1 : 1, swap = next() > .5;
+        // Two-dimensional R2 sequence, with the old position supplying a little jitter.
+        const a = .754877666, b = .569840291;
+        return { u, v, du: flip * (swap ? b : a), dv: swap ? a : b, count: 0 };
+    }
+    function spreadCoord(value, cell, offset) {
+        const p = offset + .08 * (value / CELL - cell - .5);
+        // Keep even the uploaded Float32 coordinate inside the original cell.
+        const result = Math.fround(CELL * (cell + (p - Math.floor(p))));
+        return result < (cell + 1) * CELL ? result : Math.fround((cell + 1) * CELL - .0001);
+    }
+    function blocked(obstacles, x, z) {
+        for (const o of obstacles) {
+            if (o.radius !== undefined
+                ? (x-o.x)**2 + (z-o.z)**2 < o.radius**2
+                : Math.abs(x-o.x) < o.ex + 0.6 && Math.abs(z-o.z) < o.ez + 0.6) return true;
+        }
+        return false;
+    }
+
+    // Winter and desert leave clusters of straw and exposed ground between
+    // them. Use a world-space field so the clusters cross tile boundaries.
+    function dryClusters() {
+        const noise = TexGen.noiseSampler(128, TexGen.rng(777));
+        return (x,z) => .72 * noise((.86*x + .5*z)/155, (.86*z - .5*x)/155) + .28 * noise(x/67, z/67);
+    }
+    function instances(seed, tx, tz, theme, bounds, obstacles, cover = () => 1, layer = 0, pebbles = false, spread = null, clusters = null) {
         let state = seedOf(seed + ':' + tx + ':' + tz + ':' + layer);
         const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
         const tufts = [], stones = [];
         const density = theme === 'winter' ? 0.06 : theme === 'desert' ? 0.12 : 1;
+        const cells = theme === 'summer' && spread && spread.cells;
         for (let i = 0; i < TUFTS; i++) {
             const x = (tx + random()) * TILE, z = (tz + random()) * TILE;
             const accept = random();
             const moisture = cover(x,z);
-            const patch = Math.max(0,Math.min(1,(.5+.28*Math.sin(x*.047+z*.023)+.22*Math.sin(z*.061-x*.019)-.3)/.4));
-            const stone = pebbles && layer === 0 && theme !== 'winter' && accept < (1-moisture)*patch*.85;
-            if ((!stone && accept >= density * Math.pow(moisture,layer ? 2 : 1)) || Math.abs(x) > bounds || Math.abs(z) > bounds) continue;
-            if (obstacles.some(o => o.radius !== undefined
-                ? (x-o.x)**2 + (z-o.z)**2 < o.radius**2
-                : Math.abs(x - o.x) < o.ex + 0.6 && Math.abs(z - o.z) < o.ez + 0.6)) continue;
-            if (stone) { const size = (.055 + random()*.085) / STONE_RADIUS, turn = random()*Math.PI*2; stones.push(x, z, size*Math.cos(turn), size*Math.sin(turn)); continue; }
-            // Continuous world-space height variation crosses tile boundaries.
+            let stone = false;
+            if (pebbles && layer === 0 && theme !== 'winter' && moisture < 1) {
+                const patch = Math.max(0,Math.min(1,(.5+.28*Math.sin(x*.047+z*.023)+.22*Math.sin(z*.061-x*.019)-.3)/.4));
+                stone = accept < (1-moisture)*patch*.85;
+            }
+            if ((!stone && accept >= density * (layer ? moisture * moisture : moisture)) || Math.abs(x) > bounds || Math.abs(z) > bounds) continue;
+            // Spend both style draws and any sequence rank before testing buildings
+            // and resources. A clearing only hides the candidates inside it.
+            const first = random(), second = random();
+            let px = x, pz = z, heightFactor = 1;
+            if (clusters) {
+                const band = clusters(x,z);
+                const k = Math.min(1, Math.max(0, stone ? (band-.42)/.40 : (band-.30)/.42));
+                const chance = (stone ? .08 : .10) + (stone ? .68 : .75) * k*k*(3-2*k);
+                // Independent of the style draws, leaving the turn unbiased.
+                const hash = Math.sin(x*154.12 + z*99.73) * 43758.638;
+                if (hash - Math.floor(hash) >= chance) continue;
+                heightFactor = Math.min(1, .52 + .50*band + .22*second);
+            }
+            if (cells && !stone) {
+                const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+                const index = (cz - tz * SIDE) * SIDE + (cx - tx * SIDE);
+                const cell = cells[index] || (cells[index] = spreadCell(spread.salt, cx, cz));
+                const rank = cell.count++;
+                if (moisture >= 1) {
+                    const u = spreadCoord(x, cx, cell.u + rank * cell.du);
+                    const v = spreadCoord(z, cz, cell.v + rank * cell.dv);
+                    if (Math.abs(u) <= bounds && Math.abs(v) <= bounds && cover(u,v) >= 1) {
+                        px = u;
+                        pz = v;
+                    }
+                }
+            }
+            if (obstacles.length && blocked(obstacles, Math.fround(px), Math.fround(pz))) continue;
+            if (stone) {
+                const size = (.055 + first*.085) / STONE_RADIUS, turn = second*Math.PI*2;
+                stones.push(x, z, size*Math.cos(turn), size*Math.sin(turn));
+                continue;
+            }
+            // Keep the original candidate's height and turn when spreading dense grass.
             const meadow = .5 + .25*Math.sin(x*.12+z*.07) + .25*Math.sin(z*.19-x*.05);
-            const angle = random() * Math.PI * 2;
-            const height = .16 + moisture * (.14 + meadow*.22) + random()*.06;
-            tufts.push(x, z, height*Math.cos(angle), height*Math.sin(angle));
+            const angle = first * Math.PI * 2;
+            const height = (.16 + moisture * (.14 + meadow*.22) + second*.06) * heightFactor;
+            tufts.push(px, pz, height*Math.cos(angle), height*Math.sin(angle));
         }
         return { tufts, stones };
     }
+
+    // Each plane needs only its most favourable corner of the tile box.
+    // 0.8 units beyond each edge covers the spread, a full lean and wind.
+    function tileInView(cam, x, z, ceiling, pad = 0) {
+        if (!cam || !cam.view || !cam.tanHalf || !cam.aspect) return true;
+        const v = cam.view, extent = TILE / 2 + .8 + pad;
+        const outside = (a,b,c,d) => a*x + c*z + d + extent*(Math.abs(a)+Math.abs(c)) + Math.max(0,b)*(ceiling+1) < 0;
+        const side = (i,k,t) => outside(k*v[i]-t*v[2], k*v[4+i]-t*v[6], k*v[8+i]-t*v[10], k*v[12+i]-t*v[14]);
+        const h = cam.tanHalf, w = h * cam.aspect;
+        return !(outside(-v[2],-v[6],-v[10],-v[14]-(cam.near || 0))
+            || side(0,1,w) || side(0,-1,w) || side(1,1,h) || side(1,-1,h));
+    }
+
+    const entry = (r, buf, blades) => ({ buf, tex: r.tex.terrain, noShadow: true, vegetation: true,
+        grassBlades: blades, tint: [1,1,1] });
 
     class Grass {
         constructor(renderer) {
@@ -143,22 +229,61 @@
             // no grass: the tile-by-tile meshes are gone.
             this.can = !!GLCore.instancingOf(renderer.gl);
             this.tuft = this.stone = null;
+            this.clusters = renderer._theme === 'winter' || renderer._theme === 'desert' ? dryClusters() : null;
         }
         disposeTile(tile) {
             GLCore.deleteMeshBuffers(this.renderer.gl, tile.tufts);
             if (tile.stones) GLCore.deleteMeshBuffers(this.renderer.gl, tile.stones);
+            if (tile.growing) GLCore.deleteMeshBuffers(this.renderer.gl, tile.growing.buf);
         }
         dispose() {
             for (const tile of this.cache.values()) this.disposeTile(tile);
             this.cache.clear();
             for (const k of ['tuft', 'stone']) if (this[k]) { GLCore.deleteMeshBuffers(this.renderer.gl, this[k]); this[k] = null; }
         }
+        // Camera hints never invoke a shot factory or move the real camera.
+        anticipate(point) {
+            this.hint = point && Number.isFinite(point.x) && Number.isFinite(point.z)
+                ? { x: point.x, z: point.z, expires: clock() + 1200 } : null;
+        }
+        // While a real clearing grows back, split off only the newly exposed
+        // roots. The original, ordered list is restored after 350 ms.
+        upload(tile, reserve, now) {
+            const r = this.renderer, gl = r.gl;
+            if (tile.regrow) {
+                if (tile.growing) GLCore.deleteMeshBuffers(gl, tile.growing.buf);
+                tile.growing = null;
+                if (now - tile.regrow.start < GROW_MS) {
+                    const mature = [], fresh = [], indices = [];
+                    for (let i=0; i<tile.list.length; i+=4) {
+                        const a = tile.list;
+                        const newRoot = blocked(tile.regrow.previous, Math.fround(a[i]), Math.fround(a[i+1]));
+                        if (newRoot) indices.push(i/4);
+                        (newRoot ? fresh : mature).push(a[i],a[i+1],a[i+2],a[i+3]);
+                    }
+                    tile.regrow.indices = indices;
+                    if (fresh.length) tile.growing = entry(r, GLCore.createInstances(gl, this.tuft, new Float32Array(fresh)), true);
+                    if (tile.tufts) GLCore.setInstances(gl, tile.tufts, new Float32Array(mature));
+                    else tile.tufts = GLCore.createInstances(gl, this.tuft, new Float32Array(mature));
+                    tile.entry = entry(r, tile.tufts, true);
+                    return;
+                }
+                tile.regrow = null;
+                GLCore.setInstances(gl, tile.tufts, new Float32Array(tile.list));
+                tile.tufts.capacity = tile.list.length / 4;
+            } else if (tile.tufts) {
+                GLCore.extendInstances(gl, tile.tufts, tile.list);
+            } else {
+                tile.tufts = GLCore.createInstances(gl, this.tuft, new Float32Array(tile.list), 4, reserve);
+                tile.entry = entry(r, tile.tufts, true);
+            }
+        }
         frame() {
             const r = this.renderer;
             const stats = r.grassStats = { patches: 0, batches: 0, tufts: 0, triangles: 0, uploaded: 0 };
             const tier = TIERS[r.graphicsQuality];
             if (!tier || !this.can || r._halfH >= 160 || !r.terrain) return [];
-            if (!this.tuft) { this.tuft = GLCore.createMeshBuffers(r.gl, tuftMesh()); this.stone = GLCore.createMeshBuffers(r.gl, stoneMesh()); }
+            if (!this.tuft) { this.tuft = GLCore.createMeshBuffers(r.gl, tuftMesh(r._theme, r.graphicsQuality)); this.stone = GLCore.createMeshBuffers(r.gl, stoneMesh()); }
             const half = (r.terrain.size || 800) / 2 - 10;   // was capped at 390, the 800 map's value (b1057)
             const x = r.cameraTarget.x, z = r.cameraTarget.z;
             const fow=r._fow ? r._fow() : r.game?.fogOfWar;   // the model's view swaps the fog (gamerenderer._fow)
@@ -173,8 +298,6 @@
             let stamp = 17;
             for (const b of r.buildings || []) if (b.health > 0) { const fp = b._grassFootprint; stamp = (stamp * 31 + b.x * 7 + b.z * 13 + (fp ? fp.ex + fp.ez * 3 : b.isWonder ? 5 : 1)) % 2147483647; }
             for (const o of r.terrain.resources || []) if (!(o.amount <= 0)) stamp = (stamp * 31 + o.x * 7 + o.z * 13 + (o.type === 'wood' ? 1 : 2)) % 2147483647;
-            const changed = stamp !== this.stamp;
-            this.stamp = stamp;
             let world = null;
             const blockers = c => {
                 if (!world) world = {
@@ -193,86 +316,166 @@
                     const cx = (tx+0.5)*TILE, cz = (tz+0.5)*TILE, distance = Math.hypot(cx-x, cz-z);
                     if (distance >= RADIUS || Math.abs(cx) > half+TILE/2 || Math.abs(cz) > half+TILE/2 || r._cull(cx, cz, 32)) continue;
                     const key=tx+':'+tz;
-                    if(!this.visibility.has(key))this.visibility.set(key,visibleRect(fow,cx,cz,TILE/2+.4,TILE/2+.4));
+                    if(!this.visibility.has(key))this.visibility.set(key,visibleRect(fow,cx,cz,TILE/2+.8,TILE/2+.8));
                     if(!this.visibility.get(key))continue;
                     candidates.push({ tx, tz, cx, cz, distance });
                 }
             }
             candidates.sort((a,b) => a.distance-b.distance);
-            let missing = 0;
-            for (const c of candidates.slice(0, tier.visible)) if (!this.cache.has(c.tx + ':' + c.tz)) missing++;
-            const now = clock(), budgetEnd = now + (missing > CUT_MISSING ? CUT_BUILD_MS : BUILD_MS);
-            const canBuild = () => stats.uploaded === 0 || clock() < budgetEnd;
-            const sow = (c, blocked, layer) => instances(r.terrain.seed || 1, c.tx, c.tz, r._theme, half, blocked, this.cover, layer, tier.pebbles);
-            const entry = (buf, extra) => Object.assign({ buf, tex: r.tex.terrain, noShadow: true, vegetation: true, tint: [1,1,1] }, extra);
-            // Fade before a budget boundary too, so changing the nearest-tile list
-            // never drops a full-height patch during tracking shots.
-            const edge = candidates.length > tier.visible
-                ? Math.min(RADIUS,candidates[tier.visible].distance) : RADIUS;
-            const entries = [];
+            // Preserve the original nearest-tile budget and edge fade. A tighter
+            // test rejects wholly off-screen tiles before building or drawing.
+            const edge = candidates.length > tier.visible ? candidates[tier.visible].distance : RADIUS;
+            const visible = [], fringe = [];
             for (const c of candidates.slice(0, tier.visible)) {
-                const key = c.tx + ':' + c.tz;
-                let tile = this.cache.get(key);
-                // Resource removal must regenerate cached grass just like construction: a tile
-                // sown before the town last changed is held against it again.
-                let blocked = null, signature = null;
-                // (A tile this frame has no time left to sow is not looked into either.)
-                if (!tile && !canBuild()) continue;
+                c.key = c.tx + ':' + c.tz;
+                c.close = Math.max(0, Math.min(1, (55-r._halfH)/25, (127.5-c.distance)/45));
+                (tileInView(r._cam, c.cx, c.cz, r._land?.ceiling || 0) ? visible : fringe).push(c);
+            }
+            const now = clock();
+            const cut = r._grassCut || this.lastX === undefined || Math.hypot(x-this.lastX,z-this.lastZ) > TILE;
+            this.lastX = x; this.lastZ = z; r._grassCut = false;
+            const missing = visible.reduce((n,c) => n + !this.cache.has(c.key), 0);
+            const end = now + (cut || missing > CUT_MISSING ? CUT_BUILD_MS : BUILD_MS);
+            let work = 0, exhausted = false;
+            const canBuild = () => {
+                if (exhausted) return false;
+                if (work && clock() >= end) exhausted = true;
+                return !exhausted;
+            };
+            const seed = r.terrain.seed || 1;
+            const addLayer = (c, tile, immediate) => {
+                const layer = tile.counts.length;
+                const data = instances(seed, c.tx, c.tz, r._theme, half, tile.blocked,
+                    this.cover, layer, tier.pebbles, tile.spread, this.clusters);
+                if (!layer) {
+                    tile.list = data.tufts;
+                    tile.pebbles = data.stones.length ? data.stones : null;
+                } else {
+                    for (let i=0; i<data.tufts.length; i++) tile.list.push(data.tufts[i]);
+                }
+                tile.counts.push(tile.list.length/4);
+                tile.arrivals.push(immediate ? now - ARRIVE_MS : now);
+                if (tile.counts.length === tier.layers) tile.spread = null;
+                tile.dirty = true;
+                work++;
+            };
+            // Base layers in screen-centre order come first. Recheck a cached
+            // tile even after its turn off screen if the world changed.
+            const prepare = (c, warm) => {
+                let tile = this.cache.get(c.key);
+                if (!tile && !canBuild()) return;
                 if (!tile || tile.stamp !== stamp) {
-                    blocked = blockers(c); signature = JSON.stringify(blocked);
-                    if (tile && tile.signature !== signature) { this.disposeTile(tile); this.cache.delete(key); tile = null; }
-                    else if (tile) tile.stamp = stamp;
+                    const near = blockers(c), signature = JSON.stringify(near);
+                    if (tile && tile.signature === signature) tile.stamp = stamp;
+                    else {
+                        const previous = tile?.blocked;
+                        // A stale tile must not draw through a new building. Retain
+                        // its old blockers until its replacement can actually be built.
+                        if (tile && !canBuild()) return;
+                        if (tile) { this.disposeTile(tile); this.cache.delete(c.key); }
+                        const released = previous?.filter(o => !near.some(p => p.x === o.x && p.z === o.z &&
+                            p.radius === o.radius && p.ex === o.ex && p.ez === o.ez));
+                        tile = { blocked: near, signature, stamp, counts: [], arrivals: [],
+                            spread: r._theme === 'summer' ? spreadState(seed) : null,
+                            regrow: !warm && released?.length ? { start: now, previous: released } : null };
+                        addLayer(c, tile, warm || cut || !!previous);
+                    }
                 }
-                if (!tile) {
-                    // Bound upload work when the director cuts to a distant scene: the
-                    // frame's budget, nearest tiles first. The base layer comes first.
-                    if (!canBuild()) continue;
-                    const first = sow(c, blocked, 0);
-                    tile = { list: first.tufts, counts: [first.tufts.length / 4], blocked, signature, stamp, born: now,
-                        tufts: GLCore.createInstances(r.gl, this.tuft, new Float32Array(first.tufts)),
-                        stones: first.stones.length ? GLCore.createInstances(r.gl, this.stone, new Float32Array(first.stones)) : null };
-                    tile.entry = entry(tile.tufts);
-                    if (tile.stones) tile.stoneEntry = entry(tile.stones);
+                this.cache.delete(c.key);
+                this.cache.set(c.key, tile);
+                c.tile = tile;
+            };
+            for (const c of visible) prepare(c, false);
+            // Complete each layer across the screen before the next, reusing
+            // one upload if several layers were ready in this frame.
+            layers: for (let i=1; i<tier.layers; i++) {
+                for (const c of visible) {
+                    const t = c.tile;
+                    if (!t || !c.close || t.counts.length !== i) continue;
+                    if (!canBuild()) break layers;
+                    addLayer(c, t, cut || !!t.regrow);
+                }
+            }
+            const entries = [];
+            const draw = (e, count, scale) => {
+                if (!count) return;
+                e.buf.instances = count;
+                e.model = window.M3D.scaling(1, scale, 1);
+                entries.push(e);
+                stats.batches++;
+                stats.triangles += count * e.buf.count / 3;
+            };
+            const flush = (t, dense = false) => {
+                if (t.dirty || (t.regrow && now - t.regrow.start >= GROW_MS)) {
+                    // Reserve space only on partial lists, using observed density.
+                    const reserve = dense && t.counts.length < tier.layers && t.list.length > 0
+                        ? Math.min(TUFTS, t.counts[0] + 32) * tier.layers : 0;
+                    this.upload(t, reserve, now);
+                    t.dirty = false;
                     stats.uploaded++;
-                    this.cache.set(key, tile);
                 }
-                // LRU retains nearby patches across cuts but never the whole map.
-                this.cache.delete(key); this.cache.set(key, tile);
-                const grow = Math.min(1, (now - (tile.born || 0)) / GROW_MS);
-                // (The band a tile fades in over is a third of the circle, on either tier.)
-                const fade = Math.min(1, (160-r._halfH)/70, (edge-c.distance)/(52.5*RADIUS/DRAW_RADIUS)) * grow;
-                const close = Math.max(0,Math.min(1,(55-r._halfH)/25,(127.5-c.distance)/45));
-                // The denser layers, once a close view would draw them: sown after the
-                // first in the same list, which is sent to the card again whole.
-                while (close > 0 && tile.counts.length < tier.layers && canBuild()) {
-                    const more = sow(c, tile.blocked, tile.counts.length).tufts;
-                    for (let i = 0; i < more.length; i++) tile.list.push(more[i]);
-                    tile.counts.push(tile.list.length / 4);
-                    GLCore.setInstances(r.gl, tile.tufts, new Float32Array(tile.list));
-                    stats.uploaded++;
+            };
+            for (const c of visible) {
+                const t = c.tile;
+                if (!t) continue;
+                flush(t, c.close > 0);
+                const fade = Math.min(1, (160-r._halfH)/70, (edge-c.distance)/(52.5*RADIUS/DRAW_RADIUS));
+                if (fade <= 0) continue;
+                // The first picture of a cut has an established centre. Layers
+                // arriving later fill in by stable prefixes, always at full
+                // blade height apart from the normal distance fade.
+                let available = 0;
+                for (let i=0; i<t.counts.length; i++) {
+                    const fraction = Math.min(1, Math.max(0, (now-t.arrivals[i])/ARRIVE_MS));
+                    available += (t.counts[i] - (t.counts[i-1] || 0)) * (i ? c.close : 1) * fraction;
                 }
-                // How far into the list the draw goes: the first layer by the fade, the
-                // denser ones by how close the view is as well.
-                const base = tile.counts[0], dense = tile.counts[tile.counts.length - 1] - base;
-                const drawn = Math.floor((base + dense * close) * fade * tier.share);
-                if (!(fade > 0)) continue;
-                const model = window.M3D.scaling(1,Math.max(.05,fade),1);
-                if (drawn) {
-                    tile.tufts.instances = drawn;
-                    tile.entry.model = model;
-                    entries.push(tile.entry);
-                    stats.patches++; stats.batches++; stats.tufts += drawn; stats.triangles += drawn * INDICES_PER_TUFT / 3;
+                const count = Math.floor(available * fade * tier.share);
+                if (count) {
+                    const scale = Math.max(.05, fade);
+                    let fresh = 0;
+                    if (t.growing) {
+                        for (const index of t.regrow.indices) { if (index >= count) break; fresh++; }
+                        draw(t.growing, fresh, scale * Math.max(.05, (now-t.regrow.start)/GROW_MS));
+                    }
+                    draw(t.entry, count-fresh, scale);
+                    stats.patches++;
+                    stats.tufts += count;
                 }
-                // The pebbles whether the tile has grass or not (build 1232). Until then a tile
-                // with no tuft to draw was passed over whole, pebbles and all, and the dry ground
-                // (no grass, the most pebbles) lost them tile by tile: bare squares 16 units
-                // across, with pebbles only round their rim where some grass grew (asp67,
-                // 23 November 2026: "rectangular areas of the clutter are missing").
-                if (tile.stones && r._halfH < PEBBLE_HALF_H && close > 0) {
-                    tile.stoneEntry.model = model;
-                    entries.push(tile.stoneEntry);
-                    stats.batches++; stats.triangles += tile.stones.instances * 12;
+                // A dry tile may consist entirely of stones. Never scale their
+                // height or upload them when the camera is too far away.
+                if (r._halfH < PEBBLE_HALF_H && c.close > 0) {
+                    if (t.pebbles) {
+                        t.stones = GLCore.createInstances(r.gl, this.stone, new Float32Array(t.pebbles));
+                        t.stoneEntry = entry(r, t.stones, false);
+                        t.pebbles = null;
+                    }
+                    if (t.stones) draw(t.stoneEntry, t.stones.instances, 1);
                 }
+            }
+            // Only spare time can warm the next likely camera destination.
+            // A hint is approximate, so bound speculative work and reuse the
+            // normal blocker, exploration, cache and time limits.
+            const hint = this.hint;
+            if (hint && hint.expires > now && canBuild()) {
+                const tx = Math.floor(hint.x/TILE), tz = Math.floor(hint.z/TILE);
+                let warmed = 0;
+                warm: for (const dz of [0,-1,1]) for (const dx of [0,-1,1]) {
+                    const cx = (tx+dx+.5)*TILE, cz = (tz+dz+.5)*TILE, key = (tx+dx)+':'+(tz+dz);
+                    if (this.cache.has(key) || Math.abs(cx)>half+TILE/2 || Math.abs(cz)>half+TILE/2 ||
+                        !visibleRect(fow,cx,cz,TILE/2+.8,TILE/2+.8)) continue;
+                    if (warmed >= 2 || !canBuild()) break warm;
+                    const c = {key, cx, cz, tx:tx+dx, tz:tz+dz};
+                    prepare(c, true);
+                    if (c.tile) { flush(c.tile); warmed++; }
+                }
+            }
+            // Leave a narrow ready border for pans and turns. Never spend the
+            // destination's budget on tiles that cannot appear in this frame.
+            for (const c of fringe) {
+                if (this.cache.has(c.key) || !tileInView(r._cam, c.cx, c.cz, r._land?.ceiling || 0, TILE)) continue;
+                if (!canBuild()) break;
+                prepare(c, true);
+                if (c.tile) { flush(c.tile); break; }
             }
             while (this.cache.size > MAX_CACHED) {
                 const key = this.cache.keys().next().value;
@@ -281,5 +484,5 @@
             return entries;
         }
     }
-    window.EngineGrass = { Grass, instances, tuftMesh, stoneMesh, visibleRect, TIERS, TILE, TUFTS, INDICES_PER_TUFT, MAX_VISIBLE, MAX_CACHED, DRAW_RADIUS, PEBBLE_HALF_H, STONE_RADIUS };
+    window.EngineGrass = { Grass, instances, spreadState, tileInView, tuftMesh, stoneMesh, visibleRect, TIERS, TILE, TUFTS, INDICES_PER_TUFT, MAX_VISIBLE, MAX_CACHED, DRAW_RADIUS, PEBBLE_HALF_H, STONE_RADIUS };
 })();

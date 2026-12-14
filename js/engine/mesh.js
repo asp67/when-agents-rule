@@ -541,6 +541,30 @@
         return out;
     };
 
+    // A loose stone. A short, sloping ridge breaks the top into two shoulders.
+    // The six-sided foot is buried, so there is no underside to draw. The same
+    // eight faces work at the existing scales of both single stones and beds.
+    EngineMesh.stoneChip = (variant = 0) => {
+        const mesh = { positions: [], normals: [], uvs: [], indices: [] };
+        const skew = (variant - 1) * .14;
+        const foot = [[1,-1,.12], [.48+skew,-1,.92], [-.56,-1,.83-skew],
+            [-.98,-1,-.12], [-.43+skew,-1,-.93], [.65,-1,-.76-skew]];
+        const a = [.47+skew, .93, .12-skew], b = [-.41, .65+skew, -.14];
+        const face = (p, q, r) => {
+            const n = norm3(cross3(window.M3D.sub(q, p), window.M3D.sub(r, p)));
+            for (const v of [p, q, r]) {
+                mesh.indices.push(mesh.positions.length / 3);
+                mesh.positions.push(...v);
+                mesh.normals.push(...n);
+                mesh.uvs.push(.5 + .4*v[0], .5 + .4*v[2]);
+            }
+        };
+        for (let i = 0; i < 6; i++) face(i >= 1 && i <= 3 ? b : a, foot[(i + 1) % 6], foot[i]);
+        face(a, b, foot[1]);
+        face(b, a, foot[4]);
+        return mesh;
+    };
+
     // A rocky outcrop (b1342, a stone or gold node; asp67 showed one: a heap of tall, sharp
     // blades of rock leaning together, the highest in the middle). Shards in a row, wider
     // than deep: each a jagged ring at its foot (under the ground), two narrowing rings up

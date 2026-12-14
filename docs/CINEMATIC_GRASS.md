@@ -1,98 +1,113 @@
 # Grass and ground cover
 
-This file was written in September 2026 for a grass that only the highest tier drew,
-one mesh a tile. It was rewritten on 27 November 2026 (build 1299) from the code as
-it is: `js/engine/grass.js`, and the draw in `js/engine/gamerenderer.js`. Its name is
-from the time the tier was called Cinematic; that tier is **High** today, and
-"Cinematic" is now a lighting style that has nothing to do with grass.
+Build 1424. The file name and the internal quality key `cinematic` refer to
+**High** graphics. The Cinematic lighting style is independent of grass.
+Auto uses the active tier. Changing tier or map releases the tile buffers.
 
-## Who has grass
+## What each tier draws
 
-**Camera and graphics → Graphics** offers Auto, High, Balanced and Low.
+| Graphics | Summer | Winter and desert | Radius | Tile limit | Tuft share | Layers | Instanced pebbles |
+|---|---|---|---:|---:|---:|---:|---|
+| High | G, eight spread blades | B, five grouped blades | 150 | 108 | 100% | 3 | Close views |
+| Balanced | F, six spread blades | B, five grouped blades | 110 | 60 | 50% | 1 | None |
+| Low | C, painted | C, painted | — | — | — | — | None |
 
-| tier | grass | reach | tiles drawn at most | of a tile's tufts | layers | pebbles |
-|---|---|---|---|---|---|---|
-| High | yes | 150 world units | 108 | all | up to 3 | yes |
-| Balanced (since build 1202) | yes | 110 | 60 | half | 1 | no |
-| Low | none | | | | | |
+Low uses a repeating ground detail texture with dark roots and lighter tips.
+The generator wraps brush marks over the edges and preserves the gravel mask.
+Both detail sheets are prepared along with the map textures so switching tiers
+uses the same sampler and ground draw. Low adds no grass geometry.
 
-Short tufts appear in close views, become sparser at wider zoom, and disappear at
-camera half-height 160; the first layer's zoom fade starts at 90, and the denser
-layers are gone by half-height 55. Changing the tier releases the grass buffers
-(each tier sows its own), as does a new map.
+## Ground cover and placement
 
-## What it is
+Grass is decorative. It never affects movement, resource amounts or the simulation.
+The terrain moisture field sets the density. Dry soil stays bare. Ground height
+thins high crests and fills the valleys. The blade tips follow the wind, with
+travelling gusts disabled under reduced motion. Tufts receive scene shadows
+and cast none.
 
-Grass is purely decorative. Overlapping clumps vary up to 0.58 world units, with
-smooth world-space changes in height and shorter grass toward drier areas.
-The same moisture field used to paint the terrain controls density: thick green
-patches, thin transitions, no grass on dry soil. Blades sample the ground color
-texture directly, with a small root-to-tip variation. Desert and winter retain
-much sparser coverage. Placement avoids resource clearances and measured building
-footprints plus a border for entrances. Resource clearings are circular, with radii
-of 1.05 for trees and 1.8 for other nodes. Depletion or removal restores grass;
-construction invalidates affected patches.
+In summer the blade bases fan out 0.15 world units from the tuft centre.
+The two extra blades on High are shorter. Darker roots, local colour variation
+and warm tips use the existing terrain sample. In fully dense patches a seeded
+sequence spreads the centres within their original 2 × 2 cells, with slight
+jitter to break up rows. Each layer continues the same sequence. Candidates
+that would cross the map edge or leave dense grass keep their old coordinates.
 
-Two world-space sine waves move the tips; roots stay fixed. Since build 1203
-travelling gusts also lean the grass with the wind and pale it as they pass (not with
-reduced motion). All wind animation runs in the vertex shader. Grass receives scene
-shadows but casts none.
+Winter and desert keep the lower starting densities of 6% and 12%. A shared
+world-space noise field groups straw and dry pebbles into patches. Each tuft
+has a taller centre with shorter leaves leaning out, tinted by the snow or sand.
+The grouping test leaves the surviving positions and turns intact.
 
-Grass and the other ground clutter are drawn on explored ground. Explored is any fog
-value above 0: the live game has the values 1 and 2, and the transcript analyzer
-writes the fraction of a map square a seat uncovered (build 1231). What stands at
-the shore is drawn though unexplored (build 1211). Whole hidden tiles are culled on
-the CPU, with decisions cached until the fog revision changes. Partially visible
-tiles use a nearest-filtered visibility mask in the fragment shader, so that blades
-do not leak through the boundary.
+Grass and stones respect measured building footprints with room for entrances.
+Circular clearings have radii of 1.05 for trees and 1.8 for other nodes.
+Placement consumes each candidate's style and sequence number before checking
+these clearings, so a new building does not reshuffle its surroundings.
 
-## How it is drawn
+## Camera movement and regrowth
 
-- **Instanced (build 1202).** There is one tuft on the graphics card: six
-  double-sided triangular blades, twelve triangles, no transparency. A 16-unit tile
-  is a list of where its tufts stand, four numbers a tuft, and all three layers of a
-  tile are one list, the denser ones after the first. How much of it is drawn is how
-  far into the list the draw goes: **one draw a tile**. Until build 1202 a tile was a
-  mesh of its own, 1.2 MB a layer and up to three draws, and only the highest tier
-  could afford it.
-- **Up to 1,024 tufts a layer.** The denser layers favor the greenest ground and are
-  built only when the camera is close enough to draw them.
-- **216 tiles cached.** The nearest tiles within the tier's limit are drawn, with a
-  fade at the edge of the budget so that tiles do not swap hard during follow shots.
-  The distance fade is 52.5 units on High and 38.5 on Balanced.
-- **Built on a time budget (build 1007)**, not one tile a frame: 4 ms a frame, 8 ms
-  right after a camera cut while more than 24 tiles are missing, and always at least
-  one layer. A new tile grows in over 350 ms.
-- Zoom and distance reduce the drawn tuft count and blade height.
+- A cut or a manual jump of more than 16 units gives the centre priority. The
+  first available tufts appear at their established height. Later layers fill
+  in by increasing the number drawn over 135 ms. The usual distance fade still
+  applies. A cold destination may take several frames to finish.
+- The director can pass the location of a likely next shot without calling
+  its shot factory. For 1.2 seconds, spare time can prepare up to two base
+  tiles per frame in a 3 × 3 area around that point. A narrow border around
+  the current view can warm one extra tile per frame for pans and turns.
+- When a resource disappears or a building is removed, only newly exposed
+  roots rise over 350 ms. They use a temporary second draw. The tile returns
+  to its single ordered tuft list when that growth finishes.
+- Stones remain at their normal size. Their instance buffers are created only
+  in the near band. The 60-unit half-height cutoff and the close-layer test
+  together stop them at half-height 55.
 
-`game.renderer.grassStats` gives, for the current frame, `patches` (tiles), `batches`
-(draws), `tufts`, `triangles`, `uploaded` and `cpuMs`, the time of putting the frame's
-grass together. `tufts` counts tufts; pebbles add to the triangles and the draws.
-CPU time is not GPU render time.
+## Rendering and limits
 
-## Pebbles (build 794, High only)
+Each 16-unit tile has up to 1,024 candidates per layer. Four floats store a
+root's position and its height times the cosine and sine of the turn. All
+layers share a list. A shorter draw uses its first entries. The shader draws
+one opaque triangle per blade, with face culling disabled just for the blades.
+On the reverse face only the horizontal component of the normal changes sign.
+A WebGL 1 driver without instancing omits the geometry.
 
-Irregular pebble patches lie on dry ground: charcoal and brown in the desert, grey
-elsewhere. Winter keeps the cover it had. A pebble is 0.11–0.28 world units wide and
-about 0.03–0.09 high; they are decorative, never resources or obstacles. Every
-pebble is one mesh, turned and scaled. A tile's pebbles are a list and a draw of
-their own, drawn only close up: below camera half-height 60, and only in the near
-band. They have no wind motion and cast no shadows. They share explored-ground
-masking, building clearances and circular resource clearings, and come back when a
-resource disappears.
+The nearest tiles retain the distance fade of 52.5 units on High and 38.5 on
+Balanced. A box test rejects tiles wholly outside the picture, with room for
+terrain height, blade spread and wind. The base layer starts fading at camera
+half-height 90 and disappears at 160. The extra layers fade between 30 and 55.
+The cache holds at most 216 tiles.
 
-A mipmapped gravel mask in the ground-detail texture adds fine surface texture
-beneath the geometry and remains after the close-up meshes fade out.
+The preparation budget is 4 ms, rising to 8 ms on a cut or when more than
+24 visible tiles are missing. At least one layer can finish. Uploads and GPU
+drawing are separate costs. Visible base layers come first. Layers ready in
+the same frame share an upload. Partially filled close tiles can reserve
+space for later layers and append just the new entries when they fit.
 
-## Tests and measurements
+Whole hidden tiles are skipped until the fog revision changes. Any positive
+fog value counts as explored, including partial exploration in the transcript
+analyzer. A nearest-filtered visibility mask clips partially visible tiles in
+the fragment shader. Shoreline decoration retains its separate visibility rule.
 
-`tests/grass.test.cjs` holds the scattering to its seed, the density by theme, the
-clearances, the limits on draws, uploads and the cache, the release of buffers, the
-invalidation on construction, dry soil staying bare, blade height, ground-aligned
-UVs, fog revisions and that a hidden tile uploads nothing. Run
-`node --test tests/*.test.cjs`.
+## Stones
 
-What the grass costs is in [PERFORMANCE.md](PERFORMANCE.md), "Instanced grass". The
-figures this file used to carry (build 787: 52,471 tufts in 40 tiles and 120 draws,
-frame intervals around 6.9 ms on an RTX 5080) were of the renderer that drew a mesh
-a tile; the same view is 40 tuft draws today, plus the pebbles'.
+Dry patches on High use a separate twelve-triangle instanced pebble mesh.
+Pebbles are about 0.11–0.28 units across and 0.03–0.09 high. Winter has
+no instanced pebble patches. The separate static scatter uses three shapes
+of eight-triangle stone chips for loose stones and rubble beds. Larger
+landmarks and resource models keep their own meshes. A mipmapped gravel
+mask remains visible after the close-up geometry disappears.
+
+## Checking the renderer
+
+Run `node --test tests/*.test.cjs tests/sim/*.test.cjs`. The grass, placement,
+lighting and ground scatter tests cover distribution, clearances, fog, cuts,
+regrowth, both sides of each blade, uploads and buffer lifetime.
+
+Inspect `game.renderer.grassStats` for tuft-bearing tiles (`patches`), draws
+(`batches`), `tufts`, `triangles`, tuft list uploads (`uploaded`) and CPU
+preparation time (`cpuMs`). Batches and triangles include instanced pebbles.
+Static stone scatter is tracked separately. CPU time does not measure GPU time.
+
+For a visual check, jump between unvisited locations and return, pan across
+the edge of exploration, then remove a resource in view. Check the centre
+immediately after a cut and the outline of the clearing during regrowth.
+Switch tiers on the same view to check blade spacing and painted cover.
+The older measurements in [PERFORMANCE.md](PERFORMANCE.md) describe their
+respective builds.
