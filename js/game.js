@@ -3594,7 +3594,8 @@ class Game {
         // Apply special bonuses
         if (tech.bonus) {
             if (tech.bonus.harvestRate && tech.appliesTo === 'worker') {
-                owner.workerHarvestBonus = (owner.workerHarvestBonus || 1) + tech.bonus.harvestRate;
+                // To hundredths: 1.1 + 0.1 is 1.2000000000000002, and a seat reads this figure.
+                owner.workerHarvestBonus = Math.round(((owner.workerHarvestBonus || 1) + tech.bonus.harvestRate) * 100) / 100;
             }
             if (tech.bonus.buildSpeed && tech.appliesTo === 'worker') {
                 owner.workerBuildSpeedBonus = (owner.workerBuildSpeedBonus || 1) + tech.bonus.buildSpeed;

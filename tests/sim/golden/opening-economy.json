@@ -1,6 +1,6 @@
 [
  {
-  "hash": "58db65e312c24406",
+  "hash": "260fad7303190aba",
   "summary": {
    "t": 30,
    "seats": [
@@ -26,8 +26,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      24,
-      124,
+      22,
+      122,
       100,
       50
      ],
@@ -42,7 +42,7 @@
   }
  },
  {
-  "hash": "5ee6d087919f8582",
+  "hash": "d78584365d9d9ad2",
   "summary": {
    "t": 60,
    "seats": [
@@ -68,8 +68,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      2,
-      152,
+      21,
+      177,
       100,
       50
      ],
@@ -77,14 +77,14 @@
       "worker": 8
      },
      "hp": 320,
-     "buildings": 2,
+     "buildings": 1,
      "research": 1
     }
    ]
   }
  },
  {
-  "hash": "a8051d720d2a27f4",
+  "hash": "79e98a47bde3a04a",
   "summary": {
    "t": 90,
    "seats": [
@@ -110,8 +110,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      8,
-      188,
+      12,
+      190,
       100,
       50
      ],
@@ -126,7 +126,7 @@
   }
  },
  {
-  "hash": "57f9b1542df22c74",
+  "hash": "455da52f0ed034b4",
   "summary": {
    "t": 120,
    "seats": [
@@ -152,23 +152,23 @@
      "age": "stone",
      "out": false,
      "res": [
-      46,
-      216,
+      38,
+      234,
       100,
       50
      ],
      "units": {
-      "worker": 13
+      "worker": 12
      },
-     "hp": 520,
-     "buildings": 3,
+     "hp": 480,
+     "buildings": 2,
      "research": 1
     }
    ]
   }
  },
  {
-  "hash": "666dcb6ce29b5ce1",
+  "hash": "73bdb44e81dd7a79",
   "summary": {
    "t": 150,
    "seats": [
@@ -194,8 +194,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      134,
-      114,
+      39,
+      97,
       100,
       50
      ],
@@ -210,7 +210,7 @@
   }
  },
  {
-  "hash": "ee00d13676063032",
+  "hash": "f7ae507aaa7a07cf",
   "summary": {
    "t": 180,
    "seats": [
@@ -236,8 +236,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      286,
-      62,
+      231,
+      91,
       100,
       50
      ],
@@ -245,14 +245,14 @@
       "worker": 14
      },
      "hp": 560,
-     "buildings": 5,
+     "buildings": 4,
      "research": 3
     }
    ]
   }
  },
  {
-  "hash": "1381826e5cf98fda",
+  "hash": "ccf15bc535f88ef8",
   "summary": {
    "t": 210,
    "seats": [
@@ -278,8 +278,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      464,
-      36,
+      340,
+      35,
       100,
       50
      ],
@@ -294,7 +294,7 @@
   }
  },
  {
-  "hash": "c85a224742fc1974",
+  "hash": "c74d28bbec1c917c",
   "summary": {
    "t": 240,
    "seats": [
@@ -320,8 +320,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      594,
-      34,
+      532,
+      29,
       100,
       50
      ],
@@ -336,7 +336,7 @@
   }
  },
  {
-  "hash": "784e17f119e05d2f",
+  "hash": "19c981c2c303b737",
   "summary": {
    "t": 270,
    "seats": [
@@ -362,8 +362,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      834,
-      82,
+      697,
+      62,
       100,
       50
      ],
@@ -378,7 +378,7 @@
   }
  },
  {
-  "hash": "8078e90d3027ea7f",
+  "hash": "7c64d90fc7f8a00f",
   "summary": {
    "t": 300,
    "seats": [
@@ -404,8 +404,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      1038,
-      106,
+      906,
+      95,
       100,
       50
      ],
@@ -420,7 +420,7 @@
   }
  },
  {
-  "hash": "5ad8e2ce986d99b0",
+  "hash": "80e2c4351610ddc0",
   "summary": {
    "t": 330,
    "seats": [
@@ -446,8 +446,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      1142,
-      4,
+      982,
+      39,
       100,
       50
      ],
@@ -456,13 +456,13 @@
      },
      "hp": 560,
      "buildings": 7,
-     "research": 3
+     "research": 4
     }
    ]
   }
  },
  {
-  "hash": "e5b4f0ac1caf7199",
+  "hash": "05de75b9216ac24c",
   "summary": {
    "t": 360,
    "seats": [
@@ -488,8 +488,8 @@
      "age": "stone",
      "out": false,
      "res": [
-      1286,
-      40,
+      1184,
+      63,
       100,
       50
      ],

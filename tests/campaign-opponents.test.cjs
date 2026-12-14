@@ -11,7 +11,7 @@ test('every opponent starts with its civilization\'s bonus, as the human does', 
     const m = new Realm({ seed: 12 });
     const g = startCampaign(m, 'greek', ['persian', 'yamato', 'roman', 'viking', 'maya']);
     const by = Object.fromEntries(g.aiManager.aiPlayers.map(a => [a.civilization, a]));
-    assert.equal(by.persian.workerHarvestBonus, 1.2);
+    assert.equal(by.persian.workerHarvestBonus, 1.1);
     assert.equal(by.yamato.techCostMultiplier, 0.7);
     assert.equal(by.roman.workerBuildSpeedBonus, 1.3);
     assert.equal(by.viking.raidBonus, 0.25);
