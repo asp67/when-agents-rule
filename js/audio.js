@@ -229,6 +229,9 @@ class WarAudio {
     // B Solid. Use the same tiny contact sounds as harvesting. Only their
     // arrangement changes with the building. No live oscillators or extra voices.
     static get LANDING() { return .86; }
+    // Building hits, collapses, bows and crossbows sound 20 % lower than they are made
+    // (asp67, b1422). Played slower, so they also last a quarter longer.
+    static pitchOf(kind) { return ['timber','stone','frame','collapse','wonderLost','bow','crossbow'].includes(kind)?.8:1; }
     makeStructure(kind,variant) {
         const wood=kind==='timber', wonder=kind==='wonderLost';
         const fall=kind==='collapse'||kind==='frame'||wonder, heavy=fall&&kind!=='frame';
@@ -440,11 +443,12 @@ class WarAudio {
 
     // Only on a destruction. Keep the impact and each bouncing fragment intact.
     // The animation uses real seconds even during accelerated games and replays.
-    syncFall(buffer,point) {
-        const landing=this.game.renderer?.collapseLanding?.(point);
-        if(!Number.isFinite(landing))return buffer;
+    // The buffer is played at `pitch`, so a landing in real seconds sits earlier in it.
+    syncFall(buffer,point,pitch=1) {
+        const seen=this.game.renderer?.collapseLanding?.(point);
+        const landing=Number.isFinite(seen)?Math.max(.66,Math.min(2,seen)):WarAudio.LANDING;
         const rate=buffer.sampleRate, src=buffer.getChannelData(0);
-        const shift=Math.round((Math.max(.66,Math.min(2,landing))-WarAudio.LANDING)*rate);
+        const shift=Math.round((landing*pitch-WarAudio.LANDING)*rate);
         if(!shift)return buffer;
         const result=this.ctx.createBuffer(1,src.length+shift,rate),out=result.getChannelData(0);
         const first=Math.round(.16*rate),second=Math.round(.58*rate);
@@ -814,9 +818,10 @@ class WarAudio {
         const source=this.ctx.createBufferSource(),gain=this.ctx.createGain(),pan=this.ctx.createStereoPanner();
         const sample=choices[Math.floor(this.random()*choices.length)];
         const falling=kind==='frame'||kind==='collapse'||kind==='wonderLost';
-        source.buffer=falling?this.syncFall(sample,entity):sample;
+        const base=WarAudio.pitchOf(kind);
+        source.buffer=falling?this.syncFall(sample,entity,base):sample;
         const pitch=.96+this.random()*.08;
-        source.playbackRate.value=falling?1:pitch; // never multiplied by game speed
+        source.playbackRate.value=falling?base:base*pitch; // never multiplied by game speed
         gain.gain.value=spatial.gain*volume;pan.pan.value=spatial.pan;
         source.connect(gain);gain.connect(pan);
         pan.connect(['chop','harvest','mine','build'].includes(kind)?(this.workBus||this.ambience)
@@ -888,7 +893,9 @@ class WarAudio {
         // The four variants in turn, so a repeated announcement is not the identical sound.
         const turn=this.noticeTurn[kind]=((this.noticeTurn[kind]??-1)+1)%4;
         const sample=this.buffers[kind][turn];
-        source.buffer=kind==='wonderLost'?this.syncFall(sample,point):sample;
+        const pitch=WarAudio.pitchOf(kind);
+        source.buffer=kind==='wonderLost'?this.syncFall(sample,point,pitch):sample;
+        if(pitch!==1)source.playbackRate.value=pitch;
         gain.gain.value=(kind==='command'||kind==='commandAction')?.18:.4;
         // Undo the listening study's loudness boost, matching the old age cue's energy.
         if(kind==='ageUp' && typeof WAR_AUDIO_SAMPLES!=='undefined' && WAR_AUDIO_SAMPLES.ageUp)gain.gain.value*=.21758;
@@ -897,7 +904,7 @@ class WarAudio {
         // the ambience turned down longer than the original call did.
         const echoOnlyAt=now+(source.buffer._phraseDuration??Infinity);
         const voice={source,gain,notice:true,persist,echoOnlyAt};this.voices.add(voice);this.notices.set(kind,now);
-        this.duckUntil=now+(source.buffer._phraseDuration??source.buffer.duration)+.2;
+        this.duckUntil=now+(source.buffer._phraseDuration??source.buffer.duration/pitch)+.2;
         // Fake/test buffers may omit duration; the real AudioBuffer never does.
         if(!Number.isFinite(this.duckUntil))this.duckUntil=now+2;
         this.ramp(this.ambience.gain,this.levels.ambience*.4,.06);

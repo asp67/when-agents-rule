@@ -413,6 +413,8 @@ test('the diorama follows timber and masonry, with the original visibility and v
     const h=harness(),s=h.sound;
     await s.setEnabled(true);
     const house={x:0,z:0,type:'house',health:0};
+    // Where the contact already is at this pitch, so the clip needs no shift.
+    h.game.renderer.collapseLanding=()=>s.constructor.LANDING/.8;
     for(const [age,type,hit,loss] of [
         ['stone','house','timber','frame'],['neolithic','house','timber','frame'],
         ['bronze','house','stone','collapse'],['iron','tower','stone','collapse'],
@@ -426,7 +428,8 @@ test('the diorama follows timber and masonry, with the original visibility and v
         const [impact,fall]=[...s.voices];
         assert.ok(s.buffers[hit].includes(impact.source.buffer));
         assert.ok(s.buffers[loss].includes(fall.source.buffer));
-        assert.equal(fall.source.playbackRate.value,1);
+        assert.equal(fall.source.playbackRate.value,.8);
+        assert.ok(impact.source.playbackRate.value>=.8*.96&&impact.source.playbackRate.value<=.8*1.04);
         impact.source.stop();fall.source.stop();
     }
     s.ctx.currentTime+=2;
@@ -435,6 +438,19 @@ test('the diorama follows timber and masonry, with the original visibility and v
     s.combat({},house);
     s.combat({},{...house,age:'stone'});
     assert.equal(s.voices.size,1,'materials share the same impact budget');
+});
+
+test('building hits, collapses, bows and crossbows play 20 percent lower, every other sound as made',async()=>{
+    const {sound:s,game}=harness();
+    const low=['timber','stone','frame','collapse','wonderLost','bow','crossbow'];
+    assert.deepEqual([...s.constructor.KINDS].filter(k=>s.constructor.pitchOf(k)!==1).sort(),[...low].sort());
+    await s.setEnabled(true);
+    // With no fall on screen to follow, the contact is still heard where it always was.
+    game.renderer.collapseLanding=()=>null;
+    const base=s.buffers.frame[0],rate=base.sampleRate,made=base.getChannelData(0);
+    const out=s.syncFall(base,{x:0,z:0},.8).getChannelData(0);
+    const start=Math.round(.68*rate),shift=Math.round(.86*(.8-1)*rate);
+    assert.deepEqual(out.slice(start+shift),made.slice(start));
 });
 
 test('landing shifts the B Solid contact without stretching or transposing it',async()=>{
@@ -457,5 +473,8 @@ test('landing shifts the B Solid contact without stretching or transposing it',a
     s.buildingLost({isWonder:true,owner:'player',x:7,z:1});
     const [voice]=s.voices;
     assert.equal(voice.notice,true);
-    assert.ok(Math.abs(voice.source.buffer.duration-s.buffers.wonderLost[0].duration-.46)<.0001);
+    // It plays at .8, so the contact sits at 1.32 * .8 in the buffer and is heard at 1.32 s.
+    assert.equal(voice.source.playbackRate.value,.8);
+    assert.ok(Math.abs(voice.source.buffer.duration-s.buffers.wonderLost[0].duration-(1.32*.8-.86))<.0001);
+    assert.ok(Math.abs(s.duckUntil-s.ctx.currentTime-voice.source.buffer.duration/.8-.2)<.0001);
 });
