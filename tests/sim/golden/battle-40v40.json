@@ -96,7 +96,7 @@
   }
  },
  {
-  "hash": "740857b84ceec000",
+  "hash": "3383d18ab791301e",
   "summary": {
    "t": 15,
    "seats": [
@@ -116,7 +116,7 @@
       "scout_cavalry": 8,
       "priest": 6
      },
-     "hp": 3120,
+     "hp": 3125,
      "buildings": 1,
      "research": 0
     },
@@ -144,7 +144,7 @@
   }
  },
  {
-  "hash": "37352417f3012dc2",
+  "hash": "0d37742169b2ed7b",
   "summary": {
    "t": 20,
    "seats": [
@@ -161,10 +161,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 1,
+      "scout_cavalry": 2,
       "priest": 6
      },
-     "hp": 2577,
+     "hp": 2630,
      "buildings": 1,
      "research": 0
     },
@@ -192,7 +192,7 @@
   }
  },
  {
-  "hash": "a8c257194830b4f7",
+  "hash": "ed84a3dcad497685",
   "summary": {
    "t": 25,
    "seats": [
@@ -208,10 +208,10 @@
      ],
      "units": {
       "warrior": 14,
-      "archer": 9,
+      "archer": 8,
       "priest": 6
      },
-     "hp": 2156,
+     "hp": 2234,
      "buildings": 1,
      "research": 0
     },
@@ -239,7 +239,7 @@
   }
  },
  {
-  "hash": "b1ccbf85bba8bd03",
+  "hash": "cfae9e2533a34faa",
   "summary": {
    "t": 30,
    "seats": [
@@ -254,11 +254,11 @@
       50
      ],
      "units": {
-      "warrior": 4,
-      "archer": 4,
-      "priest": 2
+      "warrior": 5,
+      "archer": 2,
+      "priest": 5
      },
-     "hp": 600,
+     "hp": 686,
      "buildings": 1,
      "research": 0
     },
@@ -286,7 +286,7 @@
   }
  },
  {
-  "hash": "5561408580984ec3",
+  "hash": "9234aca6cd28e1da",
   "summary": {
    "t": 35,
    "seats": [
@@ -329,7 +329,7 @@
   }
  },
  {
-  "hash": "7f4442a3d5baf187",
+  "hash": "b26a36e7850c55e8",
   "summary": {
    "t": 40,
    "seats": [
@@ -372,7 +372,7 @@
   }
  },
  {
-  "hash": "81b10eabf45250af",
+  "hash": "721fb73240563307",
   "summary": {
    "t": 45,
    "seats": [
@@ -415,7 +415,7 @@
   }
  },
  {
-  "hash": "7f3c921e20477f66",
+  "hash": "9b6569b948625135",
   "summary": {
    "t": 50,
    "seats": [
@@ -458,7 +458,7 @@
   }
  },
  {
-  "hash": "9847249a9b323ba9",
+  "hash": "8fa2085fdb926a56",
   "summary": {
    "t": 55,
    "seats": [
@@ -501,7 +501,7 @@
   }
  },
  {
-  "hash": "aa8e4b635e9655a5",
+  "hash": "02ba4bd1562c6833",
   "summary": {
    "t": 60,
    "seats": [

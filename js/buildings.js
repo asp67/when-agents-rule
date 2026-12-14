@@ -283,7 +283,9 @@ const UNIT_UPGRADE_PATHS = {
     // Egypt and Greece cavalry they cannot even train.
     cavalry: { iron: 'heavy_cavalry' },
     // Ranged (archery_range)
-    archer: { bronze: 'archer', iron: 'crossbowman' }
+    archer: { bronze: 'archer', iron: 'crossbowman' },
+    // Egypt trains no archer (b1417), so its slingers take the archers' step.
+    slinger: { bronze: 'slinger', iron: 'crossbowman' }
 };
 
 // A unit that needs a research of its own before it can be trained (b1060: the Maya's

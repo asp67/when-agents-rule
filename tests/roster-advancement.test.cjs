@@ -91,13 +91,15 @@ test('veteran advancement differs by civilization — recorded, not endorsed', (
     //
     //   Persian  archer -> crossbowman, cavalry -> heavy cavalry    advance for free
     //          heavy cavalry                                        (nothing above it)
-    //   Egyptian priest, slinger, horse carriage                   stay as recruited
+    //   Egyptian slinger -> crossbowman                            advances for free (b1417)
+    //   Egyptian priest, horse carriage                            stay as recruited
     //   Greek    hoplite, phalanx                                  stay as recruited
     //   Yamato   samurai, archer ship                              stay as recruited
     //
     // Persia's "uniques" are the STANDARD ranged and cavalry ids, so they inherit the upgrade
-    // paths; the other three civs own distinct unit types that appear nowhere in
-    // UNIT_UPGRADE_PATHS. On one island at one moment, one seat's veterans walk into the iron
+    // paths; the other civs own distinct unit types that appear nowhere in
+    // UNIT_UPGRADE_PATHS, save the slinger: Egypt lost the shared archer in b1417, and with it
+    // the only bow of its own that advanced, so the slinger took over the archer's step. On one island at one moment, one seat's veterans walk into the iron
     // age upgraded at no cost and three seats' do not — and nothing model-facing says the free
     // upgrade happens at all (the only "upgrade" a model is told about is the upgrade_age
     // ACTION, not what it then does to the army). Whether uniques should advance too, or the
@@ -111,7 +113,7 @@ test('veteran advancement differs by civilization — recorded, not endorsed', (
     // Romans, Vikings and Maya (b1058-b1060) own distinct unit types too, so their units stay
     // as recruited like the Egyptian, Greek and Yamato ones.
     assert.deepEqual(table, {
-        egyptian: ['priest', 'slinger', 'horse_carriage'],
+        egyptian: ['priest', 'slinger ADVANCES', 'horse_carriage'],
         greek: ['hoplite', 'phalanx'],
         persian: ['archer ADVANCES', 'cavalry ADVANCES', 'heavy_cavalry'],
         yamato: ['samurai', 'archer_ship'],

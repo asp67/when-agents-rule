@@ -6,6 +6,28 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1417: Persia's archers and gathering come down, and Egypt fights with slingers (14 December 2026)
+
+On main since build 1421.
+
+**What changes in a match.** In seven recorded matches of 13 December, Persia beat Egypt five times out of five. In scripted matches where both sides follow the same plan, Persia won 36 of 36.
+
+| | Before | Now |
+|---|---|---|
+| Persian archer | attack 7, range 15, speed 1.1 | attack 6, range 13, speed 1.0 |
+| Persia's free gathering bonus | +20 % | +10 % |
+| Qanat (Persia, Stone Age, Town Center, needs Farm) | - | +10 % gathering for 100 food, 100 wood |
+| Egypt's archery range in the Neolithic | archer and slinger | slinger |
+| Egypt's slingers in the Iron Age | stay slingers | become crossbowmen for free, as archers do |
+
+- **The archer weighed most.** Without any gathering bonus, Persia with the old archer still won 35 of 36. Its archer keeps the longest reach of the Neolithic bows.
+- **Qanat** fills a gap: Persia was the only civilization with no bonus to research in the Stone Age. With it, Persia gathers +20 % as before, but pays for the second half.
+- **Egypt's shared archer is gone** because the slinger beside it was cheaper and hit harder. Crossbowmen and elite archers stay in the Iron Age. Egypt's +2 ranged damage (Archery, at the academy) stays as it is.
+- **Measured after the change**, same plan on both sides, six maps, sides swapped: Persia wins 24 of 36 against Egypt and Rome (36 before), and 37 of 48 against Greece, Yamato, the Vikings and the Maya (48 before). With no Persian advantage at all it won 19 of 36. The plan fights with archers only, so it shows the archers and the economy, not what infantry or cavalry would do.
+- **Hashes:** the rules hash moves. The harness hash and the prompt version do not: the prompt quotes none of these values.
+
+`tests/neolithic-balance.test.cjs`.
+
 ## Build 1415: "host" and "pop" are explained, and a lost base has no position (13 December 2026)
 
 **What a model is told changes; nothing plays differently.** A Viking seat lost all its buildings with 80 of the 100 gold a Town Center costs. Without one it could gather nothing, but it had the food and wood for houses, barracks and an army. It waited about forty minutes instead.

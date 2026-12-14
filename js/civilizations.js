@@ -40,7 +40,9 @@ const CIVILIZATIONS = {
         },
         // Egypt's stable fields chariots only — the generic cavalry line
         // belongs to the horse-breeding civilizations.
-        excludedUnits: ['cavalry', 'heavy_cavalry'],
+        // Its bow line starts with the slinger, which was better and cheaper than the shared
+        // archer beside it (b1417, asp67). The Iron-age crossbow and elite archer stay.
+        excludedUnits: ['cavalry', 'heavy_cavalry', 'archer'],
         uniqueUnits: [
             {
                 id: 'priest',
@@ -102,8 +104,9 @@ const CIVILIZATIONS = {
         // Egypt alone pays ~6.5% more, and pays it PROPORTIONALLY (x1.06-x1.067 on
         // every resource) so the surcharge cannot smuggle a harder MIX back in.
         // It earns that as the only civ with an economy tech suite — Agriculture
-        // and Mining (+25% harvest each) plus Pottery — while Greece and Persia
-        // have no worker techs at all and Yamato has only move speed.
+        // and Mining (+25% harvest each) plus Pottery — while Greece has no worker
+        // techs at all, Persia and Rome one small harvest tech each, and Yamato
+        // only move speed.
         uniqueBuildings: [
             {
                 id: 'pyramid',
@@ -541,9 +544,10 @@ const CIVILIZATIONS = {
         color: 0xff6347,
         bonus: {
             name: "Satrapie",
-            description: "Dorfbewohner sammeln 20% mehr Ressourcen",
+            // +20% until b1417; the other 10% is the research qanat now (asp67).
+            description: "Dorfbewohner sammeln 10% mehr Ressourcen",
             effect: (game) => {
-                game.workerHarvestBonus = 1.2; // +20% carried per trip (applied ONCE, to the amount)
+                game.workerHarvestBonus = 1.1; // +10% carried per trip (applied ONCE, to the amount)
             }
         },
         // Persia rides where the others march. It is the only civ with no
@@ -557,14 +561,17 @@ const CIVILIZATIONS = {
             {
                 id: 'archer',
                 name: 'Persischer Bogenschütze',
+                // The longest reach of the Neolithic bows, on a little more health. At
+                // 7 attack, range 15 and speed 1.1 it beat every other one at any price,
+                // and Persia won every test match (b1417, asp67).
                 cost: { food: 70, wood: 30, stone: 0, gold: 0 },
                 health: 50,
-                speed: 1.1,
-                attack: 7,
-                range: 15,
+                speed: 1.0,
+                attack: 6,
+                range: 13,
                 type: 'ranged',
                 tier: 'neolithic',
-                description: 'Schneller Bogenschütze'
+                description: 'Bogenschütze mit großer Reichweite'
             },
             {
                 id: 'cavalry',
@@ -631,6 +638,18 @@ const CIVILIZATIONS = {
                 description: 'Schaltet Farm-Bau frei (Nahrungsproduktion)',
                 researchTime: 15000,
                 unlocks: { buildings: ['farm'] }
+            },
+            // The only civilization without a Stone-age research of its own until b1417.
+            qanat: {
+                name: 'Qanat',
+                cost: { food: 100, wood: 100, stone: 0, gold: 0 },
+                researchAt: 'town_center',
+                requiredAge: 'stone',
+                requires: ['farm'],
+                description: 'Dorfbewohner ernten +10% mehr',
+                researchTime: 15000,
+                bonus: { harvestRate: 0.1 },
+                appliesTo: 'worker'
             },
             barracks: {
                 name: 'Kaserne',
