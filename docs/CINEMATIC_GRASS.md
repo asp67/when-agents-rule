@@ -1,6 +1,6 @@
 # Grass and ground cover
 
-Build 1424. The file name and the internal quality key `cinematic` refer to
+Build 1425. The file name and the internal quality key `cinematic` refer to
 **High** graphics. The Cinematic lighting style is independent of grass.
 Auto uses the active tier. Changing tier or map releases the tile buffers.
 
@@ -37,7 +37,15 @@ world-space noise field groups straw and dry pebbles into patches. Each tuft
 has a taller centre with shorter leaves leaning out, tinted by the snow or sand.
 The grouping test leaves the surviving positions and turns intact.
 
+The colour patches come from smooth noise at two sizes, read at the root.
+Build 1424 used three repeating bands, which looked like a mown pitch from
+town height.
+
 Grass and stones respect measured building footprints with room for entrances.
+Round a building they thin out: the ground is bare up to 1.7 units from the
+footprint, with round corners, and the full cover is back 4.5 units further
+out along a wavy line. Each root decides from its own position, so a rebuilt
+tile keeps its edge and a fallen building gives back exactly the roots it took.
 Circular clearings have radii of 1.05 for trees and 1.8 for other nodes.
 Placement consumes each candidate's style and sequence number before checking
 these clearings, so a new building does not reshuffle its surroundings.

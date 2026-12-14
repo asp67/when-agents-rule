@@ -127,9 +127,26 @@
         const result = Math.fround(CELL * (cell + (p - Math.floor(p))));
         return result < (cell + 1) * CELL ? result : Math.fround((cell + 1) * CELL - .0001);
     }
+    // Round a building the grass thins out instead of stopping at a line (b1425): a dense
+    // meadow cut along a rectangle made every plot a mat laid on the lawn. The bare core is
+    // FRINGE_IN inside the old edge, with round corners, and full cover is back FRINGE units
+    // further out. Whether a root stands is read from its own place, so a tile sown again
+    // has the same edge, and a fallen building gives back exactly the roots it had taken.
+    const FRINGE = 4.5, FRINGE_IN = 1.4, REACH = FRINGE - FRINGE_IN + 0.6;
+    function thinned(o, x, z) {
+        const d = Math.hypot(Math.max(0, Math.abs(x-o.x) - o.ex - 0.6 + FRINGE_IN),
+            Math.max(0, Math.abs(z-o.z) - o.ez - 0.6 + FRINGE_IN));
+        if (d <= 0) return true;
+        if (d >= o.fringe) return false;
+        const wave = .5*Math.sin(x*.83 + 1.7*Math.sin(z*.41)) + .5*Math.sin(z*.97 - 1.5*Math.sin(x*.37));
+        const k = Math.min(1, Math.max(0, d/o.fringe + .16*wave*(1 - d/o.fringe)));
+        const hash = Math.sin(x*91.35 + z*47.77) * 24634.634;
+        return hash - Math.floor(hash) >= k*k*(3-2*k);
+    }
     function blocked(obstacles, x, z) {
         for (const o of obstacles) {
-            if (o.radius !== undefined
+            if (o.fringe) { if (thinned(o, x, z)) return true; }
+            else if (o.radius !== undefined
                 ? (x-o.x)**2 + (z-o.z)**2 < o.radius**2
                 : Math.abs(x-o.x) < o.ex + 0.6 && Math.abs(z-o.z) < o.ez + 0.6) return true;
         }
@@ -303,11 +320,11 @@
                 if (!world) world = {
                     obstacles: (r.buildings || []).filter(b => b.health > 0).map(b => ({ x: b.x, z: b.z,
                         ex: (b._grassFootprint?.ex || (b.isWonder ? 12 : 8)) + 2.5,
-                        ez: (b._grassFootprint?.ez || (b.isWonder ? 12 : 8)) + 2.5 })),
+                        ez: (b._grassFootprint?.ez || (b.isWonder ? 12 : 8)) + 2.5, fringe: FRINGE })),
                     // Half the former square half-width, including its 0.6 padding.
                     resources: (r.terrain.resources || []).filter(o => !(o.amount <= 0)).map(o => ({
                         x:o.x, z:o.z, radius:((o.type === 'wood' ? 1.5 : 3)+0.6)/2 })) };
-                const near = world.obstacles.filter(o => Math.abs(o.x-c.cx) < TILE/2+o.ex+1 && Math.abs(o.z-c.cz) < TILE/2+o.ez+1);
+                const near = world.obstacles.filter(o => Math.abs(o.x-c.cx) < TILE/2+o.ex+REACH && Math.abs(o.z-c.cz) < TILE/2+o.ez+REACH);
                 return near.concat(world.resources.filter(o => Math.abs(o.x-c.cx) < TILE/2+o.radius && Math.abs(o.z-c.cz) < TILE/2+o.radius));
             };
             const candidates = [], RADIUS = tier.radius;
@@ -484,5 +501,5 @@
             return entries;
         }
     }
-    window.EngineGrass = { Grass, instances, spreadState, tileInView, tuftMesh, stoneMesh, visibleRect, TIERS, TILE, TUFTS, INDICES_PER_TUFT, MAX_VISIBLE, MAX_CACHED, DRAW_RADIUS, PEBBLE_HALF_H, STONE_RADIUS };
+    window.EngineGrass = { Grass, instances, spreadState, tileInView, tuftMesh, stoneMesh, visibleRect, TIERS, TILE, TUFTS, INDICES_PER_TUFT, MAX_VISIBLE, MAX_CACHED, DRAW_RADIUS, PEBBLE_HALF_H, STONE_RADIUS, FRINGE, FRINGE_IN };
 })();

@@ -51,5 +51,10 @@ test('the meadow tint stays on spread blades, and only grass mirrors its lean on
     assert.match(sown, /if \(aUv\.y < 0\.0\) \{[^}]*vInst\.rgb = -aUv\.y/);
     assert.match(sown, /if \(aUv\.y > 0\.0\) \{[^}]*vInst\.rgb = aUv\.y \* \(aPosition\.y > 0\.1 \? tip : root\);/);
     assert.doesNotMatch(sown, /texture2D|uGrassTime/);
+    // Patches from noise, read at the root. Anything periodic shows as a woven pitch (b1425).
+    assert.match(sown, /meadowNoise\(vec2\([^;]*at\.x/);
+    assert.match(sown, /vec2 at = aInstance\.xy/);
+    const meadow = sown.slice(sown.indexOf('} else if (aUv.y > 0.0)'), sown.indexOf('vInst.rgb = aUv.y'));
+    assert.doesNotMatch(meadow, /fract\(|sin\(|cos\(/);
     assert.match(fragment, /if \(uVegetation > 0\.5 && vPebble < 0\.5 && !gl_FrontFacing\) n\.xz = -n\.xz;/);
 });

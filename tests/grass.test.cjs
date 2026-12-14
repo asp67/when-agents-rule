@@ -341,7 +341,8 @@ test('the town is held against the tiles only when it has changed, not every fra
     assert.equal(reads,0,'ten frames of a town that stands still: its buildings are not listed once');
     const before=grass.cache.get('2:2').counts[0];
     // A building goes up: listed once, in that frame, and the tiles it touches are sown again.
-    r.buildings.push({health:100,x:8,z:8,_grassFootprint:{ex:3,ez:3}});
+    // (Small enough that its fringe ends inside the tile it stands on.)
+    r.buildings.push({health:100,x:8,z:8,_grassFootprint:{ex:1,ez:1}});
     later();grass.frame();assert.equal(reads,1);
     assert.ok(grass.cache.get('0:0').counts[0]<G.TUFTS,'grass keeps off the new building');
     assert.equal(grass.cache.get('2:2').counts[0],before,'a tile it does not touch is kept');

@@ -193,6 +193,19 @@
         varying vec2 vUv;
         varying float vDepth;
         varying vec4 vShadow;
+        // Smooth random patches for the meadow's colour (b1425). Nothing here repeats:
+        // the striped bands of b1424 read as a mown pitch from the height of a town.
+        float meadowHash(vec2 p) {
+            p = fract(p * vec2(.1031,.1030));
+            p += dot(p, p.yx + 33.33);
+            return fract((p.x + p.y) * p.x);
+        }
+        float meadowNoise(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            f = f*f*(3.0 - 2.0*f);
+            return mix(mix(meadowHash(i), meadowHash(i + vec2(1.0,0.0)), f.x),
+                mix(meadowHash(i + vec2(0.0,1.0)), meadowHash(i + vec2(1.0)), f.x), f.y);
+        }
         void main() {
             vec4 local = vec4(aPosition, 1.0);
             vec3 normal = aNormal;
@@ -225,11 +238,13 @@
                     // snow or sand and has a darker base than the summer meadow.
                     vInst.rgb = -aUv.y * (aPosition.y > 0.1 ? vec3(1.09,.94,.68) : vec3(.54,.44,.30));
                 } else if (aUv.y > 0.0) {
-                    // Three oblique bands and a little variation from the tuft's
-                    // turn. Anchor the colour at the root so it stays put in wind.
-                    vec3 bands = abs(fract(aInstance.x * vec3(.22,-.13,.37)
-                                         + aInstance.y * vec3(.13,.22,.28)) - .5);
-                    float warmth = smoothstep(.15,.83,dot(bands,vec3(.85,.55,.60)) + .08*s);
+                    // Patches of some eleven units, their outlines broken by smaller
+                    // ones, and a little variation from the tuft's turn. Anchor the
+                    // colour at the root so it stays put in wind.
+                    vec2 at = aInstance.xy + 900.0;
+                    float small = meadowNoise(vec2(.28*at.x - .13*at.y, .13*at.x + .28*at.y));
+                    float broad = meadowNoise(vec2(.07*at.x + .06*at.y, .07*at.y - .06*at.x) + .5*small);
+                    float warmth = smoothstep(.15,.85,.62*broad + .38*small + .08*s);
                     // Multipliers for the summer terrain palette. Interpolate the
                     // darker roots and straw-tinted tips in the existing colour slot.
                     vec3 root = mix(vec3(.41,.69,.55),vec3(.78,.87,.52),warmth);

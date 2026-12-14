@@ -106,6 +106,35 @@ test('construction or resource removal only changes records inside the affected 
     }
 });
 
+test('round a building the grass thins out to a bare core with round corners, the same way every time', () => {
+    const house = {x: 8, z: 8, ex: 3, ez: 2, fringe: G.FRINGE};
+    const around = [];
+    for (const obstacles of [[], [house]]) {
+        const roots = new Map();
+        for (let tx = -1; tx <= 1; tx++) for (let tz = -1; tz <= 1; tz++) {
+            for (const {tufts} of tile({tx, tz, obstacles})) {
+                for (let i = 0; i < tufts.length; i += 4) roots.set(tx + ':' + tz + ':' + tufts.slice(i, i + 4).join(), [tufts[i], tufts[i+1]]);
+            }
+        }
+        around.push(roots);
+    }
+    const [open, built] = around;
+    assert.ok([...built.keys()].every(k => open.has(k)), 'the roots that stand are the same roots, unmoved');
+    // How far a root is outside the bare core, and what part of each ring still stands.
+    const core = {x: house.ex + .6 - G.FRINGE_IN, z: house.ez + .6 - G.FRINGE_IN};
+    const depth = ([x, z]) => Math.hypot(Math.max(0, Math.abs(x - 8) - core.x), Math.max(0, Math.abs(z - 8) - core.z));
+    const share = (from, to) => {
+        const inside = [...open].filter(([, p]) => depth(p) >= from && depth(p) < to);
+        assert.ok(inside.length > 100);
+        return inside.filter(([k]) => built.has(k)).length / inside.length;
+    };
+    assert.ok([...built.values()].every(p => depth(p) > 0), 'the core is bare: room for the entrance');
+    const rings = [0, 1, 2, 3].map(i => share(i * G.FRINGE / 4 + (i ? 0 : 1e-9), (i + 1) * G.FRINGE / 4));
+    assert.ok(rings[0] < .2 && rings[3] > .8, rings.join());
+    for (let i = 1; i < 4; i++) assert.ok(rings[i] > rings[i-1] + .1, 'no line anywhere: ' + rings.join());
+    assert.equal(share(G.FRINGE, G.FRINGE + 3), 1, 'full cover beyond it');
+});
+
 test('only dense summer candidates need an additional cover sample', () => {
     for (const [theme, moisture, expected] of [['summer', 1, 2], ['summer', .99, 1], ['desert', 1, 1]]) {
         let calls = 0;
