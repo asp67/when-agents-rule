@@ -187,6 +187,7 @@
         uniform float uClothTime;
         varying mediump float vGrassTip, vPebble, vGust;
         varying vec3 vNormal, vWorld;
+        varying vec2 vRoot;      // where a tuft stands: worn ground takes it whole (b1426)
         #ifdef ROLLING_GROUND
         varying mediump float vAltitude;
         #endif
@@ -247,8 +248,11 @@
                     float warmth = smoothstep(.15,.85,.62*broad + .38*small + .08*s);
                     // Multipliers for the summer terrain palette. Interpolate the
                     // darker roots and straw-tinted tips in the existing colour slot.
-                    vec3 root = mix(vec3(.41,.69,.55),vec3(.78,.87,.52),warmth);
-                    vec3 tip = mix(vec3(.85,1.12,.88),vec3(1.61,1.49,.85),warmth);
+                    // Nearer the ground's own colour since b1426 (asp67: "tone down the
+                    // vibrance a bit"): a third of their lean to green and yellow is gone,
+                    // their light and dark are as they were.
+                    vec3 root = mix(vec3(.48,.66,.57),vec3(.79,.85,.62),warmth);
+                    vec3 tip = mix(vec3(.91,1.08,.93),vec3(1.53,1.45,1.02),warmth);
                     vInst.rgb = aUv.y * (aPosition.y > 0.1 ? tip : root);
                 }
                 local.xyz = vec3(c*p.x + s*p.z + aInstance.x, p.y, c*p.z - s*p.x + aInstance.y);
@@ -287,6 +291,7 @@
             vec3 scale2 = vec3(dot(basis[0],basis[0]), dot(basis[1],basis[1]), dot(basis[2],basis[2]));
             vNormal = basis * (normal / max(scale2, vec3(0.00001)));
             vWorld = world.xyz;
+            vRoot = sown ? aInstance.xy : world.xz;
             vUv = aUv + uUvOffset;
             // A tuft is the colour of the ground it stands on; a pebble has a shade of its own.
             if (sown) vUv = stone ? vec2(-1.0, stoneShade) : local.xz / uInstanceWorld + 0.5;
@@ -339,7 +344,7 @@
         uniform sampler2D uSightMap;
         uniform vec2 uSight;   // land out of sight (b1345): one over the fog's span, how much colour it loses; 0 off
         uniform float uBump;   // a building's patterned material: its texel, for relief (b1329); 0 none
-        varying vec3 vNormal, vWorld;
+        varying vec3 vNormal, vWorld; varying vec2 vRoot;
         #ifdef ROLLING_GROUND
         varying mediump float vAltitude;
         #endif
@@ -445,12 +450,22 @@
             bool onGround = (uMaterial > 0.5 && uMaterial < 1.5) || uVegetation > 0.5;
             if (uOcclMap.y > 0.0 && onGround) {
                 vec4 standing = texture2D(uOccl, vWorld.xz*uOcclMap.x + 0.5);
-                ground = vec2(standing.r, standing.a);
+                // Wear is read a little to one side or the other, so that a path wanders
+                // within its own width instead of running along a ruler; by its root for
+                // a tuft, which stands or is gone as a whole (b1426).
+                vec2 spot = uVegetation > 0.5 ? vRoot : vWorld.xz;
+                spot += 0.26*vec2(sin(spot.y*1.31 + 1.4*sin(spot.x*0.53)), sin(spot.x*1.17 - 1.6*sin(spot.y*0.47)))
+                    + 0.16*vec2(sin(spot.y*3.7 + spot.x*1.9), sin(spot.x*4.1 - spot.y*1.6));
+                ground = vec2(standing.r, texture2D(uOccl, spot*uOcclMap.x + 0.5).a);
                 if (uClutterFog > 0.5) ground *= step(0.99, texture2D(uClutterVisibility, vWorld.xz/uClutterMapSize + 0.5).r);
             }
-            // Grass does not grow where it is walked on: tuft by tuft it gives out as the
-            // ground wears, so a path shows through it.
-            if (uVegetation > 0.5 && vPebble < 0.5 && ground.y > 0.14 + 0.5*waveHash(floor(vWorld.xz*1.6))) discard;
+            // Grass does not grow where it is walked on: clump by clump it gives out as the
+            // ground wears, the first at the faintest track, the last well inside the path
+            // (b1426; it stopped within a hand's breadth of one line).
+            if (uVegetation > 0.5 && vPebble < 0.5) {
+                float hold = waveHash(floor(vRoot*1.6));
+                if (ground.y > 0.05 + 0.85*hold*sqrt(hold)) discard;
+            }
             vec4 t = texture2D(uTex, vUv);
             // A tree's leaves and needles are cards (b1348, EngineMesh.leafCrown): what is not
             // leaf is cut out. A mipmap averages a leaf's edge with the clear black round it,
@@ -491,6 +506,9 @@
             }
             // Bent over in a gust, the blades show their paler side: the wave one sees cross a field.
             if (uVegetation > 0.5) base *= mix(0.90,1.06,vGrassTip) * (1.0 + 0.15*vGust*vGrassTip);
+            // What still stands beside a path is trodden and dry: it goes toward the soil.
+            if (uVegetation > 0.5 && vPebble < 0.5 && ground.y > 0.004)
+                base = mix(base, uSoil.rgb*mix(0.62,1.12,vGrassTip), 0.62*smoothstep(0.02,0.42,ground.y));
             if (uVegetation > 0.5 && vPebble > 0.5) base = mix(
                 mix(vec3(.19,.175,.15),vec3(.32,.30,.265),vUv.y),
                 vec3(mix(.40,.50,vUv.y)),uGrayGravel);
@@ -585,8 +603,17 @@
                 // Low too, where nothing is meant to wear at all.
                 if(ground.y>0.004){
                     float edge=(grain*0.5+0.09*sin(vWorld.x*0.83+vWorld.z*0.41)*sin(vWorld.z*0.67-vWorld.x*0.29))*min(1.0,ground.y*6.0);
-                    float worn=smoothstep(0.10,0.62,ground.y+edge)*(1.0-water);
-                    base=mix(base,uSoil.rgb*(0.94+grain*0.5),worn*uSoil.a);
+                    float worn=smoothstep(0.06,0.66,ground.y+edge)*(1.0-water);
+                    // Pale dust at the sides, dark trodden earth along the middle (b1426), both
+                    // with clods and patches in them: one even colour read as a painted stripe.
+                    float clod=texture2D(uGroundDetail,mat2(0.96,0.28,-0.28,0.96)*vWorld.xz/5.3).g-0.502;
+                    float patches=waveField(vWorld.xz*0.62).x-0.5;
+                    float core=smoothstep(0.38,0.94,ground.y+patches*0.42+clod*0.4+grain*0.2);
+                    vec3 earth=uSoil.rgb*(1.12+grain*0.9+clod*1.1+patches*0.2)*(1.0-0.54*core);
+                    // A few small stones trodden into it.
+                    float grit=texture2D(uGroundDetail,mat2(0.8,-0.6,0.6,0.8)*vWorld.xz/11.0).b*nearDetail;
+                    earth=mix(earth,mix(vec3(0.60,0.56,0.48),vec3(0.62),uGrayGravel)*(0.8+grain),grit*0.75);
+                    base=mix(base,earth,worn*min(1.0,uSoil.a*(1.0+0.7*core)));
                     groundCover*=1.0-worn;
                 }
             }

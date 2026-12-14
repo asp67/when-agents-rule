@@ -1,6 +1,6 @@
 # Grass and ground cover
 
-Build 1425. The file name and the internal quality key `cinematic` refer to
+Build 1426. The file name and the internal quality key `cinematic` refer to
 **High** graphics. The Cinematic lighting style is independent of grass.
 Auto uses the active tier. Changing tier or map releases the tile buffers.
 
@@ -39,7 +39,15 @@ The grouping test leaves the surviving positions and turns intact.
 
 The colour patches come from smooth noise at two sizes, read at the root.
 Build 1424 used three repeating bands, which looked like a mown pitch from
-town height.
+town height. Since build 1426 the colours lean about a third less to green and
+yellow, which puts the meadow nearer the ground it stands on.
+
+On worn ground the grass gives out clump by clump, read at each tuft's root, so
+a tuft stands or is gone as a whole. A few clumps hold well inside a path, and
+those beside it turn toward the colour of the soil. The path itself has dark
+trodden earth along its middle and pale dust at its sides, with clods and small
+stones, and wanders a little within its width. The wear map is unchanged: where
+and how fast a path forms is as before. Low and Simple lighting show no paths.
 
 Grass and stones respect measured building footprints with room for entrances.
 Round a building they thin out: the ground is bare up to 1.7 units from the
