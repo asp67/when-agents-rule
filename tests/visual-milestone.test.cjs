@@ -945,3 +945,60 @@ test('downhill views keep the full lower edge above terrain at the near plane',(
         assert.ok(tightened>0,'exercise adaptive clipping');
     }
 });
+
+test('worker cosmetics follow age on every LOD without changing the model of other units',()=>{
+    const s=context(),U=s.EngineUnits,r=Object.create(s.EngineRenderer.prototype);
+    const worker={type:'worker',owner:'player',currentTier:'stone'};
+    r.game={player:{age:'neolithic'}};
+    assert.equal(r._workerAge(worker),'neolithic');
+    r._toolAges=new Map([['ai3','bronze']]);
+    assert.equal(r._workerAge({...worker,owner:'ai3'}),'bronze');
+    const shapes=[];
+    for (const [age,tex] of [['stone','rock'],['neolithic','rock'],['bronze','bronze'],['iron','iron']]) {
+        const parts=U.parts('worker',{civ:'greek',unit:'worker',age});
+        for (const lod of [parts,U.distanceParts(parts),U.distanceParts(parts,true)]) {
+            const grip=lod.filter(p=>p.attachment==='axe');
+            const head=grip.find(p=>p.tex===tex);
+            assert.ok(head,age);
+            assert.ok(grip.every(p=>p.bone==='armR'));
+            assert.ok(grip.every(p=>!['iron','bronze','rock'].includes(p.tex)||p.tex===tex));
+            if(lod===parts) shapes.push(head.kind);
+        }
+    }
+    assert.notEqual(shapes[0],shapes[1]);
+});
+
+test('ranged silhouettes, wrists and low-detail meshes stay intact across poses',()=>{
+    const s=context(),U=s.EngineUnits,m=s.M3D;
+    const point=(a,v)=>[0,1,2].map(i=>a[i]*v[0]+a[i+4]*v[1]+a[i+8]*v[2]+a[i+12]);
+    for(const [unit,name] of [['archer','bow'],['elite_archer','bow'],['plumed_archer','bow'],
+        ['crossbowman','crossbow'],['slinger','sling'],['axe_thrower','axe']]){
+        const a=U.parts('ranged',{unit,civ:'greek'}), rig=U.skinned(a);
+        for (const lod of [a,U.distanceParts(a),U.distanceParts(a,true)]) {
+            const bits=lod.filter(p=>p.attachment===name);
+            assert.ok(bits.length,unit);
+            if(name==='bow'||name==='crossbow') {
+                const limb=bits.find(p=>p.kind==='propStrip'),string=bits.find(p=>p.kind==='box'&&p.tex==='leather');
+                assert.ok(limb&&string);
+                const rows=limb.args[0];
+                assert.ok(rows[0][1] < -.1 && rows.at(-1)[1]===rows[0][1]);
+                for(const sign of [-1,1]) {
+                    const tip=rows.at(sign===1?-1:0);
+                    const end=point(string.m,[0,sign*string.args[1]/2,0]);
+                    point(limb.m,[0,tip[0],tip[1]]).forEach((v,i)=>assert.ok(Math.abs(v-end[i])<1e-5));
+                }
+                const grip=limb.grip,bone=limb.bone;
+                for (const anim of ['walk','idle','shoot']) for(const strike of [0,.1,.6,1]) {
+                    const pose=U.pose('ranged',anim,.4,.7,{strike,crossbow:name==='crossbow'}).mats;
+                    const hand=point(pose[bone],grip),arm=point(pose[bone.replace('wrist','arm')],grip);
+                    hand.forEach((v,i)=>assert.ok(Math.abs(v-arm[i])<1e-5));
+                    if(anim==='shoot'&&name==='bow') assert.ok(m.multiply(pose[bone],limb.m)[5]>.97);
+                }
+            }
+            const built=U.skinned(lod,rig.bones);
+            assert.ok(built.batches.length<=14);
+            assert.ok(built.caster.normals.every(Number.isFinite));
+            assert.ok(built.caster.indices.length<=rig.caster.indices.length);
+        }
+    }
+});

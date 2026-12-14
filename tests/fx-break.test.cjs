@@ -272,3 +272,17 @@ test('a destroyed house persists across lighting changes until the environment c
         assert.equal(r._rubble.length,0,style);
     }
 });
+
+test('building audio follows a fresh fall at its own position or the shorter sink animation', () => {
+    const { R } = engine();
+    const r = Object.create(R.prototype);
+    const pieces = [.95,.7,1.12,.8,1.4].map(dur=>({delay:.2,dur}));
+    r._breaks = [{x:2,z:5,t:0,pieces,wonder:true}];
+    r._ghosts = [{kind:'building',px:1,pz:5,t:0,dur:1.25}];
+    assert.equal(r.collapseLanding({x:2,z:5}),1);
+    assert.equal(r.collapseLanding(null),1,'a replayed global Wonder cue');
+    assert.equal(r.collapseLanding({x:1,z:5}),1.25*.69);
+    assert.equal(r.collapseLanding({x:4,z:5}),null);
+    r._breaks[0].t=.3;
+    assert.equal(r.collapseLanding({x:2,z:5}),null);
+});

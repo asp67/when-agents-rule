@@ -2312,7 +2312,12 @@
             this._composeUnit(unit);
         }
 
-        _composeUnit(unit) {
+        _workerAge(unit) {
+            const age=unit.owner==='player' ? this.game?.player?.age : this._toolAges?.get(unit.owner);
+            return age || unit.currentTier || unit.age || 'stone';
+        }
+
+        _composeUnit(unit, refresh=false) {
             if (unit.unitType === 'siege' && window.EngineBuildings) { this._addSiegeUnit(unit); return; }
             const engineType = unit.unitType === 'support' ? 'priest'
                 : (EngineUnits.META[unit.unitType] ? unit.unitType : 'infantry');
@@ -2321,16 +2326,18 @@
             const tint = this._tintOf(window.WarIdentity ? WarIdentity.color(unit.owner, unit.civilization, unit.seat, unit.color) : unit.color);
             const bdef = (typeof getTeamBadge === 'function') ? getTeamBadge(unit.seat) : null;
             const badge = this._badgeTints(unit.seat, tint);
-            // Its metal by its age (build 1213): the age the unit belongs to is the rules'
-            // own (its definition's tier), only read here. A worker's tool stays iron: a
-            // worker is of no age and is never drawn anew when its people advance.
+            // Military metal follows the definition's tier. Workers skip military
+            // upgrades, so their tool follows the owner's current era instead.
             const def = unit.type !== 'worker' && typeof getUnitDefFor === 'function' ? getUnitDefFor(unit.civilization, unit.type) : null;
             const metal = def && def.tier && def.tier !== 'iron' ? 'bronze' : 'iron';
             const options={civ:unit.civilization,unit:unit.type,metal,badge:bdef?bdef.shape:null,
                 variant:EngineUnits.appearanceVariant(unit.civilization,unit._appearanceId ?? unit.handle ?? unit.id ?? ''),
                 // A rider's horse gets its own coat (b1072), from the same stable identity.
                 coat:engineType==='cavalry'&&EngineUnits.coatVariant?EngineUnits.coatVariant(unit._appearanceId ?? unit.handle ?? unit.id ?? ''):0};
-            const modelKey=JSON.stringify([engineType,options.civ,options.unit,options.badge,options.variant,options.coat,metal]);
+            // A remembered unit has no recorded tool age. Use the same generic
+            // appearance throughout the fog instead of revealing a hidden upgrade.
+            if(unit.type==='worker' && !unit._remembered && !unit._anStale) options.age=this._workerAge(unit);
+            const modelKey=JSON.stringify([engineType,options.civ,options.unit,options.badge,options.age,options.variant,options.coat,metal]);
             if(!this._unitModels) this._unitModels=new Map();
             if(!this._unitModels.has(modelKey)) this._unitModels.set(modelKey,this._unitModel(EngineUnits.parts(engineType,options)));
             const model=this._unitModels.get(modelKey);
@@ -2339,9 +2346,19 @@
                 tint:p.badgePaint?this.WHITE:(p.accent?badge[p.accent]:(p.team?tint:this.WHITE)),
                 base:M().identity(),bone:p.bone,blend:p.blend,model:M().identity(),skin
             }));
-            unit._engine = Object.assign(this._unitRig(model), { type: engineType, entries: makeEntries(model.skin,true), phase: (this.units.length * 1.37) % 6.28,
+            const previous=refresh ? unit._engine : null;
+            unit._engine = Object.assign(this._unitRig(model), { type: engineType, entries: makeEntries(model.skin,true),
+                toolAge:options.age, phase:previous?.phase ?? (this.units.length * 1.37) % 6.28,
                 far: () => makeEntries(this._unitFarModel(modelKey, engineType),false),
                 mid: () => makeEntries(this._unitMidModel(modelKey),true) });
+            if(previous) {
+                // Swap all three cached views together without changing visibility,
+                // the worker's gait, or its position in the simulation's unit list.
+                unit._engine.stride=previous.stride;
+                unit._engine.stepWeight=previous.stepWeight;
+                unit._engine.restDir=previous.restDir;
+                return;
+            }
             // inert THREE-shaped handles for game.js/fogofwar.js property pokes
             unit.mesh = { visible: true, position: { set: () => {}, x: 0, y: 0, z: 0 }, rotation: { z: 0 } };
             unit.healthBar = { material: { color: { setHex: () => {} } } };
@@ -2811,12 +2828,12 @@
                     this._composeBuilding(ent);
                 } else {
                     const uDef = typeof getUnitDefFor === 'function' ? getUnitDefFor(civId, g.type) : null;
-                    const unitType = (uDef && uDef.unitType) || (g.type === 'worker' ? 'worker' : 'infantry');
+                    const unitType = (uDef && (uDef.type || uDef.unitType)) || (g.type === 'worker' ? 'worker' : 'infantry');
                     ent = {
                         id: 'ghost_u_' + key, type: g.type, unitType, x: g.x, z: g.z,
                         owner: g.owner, civilization: civId, seat: g.seat,
                         age: g.age || 'stone', color,
-                        _appearanceId: g.id || key, _fade: 0.62
+                        _appearanceId: g.id || key, _remembered:true, _fade: 0.62
                     };
                     this._composeUnit(ent);
                 }
@@ -2944,6 +2961,21 @@
             building.healthBar = null;
         }
 
+        // Called once per audible fall. Most of the sound's energy follows the
+        // main contact by ~100 ms. Start it as the first quarter hits the ground.
+        collapseLanding(point) {
+            const here = b => b.t === 0 && (point ? b.x === point.x && b.z === point.z : b.wonder);
+            const fall = this._breaks?.find(here);
+            if (fall) {
+                const landings = fall.pieces.map(p => p.delay + p.dur).sort((a,b) => a - b);
+                return landings[Math.floor((landings.length - 1) * .25)];
+            }
+            // Reduced motion, construction sites and overflow use the sink animation.
+            const ghost = this._ghosts?.find(g => g.kind === 'building' && g.t === 0 &&
+                point && g.px === point.x && g.pz === point.z);
+            return ghost ? ghost.dur * .69 : null;
+        }
+
         _updateRubble(time) {
             for (let i = this._rubble.length - 1; i >= 0; i--) {
                 const r = this._rubble[i];
@@ -3018,7 +3050,7 @@
                 piece.mesh = null;
             }
             const fp = building._grassFootprint;
-            const fall = { pieces, timber: EngineFx.timber(building), world: eb.world, t: 0, dust: 0, x: building.x, z: building.z, ex: fp ? fp.ex * 0.6 : 2, ez: fp ? fp.ez * 0.6 : 2 };
+            const fall = { pieces, wonder: !!building.isWonder, timber: EngineFx.timber(building), world: eb.world, t: 0, dust: 0, x: building.x, z: building.z, ex: fp ? fp.ex * 0.6 : 2, ez: fp ? fp.ez * 0.6 : 2 };
             breaks.push(fall);
             if (ruin) {
                 ruin.entries = [];
@@ -3790,6 +3822,10 @@
             // its own seats (ageSource, b1032); null while it jumps, and the ages seen are
             // forgotten so a landing does not wave for everything skipped.
             const ageSeats = this.ageSource ? this.ageSource() : (this.game?.aiManager ? this.game.aiManager.aiPlayers : null);
+            // Also used by classic rendering and resimulations without age waves.
+            const toolAges=this._toolAges || (this._toolAges=new Map());
+            if(ageSeats) for(const seat of ageSeats) toolAges.set(seat.id,seat.age);
+            else toolAges.clear();
             if (this.ageSource && !ageSeats) this._ageSeen = null;
             if (this.visualStyle !== 'classic' && (!this.replayMode || this.resimPlaying) && ageSeats) {
                 const ages = this._ageSeen || (this._ageSeen = new Map());
@@ -3950,8 +3986,12 @@
                 && !(this.sceneScale<1) && !(this.replayMode && !this.resimPlaying);
             let onTheMove = 0;
             for (const u of this.units) {
-                const ue = u._engine;
+                let ue = u._engine;
                 if (!ue || (u.mesh && u.mesh.visible === false) || (this.entityHidden && this.entityHidden(u, 'unit')) || this._cull(u.x, u.z, 6)) continue;
+                if(ue.toolAge && ue.toolAge!==this._workerAge(u)) {
+                    this._composeUnit(u,true);
+                    ue=u._engine;
+                }
                 // Travel facing follows ACTUAL motion, not stale destinations. Only
                 // SOME movers maintain targetX/targetZ: game.js's attack-move march
                 // sets isMoving and advances the unit without ever touching it, and
@@ -4017,7 +4057,7 @@
                 // single frame: a recorded board is a moment, not a loop.
                 const fighting = u.isAttacking && !u.isMoving && facingTarget;
                 const anim = (u.isHarvesting || u.isBuilding) ? 'harvest'
-                    : fighting ? (ue.type === 'ranged' ? 'shoot' : ue.type === 'priest' ? 'channel' : 'attack')
+                    : fighting ? (ue.type === 'ranged' && u.type!=='axe_thrower' && u.type!=='slinger' ? 'shoot' : ue.type === 'priest' ? 'channel' : 'attack')
                     : (ue.type === 'priest' && now < (ue.channelUntil || 0)) ? 'channel'
                     : (u.isMoving && !u._formWait ? 'walk' : 'idle');   // waiting for a trebuchet: standing (b1110)
                 const still = !!this.replayMode && !this.resimPlaying;   // the re-simulated replay moves, so it animates
@@ -4038,7 +4078,7 @@
                 else ue.stepWeight=target+((ue.stepWeight ?? target)-target)*Math.exp(-udt*19);
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
                     strike: fighting ? (still ? 0.5 : this._strikePhase(u)) : null,
-                    stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride, cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
+                    crossbow:u.type==='crossbowman', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride, cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
                     far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, m3: fm });
                 // The Maya spotter's parrot (b1065): up and circling while its spotter
                 // walks, back on the shoulder when it stands -- about a second each way.

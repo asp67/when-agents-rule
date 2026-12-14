@@ -1,4 +1,4 @@
-// Local sound prototype. All waveforms are synthesized here; no external audio.
+// Local synthesis plus a small offline bank of pre-rendered sounds.
 // Own PRNG and wall clock: presentation must not consume simulation randomness/time.
 class WarAudio {
     constructor(game) {
@@ -149,12 +149,30 @@ class WarAudio {
         this.warm();
     }
 
-    // Four variants of a sound, each synthesized the first time anything reads it.
+    decodeSample(encoded) {
+        const pcm=atob(encoded);
+        const buffer=this.ctx.createBuffer(1,pcm.length/2,24000);
+        const out=buffer.getChannelData(0);
+        for(let i=0;i<out.length;i++) {
+            const word=pcm.charCodeAt(2*i) | (pcm.charCodeAt(2*i+1)<<8);
+            out[i]=(word<<16>>16)/32768;
+        }
+        return buffer;
+    }
+
+    // Four turns per sound. The age call shares one buffer across all turns.
     lazyVariants(kind) {
         const made = [], variants = [];
+        const structural=['timber','stone','frame','collapse','wonderLost'].includes(kind);
+        // Keep the original generators for standalone builds and seed audits.
+        const samples=typeof WAR_AUDIO_SAMPLES!=='undefined' && WAR_AUDIO_SAMPLES[kind];
+        const slot=i=>samples ? i%samples.length : i;
         for (let i = 0; i < 4; i++) Object.defineProperty(variants, i, { enumerable: true,
-            get: () => made[i] || (made[i] = this.seeded(WAR_AUDIO_SEEDS[kind][i], () => this.makeBuffer(kind))) });
-        Object.defineProperty(variants, 'ready', { value: i => !!made[i] });
+            get: () => {
+                if(samples)return made[slot(i)] ??= this.decodeSample(samples[slot(i)]);
+                return made[i] ??= structural ? this.makeStructure(kind,i) : this.seeded(WAR_AUDIO_SEEDS[kind][i], () => this.makeBuffer(kind));
+            } });
+        Object.defineProperty(variants, 'ready', { value: i => !!made[slot(i)] });
         return variants;
     }
     // Run fn from a given PRNG state and put the running state back afterwards, so
@@ -167,7 +185,7 @@ class WarAudio {
     // Make the rest while the page is idle, announcements first: one buffer per slice,
     // so no single frame pays for more than one sound.
     warm() {
-        const order = ['start','command','commandAction','built','research','trained','warning','elimination','wonderLost','victory','defeat','ageUp','underAttack'];
+        const order = ['start','command','commandAction','built','research','trained','warning','elimination','chop','mine','wonderLost','victory','defeat','ageUp','underAttack'];
         const queue = [];
         for (const kind of order.concat(WarAudio.KINDS.filter(k => !order.includes(k)))) {
             if (!this.buffers[kind]) continue;
@@ -195,7 +213,7 @@ class WarAudio {
     recordSeeds() {
         const table = {};
         this.seed = WarAudio.SEED0;
-        for (const kind of WarAudio.KINDS) {
+        for (const kind of WarAudio.SEEDED) {
             table[kind] = [];
             for (let i = 0; i < 4; i++) { table[kind].push(this.seed); this.makeBuffer(kind); }
         }
@@ -204,10 +222,258 @@ class WarAudio {
         table.after = this.seed;
         return table;
     }
+    static get KINDS() { return [...WarAudio.SEEDED,'timber','frame']; }
     static get SEED0() { return 0x574152; }
-    static get KINDS() { return ['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning','ageUp','underAttack']; }
+    static get SEEDED() { return ['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning','ageUp','underAttack']; }
+
+    // B Solid. Use the same tiny contact sounds as harvesting. Only their
+    // arrangement changes with the building. No live oscillators or extra voices.
+    static get LANDING() { return .86; }
+    makeStructure(kind,variant) {
+        const wood=kind==='timber', wonder=kind==='wonderLost';
+        const fall=kind==='collapse'||kind==='frame'||wonder, heavy=fall&&kind!=='frame';
+        const R=24000, TAU=2*Math.PI;
+        const seconds=fall?(wonder?2.12:heavy?1.83:1.66):.285;
+        const buffer=this.ctx.createBuffer(1,Math.round(seconds*R),R);
+        const out=buffer.getChannelData(0);
+        const refs=this.buffers || (this._materialRefs ??= {
+            chop:this.lazyVariants('chop'), mine:this.lazyVariants('mine')
+        });
+        let seed=(0x7543cde1+variant*23891+kind.length*377+2*33527)>>>0;
+        const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        const range=(a,b)=>a+(b-a)*rnd();
+        const scale=.855*range(.963,1.036)*(wonder?.936:1);
+        const clock=1.105*(wonder?1.23:1);
+        // Partial of a tapped material. There is no pitch sweep.
+        function mode(at,f,amp,life,attack=.00065){
+            if(f>7600||!amp)return;
+            const start=Math.floor(at*R),end=Math.min(out.length,start+Math.ceil(life*R*6));
+            const w=TAU*f/R,loss=Math.exp(-1/(life*R));
+            let a=0,b=-Math.sin(w)*amp,h=2*Math.cos(w)*loss,g=loss*loss;
+            for(let j=start;j<end;j++){
+                let next=h*a-g*b;b=a;a=next;
+                out[j]+=next*Math.min(1,(j-start)/(attack*R));
+            }
+        }
+        // Rub and fracture: filtered aperiodic energy. Both slopes are controlled.
+        function dust(at,level,life,lower,upper,attack=.001){
+            const start=Math.floor(at*R),end=Math.min(out.length,start+Math.ceil(life*R*6));
+            const decay=Math.exp(-1/(life*R)),k=1-Math.exp(-TAU*upper/R),j=1-Math.exp(-TAU*lower/R);
+            let fast=0,slow=0,filtered=0;
+            for(let i=start;i<end;i++){
+                fast+=k*(2*rnd()-1-fast);filtered+=k*(fast-filtered);slow+=j*(filtered-slow);
+                out[i]+=level*(filtered-slow)*Math.min(1,(i-start)/(R*attack));level*=decay;
+            }
+        }
+        function source(at,mat,gain,tempo){
+            const wood=mat==='wood',src=refs[wood?'chop':'mine'][Math.floor(rnd()*4)].getChannelData(0);
+            const off=Math.round(at*R),end=Math.min(out.length-off,Math.floor((src.length-2)/tempo));
+            let prev=0;
+            for(let j=0;j<end;j++){
+                const x=j*tempo,i=x|0,y=src[i]+(src[i+1]-src[i])*(x-i);
+                prev+=.62*(y-prev);
+                out[off+j]+=gain*(wood?6.6:10.4)*prev;
+            }
+        }
+        // The soft body underneath each contact is shared by pieces on the same board.
+        function bed(t,gain){
+            const hz=scale*range(365,426);
+            mode(t,hz,.21*gain,.015,.0018);
+            mode(t,hz*1.63,.105*gain,.012,.001);
+            dust(t,.98*gain,.016,215,1120,.0019);
+        }
+        function chip(t,mat,l,pitch,primary=false) {
+            const wood=mat==='wood',s=scale*pitch;
+            const time=range(.83,1.14)*1.03/Math.sqrt(pitch);
+            const hz=s*range(.94,1.07);
+            if(primary)source(t,mat,l*(wood?.83:.79),s*range(.86,.99));
+            dust(t,l*(wood?1.52:1.34),time*(wood?.0058:.0033),wood?400:780,wood?3750:5700,.00063);
+            dust(t+.0003,l*1.04,time*(wood?.012:.0077),wood?220:510,wood?1770:3250,.0013);
+            if(wood){
+                mode(t,540*hz,.36*l,.013*time);
+                mode(t+.0004,1320*hz,.28*l,.008*time);
+                mode(t,1865*hz,.16*l,.0047*time);
+            } else {
+                mode(t,868*hz,.24*l,.0082*time);
+                mode(t+.0002,2195*hz,.31*l,.0067*time);
+                mode(t+.00015,2993*hz,.15*l,.0041*time);
+                mode(t,4210*hz,.124*l,.0027*time);
+            }
+            if(primary)bed(t+.0013,l*(wood?.74:.58));
+        }
+        function split(at,level){
+            dust(at,level*.78,.014,510,3290,.00065);
+            for(let i=0;i<8;i++){
+                const start=at+rnd()**1.5*.038;
+                dust(start,level*range(.31,.98),range(.0009,.0033),800,range(2700,6100),.00032);
+                mode(start,range(1200,2220)*scale,level*range(.06,.17),range(.0019,.004));
+            }
+        }
+        // Micro-collisions are tied to the same fragment, with diminishing returns.
+        function scatter(t,material,n,spread,gain){
+            for(let i=0;i<n;i++){
+                const q=rnd()**1.72,at=t+q*spread;
+                const amp=gain*(1-q*.65)*range(.36,1),p=range(.96,1.86);
+                chip(at,material,amp,p);
+                if(rnd()<.42){
+                    const lag=range(.013,.052)*clock;
+                    chip(at+lag,material,amp*.36,p*1.014);
+                    if(rnd()<.45)chip(at+lag*1.56,material,amp*.135,p*.993);
+                }
+            }
+        }
+        if(!fall){
+            const material=wood?'wood':'stone';
+            chip(.002,material,1,1,true);
+            if(wood)split(.006+rnd()*.005,.44);
+            else dust(.009,.39,.021,1420,4550,.006);
+            chip(range(.013,.021),material,.28,range(1.09,1.4));
+            scatter(range(.028,.038),material,wood?3:6,wood?.061:.092,wood?.15:.21);
+        }else{
+            // Pre-bake three sections, separated by silence. Move the onsets
+            // when the renderer knows the actual landing times, never the pitch.
+            const early=range(.075,.111)*clock;
+            const main=WarAudio.LANDING, first=main-range(.062,.101)*clock;
+            const run=(heavy?.45:.365)*clock;
+            split(.004,.50);
+            chip(.01,'wood',.36,1.13,true);
+            scatter(.031,'wood',5,.049,.19);
+            split(first-.025,.63);
+            // A connected collapse: rubbing, a short break, irregular clumps, then space.
+            dust(first-.027,.54,.092*clock,395,2490,.046);
+            dust(main-.024,.85,.119*clock,264,1390,.033);
+            dust(main,.38,.148*clock,1030,4520,.038);
+            for(let i=0;i<(heavy?9:7);i++){
+                const q=i===0?0:rnd()**1.74,at=first+q*.17*clock;
+                const level=(i===0?.8:range(.28,.65))*(1-.46*q);
+                chip(at,'wood',level,range(.79,1.23),true);
+                if(i%2===0)split(at+.005,level*.53);
+            }
+            function heap(at,g,span) {
+                const total=heavy?7:4;
+                for(let j=0;j<total;j++){
+                    const f=j===0?0:(j+rnd()*.8)/total;
+                    const t=at+span*.43*f;
+                    const mat=rnd()<(heavy?.82:.25)?'stone':'wood';
+                    const amp=g*(1-.69*f)*range(.57,1.04);
+                    chip(t,mat,amp,range(.76,1.16),true);
+                    bed(t+.004,amp);
+                    scatter(t+range(.003,.012),mat,heavy?6:5,span*.3,.29*amp);
+                }
+                scatter(at+.029,heavy?'stone':'wood',heavy?30:17,span,.245*g);
+                dust(at+.014,g*.33,.064,600,3750,.021);
+            }
+            heap(main,.97,run);
+            if(wonder){
+                split(main+.20,.39);
+                heap(main+range(.244,.293),.73,run*.82);
+            }
+            const last=main+run*(wonder?1.19:.90);
+            const rest=heavy?'stone':'wood';
+            scatter(last-.032,rest,6,.114,.13);
+            chip(last+.111,rest,.093,1.16);
+            chip(last+.143,rest,.036,1.16);
+            // Add the early strain last to preserve the scatter's random sequence.
+            split(.10+early,.37);
+            scatter(.218,'wood',4,.064,.125);
+            dust(.211,.23,.043,440,2190,.011);
+            split(.321,.24);
+        }
+        // Very short, non-periodic reflections. No cavernous tail.
+        let highpass=0,highpass2=0,lopass=0,top=0;
+        const k=1-Math.exp(-TAU*159/R);
+        for(let i=0;i<out.length;i++){
+            highpass+=k*(out[i]-highpass);
+            const x=out[i]-highpass;
+            highpass2+=k*(x-highpass2);
+            lopass+=.43*(x-highpass2-lopass);
+            top+=.60*(lopass-top);
+            out[i]=top;
+        }
+        const dry=out.slice();
+        for(const [ms,level] of [[4.3,.085],[8.6,.063],[13.2,.041],[21.5,.024]]){
+            const offset=Math.round(ms*R/1000);let last=0;
+            for(let i=offset;i<out.length;i++){
+                last+=.41*(dry[i-offset]-last);
+                out[i]+=last*level*1.28;
+            }
+        }
+        // Limit crest factor softly, while keeping the material dynamics.
+        let peak=0;for(const x of out)peak=Math.max(peak,Math.abs(x));
+        for(let i=0;i<out.length;i++)out[i]=Math.tanh(out[i]*(fall?1.43:1.16)/peak)*Math.min(1,(out.length-1-i)/(.012*R));
+        // Match the perceived energy of the audition across all four variants.
+        const bass=1-Math.exp(-TAU*180/R),treble=1-Math.exp(-TAU*1600/R);
+        let lo=0,mid=0,energy=0;
+        peak=0;
+        for(let i=0;i<out.length;i++){
+            const v=out[i];
+            lo+=bass*(v-lo);mid+=treble*(v-mid);
+            energy+=((v-lo)+.54*(v-mid))**2;
+            peak=Math.max(peak,Math.abs(v));
+        }
+        const target=fall?(wonder?.023:heavy?.0185:.016):wood?.0090:.0070;
+        const gain=Math.min(target/Math.sqrt(energy/R),(fall?.274:.219)/peak);
+        for(let i=0;i<out.length;i++)out[i]*=gain;
+        // Round off isolated sample spikes, preserving transients on either side.
+        const limit=fall?.052:.034;
+        for(let pass=0;pass<10;pass++){
+            let worst=0;
+            for(let i=1;i<out.length;i++){
+                const delta=out[i]-out[i-1];
+                if(Math.abs(delta)>limit){
+                    worst=Math.max(worst,Math.abs(delta));
+                    const half=(delta-Math.sign(delta)*limit)*.5;
+                    out[i]-=half;out[i-1]+=half;
+                }
+            }
+            if(worst<limit+.0003)break;
+        }
+        if(fall){
+            // Short fades at the two joins protect against residual filter tails.
+            for(const cut of [.16,.58]){
+                const n=Math.round(cut*R);
+                for(let i=0;i<144;i++)out[n-1-i]*=i/144;
+            }
+        }
+        return buffer;
+    }
+
+    // Only on a destruction. Keep the impact and each bouncing fragment intact.
+    // The animation uses real seconds even during accelerated games and replays.
+    syncFall(buffer,point) {
+        const landing=this.game.renderer?.collapseLanding?.(point);
+        if(!Number.isFinite(landing))return buffer;
+        const rate=buffer.sampleRate, src=buffer.getChannelData(0);
+        const shift=Math.round((Math.max(.66,Math.min(2,landing))-WarAudio.LANDING)*rate);
+        if(!shift)return buffer;
+        const result=this.ctx.createBuffer(1,src.length+shift,rate),out=result.getChannelData(0);
+        const first=Math.round(.16*rate),second=Math.round(.58*rate);
+        out.set(src.subarray(0,first));
+        // For a short fall, the leading silence in the landing section
+        // overlaps the end of the quiet strain. Fade that join too.
+        out.set(src.subarray(first,second),first+Math.round(Math.max(0,shift)*.5));
+        if(shift<0)for(let i=0;i<144;i++)out[second+shift-1-i]*=i/144;
+        out.set(src.subarray(second),second+shift);
+        return result;
+    }
+
+    timber(building) {
+        // The resimulation worker has no renderer. Match EngineFx.timber there.
+        return typeof EngineFx!=='undefined' && EngineFx.timber ? EngineFx.timber(building)
+            : building.age==='stone'||building.age==='neolithic'||building.type==='farm';
+    }
 
     makeBuffer(kind) {
+        // Only the eager seed audit takes this path. These retired generators
+        // consumed a pitch draw plus one draw per sample. Keep every other
+        // sound's seed (including all horns) exactly where it was.
+        const oldDuration={stone:.33,collapse:1.15,wonderLost:1.6}[kind];
+        if(oldDuration){
+            const variant=WAR_AUDIO_SEEDS[kind].indexOf(this.seed);
+            for(let i=0;i<=Math.ceil(24000*oldDuration);i++)this.random();
+            return this.makeStructure(kind,Math.max(0,variant));
+        }
+        if(kind==='timber'||kind==='frame')return this.makeStructure(kind,0);
         const rate = 24000;
         // Event fanfares share the horn timbre but have their own higher register
         // and rhythm. Routine completion calls retain their established phrasing.
@@ -220,10 +486,10 @@ class WarAudio {
             ageUp:{notes:[262,330,392,523],beats:[.7,.7,.7,1.6],duration:1.05},
             underAttack:{notes:[196,196,147],beats:[.55,.55,1.5],duration:.95}
         }[kind];
-        const duration = fanfare?.duration ?? {wind:8,fire:8,step:.28,snow:.34,gravel:.32,hoof:.28,hoofSnow:.34,hoofGravel:.32,bow:.20,crossbow:.16,impact:.24,steel:.55,stone:.33,crackle:.55,chop:.38,harvest:.55,mine:.18,build:.42,built:.425,research:.55,trained:.35,collapse:1.15,wonderLost:1.6,heal:.8,command:.65,commandAction:.65,start:.825,elimination:.6,victory:1.35,defeat:1.125,warning:.55}[kind];
+        const duration = fanfare?.duration ?? {wind:8,fire:8,step:.28,snow:.34,gravel:.32,hoof:.28,hoofSnow:.34,hoofGravel:.32,bow:.20,crossbow:.16,impact:.24,steel:.55,crackle:.55,chop:.38,harvest:.55,mine:.18,build:.42,built:.425,research:.55,trained:.35,heal:.8,command:.65,commandAction:.65,start:.825,elimination:.6,victory:1.35,defeat:1.125,warning:.55}[kind];
         const buffer = this.ctx.createBuffer(1, Math.ceil(duration * rate), rate);
         const data = buffer.getChannelData(0);
-        const softTexture = ['step','snow','gravel','hoof','hoofSnow','hoofGravel','chop','harvest','mine','bow','impact','steel','stone','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning','ageUp','underAttack'].includes(kind);
+        const softTexture = ['step','snow','gravel','hoof','hoofSnow','hoofGravel','chop','harvest','mine','bow','impact','steel','build','built','research','trained','heal','command','commandAction','start','elimination','victory','defeat','warning','ageUp','underAttack'].includes(kind);
         let low = 0, slower = 0, muffled = 0, smooth = 0;
         const pitch = .9 + this.random() * .2;
         const notes = fanfare?.notes ?? {research:[262,392],built:[196,262],trained:[294],heal:[174,220],command:[196],start:[196,262,330],elimination:[262,196],victory:[196,247,294,392],defeat:[247,196,147],warning:[220,294]}[kind];
@@ -257,7 +523,7 @@ class WarAudio {
         for (let i = 0; i < data.length; i++) {
             const t = i / rate, noise = this.random() * 2 - 1;
             low += .12 * (noise - low); slower += .014 * (noise - slower);
-            const envelope = Math.min(1, t / .006) * Math.exp(-t * (kind === 'stone' ? 13 : 26));
+            const envelope = Math.min(1, t / .006) * Math.exp(-t * 26);
             const softEnvelope = Math.sin(Math.min(1,t/.045)*Math.PI/2)**2 * Math.exp(-t*14);
             let v = 0;
             if (kind === 'wind') v = slower * 2 + low * .15;
@@ -294,7 +560,6 @@ class WarAudio {
                     +Math.sin(2*Math.PI*7792*pitch*t)*.025*Math.exp(-t*32)
                     +(noise-low)*.065*Math.exp(-t*180));
             }
-            else if (kind === 'stone') v = (low * 1.3 + Math.sin(t * 2 * Math.PI * 75 * pitch) * .16) * softEnvelope;
             else if (kind === 'crackle') {
                 for(const snap of snaps){
                     const age=t-snap.at;
@@ -317,7 +582,6 @@ class WarAudio {
                     +Math.sin(t*2*Math.PI*890*pitch)*.025*Math.exp(-t*90));
             }
             else if (kind === 'build') v = (low*.7 + Math.sin(t*2*Math.PI*145*pitch)*.085)*softEnvelope;
-            else if (kind==='collapse'||kind==='wonderLost') v=(slower*2+low*.6)*Math.sin(Math.PI*t/duration)**2*Math.exp(-t*2);
             else if (kind==='command'||kind==='commandAction') {
                 // One light clapper strike on a small service handbell. Closely
                 // spaced shell modes shimmer while the upper partials fade away.
@@ -396,7 +660,7 @@ class WarAudio {
                 data[i]=(dry[i]*.88+room*.11)*Math.min(1,(data.length-1-i)/(.025*rate));
             }
         }
-        if(['crossbow','steel','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind)) {
+        if(['crossbow','steel','chop','harvest','mine','build','built','research','trained','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind)) {
             let sum=0, peak=0,jump=0,previous=0;for(const v of data){sum+=v*v;peak=Math.max(peak,Math.abs(v));jump=Math.max(jump,Math.abs(v-previous));previous=v;}
             const level=kind==='heal'?.028:.055;
             const boost=Math.min(4,level/(Math.sqrt(sum/data.length)||1),.45/(peak||1),(kind==='steel'?.10:.035)/(jump||1));
@@ -437,9 +701,34 @@ class WarAudio {
             }
             const trim=Math.min(1,.45/(peak||1),.035/(jump||1));
             if(trim<1)for(let i=0;i<out.length;i++)out[i]*=trim;
-            return echoed;
+            return this.grandHorn(echoed);
         }
         return buffer;
+    }
+
+    // Sound 03, A (Grand). Reflect the complete original phrase, including
+    // its close echoes. Bake it once and preserve each variant's total energy.
+    grandHorn(original) {
+        const rate=original.sampleRate, dry=original.getChannelData(0);
+        const result=this.ctx.createBuffer(1,dry.length+Math.round(.88*rate),rate);
+        const out=result.getChannelData(0);
+        out.set(dry);
+        for(const [delay,gain,hz] of [[.147,.14,4100],[.264,.102,3000],[.403,.085,2150],
+                [.556,.062,1570],[.706,.037,1250],[.875,.018,880]]) {
+            const offset=Math.round(delay*rate), coefficient=1-Math.exp(-2*Math.PI*hz/rate);
+            let low=0;
+            for(let i=0;i<dry.length;i++) {
+                low+=coefficient*(dry[i]-low);
+                out[i+offset]+=low*gain;
+            }
+        }
+        let before=0,after=0;
+        for(let i=0;i<dry.length;i++)before+=dry[i]*dry[i];
+        for(let i=0;i<out.length;i++)after+=out[i]*out[i];
+        const scale=after ? Math.sqrt(before/after) : 1;
+        for(let i=0;i<out.length;i++)out[i]*=scale;
+        result._phraseDuration=original.duration;
+        return result;
     }
 
     loop(kind, frequency) {
@@ -489,11 +778,13 @@ class WarAudio {
         return speed>=4?2:speed>=2?1.5:speed>=1.5?1.25:1;
     }
     allow(kind,entity,now) {
-        const cell=kind+':'+Math.floor(entity.x/14)+':'+Math.floor(entity.z/14);
+        // Timber and masonry share the original per-cell hit and collapse budgets.
+        const group=kind==='frame'?'collapse':kind==='timber'?'stone':kind;
+        const cell=group+':'+Math.floor(entity.x/14)+':'+Math.floor(entity.z/14);
         // Chopping and mining every 0.5 s (b1038, one gap for both in b1039): the gap is per
         // kind per 14-unit cell, so twenty miners on one node used to share one click a second.
         const spacing=['step','snow','gravel'].includes(kind) ? .42/this.movementCadence() : kind.startsWith('hoof') ? .28/this.movementCadence()
-            : kind==='chop' || kind==='mine' ? .5 : kind==='harvest' ? 1.6 : kind==='build' ? 1.25 : kind==='heal' ? 1.8 : ['built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind) ? 1 : .11;
+            : kind==='chop' || kind==='mine' ? .5 : kind==='harvest' ? 1.6 : kind==='build' ? 1.25 : kind==='heal' ? 1.8 : ['built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(group) ? 1 : .11;
         if (now-(this.cells.get(cell) ?? -Infinity)<spacing) return false;
         this.recent=this.recent.filter(t=>now-t<1);
         if(this.recent.length>=18 || [...this.voices].filter(v=>!v.notice).length>=12) return this.suppressed('worldBudget');
@@ -521,8 +812,11 @@ class WarAudio {
         if(!this.allow(kind,entity,now))return this.suppressed('cooldownOrBudget');
         const choices=this.buffers[kind];if(!choices)return;
         const source=this.ctx.createBufferSource(),gain=this.ctx.createGain(),pan=this.ctx.createStereoPanner();
-        source.buffer=choices[Math.floor(this.random()*choices.length)];
-        source.playbackRate.value=.96+this.random()*.08; // never multiplied by game speed
+        const sample=choices[Math.floor(this.random()*choices.length)];
+        const falling=kind==='frame'||kind==='collapse'||kind==='wonderLost';
+        source.buffer=falling?this.syncFall(sample,entity):sample;
+        const pitch=.96+this.random()*.08;
+        source.playbackRate.value=falling?1:pitch; // never multiplied by game speed
         gain.gain.value=spatial.gain*volume;pan.pan.value=spatial.pan;
         source.connect(gain);gain.connect(pan);
         pan.connect(['chop','harvest','mine','build'].includes(kind)?(this.workBus||this.ambience)
@@ -544,7 +838,7 @@ class WarAudio {
         // These are the two infantry meshes carrying swords. Militia retain
         // clubs; mounted units use javelins/spears/lances and keep their impact.
         const sword=attacker&&(attacker.type==='warrior'||attacker.type==='champion');
-        const kind=target.unitType?(sword?'steel':'impact'):'stone';
+        const kind=target.unitType?(sword?'steel':'impact'):(this.timber(target)?'timber':'stone');
         this.emit(kind,hit,kind==='steel'?.264:.28);
     }
     footstepKind(unit,theme) {
@@ -565,16 +859,16 @@ class WarAudio {
         if(kind==='arrow'||kind==='fireArrow')this.emit(shooter?.type==='crossbowman'?'crossbow':'bow',from,.21);
     }
     async audition(kind) {
-        if (!this.game._showcaseCivilization || !['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind)) return;
+        if (!this.game._showcaseCivilization || !['timber','frame','step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind)) return;
         if (!this.enabled) return;
         await this.setEnabled(true);
         this.update();
         if(['built','research','trained','wonderLost','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind))return this.notify(kind);
         const camera = this.game.renderer.cameraTarget;
         this.emit(kind, {x:camera.x,z:camera.z,audioPreview:true},
-            ['step','snow','gravel','hoof','hoofSnow','hoofGravel'].includes(kind)?.13:['chop','harvest','mine','build'].includes(kind)?.32:kind==='heal'?.18:kind==='collapse'?.4:kind==='crackle'?.06:['bow','crossbow'].includes(kind)?.21:kind==='steel'?.264:['impact','stone'].includes(kind)?.28:.20);
+            ['step','snow','gravel','hoof','hoofSnow','hoofGravel'].includes(kind)?.13:['chop','harvest','mine','build'].includes(kind)?.32:kind==='heal'?.18:['frame','collapse'].includes(kind)?.4:kind==='crackle'?.06:['bow','crossbow'].includes(kind)?.21:kind==='steel'?.264:['impact','stone','timber'].includes(kind)?.28:.20);
     }
-    notify(kind, persist=false, caption=null) {
+    notify(kind, persist=false, caption=null, point=null) {
         if(!this.enabled||!this.ctx||this.ctx.state!=='running'||document.hidden||(this.game.renderer?.replayMode&&!this.replaySpeed())||(!persist&&!this.active()))return this.suppressed('inactiveNotice');
         const now=this.ctx.currentTime;
         if(now-(this.notices.get(kind)??-Infinity)<((kind==='command'||kind==='commandAction')?.18:1.5))return this.suppressed('noticeCooldown');
@@ -583,15 +877,27 @@ class WarAudio {
             const feedback=kind==='command'||kind==='commandAction';
             // A fresh click's acknowledgement should not be lost behind the
             // ringing tail of an earlier click or completion notification.
-            if(persist||feedback)existing[0].source.stop();else return this.suppressed('noticeBudget');
+            const tail=existing.find(v=>now>=v.echoOnlyAt);
+            if(tail) {
+                tail.gain.gain.setTargetAtTime(0,now,.003);
+                tail.source.stop(now+.015);
+                this.voices.delete(tail);
+            } else if(persist||feedback)existing[0].source.stop();else return this.suppressed('noticeBudget');
         }
         const source=this.ctx.createBufferSource(),gain=this.ctx.createGain();
         // The four variants in turn, so a repeated announcement is not the identical sound.
         const turn=this.noticeTurn[kind]=((this.noticeTurn[kind]??-1)+1)%4;
-        source.buffer=this.buffers[kind][turn];gain.gain.value=(kind==='command'||kind==='commandAction')?.18:.4;
+        const sample=this.buffers[kind][turn];
+        source.buffer=kind==='wonderLost'?this.syncFall(sample,point):sample;
+        gain.gain.value=(kind==='command'||kind==='commandAction')?.18:.4;
+        // Undo the listening study's loudness boost, matching the old age cue's energy.
+        if(kind==='ageUp' && typeof WAR_AUDIO_SAMPLES!=='undefined' && WAR_AUDIO_SAMPLES.ageUp)gain.gain.value*=.21758;
         source.connect(gain);gain.connect(this.effects);
-        const voice={source,gain,notice:true,persist};this.voices.add(voice);this.notices.set(kind,now);
-        this.duckUntil=now+source.buffer.duration+.2;
+        // A trailing Grand echo shouldn't block another completion or keep
+        // the ambience turned down longer than the original call did.
+        const echoOnlyAt=now+(source.buffer._phraseDuration??Infinity);
+        const voice={source,gain,notice:true,persist,echoOnlyAt};this.voices.add(voice);this.notices.set(kind,now);
+        this.duckUntil=now+(source.buffer._phraseDuration??source.buffer.duration)+.2;
         // Fake/test buffers may omit duration; the real AudioBuffer never does.
         if(!Number.isFinite(this.duckUntil))this.duckUntil=now+2;
         this.ramp(this.ambience.gain,this.levels.ambience*.4,.06);
@@ -603,8 +909,11 @@ class WarAudio {
         return true;
     }
     completed(kind, entity, owner, detail={}) {
+        // The upgrade and the age observer report the same transition. Use
+        // one notification key for both, including recorded replay events.
+        if(kind==='research' && detail.kind==='age')kind='ageUp';
         owner=owner||(entity?this.game.getOwnerByBuilding?.(entity):null)||(entity?.owner==='player'?this.game.player:null);
-        const caption={civilization:owner?.civilization||entity?.civilization,name:entity?.name,...detail};
+        const caption={civilization:owner?.civilization||entity?.civilization,name:entity?.name,...detail,kind};
         if(!this.game.spectatorMode&&owner&&owner===this.game.player)return this.notify(kind);
         if(!entity)entity=(owner?.buildings||[]).filter(b=>!b.underConstruction&&this.visible(b)).sort((a,b)=>this.spatial(b).gain-this.spatial(a).gain)[0];
         // Spectators hear on-camera completions. Hidden enemy work never becomes
@@ -612,10 +921,10 @@ class WarAudio {
         if(entity&&this.visible(entity)&&this.spatial(entity).gain>.015)return this.notify(kind,false,caption);
         return this.suppressed('offCameraCompletion');
     }
-    buildingLost(building) {
-        const point={x:building.x,z:building.z,mesh:{visible:building.mesh?.visible!==false}};
-        if(building.isWonder&&(this.game.spectatorMode||building.owner==='player'))this.notify('wonderLost');
-        else this.emit(building.isWonder?'wonderLost':'collapse',point,.4);
+    buildingLost(building,visible=building.mesh?.visible!==false) {
+        const point={x:building.x,z:building.z,mesh:{visible}};
+        if(building.isWonder&&(this.game.spectatorMode||building.owner==='player'))this.notify('wonderLost',false,null,point);
+        else this.emit(building.isWonder?'wonderLost':this.timber(building)?'frame':'collapse',point,.4);
     }
     matchStart() {
         this.eliminations=new WeakSet();this.wonderStages=new WeakMap();this.notices.clear();this.ages=new WeakMap();

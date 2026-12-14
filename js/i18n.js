@@ -5345,6 +5345,12 @@ for (const [lang,labels] of Object.entries({en:['Construction','Building complet
     ['build','built','research','trained'].forEach((kind,i)=>I18N[lang]['audio.sample.'+kind]=labels[i]);
 for(const [lang,labels] of Object.entries({en:['Building collapse','Wonder destroyed','Healing','Command','Match start','Elimination','Victory','Defeat','Wonder warning'],de:['Gebäudeeinsturz','Wunder zerstört','Heilung','Befehl','Spielbeginn','Ausgeschieden','Sieg','Niederlage','Wunderwarnung'],es:['Derrumbe','Maravilla destruida','Curación','Orden','Inicio','Eliminación','Victoria','Derrota','Aviso de maravilla'],zh:['建筑倒塌','奇观被毁','治疗','指令','比赛开始','淘汰','胜利','失败','奇观警告']}))
     ['collapse','wonderLost','heal','command','start','elimination','victory','defeat','warning'].forEach((kind,i)=>I18N[lang]['audio.sample.'+kind]=labels[i]);
+for(const [lang,labels] of Object.entries({
+    en:['Timber hit','Masonry hit','Wooden collapse','Masonry collapse'],
+    de:['Treffer auf Holz','Treffer auf Mauerwerk','Holzbau stürzt ein','Steinbau stürzt ein'],
+    es:['Golpe en madera','Golpe en mampostería','Derrumbe de madera','Derrumbe de piedra'],
+    zh:['击中木材','击中砖石','木楼倒塌','石楼倒塌']
+})) ['timber','stone','frame','collapse'].forEach((kind,i)=>I18N[lang]['audio.sample.'+kind]=labels[i]);
 for(const [lang,label] of Object.entries({en:'Action confirmed',de:'Aktion bestätigt',es:'Acción confirmada',zh:'行动确认'})) I18N[lang]['audio.sample.commandAction']=label;
 for(const [lang,labels] of Object.entries({en:['Double right-click','Issue order immediately without formation; Guard stays active'],de:['Doppel-Rechtsklick','Befehl sofort ohne Formation; Bewachen bleibt aktiv'],es:['Doble clic derecho','Orden inmediata sin formación; la guardia sigue activa'],zh:['双击右键','立即下令，不使用阵型；保持警戒']})) {
     I18N[lang]['help.rmbDouble']=labels[0];I18N[lang]['help.act.quickCommand']=labels[1];

@@ -135,7 +135,7 @@
     // assembly before the arm pose. The bottom of a shaft cannot drift off the palm.
     const held = (p,name,bone,grip,build,pitch=.42) => {
         const pieces=[];build(pieces);
-        const m=M(), outward=grip[0]<0?.12:-.12;
+        const m=M(), outward=name==='bow'?.175:grip[0]<0?.12:-.12;
         const frame=m.multiply(m.translation(...grip),m.multiply(m.rotationX(pitch),m.rotationZ(outward)));
         for(const piece of pieces) {
             piece.m=m.multiply(frame,piece.m);
@@ -144,6 +144,89 @@
             p.push(piece);
         }
     };
+
+    // Palm-local cosmetic shapes. The compact rig keeps the outline and loses
+    // inlays, bindings and fine edges once they would occupy less than a pixel.
+    const strip=(p,tex,rows,t={},diamond=false,compact=null)=>{
+        part(p,'propStrip',[rows,diamond],tex,t);
+        if(compact) p[p.length-1].compactStrip=compact;
+    };
+    const detail=p=>{p[p.length-1].closeDetail=true;};
+    const band=(p,y,r,h,tex='leather')=>{
+        part(p,'cylinder',[r,r,h,6],tex,{y});
+        detail(p);
+    };
+    function axe(q,age,heavy=false) {
+        const rough=age==='stone', early=rough||age==='neolithic';
+        const y=heavy?.45:.40;
+        part(q,'cylinder',[.033,.026,y+.22,6],early?'bark':'wood',{y:y/2-.055});
+        if(rough) {
+            part(q,'sphere',[1,6,4],'rock',{y,z:.044,sx:.102,sy:.119,sz:.139,rx:.24});
+        } else {
+            const head=early ? [[-.078,0,.026,.045],[-.008,0,.066,.081],[.105,.008,.047,.12],[.196,.021,.015,.106]]
+                : [[-.075,0,.046,.054],[.055,0,.044,.058],[.146,.017,.031,.087],[.218,.031,.009,.14]];
+            strip(q,early?'rock':age==='bronze'?'bronze':'iron',head,
+                {y,rx:HPI,sy:heavy?1.18:1,sz:heavy?1.13:1},early,[head[0],head[1],head[3]]);
+        }
+        if(early) {
+            for(const sign of [-1,1]){
+                part(q,'box',[.025,.23,.033],'leather',{x:sign*(rough?.079:.052),y,z:.021,rx:sign*.36});
+                detail(q);
+            }
+        }
+        band(q,y-(early?.106:.067),.042,.045);
+        if(!early) band(q,-.134,.034,.048);
+    }
+    const BOW_REST=.88;
+    function stave(q,elite,horizontal=false) {
+        const reach=horizontal?.39:elite?.72:.64, curve=horizontal?.134:elite?.234:.205;
+        const path=elite ? [[0,0,.033],[.28,.02,.031],[.59,.34,.026],[.87,1.08,.018],[1,1,.012]]
+            : [[0,0,.032],[.36,.10,.029],[.72,.46,.022],[1,1,.012]];
+        const rows=path.slice(1).reverse().map(([h,d,r])=>[-h*reach,-d*curve,r,r])
+            .concat(path.map(([h,d,r])=>[h*reach,-d*curve,r,r]));
+        const center=path.length-1;
+        const base=horizontal?{y:.052,z:.39,rz:HPI}:{};
+        strip(q,horizontal?'iron':'wood',rows,base,false,
+            [rows[0],rows[center-2],rows[center],rows[center+2],rows[rows.length-1]]);
+        // The chord meets the terminating stations on every LOD.
+        part(q,'box',[.012,reach*2,.012],'leather',{...base,z:(base.z||0)-curve});
+        if(!horizontal) {
+            band(q,0,.047,.224);
+            for(const side of [-1,1]) {
+                band(q,side*.124,.043,.028,elite?'gold':'leather');
+                if(elite) {
+                    part(q,'box',[.031,.076,.031],'gold',{y:side*reach*.958,z:-curve*1.03,rx:side*.19});
+                    detail(q);
+                }
+            }
+        }
+    }
+    function pole(q,length,elite=false) {
+        part(q,'cylinder',[.022,.027,length,6],'wood',{y:length/2-.12});
+        strip(q,'iron',[[0,0,.025,.025],[.064,0,.065,.028],[.217,0,.004,.004]],{y:length-.128},true);
+        band(q,length-.15,.032,.066);
+        if(elite) strip(q,'cloth',[[0,0,.016,.083],[.245,.04,.008,.006]],
+            {y:length-.23,rx:HPI,team:true});
+    }
+    function sidearm(q,o) {
+        if(o.unit==='berserker') return axe(q,'iron',true);
+        if(o.unit==='hoplite'||o.unit==='phalanx') return pole(q,o.unit==='phalanx'?1.42:1.14);
+        part(q,'cylinder',[.035,.035,.23,6],'leather',{});
+        const curved=o.unit==='samurai', short=o.unit==='legionary', mac=o.unit==='jaguar_warrior';
+        const length=short?.65:.82;
+        if(!mac) {
+            part(q,'box',[curved?.165:.247,.051,.081],'gold',{y:.119});
+            const rows=[[.135,0,.07,.025],[.28,0,.069,.023],[length-.14,curved?.04:0,.048,.019],[length,curved?.087:0,.004,.004]];
+            strip(q,'iron',rows,{},true,[rows[0],rows[2],rows[3]]);
+            band(q,-.124,.049,.048,'gold');
+        } else {
+            strip(q,'bark',[[.10,0,.037,.025],[.23,0,.084,.032],[.72,0,.094,.035],[.78,0,.065,.025]]);
+            for(const side of [-1,1])for(let i=0;i<4;i++) {
+                part(q,'box',[.045,.102,.037],'iron',{x:side*(.097+i*.003),y:.29+i*.113});
+                detail(q);
+            }
+        }
+    }
 
     const headgear = (p,civ,kind,x,y,z,s=1) => {
         const S=v=>v*s, military=kind==='military';
@@ -314,10 +397,7 @@
             humanoid(p, o);
             shoulders(p,'leather');   // caps the sleeve, whose top read as a flat disc
             headgear(p, o.civ, o.civ === 'maya' ? 'worker' : 'civil', 0, 1.49, 0);   // the Maya's workers wear green (b1068)
-            held(p,'axe','armR',[.37,.77,.045],q=>{
-                part(q,'cylinder',[.028,.028,.55,8],'wood',{y:.09});
-                part(q,'box',[.065,.18,.25],'iron',{y:.33,z:.08});
-            });
+            held(p,'axe','armR',[.37,.77,.045],q=>axe(q,o.age));
             return p;
         },
         infantry: (o = {}) => {
@@ -333,13 +413,17 @@
                 part(p,'frustum',[.25,.03,.21,.03,.40],'leather',{y:.60,z:.24});
                 held(p,'mallet','armR',[.37,.77,.045],q=>{
                     part(q,'cylinder',[.028,.028,.60,6],'wood',{y:.20});
-                    part(q,'box',[.22,.12,.12],'iron',{y:.52});
+                    part(q,'box',[.14,.152,.27],'wood',{y:.45});
+                    for(const z of [-.123,.123]) part(q,'box',[.15,.16,.04],'iron',{y:.45,z});
+                    band(q,.36,.038,.045);
                 },.35);
                 part(p,'box',[.07,.95,.07],'wood',{y:1.08,z:-.21,rz:.6});
             } else if(tier===1) {
                 shoulders(p,'leather');
-                held(p,'club','armR',[.37,.77,.045],q=>
-                    part(q,'cylinder',[.075,.045,.65,9],'wood',{y:.23}),.35);
+                held(p,'club','armR',[.37,.77,.045],q=>{
+                    strip(q,'wood',[[-.108,0,.033,.033],[.19,0,.038,.038],[.42,.022,.079,.075],[.52,.036,.069,.061],[.565,.039,.037,.036]],{},true);
+                    band(q,.29,.061,.055);
+                },.35);
             } else {
                 shoulders(p);
                 // Polished breastplate behind a team-colour tabard.
@@ -363,15 +447,19 @@
                     for(const dy of [-1,1]) for(const side of [-1,1])   // the wings
                         part(p,'box',[.025,.24,.02],'gold',{x:shieldX+side*.05,y:.93+dy*.22,z:.255,rz:side*dy*.55,...L});
                 } else {
-                oval(p,'iron',shieldX,shieldY,.19,.29,.37,.085,{bone:'armL'});
-                oval(p,'cloth',shieldX,shieldY,.23,.247,.319,.072,{bone:'armL',team:true});
-                oval(p,'iron',shieldX,shieldY,.29,.075,.075,.045,{bone:'armL'});
+                    const round=o.unit==='hoplite'||o.unit==='phalanx'||o.civ==='viking';
+                    const w=round?.334:.29, h=round?.334:.37;
+                    oval(p,'iron',shieldX,shieldY,.19,w,h,.085,{bone:'armL'});
+                    oval(p,'cloth',shieldX,shieldY,.23,w*.88,h*.88,.072,{bone:'armL',team:true});
+                    oval(p,'iron',shieldX,shieldY,.29,.075,.075,.045,{bone:'armL'});
+                    for(const [x,y] of [[-1,0],[1,0],[0,1],[0,-1]]) {
+                        part(p,'cylinder',[.018,.024,.026,4],'gold',{bone:'armL',rx:HPI,
+                            x:shieldX+w*x*.68,y:shieldY+h*y*.68,z:.28});
+                        detail(p);
+                    }
                 }
-                held(p,'sword','armR',[.37,.77,.045],q=>{
-                    part(q,'cylinder',[.036,.036,.20,8],'leather',{});
-                    part(q,'box',[.26,.055,.075],'iron',{y:.12});
-                    part(q,'cylinder',[0,.075,.69,4],'iron',{y:.48,sz:.34});
-                });
+                const name=o.unit==='berserker'?'axe':o.unit==='hoplite'||o.unit==='phalanx'?'spear':o.unit==='jaguar_warrior'?'club':'sword';
+                held(p,name,'armR',[.37,.77,.045],q=>sidearm(q,o));
                 if(tier>=3) {
                     part(p,'cylinder',[.245,.25,.035,12],'gold',{y:1.28,sz:.80});
                     for(const side of [-1,1]) oval(p,'iron',side*.13,.38,.07,.105,.19,.09,{bone:side<0?'legL':'legR'});
@@ -387,19 +475,33 @@
             if (tier >= 2) headgear(p, o.civ, 'military', 0, 1.47, 0);
             else if (o.civ) headgear(p, o.civ, 'civil', 0, 1.49, 0);
             else part(p, 'sphere', [1, 8, 6], 'leather', { y: 1.53, sx: 0.18, sy: 0.11, sz: 0.18 }); // generic cap
-            if(tier===2) {
-                held(p,'crossbow','armR',[.37,.77,.045],q=>{
-                    part(q,'box',[.055,.065,.60],'wood',{y:.045,z:.17});
-                    part(q,'cylinder',[.022,.022,.50,8],'iron',{y:.06,z:.39,rz:Math.PI/2});
-                    part(q,'box',[.055,.10,.05],'iron',{z:.44});
-                },-.22);
-            } else {
-                held(p,'bow','armL',[-.37,.77,.045],q=>{
-                    part(q,'cylinder',[.026,.026,tier>=3?1.3:1.15,8],'wood',{y:.12});
-                    if(tier>=3) part(q,'cylinder',[.034,.034,.16,8],'gold',{});
+            const throwing=o.unit==='axe_thrower'||o.unit==='slinger';
+            if (throwing) {
+                if(o.unit==='axe_thrower') held(p,'axe','armR',[.37,.77,.045],q=>axe(q,'neolithic'),.52);
+                else held(p,'sling','armR',[.37,.77,.045],q=>{
+                    for(const side of [-1,1]) riderLimb(q,null,'leather',[0,0,0],[0,-.35,side*.075],.014,.014);
+                    part(q,'sphere',[1,6,4],'leather',{y:-.35,sx:.054,sy:.049,sz:.096});
                 });
+            } else {
+                const cross=tier===2 && o.unit!=='plumed_archer';
+                // Keep the entire prop and its palm on a shared wrist pivot.
+                const side=cross?'R':'L', grip=[cross?.37:-.37,.77,.045];
+                const palm=p.find(piece=>piece.bone==='arm'+side && piece.tex==='skin' && piece.kind==='sphere');
+                palm.bone='wrist'+side;
+                if(cross) held(p,'crossbow',palm.bone,grip,q=>{
+                    part(q,'box',[.08,.085,.65],'wood',{y:.045,z:.16});
+                    part(q,'box',[.039,.021,.43],'iron',{y:.096,z:.24});
+                    stave(q,false,true);
+                },-.22);
+                else held(p,'bow',palm.bone,grip,q=>stave(q,tier>=3||o.unit==='plumed_archer'),BOW_REST);
+                part(p,'cylinder',[.082,.066,.46,6],'bark',{x:.10,y:1.12,z:-.28,rz:-.5});
+                for(const j of [-1,0,1]){
+                    part(p,'box',[.026,.22,.022],'wood',{x:.25+.042*j,y:1.39-.025*j*j,z:-.28,rz:-.5-j*.13});
+                    detail(p);
+                    part(p,'box',[.038,.082,.046],'cloth',{x:.282+.051*j,y:1.45-.025*j*j,z:-.28,rz:-.5-j*.13,team:true});
+                    detail(p);
+                }
             }
-            part(p, 'cylinder', [0.07, 0.09, 0.5, 5], 'bark', { x: 0.1, y: 1.12, z: -0.28, rz: 0.5 }); // quiver
             if (tier >= 3) cape(p);
             return p;
         },
@@ -413,7 +515,9 @@
             headgear(p,o.civ,'priest',0,1.49,0);
             held(p,'staff','armR',[.37,.77,.045],q=>{
                 part(q,'cylinder',[.035,.035,1.42,10],'wood',{y:.07});
-                oval(q,'gold',0,.83,0,.10,.13,.10);
+                strip(q,'gold',[[.73,0,.041,.041],[.82,0,.117,.086],[.96,0,.019,.016]],{},true);
+                band(q,.713,.053,.058,'gold');
+                band(q,-.61,.045,.062);
             });
             return p;
         },
@@ -459,10 +563,7 @@
                     riderLimb(p,'forearm'+suffix,'skin',elbow,hand,.061,.052);
                     oval(p,'skin',...hand,.065,.075,.067);
                 }
-                held(p,'chariot-spear',null,[.22,1.07,z+.14],q=>{
-                    part(q,'cylinder',[.022,.022,1.35,8],'wood',{y:.555});
-                    part(q,'cylinder',[0,.037,.14,6],'iron',{y:1.29});
-                });
+                held(p,'chariot-spear',null,[.22,1.07,z+.14],q=>pole(q,1.35));
                 return p;
             }
             const tier = o.tier || 2;
@@ -502,10 +603,7 @@
                 oval(p,tier>=2?'iron':'leather',...shoulder,.125*PAD,.10*PAD,.15*PAD,{bone});
             }
             held(p,tier===1?'javelin':tier===2?'spear':'lance','armR',[.35,1.31,.14],q=>{
-                const length=tier===1?1.1:tier===2?1.3:1.45;
-                part(q,'cylinder',[.025,.025,length,8],'wood',{y:length/2-.12});
-                part(q,'cylinder',[0,.035,.14,6],'iron',{y:length-.05});
-                if(tier>=3) part(q,'box',[.035,.16,.22],'cloth',{y:length-.21,z:.11,team:true});
+                pole(q,tier===1?1.1:tier===2?1.3:1.45,tier>=3);
             });
             return p;
         }
@@ -616,7 +714,8 @@
             if (p.closeDetail) continue;
             const a=p.args;
             let args;
-            if (p.kind==='horsePart') {
+            if (p.compactStrip) args=[p.compactStrip,a[1]];
+            else if (p.kind==='horsePart') {
                 if (/^(glint|nostril|stud)/.test(p.horse)) continue;
                 if (far && /^(eye|bridle|noseband|trim|forelock)/.test(p.horse)) continue;
             } else if (p.kind==='sphere') {
@@ -952,8 +1051,27 @@
             // bow arm (left) held out at the target; the right draws back through the
             // cycle and snaps forward on release, which is when the arrow flies
             const p = strike != null ? strike : ((t * 0.9 + phase) % 1);
-            swing('armL', m3.rotationX(-1.35));
-            swing('armR', m3.rotationX(p < 0.1 ? -1.0 - p * 3.5 : -1.35 + 0.4 * ((p - 0.1) / 0.9)));
+            const turn=opts.crossbow ? -.56 : .69;
+            const draw=p<.1?1-p*10:(p-.1)/.9;
+            const reach=-1.38;
+            const elbow=-1.37-.185*draw;
+            const arm=(side,yaw,pitch)=>swing(side,m3.multiply(m3.rotationY(yaw),m3.rotationX(pitch)));
+            // Undo the shoulder's turn at the palm. Only the wrist that
+            // carries the prop needs a separate transform during this pose.
+            const wrist=(side,x,pitch,rest)=>{
+                const correction=m3.multiply(m3.rotationX(-pitch),
+                    m3.multiply(m3.rotationY(-turn),m3.rotationX(-rest)));
+                return m3.multiply(mats[side],m3.rotateAround(correction,x,.77,.045));
+            };
+            if(opts.crossbow) {
+                arm('armL',.86,reach);
+                arm('armR',turn,elbow);
+                mats.wristR=wrist('armR',.37,elbow,-.22);
+            } else {
+                arm('armL',turn,reach);
+                arm('armR',-1.11-.13*draw,elbow);
+                mats.wristL=wrist('armL',-.37,reach,BOW_REST);
+            }
         } else if (anim === 'channel') {
             // a priest's heal: both hands raised toward the patient, a slow sway
             const s = Math.sin(t * 2 + phase);
@@ -963,6 +1081,10 @@
             const s = Math.sin(t * 1.6 + phase);
             swing('armL', m3.rotationX(s * 0.06));
             swing('armR', m3.rotationX(-s * 0.06));
+        }
+        if(type==='ranged' && anim!=='shoot') {
+            mats.wristL=mats.armL;
+            mats.wristR=mats.armR;
         }
         return { mats, bob };
     };

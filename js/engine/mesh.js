@@ -1209,6 +1209,24 @@
         return {positions,normals,uvs,indices};
     }
 
+    // Faceted strips for small props. A station is [height, depth, half width,
+    // half depth]. Share the silhouette across zoom levels, dropping intermediate
+    // stations before building the compact meshes. No per-frame tessellation.
+    EngineMesh.propStrip = (stations, diamond=false) => architecturalMesh(quad=>{
+        let prev;
+        for (const [y,z,w,d] of stations) {
+            const row=diamond ? [[0,y,z-d],[w,y,z],[0,y,z+d],[-w,y,z]]
+                : [[-w,y,z-d],[w,y,z-d],[w,y,z+d],[-w,y,z+d]];
+            if (!prev) quad(...row,[0,-1,0]);
+            else for (let i=0;i<4;i++) {
+                const j=(i+1)%4;
+                quad(prev[i],prev[j],row[j],row[i],[row[i][0]+row[j][0],0,row[i][2]+row[j][2]-2*z]);
+            }
+            prev=row;
+        }
+        quad(...prev,[0,1,0]);
+    });
+
     // One bay, floor at y=0. The jambs taper in plan so adjacent bays
     // meet on a radial plane. The curved soffit is visible from below.
     EngineMesh.arcade = (width,h,depth,r,spring,backWidth=width) => architecturalMesh(quad=>{

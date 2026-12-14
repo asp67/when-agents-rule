@@ -93,7 +93,7 @@ Game.prototype.prepareVisualShowcase = function () {
         <select id="showcaseFire"><option value="" data-i18n="art.fireOff"></option></select>
         <details class="showcase-sound"><summary data-i18n="audio.test"></summary>
             <small data-i18n="audio.testHint"></small>
-            <div class="showcase-sound-buttons">${['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].map(kind=>
+            <div class="showcase-sound-buttons">${['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','timber','stone','crackle','chop','harvest','mine','build','built','research','trained','frame','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].map(kind=>
                 `<button type="button" data-sound-sample="${kind}" data-i18n="audio.sample.${kind}"></button>`).join('')}</div>
             <small data-sound-status role="status"></small>
         </details>`;

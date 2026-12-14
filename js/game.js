@@ -3050,7 +3050,6 @@ class Game {
         // stayed in its owner's buildings list forever and blocked them from ever
         // building another Wonder ("already building or holding a Wonder").
         const isBuilding = target.isWonder || (target.type && BUILDING_DEFS[target.type]);
-        if(isBuilding)this.sound?.buildingLost(target);
         if (isBuilding) this.refundUnstartedSite(target);   // a trebuchet site never begun (b1110)
 
         // Battle report for both sides, before any list surgery. Specific types
@@ -3083,6 +3082,8 @@ class Game {
         // this building is really gone — see recomputeMaxPopulation.)
 
         if (isBuilding) {
+            // Capture visibility before removal, then let sound use the actual falling pieces.
+            const visible = target.mesh?.visible !== false;
             if (target.owner === 'player') {
                 this.removeBuilding(target);
             } else {
@@ -3094,6 +3095,7 @@ class Game {
                 }
                 this.renderer.killBuilding(target); // crumble + dust instead of popping away
             }
+            this.sound?.buildingLost(target, visible);
         } else {
             if (target.owner === 'player') {
                 this.removeUnit(target);

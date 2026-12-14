@@ -13,8 +13,9 @@ function harness(storage=new Map()){
         async resume(){this.state='running';}async suspend(){this.state='suspended';}
     }
     const sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
-    const scope=vm.createContext({window:{AudioContext:Context},document,sessionStorage,localStorage:{getItem(){return null;},setItem(){}},console,Math:Object.create(Math),setTimeout,clearTimeout});
+    const scope=vm.createContext({window:{AudioContext:Context},document,sessionStorage,localStorage:{getItem(){return null;},setItem(){}},console,Math:Object.create(Math),setTimeout,clearTimeout,atob});
     scope.Math.random=()=>{throw Error('Audio must not consume gameplay randomness');};
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/audio-samples.js'),'utf8'),scope);
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/audio.js'),'utf8')+'\nthis.WarAudio=WarAudio;',scope);
     const game={gameStarted:true,pauseState:'running',spectatorMode:false,fogOfWar:{isPositionCurrentlyVisible:()=>visible},renderer:{cameraTarget:{x:0,z:0},_halfH:65,_yaw:0,units:[],buildings:[]}};
     const sound=new scope.WarAudio(game);
@@ -57,11 +58,11 @@ test('audio starts off without allocating a context and synthesizes finite bound
         let peak=0;for(const n of buffer.getChannelData(0)){assert.ok(Number.isFinite(n));peak=Math.max(peak,Math.abs(n));}
         assert.ok(peak>0&&peak<1);
     }
-    for(const [kind,dryDuration] of Object.entries({built:.425,research:.55,trained:.35,start:1.15,elimination:.9,victory:1.24,defeat:1.35,warning:.55})) {
+    for(const [kind,dryDuration] of Object.entries({built:.425,research:.55,trained:.35,start:1.15,elimination:.9,victory:1.24,defeat:1.35,warning:.55,underAttack:.95})) {
         const buffer=h.sound.buffers[kind][0],data=buffer.getChannelData(0);
         assert.equal(buffer.sampleRate,20000);
-        assert.ok(Math.abs(buffer.duration-(dryDuration+.48)*1.2)<2/buffer.sampleRate,kind);
-        const tail=data.slice(Math.ceil(dryDuration*1.2*buffer.sampleRate));
+        assert.ok(Math.abs(buffer.duration-(dryDuration+.48)*1.2-.88)<2/buffer.sampleRate,kind);
+        const tail=data.slice(Math.ceil((dryDuration+.48)*1.2*buffer.sampleRate));
         assert.ok(tail.some(v=>Math.abs(v)>.00001),kind+' has an audible echo tail');
         assert.equal(Math.abs(data[data.length-1]),0);
     }
@@ -84,11 +85,56 @@ test('spectator captions only accompany admitted audible horns and carry specifi
  s.levels.master=0;s.completed('trained',building,owner,{name:'Rider'});assert.equal(shown.length,2);
  s.levels.master=.5;s.levels.effects=0;s.notify('start',false,{});assert.equal(shown.length,2);
  for(const v of [...s.voices])v.source.stop();s.ctx.currentTime+=2;s.levels.effects=.6;
- s.completed('research',null,owner,{kind:'age',age:'iron'});assert.equal(shown[2].kind,'age');
+ s.completed('research',null,owner,{kind:'age',age:'iron'});assert.equal(shown[2].kind,'ageUp');
  h.game.spectatorMode=false;s.notify('elimination',false,{civilization:'greek'});assert.equal(shown.length,3);
 });
 
-test('crossbow shots click while bows and tower volleys use the 50 percent louder bow release',()=>{
+test('advancing plays the full answering horn once and leaves ordinary research independent',async()=>{
+    const {sound:s,game}=harness();
+    game.player={age:'stone',civilization:'greek'};
+    await s.setEnabled(true);
+    s.matchEvents();
+    game.player.age='neolithic';
+    s.completed('research',null,game.player,{kind:'age',age:'neolithic'});
+    s.matchEvents();
+    assert.equal(s.voices.size,1);
+    const horn=[...s.voices][0].source.buffer;
+    assert.equal(horn.sampleRate,24000);
+    assert.equal(horn.duration,2.84);
+    assert.equal(s.buffers.ageUp[3],horn);
+    assert.ok(horn.getChannelData(0).slice(24000*1.5).some(v=>Math.abs(v)>.05));
+    assert.equal(s.completed('research',null,game.player,{name:'Masonry'}),true);
+    assert.equal([...s.voices][1].source.buffer,s.buffers.research[0]);
+});
+
+test('a late Grand echo yields its slot to the next completion',async()=>{
+    const {sound:s}=harness();
+    await s.setEnabled(true);
+    assert.equal(s.notify('trained'),true);
+    const unit=[...s.voices][0];
+    assert.ok(Math.abs(s.duckUntil-1.196)<.0001);
+    s.ctx.currentTime=.5;
+    assert.equal(s.notify('built'),true);
+    assert.notEqual(s.notify('research'),true);
+    s.ctx.currentTime=1.1;
+    assert.ok(unit.source.buffer.duration>s.ctx.currentTime);
+    assert.equal(s.notify('research'),true);
+    assert.equal(s.voices.has(unit),false);
+    assert.equal(s.voices.size,2);
+});
+
+test('bow and crossbow are synthesized by the game, never read from stored audio',async()=>{
+ const {sound:s}=harness();
+ await s.setEnabled(true);
+ const stored=fs.readFileSync(path.join(__dirname,'../js/audio-samples.js'),'utf8');
+ assert.deepEqual([...stored.matchAll(/^ {4}(\w+): \[/gm)].map(m=>m[1]),['ageUp'],'only the synthesized age call is stored');
+ const made=[],make=s.makeBuffer.bind(s);
+ s.makeBuffer=kind=>{made.push(kind);return make(kind);};
+ for(const kind of ['bow','crossbow'])for(let i=0;i<4;i++)if(!s.buffers[kind].ready(i))s.buffers[kind][i];
+ assert.deepEqual(made,[...Array(4).fill('bow'),...Array(4).fill('crossbow')]);
+});
+
+test('crossbow units use their own release and towers share the bow release at the same gain',()=>{
  const {sound:s}=harness(),heard=[],from={x:0,z:0};
  s.emit=(kind,position,gain)=>heard.push([kind,position,gain]);
  s.projectile(from,'arrow',{type:'crossbowman'});
@@ -361,4 +407,55 @@ test('a replay worker sounds the work its scene names, which a live unit works o
     assert.equal(s.workerSound({type:'worker',workSound:'chop'}),'chop');
     assert.equal(s.workerSound({type:'worker',workSound:null,task:'harvesting',isHarvesting:true,harvestTarget:{type:'wood',amount:9}}),null);
     assert.equal(s.workerSound({type:'worker',task:'harvesting',isHarvesting:true,harvestTarget:{type:'gold',amount:9}}),'mine');
+});
+
+test('the diorama follows timber and masonry, with the original visibility and voice limits',async()=>{
+    const h=harness(),s=h.sound;
+    await s.setEnabled(true);
+    const house={x:0,z:0,type:'house',health:0};
+    for(const [age,type,hit,loss] of [
+        ['stone','house','timber','frame'],['neolithic','house','timber','frame'],
+        ['bronze','house','stone','collapse'],['iron','tower','stone','collapse'],
+        ['iron','farm','timber','frame']
+    ]){
+        const b={...house,age,type};
+        s.ctx.currentTime+=2;
+        s.combat({type:'warrior'},b);
+        s.buildingLost(b);
+        assert.equal(s.voices.size,2);
+        const [impact,fall]=[...s.voices];
+        assert.ok(s.buffers[hit].includes(impact.source.buffer));
+        assert.ok(s.buffers[loss].includes(fall.source.buffer));
+        assert.equal(fall.source.playbackRate.value,1);
+        impact.source.stop();fall.source.stop();
+    }
+    s.ctx.currentTime+=2;
+    s.buildingLost(house,false);
+    assert.equal(s.voices.size,0,'removal must not reveal hidden buildings');
+    s.combat({},house);
+    s.combat({},{...house,age:'stone'});
+    assert.equal(s.voices.size,1,'materials share the same impact budget');
+});
+
+test('landing shifts the B Solid contact without stretching or transposing it',async()=>{
+    const {sound:s,game}=harness();
+    await s.setEnabled(true);
+    game.simSpeed=4;
+    game.renderer.collapseLanding=p=>p?.x===7?1.32:.78;
+    for(const kind of ['frame','collapse','wonderLost']){
+        const base=s.buffers[kind][0],rate=base.sampleRate;
+        const data=base.getChannelData(0);
+        const start=Math.round(.68*rate);
+        assert.ok(data.slice(start,start+rate/3).some(x=>Math.abs(x)>.06));
+        for(const [x,seconds] of [[7,1.32],[2,.78]]){
+            const shifted=s.syncFall(base,{x,z:1}).getChannelData(0);
+            const shift=Math.round((seconds-s.constructor.LANDING)*rate);
+            assert.deepEqual(shifted.slice(0,2400),data.slice(0,2400));
+            assert.deepEqual(shifted.slice(start+shift),data.slice(start));
+        }
+    }
+    s.buildingLost({isWonder:true,owner:'player',x:7,z:1});
+    const [voice]=s.voices;
+    assert.equal(voice.notice,true);
+    assert.ok(Math.abs(voice.source.buffer.duration-s.buffers.wonderLost[0].duration-.46)<.0001);
 });
