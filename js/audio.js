@@ -229,15 +229,24 @@ class WarAudio {
     // B Solid. Use the same tiny contact sounds as harvesting. Only their
     // arrangement changes with the building. No live oscillators or extra voices.
     static get LANDING() { return .86; }
-    // Building hits, collapses, bows and crossbows sound 20 % lower than they are made
-    // (asp67, b1422). Played slower, so they also last a quarter longer.
-    static pitchOf(kind) { return ['timber','stone','frame','collapse','wonderLost','bow','crossbow'].includes(kind)?.8:1; }
+    // Building hits, bows and crossbows sound 20 % lower than they are made (asp67, b1422):
+    // played slower, so they also last a quarter longer. Collapses go 20 % lower again
+    // (b1423), but keep their rhythm: makeStructure packs their contacts closer by the same
+    // factor, so each is still heard at the moment it is written for.
+    static pitchOf(kind) {
+        return ['frame','collapse','wonderLost'].includes(kind)?.64:['timber','stone','bow','crossbow'].includes(kind)?.8:1;
+    }
     makeStructure(kind,variant) {
         const wood=kind==='timber', wonder=kind==='wonderLost';
         const fall=kind==='collapse'||kind==='frame'||wonder, heavy=fall&&kind!=='frame';
         const R=24000, TAU=2*Math.PI;
-        const seconds=fall?(wonder?2.12:heavy?1.83:1.66):.285;
-        const buffer=this.ctx.createBuffer(1,Math.round(seconds*R),R);
+        // Each contact starts earlier by the playback rate and is heard on time; inside it
+        // nothing moves. It rings longer, hence the margin. `moved` is how much earlier.
+        const pace=fall?WarAudio.pitchOf(kind):1;
+        let moved=0;
+        const place=t=>{moved=t*(1-pace);};
+        const seconds=fall?(wonder?2.12:heavy?1.83:1.66):.285, written=Math.round(seconds*R);
+        const buffer=this.ctx.createBuffer(1,fall?Math.round((seconds*pace+.08)*R):written,R);
         const out=buffer.getChannelData(0);
         const refs=this.buffers || (this._materialRefs ??= {
             chop:this.lazyVariants('chop'), mine:this.lazyVariants('mine')
@@ -250,7 +259,7 @@ class WarAudio {
         // Partial of a tapped material. There is no pitch sweep.
         function mode(at,f,amp,life,attack=.00065){
             if(f>7600||!amp)return;
-            const start=Math.floor(at*R),end=Math.min(out.length,start+Math.ceil(life*R*6));
+            const start=Math.floor((at-moved)*R),end=Math.min(out.length,start+Math.ceil(life*R*6));
             const w=TAU*f/R,loss=Math.exp(-1/(life*R));
             let a=0,b=-Math.sin(w)*amp,h=2*Math.cos(w)*loss,g=loss*loss;
             for(let j=start;j<end;j++){
@@ -260,17 +269,18 @@ class WarAudio {
         }
         // Rub and fracture: filtered aperiodic energy. Both slopes are controlled.
         function dust(at,level,life,lower,upper,attack=.001){
-            const start=Math.floor(at*R),end=Math.min(out.length,start+Math.ceil(life*R*6));
+            // As many draws at any pace, or every contact after this one would be another.
+            const start=Math.floor((at-moved)*R),end=start+Math.min(written-Math.floor(at*R),Math.ceil(life*R*6));
             const decay=Math.exp(-1/(life*R)),k=1-Math.exp(-TAU*upper/R),j=1-Math.exp(-TAU*lower/R);
             let fast=0,slow=0,filtered=0;
             for(let i=start;i<end;i++){
                 fast+=k*(2*rnd()-1-fast);filtered+=k*(fast-filtered);slow+=j*(filtered-slow);
-                out[i]+=level*(filtered-slow)*Math.min(1,(i-start)/(R*attack));level*=decay;
+                if(i<out.length)out[i]+=level*(filtered-slow)*Math.min(1,(i-start)/(R*attack));level*=decay;
             }
         }
         function source(at,mat,gain,tempo){
             const wood=mat==='wood',src=refs[wood?'chop':'mine'][Math.floor(rnd()*4)].getChannelData(0);
-            const off=Math.round(at*R),end=Math.min(out.length-off,Math.floor((src.length-2)/tempo));
+            const off=Math.round((at-moved)*R),end=Math.min(out.length-off,Math.floor((src.length-2)/tempo));
             let prev=0;
             for(let j=0;j<end;j++){
                 const x=j*tempo,i=x|0,y=src[i]+(src[i+1]-src[i])*(x-i);
@@ -286,6 +296,7 @@ class WarAudio {
             dust(t,.98*gain,.016,215,1120,.0019);
         }
         function chip(t,mat,l,pitch,primary=false) {
+            place(t);
             const wood=mat==='wood',s=scale*pitch;
             const time=range(.83,1.14)*1.03/Math.sqrt(pitch);
             const hz=s*range(.94,1.07);
@@ -305,6 +316,7 @@ class WarAudio {
             if(primary)bed(t+.0013,l*(wood?.74:.58));
         }
         function split(at,level){
+            place(at);
             dust(at,level*.78,.014,510,3290,.00065);
             for(let i=0;i<8;i++){
                 const start=at+rnd()**1.5*.038;
@@ -343,9 +355,9 @@ class WarAudio {
             scatter(.031,'wood',5,.049,.19);
             split(first-.025,.63);
             // A connected collapse: rubbing, a short break, irregular clumps, then space.
-            dust(first-.027,.54,.092*clock,395,2490,.046);
-            dust(main-.024,.85,.119*clock,264,1390,.033);
-            dust(main,.38,.148*clock,1030,4520,.038);
+            place(first-.027);dust(first-.027,.54,.092*clock,395,2490,.046);
+            place(main-.024);dust(main-.024,.85,.119*clock,264,1390,.033);
+            place(main);dust(main,.38,.148*clock,1030,4520,.038);
             for(let i=0;i<(heavy?9:7);i++){
                 const q=i===0?0:rnd()**1.74,at=first+q*.17*clock;
                 const level=(i===0?.8:range(.28,.65))*(1-.46*q);
@@ -364,7 +376,7 @@ class WarAudio {
                     scatter(t+range(.003,.012),mat,heavy?6:5,span*.3,.29*amp);
                 }
                 scatter(at+.029,heavy?'stone':'wood',heavy?30:17,span,.245*g);
-                dust(at+.014,g*.33,.064,600,3750,.021);
+                place(at+.014);dust(at+.014,g*.33,.064,600,3750,.021);
             }
             heap(main,.97,run);
             if(wonder){
@@ -379,7 +391,7 @@ class WarAudio {
             // Add the early strain last to preserve the scatter's random sequence.
             split(.10+early,.37);
             scatter(.218,'wood',4,.064,.125);
-            dust(.211,.23,.043,440,2190,.011);
+            place(.211);dust(.211,.23,.043,440,2190,.011);
             split(.321,.24);
         }
         // Very short, non-periodic reflections. No cavernous tail.
@@ -434,7 +446,7 @@ class WarAudio {
         if(fall){
             // Short fades at the two joins protect against residual filter tails.
             for(const cut of [.16,.58]){
-                const n=Math.round(cut*R);
+                const n=Math.round(cut*pace*R);
                 for(let i=0;i<144;i++)out[n-1-i]*=i/144;
             }
         }
@@ -443,15 +455,15 @@ class WarAudio {
 
     // Only on a destruction. Keep the impact and each bouncing fragment intact.
     // The animation uses real seconds even during accelerated games and replays.
-    // The buffer is played at `pitch`, so a landing in real seconds sits earlier in it.
-    syncFall(buffer,point,pitch=1) {
-        const seen=this.game.renderer?.collapseLanding?.(point);
-        const landing=Number.isFinite(seen)?Math.max(.66,Math.min(2,seen)):WarAudio.LANDING;
+    // Heard seconds times `pitch`, the rate it is played at, are seconds in the buffer.
+    syncFall(buffer,point,pitch) {
+        const landing=this.game.renderer?.collapseLanding?.(point);
+        if(!Number.isFinite(landing))return buffer;
         const rate=buffer.sampleRate, src=buffer.getChannelData(0);
-        const shift=Math.round((landing*pitch-WarAudio.LANDING)*rate);
+        const shift=Math.round((Math.max(.66,Math.min(2,landing))-WarAudio.LANDING)*pitch*rate);
         if(!shift)return buffer;
         const result=this.ctx.createBuffer(1,src.length+shift,rate),out=result.getChannelData(0);
-        const first=Math.round(.16*rate),second=Math.round(.58*rate);
+        const first=Math.round(.16*pitch*rate),second=Math.round(.58*pitch*rate);
         out.set(src.subarray(0,first));
         // For a short fall, the leading silence in the landing section
         // overlaps the end of the quiet strain. Fade that join too.
