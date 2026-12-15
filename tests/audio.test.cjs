@@ -426,8 +426,8 @@ test('the diorama follows timber and masonry, with the original visibility and v
         const [impact,fall]=[...s.voices];
         assert.ok(s.buffers[hit].includes(impact.source.buffer));
         assert.ok(s.buffers[loss].includes(fall.source.buffer));
-        assert.equal(fall.source.playbackRate.value,.64);
-        assert.ok(impact.source.playbackRate.value>=.8*.96&&impact.source.playbackRate.value<=.8*1.04);
+        assert.equal(fall.source.playbackRate.value,1);
+        assert.ok(impact.source.playbackRate.value>=.96&&impact.source.playbackRate.value<=1.04);
         impact.source.stop();fall.source.stop();
     }
     s.ctx.currentTime+=2;
@@ -438,23 +438,23 @@ test('the diorama follows timber and masonry, with the original visibility and v
     assert.equal(s.voices.size,1,'materials share the same impact budget');
 });
 
-test('building hits, bows and crossbows play 20 percent lower, collapses 36 percent, every other sound as made',async()=>{
+test('bows and crossbows play 20 percent lower, structural hits and collapses play natively at 1x on beat',async()=>{
     const {sound:s}=harness();
     const at=p=>[...s.constructor.KINDS].filter(k=>s.constructor.pitchOf(k)===p).sort();
-    assert.deepEqual(at(.8),['bow','crossbow','stone','timber']);
-    assert.deepEqual(at(.64),['collapse','frame','wonderLost']);
-    assert.equal(at(1).length,s.constructor.KINDS.length-7);
+    assert.deepEqual(at(.8),['bow','crossbow']);
+    assert.deepEqual(at(.64),[]);
+    assert.equal(at(1).length,s.constructor.KINDS.length-2);
     await s.setEnabled(true);
-    // A lower collapse is not a slower one: its contact is heard where it is written.
+    // Every collapse variant lands its main structural failure right on LANDING (0.86s).
     for(const kind of ['frame','collapse','wonderLost'])for(let i=0;i<4;i++){
         const b=s.buffers[kind][i],d=b.getChannelData(0),w=Math.round(.01*b.sampleRate),loud=[];
         for(let j=0;j+w<d.length;j+=w)loud.push(d.slice(j,j+w).reduce((e,v)=>e+v*v,0));
-        const heard=loud.findIndex(e=>e>.3*Math.max(...loud))*.01/.64;
+        const heard=loud.findIndex(e=>e>.3*Math.max(...loud))*.01;
         assert.ok(heard>s.constructor.LANDING-.2&&heard<s.constructor.LANDING+.05,kind+i+' '+heard);
     }
 });
 
-test('landing shifts the B Solid contact without stretching or transposing it',async()=>{
+test('landing shifts the structural collapse contact without stretching or transposing it',async()=>{
     const {sound:s,game}=harness();
     await s.setEnabled(true);
     game.simSpeed=4;
@@ -462,11 +462,11 @@ test('landing shifts the B Solid contact without stretching or transposing it',a
     for(const kind of ['frame','collapse','wonderLost']){
         const base=s.buffers[kind][0],rate=base.sampleRate;
         const data=base.getChannelData(0);
-        const start=Math.round(.68*.64*rate);
+        const start=Math.round(.68*rate);
         assert.ok(data.slice(start,start+rate/3).some(x=>Math.abs(x)>.06));
         for(const [x,seconds] of [[7,1.32],[2,.78]]){
-            const shifted=s.syncFall(base,{x,z:1},.64).getChannelData(0);
-            const shift=Math.round((seconds-s.constructor.LANDING)*.64*rate);
+            const shifted=s.syncFall(base,{x,z:1},1).getChannelData(0);
+            const shift=Math.round((seconds-s.constructor.LANDING)*rate);
             assert.deepEqual(shifted.slice(0,1500),data.slice(0,1500));
             assert.deepEqual(shifted.slice(start+shift),data.slice(start));
         }
@@ -474,8 +474,7 @@ test('landing shifts the B Solid contact without stretching or transposing it',a
     s.buildingLost({isWonder:true,owner:'player',x:7,z:1});
     const [voice]=s.voices;
     assert.equal(voice.notice,true);
-    // It plays at .64, so .46 s later on screen is .46 * .64 s later in the buffer.
-    assert.equal(voice.source.playbackRate.value,.64);
-    assert.ok(Math.abs(voice.source.buffer.duration-s.buffers.wonderLost[0].duration-.46*.64)<.0001);
-    assert.ok(Math.abs(s.duckUntil-s.ctx.currentTime-voice.source.buffer.duration/.64-.2)<.0001);
+    assert.equal(voice.source.playbackRate.value,1);
+    assert.ok(Math.abs(voice.source.buffer.duration-s.buffers.wonderLost[0].duration-.46)<.0001);
+    assert.ok(Math.abs(s.duckUntil-s.ctx.currentTime-voice.source.buffer.duration-.2)<.0001);
 });

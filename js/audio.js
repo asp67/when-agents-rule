@@ -226,228 +226,294 @@ class WarAudio {
     static get SEED0() { return 0x574152; }
     static get SEEDED() { return ['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning','ageUp','underAttack']; }
 
-    // B Solid. Use the same tiny contact sounds as harvesting. Only their
-    // arrangement changes with the building. No live oscillators or extra voices.
+    // Physical foley synthesis for building impacts and collapses ("Heavy Beam & Crumbled Mortar"),
+    // shaped through the same two-stage softTexture low-pass filter and sin^2 onset grammar as
+    // chop, mine, impact and steel so structural events sit naturally inside the diorama soundstage.
     static get LANDING() { return .86; }
-    // Building hits, bows and crossbows sound 20 % lower than they are made (asp67, b1422):
-    // played slower, so they also last a quarter longer. Collapses go 20 % lower again
-    // (b1423), but keep their rhythm: makeStructure packs their contacts closer by the same
-    // factor, so each is still heard at the moment it is written for.
+    // Bows and crossbows play 20 % lower (asp67, b1422). Structural hits and collapses are
+    // synthesized natively at 1.0x so transients stay crisp without playback pitch-stretching.
     static pitchOf(kind) {
-        return ['frame','collapse','wonderLost'].includes(kind)?.64:['timber','stone','bow','crossbow'].includes(kind)?.8:1;
+        return ['bow','crossbow'].includes(kind)?.8:1;
     }
     makeStructure(kind,variant) {
         const wood=kind==='timber', wonder=kind==='wonderLost';
         const fall=kind==='collapse'||kind==='frame'||wonder, heavy=fall&&kind!=='frame';
         const R=24000, TAU=2*Math.PI;
-        // Each contact starts earlier by the playback rate and is heard on time; inside it
-        // nothing moves. It rings longer, hence the margin. `moved` is how much earlier.
-        const pace=fall?WarAudio.pitchOf(kind):1;
-        let moved=0;
-        const place=t=>{moved=t*(1-pace);};
-        const seconds=fall?(wonder?2.12:heavy?1.83:1.66):.285, written=Math.round(seconds*R);
-        const buffer=this.ctx.createBuffer(1,fall?Math.round((seconds*pace+.08)*R):written,R);
+        const seconds=fall?(wonder?2.40:heavy?2.02:1.76):.22;
+        const buffer=this.ctx.createBuffer(1,Math.round(seconds*R),R);
         const out=buffer.getChannelData(0);
-        const refs=this.buffers || (this._materialRefs ??= {
-            chop:this.lazyVariants('chop'), mine:this.lazyVariants('mine')
-        });
-        let seed=(0x7543cde1+variant*23891+kind.length*377+2*33527)>>>0;
-        const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        let seed=((0xB3079E47+variant*51347+kind.length*1129)>>>0)||1;
+        const rnd=()=>{
+            seed^=seed<<13; seed^=seed>>>17; seed^=seed<<5;
+            return (seed>>>0)/4294967296;
+        };
         const range=(a,b)=>a+(b-a)*rnd();
-        const scale=.855*range(.963,1.036)*(wonder?.936:1);
-        const clock=1.105*(wonder?1.23:1);
-        // Partial of a tapped material. There is no pitch sweep.
-        function mode(at,f,amp,life,attack=.00065){
-            if(f>7600||!amp)return;
-            const start=Math.floor((at-moved)*R),end=Math.min(out.length,start+Math.ceil(life*R*6));
-            const w=TAU*f/R,loss=Math.exp(-1/(life*R));
-            let a=0,b=-Math.sin(w)*amp,h=2*Math.cos(w)*loss,g=loss*loss;
-            for(let j=start;j<end;j++){
-                let next=h*a-g*b;b=a;a=next;
-                out[j]+=next*Math.min(1,(j-start)/(attack*R));
-            }
-        }
-        // Rub and fracture: filtered aperiodic energy. Both slopes are controlled.
-        function dust(at,level,life,lower,upper,attack=.001){
-            // As many draws at any pace, or every contact after this one would be another.
-            const start=Math.floor((at-moved)*R),end=start+Math.min(written-Math.floor(at*R),Math.ceil(life*R*6));
-            const decay=Math.exp(-1/(life*R)),k=1-Math.exp(-TAU*upper/R),j=1-Math.exp(-TAU*lower/R);
-            let fast=0,slow=0,filtered=0;
+        const p=range(.93,1.06)*(wonder?.86:1);
+        const onset=(j,attN)=>{
+            if(j>=attN)return 1;
+            const s=Math.sin((j/attN)*Math.PI*.5);
+            return s*s;
+        };
+
+        // Broadband sculpted noise burst with soft sin^2 onset (unpitched earth mass, dust, rubble).
+        function noiseBurst(at,amp,life,loHz,hiHz,attack=.003,hiEndHz=hiHz,rough=0) {
+            if(!amp||at<0)return;
+            const start=Math.floor(at*R), end=Math.min(out.length,start+Math.ceil(life*R*6));
+            if(start>=out.length)return;
+            const dec=Math.exp(-1/(life*R)), attN=Math.max(1,attack*R);
+            const kl=1-Math.exp(-TAU*loHz/R), span=Math.max(1,end-start);
+            let l1=0, l2=0, h1=0, h2=0, env=amp, mod=0, mod2=0;
             for(let i=start;i<end;i++){
-                fast+=k*(2*rnd()-1-fast);filtered+=k*(fast-filtered);slow+=j*(filtered-slow);
-                if(i<out.length)out[i]+=level*(filtered-slow)*Math.min(1,(i-start)/(R*attack));level*=decay;
+                const u=(i-start)/span, hi=hiHz+(hiEndHz-hiHz)*u;
+                const kh=1-Math.exp(-TAU*hi/R), n=rnd()*2-1;
+                l1+=kh*(n-l1); l2+=kh*(l1-l2);
+                h1+=kl*(l2-h1); h2+=kl*(l2-h1-h2);
+                let y=(l2-h1)-h2*.5;
+                if(rough>0){
+                    mod+=.014*((rnd()*2-1)-mod);
+                    mod2+=.0035*((rnd()*2-1)-mod2);
+                    const m=Math.max(.08,1+rough*(mod*3.8+mod2*2.4));
+                    y*=m*m;
+                }
+                out[i]+=y*env*onset(i-start,attN);
+                env*=dec;
             }
         }
-        function source(at,mat,gain,tempo){
-            const wood=mat==='wood',src=refs[wood?'chop':'mine'][Math.floor(rnd()*4)].getChannelData(0);
-            const off=Math.round((at-moved)*R),end=Math.min(out.length-off,Math.floor((src.length-2)/tempo));
-            let prev=0;
-            for(let j=0;j<end;j++){
-                const x=j*tempo,i=x|0,y=src[i]+(src[i+1]-src[i])*(x-i);
-                prev+=.62*(y-prev);
-                out[off+j]+=gain*(wood?6.6:10.4)*prev;
+        // Heavily damped inharmonic modal cluster (rigid wood bar / dense stone, never low drum modes).
+        function rigidBody(at,amp,freqs,gains,decays,attack=.0025) {
+            if(!amp||at<0)return;
+            const start=Math.floor(at*R);
+            if(start>=out.length)return;
+            const attN=Math.max(1,attack*R);
+            for(let m=0;m<freqs.length;m++){
+                const f=freqs[m];
+                if(f>9000||f<210)continue;
+                const life=decays[m], a0=amp*gains[m];
+                const end=Math.min(out.length,start+Math.ceil(life*R*5.5));
+                const w=TAU*f/R, loss=Math.exp(-1/(life*R)), ph=rnd()*TAU;
+                let a=Math.sin(ph)*a0, b=Math.sin(ph-w)*a0/loss;
+                const h=2*Math.cos(w)*loss, g=loss*loss;
+                for(let j=start;j<end;j++){
+                    const next=h*a-g*b; b=a; a=next;
+                    out[j]+=next*onset(j-start,attN);
+                }
             }
         }
-        // The soft body underneath each contact is shared by pieces on the same board.
-        function bed(t,gain){
-            const hz=scale*range(365,426);
-            mode(t,hz,.21*gain,.015,.0018);
-            mode(t,hz*1.63,.105*gain,.012,.001);
-            dust(t,.98*gain,.016,215,1120,.0019);
-        }
-        function chip(t,mat,l,pitch,primary=false) {
-            place(t);
-            const wood=mat==='wood',s=scale*pitch;
-            const time=range(.83,1.14)*1.03/Math.sqrt(pitch);
-            const hz=s*range(.94,1.07);
-            if(primary)source(t,mat,l*(wood?.83:.79),s*range(.86,.99));
-            dust(t,l*(wood?1.52:1.34),time*(wood?.0058:.0033),wood?400:780,wood?3750:5700,.00063);
-            dust(t+.0003,l*1.04,time*(wood?.012:.0077),wood?220:510,wood?1770:3250,.0013);
-            if(wood){
-                mode(t,540*hz,.36*l,.013*time);
-                mode(t+.0004,1320*hz,.28*l,.008*time);
-                mode(t,1865*hz,.16*l,.0047*time);
-            } else {
-                mode(t,868*hz,.24*l,.0082*time);
-                mode(t+.0002,2195*hz,.31*l,.0067*time);
-                mode(t+.00015,2993*hz,.15*l,.0041*time);
-                mode(t,4210*hz,.124*l,.0027*time);
-            }
-            if(primary)bed(t+.0013,l*(wood?.74:.58));
-        }
-        function split(at,level){
-            place(at);
-            dust(at,level*.78,.014,510,3290,.00065);
-            for(let i=0;i<8;i++){
-                const start=at+rnd()**1.5*.038;
-                dust(start,level*range(.31,.98),range(.0009,.0033),800,range(2700,6100),.00032);
-                mode(start,range(1200,2220)*scale,level*range(.06,.17),range(.0019,.004));
+        // Warm wood fiber fracture snap (band-limited with sin^2 onset so it never crackles like static).
+        function fiberSnap(at,amp,bright=1) {
+            if(!amp||at<0)return;
+            const start=Math.floor(at*R), len=Math.min(out.length-start,Math.ceil(.018*R));
+            if(len<=6||start<0)return;
+            const hi=Math.min(4200,2400*bright);
+            const kh=1-Math.exp(-TAU*hi/R), kl=1-Math.exp(-TAU*280/R);
+            const dec=Math.exp(-1/(range(.0022,.0045)*R)), attN=Math.max(1,.0018*R);
+            let lp=0, lp2=0, hp=0, env=amp;
+            const sign=rnd()<.5?1:-1;
+            for(let i=0;i<len;i++){
+                const raw=(i<8?sign*(1-i*.11)*1.2:0)+(rnd()*2-1)*.75;
+                lp+=kh*(raw-lp); lp2+=kh*(lp-lp2); hp+=kl*(lp2-hp);
+                out[start+i]+=(lp2-hp)*env*onset(i,attN);
+                env*=dec;
             }
         }
-        // Micro-collisions are tied to the same fragment, with diminishing returns.
-        function scatter(t,material,n,spread,gain){
+        function splinterBurst(at,amp,count,span,bright=1) {
+            for(let i=0;i<count;i++){
+                const u=rnd()**1.45;
+                fiberSnap(at+u*span,amp*(.42+.68*rnd())*(1-.45*u),bright*range(.84,1.18));
+            }
+            noiseBurst(at,amp*.24,Math.max(.014,span*.48),320,2200*bright,.003,950);
+        }
+        function plankSlap(at,amp,pitch=1,big=false) {
+            noiseBurst(at,amp*.78,big?.014:.008,big?180:280,2100,.0028,820);
+            if(big)noiseBurst(at,amp*.90,.026,65,300,.0035,140);
+            else noiseBurst(at,amp*.48,.015,130,480,.0025,210);
+            const b=(big?275:355)*pitch*range(.92,1.08);
+            rigidBody(at,amp*.62,
+                [b,b*1.48,b*2.74,b*3.92,b*5.38],
+                [.52,.64,.44,.24,.12],
+                [.013,.010,.0070,.0048,.0032],.0028);
+        }
+        function timberStrain(at,amp,dur,pitch=1) {
+            let t=at;
+            const end=at+dur;
+            while(t<end){
+                const u=(t-at)/Math.max(.001,dur), env=Math.sin(u*Math.PI);
+                const a=amp*(.35+.65*env)*range(.55,1.12);
+                fiberSnap(t,a*.68,.72*pitch);
+                const f=310*pitch*(.88+.24*u)*range(.92,1.08);
+                rigidBody(t,a*.42,[f,f*1.62,f*2.84],[.58,.44,.22],[.010,.007,.0045],.0022);
+                t+=range(.008,.021)*(1.22-.60*u);
+            }
+        }
+        function stoneClick(at,amp,pitch=1,mass=.4) {
+            noiseBurst(at,amp*.76,.011,280,1850,.0022,720);
+            noiseBurst(at,amp*.42,.0045,950,3600,.0018,1500);
+            if(mass>0)noiseBurst(at,amp*mass*1.05,.020+mass*.018,65,290,.003,135);
+            const b=540*pitch*range(.91,1.10);
+            rigidBody(at,amp*.56,
+                [b,b*1.37,b*1.84,b*2.49,b*3.21,b*4.18],
+                [.48,.58,.52,.36,.24,.14],
+                [.0072,.0060,.0048,.0036,.0026,.0018],.0022);
+        }
+        function stoneGrind(at,amp,dur,pitch=1) {
+            noiseBurst(at,amp*.58,dur*.46,240*pitch,1700*pitch,dur*.20,700,1.15);
+            const n=Math.max(4,Math.floor(dur*30));
             for(let i=0;i<n;i++){
-                const q=rnd()**1.72,at=t+q*spread;
-                const amp=gain*(1-q*.65)*range(.36,1),p=range(.96,1.86);
-                chip(at,material,amp,p);
-                if(rnd()<.42){
-                    const lag=range(.013,.052)*clock;
-                    chip(at+lag,material,amp*.36,p*1.014);
-                    if(rnd()<.45)chip(at+lag*1.56,material,amp*.135,p*.993);
-                }
+                const u=rnd();
+                noiseBurst(at+u*dur,amp*.24*Math.sin(u*Math.PI)*range(.4,1),range(.0025,.0055),650,3000,.0015,1200);
             }
         }
+        function bouncePiece(at,amp,isStone,pitch=1,dropDt=.11,bounces=4) {
+            let t=at, a=amp, dt=dropDt;
+            const restitution=isStone?range(.54,.65):range(.58,.69);
+            for(let b=0;b<=bounces;b++){
+                if(t>=out.length/R-.02||a<.02)break;
+                const bp=pitch*(1+b*.045)*range(.96,1.04);
+                if(isStone)stoneClick(t,a,bp,b===0?.55:.16);
+                else plankSlap(t,a,bp,b===0&&amp>.45);
+                t+=dt; dt*=restitution; a*=range(.48,.64);
+            }
+        }
+        function gritShower(at,amp,dur,count,isStone,hiStart=3100) {
+            noiseBurst(at,amp*.26,dur*.48,isStone?340:260,hiStart,Math.min(.045,dur*.18),isStone?780:640,.65);
+            for(let i=0;i<count;i++){
+                const u=rnd()**1.6, t=at+u*dur, a=amp*(1-u*.72)*range(.25,.88);
+                if(isStone)stoneClick(t,a*.34,range(1.2,1.9),0);
+                else fiberSnap(t,a*.42,range(.72,1.12));
+            }
+        }
+
         if(!fall){
-            const material=wood?'wood':'stone';
-            chip(.002,material,1,1,true);
-            if(wood)split(.006+rnd()*.005,.44);
-            else dust(.009,.39,.021,1420,4550,.006);
-            chip(range(.013,.021),material,.28,range(1.09,1.4));
-            scatter(range(.028,.038),material,wood?3:6,wood?.061:.092,wood?.15:.21);
+            if(wood){
+                // Compact, soft-edged timber wall strike matching chop/impact diorama warmth.
+                noiseBurst(.002,1.25,.034,58,240,.0042,110);
+                noiseBurst(.002,.72,.015,160,920,.0032,360);
+                const b=255*p*range(.94,1.06);
+                rigidBody(.002,.52,[b,b*1.46,b*2.32,b*3.48],[.58,.52,.30,.12],[.013,.010,.0065,.004],.0038);
+                fiberSnap(.007,.24,.55*p);
+            }else{
+                // Compact, solid masonry strike matching mine/chop diorama warmth (no static tail).
+                noiseBurst(.002,1.05,.028,65,280,.0032,125);
+                stoneClick(.002,1.02,.90*p,.55);
+                bouncePiece(range(.040,.058),.22,true,range(1.18,1.50)*p,range(.042,.058),2);
+            }
         }else{
-            // Pre-bake three sections, separated by silence. Move the onsets
-            // when the renderer knows the actual landing times, never the pitch.
-            const early=range(.075,.111)*clock;
-            const main=WarAudio.LANDING, first=main-range(.062,.101)*clock;
-            const run=(heavy?.45:.365)*clock;
-            split(.004,.50);
-            chip(.01,'wood',.36,1.13,true);
-            scatter(.031,'wood',5,.049,.19);
-            split(first-.025,.63);
-            // A connected collapse: rubbing, a short break, irregular clumps, then space.
-            place(first-.027);dust(first-.027,.54,.092*clock,395,2490,.046);
-            place(main-.024);dust(main-.024,.85,.119*clock,264,1390,.033);
-            place(main);dust(main,.38,.148*clock,1030,4520,.038);
-            for(let i=0;i<(heavy?9:7);i++){
-                const q=i===0?0:rnd()**1.74,at=first+q*.17*clock;
-                const level=(i===0?.8:range(.28,.65))*(1-.46*q);
-                chip(at,'wood',level,range(.79,1.23),true);
-                if(i%2===0)split(at+.005,level*.53);
+            // Three syncFall sections: 0..0.16s strain, 0.16..0.58s shift, 0.58s+ cave-in at LANDING (0.86s).
+            if(heavy){
+                noiseBurst(.006,.28,.062,62,280,.010,130,.55);
+                stoneClick(.008,.36,.92*p,.38);
+                stoneGrind(.018,.26,.13,.90*p);
+            }else{
+                timberStrain(.008,.36,.13,.88*p);
+                splinterBurst(.038,.36,5,.045,.88*p);
             }
-            function heap(at,g,span) {
-                const total=heavy?7:4;
-                for(let j=0;j<total;j++){
-                    const f=j===0?0:(j+rnd()*.8)/total;
-                    const t=at+span*.43*f;
-                    const mat=rnd()<(heavy?.82:.25)?'stone':'wood';
-                    const amp=g*(1-.69*f)*range(.57,1.04);
-                    chip(t,mat,amp,range(.76,1.16),true);
-                    bed(t+.004,amp);
-                    scatter(t+range(.003,.012),mat,heavy?6:5,span*.3,.29*amp);
+            if(heavy){
+                stoneGrind(.18,.32,.30,.86*p);
+                noiseBurst(.22,.22,.22,72,380,.05,170,.75);
+                gritShower(.24,.24,.34,12,true,3000);
+                bouncePiece(.30,.28,true,range(.95,1.28)*p,.088,3);
+            }else{
+                timberStrain(.18,.38,.19,.86*p);
+                splinterBurst(.34,.42,6,.065,.88*p);
+                plankSlap(.37,.32,.90*p,true);
+                gritShower(.36,.18,.20,8,false,2500);
+            }
+            noiseBurst(.68,heavy?.34:.26,.20,64,heavy?420:350,.06,185,.8);
+            if(heavy)stoneGrind(.70,.30,.16,.82*p);
+            else splinterBurst(.75,.44,7,.095,.88*p);
+
+            function caveIn(t0,gain,span) {
+                noiseBurst(t0,gain*(heavy?1.65:1.25),heavy?.14:.105,56,heavy?280:310,.007,115,.68);
+                noiseBurst(t0+.015,gain*(heavy?1.05:.84),span*.64,160,heavy?1150:1020,.016,340,.95);
+                if(heavy){
+                    for(let i=0;i<6;i++){
+                        const t=t0+(i**1.35)*.032+range(0,.014);
+                        stoneClick(t,gain*(1.25-i*.11),range(.76,1.18)*p,.72);
+                    }
+                    for(let i=0;i<6;i++){
+                        const t=t0+.03+(rnd()**1.35)*span*.72;
+                        bouncePiece(t,gain*range(.46,.84),true,range(.78,1.38)*p,range(.075,.16),4);
+                    }
+                    gritShower(t0+.02,gain*.68,span*1.45,26,true,3100);
+                }else{
+                    splinterBurst(t0,gain*1.18,12,.13,.88*p);
+                    for(let i=0;i<5;i++){
+                        const t=t0+(i**1.3)*.030+range(0,.014);
+                        plankSlap(t,gain*(1.15-i*.13),range(.78,1.18)*p,true);
+                    }
+                    for(let i=0;i<5;i++){
+                        const t=t0+.04+(rnd()**1.3)*span*.70;
+                        bouncePiece(t,gain*range(.46,.82),false,range(.80,1.32)*p,range(.078,.155),3);
+                    }
+                    gritShower(t0+.03,gain*.46,span*1.32,16,false,2500);
                 }
-                scatter(at+.029,heavy?'stone':'wood',heavy?30:17,span,.245*g);
-                place(at+.014);dust(at+.014,g*.33,.064,600,3750,.021);
             }
-            heap(main,.97,run);
+            caveIn(WarAudio.LANDING,1,heavy?.56:.44);
             if(wonder){
-                split(main+.20,.39);
-                heap(main+range(.244,.293),.73,run*.82);
+                stoneGrind(WarAudio.LANDING+.20,.48,.18,.78*p);
+                caveIn(WarAudio.LANDING+.36,.92,.62);
             }
-            const last=main+run*(wonder?1.19:.90);
-            const rest=heavy?'stone':'wood';
-            scatter(last-.032,rest,6,.114,.13);
-            chip(last+.111,rest,.093,1.16);
-            chip(last+.143,rest,.036,1.16);
-            // Add the early strain last to preserve the scatter's random sequence.
-            split(.10+early,.37);
-            scatter(.218,'wood',4,.064,.125);
-            place(.211);dust(.211,.23,.043,440,2190,.011);
-            split(.321,.24);
+            const settleAt=WarAudio.LANDING+(wonder?.98:.60);
+            gritShower(settleAt-.06,heavy?.30:.20,wonder?.56:.38,heavy?16:10,heavy,2900);
+            bouncePiece(settleAt+.04,.28,heavy,range(1.05,1.45)*p,range(.070,.105),4);
         }
-        // Very short, non-periodic reflections. No cavernous tail.
-        let highpass=0,highpass2=0,lopass=0,top=0;
-        const k=1-Math.exp(-TAU*159/R);
-        for(let i=0;i<out.length;i++){
-            highpass+=k*(out[i]-highpass);
-            const x=out[i]-highpass;
-            highpass2+=k*(x-highpass2);
-            lopass+=.43*(x-highpass2-lopass);
-            top+=.60*(lopass-top);
-            out[i]=top;
-        }
+
+        // Short dry outdoor courtyard early reflections matching the game's miniature distance.
         const dry=out.slice();
-        for(const [ms,level] of [[4.3,.085],[8.6,.063],[13.2,.041],[21.5,.024]]){
-            const offset=Math.round(ms*R/1000);let last=0;
-            for(let i=offset;i<out.length;i++){
-                last+=.41*(dry[i-offset]-last);
-                out[i]+=last*level*1.28;
+        for(const [ms,lvl,lp] of [[6.4,.08,.36],[14.8,.055,.28],[26.2,.032,.20]]){
+            const off=Math.round(ms*R/1000); let prev=0;
+            for(let i=off;i<out.length;i++){ prev+=lp*(dry[i-off]-prev); out[i]+=prev*lvl; }
+        }
+        // Pass through the exact same two-stage softTexture low-pass filter as chop, mine,
+        // impact and steel (muffled + smooth), plus a gentle 48 Hz DC/sub high-pass.
+        const cutoff=fall?(heavy?.36:.30):wood?.25:.38;
+        const khp=1-Math.exp(-TAU*48/R);
+        let hp=0, muffled=0, smooth=0;
+        for(let i=0;i<out.length;i++){
+            hp+=khp*(out[i]-hp); const x=out[i]-hp;
+            muffled+=cutoff*(x-muffled); smooth+=cutoff*(muffled-smooth);
+            out[i]=smooth;
+        }
+        let peak=0; for(const x of out)peak=Math.max(peak,Math.abs(x));
+        if(peak>1e-6){
+            const drive=fall?1.42:1.18;
+            for(let i=0;i<out.length;i++){
+                out[i]=Math.tanh(out[i]*drive/peak)*Math.min(1,(out.length-1-i)/(.018*R))*onset(i,16);
             }
         }
-        // Limit crest factor softly, while keeping the material dynamics.
-        let peak=0;for(const x of out)peak=Math.max(peak,Math.abs(x));
-        for(let i=0;i<out.length;i++)out[i]=Math.tanh(out[i]*(fall?1.43:1.16)/peak)*Math.min(1,(out.length-1-i)/(.012*R));
-        // Match the perceived energy of the audition across all four variants.
-        const bass=1-Math.exp(-TAU*180/R),treble=1-Math.exp(-TAU*1600/R);
-        let lo=0,mid=0,energy=0;
-        peak=0;
+        // Perceptual loudness matching across all four variants.
+        const bass=1-Math.exp(-TAU*160/R), treble=1-Math.exp(-TAU*1800/R);
+        let lo=0, mid=0, energy=0; peak=0;
         for(let i=0;i<out.length;i++){
             const v=out[i];
-            lo+=bass*(v-lo);mid+=treble*(v-mid);
-            energy+=((v-lo)+.54*(v-mid))**2;
+            lo+=bass*(v-lo); mid+=treble*(v-mid);
+            energy+=(v*.42+(v-lo)*.62+(v-mid)*.36)**2;
             peak=Math.max(peak,Math.abs(v));
         }
-        const target=fall?(wonder?.023:heavy?.0185:.016):wood?.0090:.0070;
-        const gain=Math.min(target/Math.sqrt(energy/R),(fall?.274:.219)/peak);
+        const target=fall?(wonder?.034:heavy?.028:.024):wood?.0072:.0082;
+        const peakCap=fall?(wonder?.35:heavy?.33:.31):wood?.135:.155;
+        const gain=Math.min(target/(Math.sqrt(energy/R)||1),peakCap/(peak||1));
         for(let i=0;i<out.length;i++)out[i]*=gain;
-        // Round off isolated sample spikes, preserving transients on either side.
-        const limit=fall?.052:.034;
-        for(let pass=0;pass<10;pass++){
+        // Round off isolated sample spikes, keeping hits strictly below the anti-click slew ceiling.
+        const limit=fall?.062:.034;
+        for(let pass=0;pass<24;pass++){
             let worst=0;
             for(let i=1;i<out.length;i++){
                 const delta=out[i]-out[i-1];
                 if(Math.abs(delta)>limit){
                     worst=Math.max(worst,Math.abs(delta));
                     const half=(delta-Math.sign(delta)*limit)*.5;
-                    out[i]-=half;out[i-1]+=half;
+                    out[i]-=half; out[i-1]+=half;
                 }
             }
             if(worst<limit+.0003)break;
         }
+        out[0]=0;
         if(fall){
-            // Short fades at the two joins protect against residual filter tails.
+            // Short fades at the two syncFall joins protect against residual filter tails.
             for(const cut of [.16,.58]){
-                const n=Math.round(cut*pace*R);
-                for(let i=0;i<144;i++)out[n-1-i]*=i/144;
+                const n=Math.round(cut*R);
+                for(let i=0;i<144&&n-1-i>=0;i++)out[n-1-i]*=i/144;
             }
         }
         return buffer;
@@ -907,7 +973,7 @@ class WarAudio {
         const sample=this.buffers[kind][turn];
         const pitch=WarAudio.pitchOf(kind);
         source.buffer=kind==='wonderLost'?this.syncFall(sample,point,pitch):sample;
-        if(pitch!==1)source.playbackRate.value=pitch;
+        source.playbackRate.value=pitch;
         gain.gain.value=(kind==='command'||kind==='commandAction')?.18:.4;
         // Undo the listening study's loudness boost, matching the old age cue's energy.
         if(kind==='ageUp' && typeof WAR_AUDIO_SAMPLES!=='undefined' && WAR_AUDIO_SAMPLES.ageUp)gain.gain.value*=.21758;
