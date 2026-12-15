@@ -968,6 +968,42 @@ test('worker cosmetics follow age on every LOD without changing the model of oth
     assert.notEqual(shapes[0],shapes[1]);
 });
 
+test('militia clubs progress through all four ages on every LOD with extended iron reach',()=>{
+    const s=context(),U=s.EngineUnits;
+    const reaches={};
+    for (const [age,haftTex,inlayTex] of [
+        ['stone','bark',null],
+        ['neolithic','bark','rock'],
+        ['bronze','wood','bronze'],
+        ['iron','wood','iron']
+    ]) {
+        // Pass metal:'bronze' as gamerenderer does for stone-tier militia defs; Iron Age must keep iron steel.
+        const parts=U.parts('infantry',{civ:'greek',unit:'militia',metal:'bronze',age});
+        for (const lod of [parts,U.distanceParts(parts),U.distanceParts(parts,true)]) {
+            const grip=lod.filter(p=>p.attachment==='club');
+            assert.ok(grip.length,age);
+            assert.ok(grip.every(p=>p.bone==='armR'));
+            assert.ok(grip.some(p=>p.kind==='propStrip' && p.tex===haftTex),age+' haft');
+            const inlay=grip.find(p=>p.kind==='propStrip' && ['rock','bronze','iron'].includes(p.tex));
+            if (inlayTex) {
+                assert.ok(inlay && inlay.tex===inlayTex,age+' inlay '+inlayTex);
+                if (lod===parts) reaches[age]=inlay.args[0].at(-1)[0];
+            } else {
+                assert.equal(inlay,undefined,'stone club has no stone or metal inlay');
+            }
+        }
+    }
+    assert.ok(reaches.iron > reaches.bronze + 0.035,'iron spike extrudes noticeably further than bronze: '+JSON.stringify(reaches));
+    // Swords strike edge-first (blade depth > blade thickness) and melee weapons extend well clear of the arm.
+    for (const unit of ['warrior','champion','legionary','samurai']) {
+        const parts=U.parts('infantry',{civ:'greek',unit,tier:2});
+        const blade=parts.find(p=>p.attachment==='sword' && p.kind==='propStrip');
+        assert.ok(blade,unit+' blade');
+        assert.ok(blade.args[0][0][3] > blade.args[0][0][2]*2,unit+' cutting edge faces +Z strike plane');
+        assert.ok(blade.gripFrame[6] > 0.65 && blade.gripFrame[4] > 0.2,unit+' doubled weapon-to-arm angle');
+    }
+});
+
 test('ranged silhouettes, wrists and low-detail meshes stay intact across poses',()=>{
     const s=context(),U=s.EngineUnits,m=s.M3D;
     const point=(a,v)=>[0,1,2].map(i=>a[i]*v[0]+a[i+4]*v[1]+a[i+8]*v[2]+a[i+12]);

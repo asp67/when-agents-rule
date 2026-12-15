@@ -133,10 +133,10 @@
     };
     // Each weapon is authored around its grip, then moved/tilted as ONE rigid
     // assembly before the arm pose. The bottom of a shaft cannot drift off the palm.
-    const held = (p,name,bone,grip,build,pitch=.42) => {
+    const held = (p,name,bone,grip,build,pitch=.42,outward=null) => {
         const pieces=[];build(pieces);
-        const m=M(), outward=name==='bow'?.175:grip[0]<0?.12:-.12;
-        const frame=m.multiply(m.translation(...grip),m.multiply(m.rotationX(pitch),m.rotationZ(outward)));
+        const m=M(), out=outward!=null ? outward : (name==='bow'?.175:grip[0]<0?.12:-.12);
+        const frame=m.multiply(m.translation(...grip),m.multiply(m.rotationX(pitch),m.rotationZ(out)));
         for(const piece of pieces) {
             piece.m=m.multiply(frame,piece.m);
             piece.bone=bone;
@@ -177,6 +177,45 @@
         band(q,y-(early?.106:.067),.042,.045);
         if(!early) band(q,-.134,.034,.048);
     }
+    // Militia club across the four ages: crude bark bludgeon in Stone, flint-spiked
+    // cross-lashed club in Neolithic, cast bronze inlay in Bronze, and an extended
+    // forged iron spike in Iron (mirroring how villager axes track the owner's era).
+    function club(q,age) {
+        const a=age||'stone', rough=a==='stone', neo=a==='neolithic', early=rough||neo, iron=a==='iron';
+        // Beefy war-club haft (+20% cross-section width) tapering from palm grip to heavy head.
+        const body=rough
+            ? [[-.112,0,.040,.040],[.16,-.006,.047,.044],[.38,.016,.091,.086],[.50,.034,.098,.091],[.568,.038,.053,.050]]
+            : neo
+                ? [[-.112,0,.038,.038],[.17,-.004,.046,.043],[.35,.006,.079,.077],[.45,-.012,.094,.106],[.545,.004,.079,.082],[.585,.006,.048,.050]]
+                : [[-.115,0,.037,.037],[.18,0,.043,.043],[.36,.006,.074,.074],[.46,.008,.086,.086],[.545,.008,.074,.074],[.582,.008,.043,.043]];
+        strip(q,early?'bark':'wood',body,{},true,[body[0],body[2],body[body.length-2],body[body.length-1]]);
+        if(rough) {
+            band(q,.27,.070,.054,'leather');
+            return;
+        }
+        const headY=.455;
+        if(neo) {
+            // Compact flint point (0.5x visible extrusion past the +0.094 club head).
+            const spike=[[-.010,0,.046,.064],[.090,0,.045,.064],[.140,0,.028,.040],[.184,0,.006,.007]];
+            strip(q,'rock',spike,{y:headY,rx:HPI},true,[spike[0],spike[1],spike[3]]);
+            band(q,.365,.089,.030,'leather');
+            band(q,.535,.084,.028,'leather');
+            for(const side of [-1,1]) {
+                part(q,'box',[.024,.190,.028],'leather',{x:side*.082,y:headY,z:.002,rx:.62});
+                detail(q);
+                part(q,'box',[.024,.190,.028],'leather',{x:side*.082,y:headY,z:.002,rx:-.62});
+                detail(q);
+            }
+            return;
+        }
+        // Bronze & Iron inlays: 0.5x visible extrusion past the +0.094 head (+44% longer on Iron).
+        const tex=iron?'iron':'bronze', reach=iron?.228:.187, mid=iron?.166:.144, backZ=iron?-.098:-.086;
+        const spike=[[backZ,0,.030,.038],[.088,0,.044,.058],[mid,0,.027,.037],[reach,0,.005,.006]];
+        strip(q,tex,spike,{y:headY,rx:HPI},true,[spike[0],spike[1],spike[3]]);
+        band(q,.370,.083,.030,tex);
+        band(q,.530,.080,.028,tex);
+        band(q,-.108,.043,.046,iron?'iron':'leather');
+    }
     const BOW_REST=.88;
     function stave(q,elite,horizontal=false) {
         const reach=horizontal?.39:elite?.72:.64, curve=horizontal?.134:elite?.234:.205;
@@ -215,14 +254,15 @@
         const curved=o.unit==='samurai', short=o.unit==='legionary', mac=o.unit==='jaguar_warrior';
         const length=short?.65:.82;
         if(!mac) {
-            part(q,'box',[curved?.165:.247,.051,.081],'gold',{y:.119});
-            const rows=[[.135,0,.07,.025],[.28,0,.069,.023],[length-.14,curved?.04:0,.048,.019],[length,curved?.087:0,.004,.004]];
+            // Oriented 90° around the long axis so the sharp cutting edge leads the +Z swing.
+            part(q,'box',[.081,.051,curved?.165:.247],'gold',{y:.119});
+            const rows=[[.135,0,.025,.07],[.28,0,.023,.069],[length-.14,curved?-.04:0,.019,.048],[length,curved?-.087:0,.004,.004]];
             strip(q,'iron',rows,{},true,[rows[0],rows[2],rows[3]]);
             band(q,-.124,.049,.048,'gold');
         } else {
-            strip(q,'bark',[[.10,0,.037,.025],[.23,0,.084,.032],[.72,0,.094,.035],[.78,0,.065,.025]]);
+            strip(q,'bark',[[.10,0,.025,.037],[.23,0,.032,.084],[.72,0,.035,.094],[.78,0,.025,.065]]);
             for(const side of [-1,1])for(let i=0;i<4;i++) {
-                part(q,'box',[.045,.102,.037],'iron',{x:side*(.097+i*.003),y:.29+i*.113});
+                part(q,'box',[.037,.102,.045],'iron',{z:side*(.097+i*.003),y:.29+i*.113});
                 detail(q);
             }
         }
@@ -397,7 +437,7 @@
             humanoid(p, o);
             shoulders(p,'leather');   // caps the sleeve, whose top read as a flat disc
             headgear(p, o.civ, o.civ === 'maya' ? 'worker' : 'civil', 0, 1.49, 0);   // the Maya's workers wear green (b1068)
-            held(p,'axe','armR',[.37,.77,.045],q=>axe(q,o.age));
+            held(p,'axe','armR',[.37,.77,.045],q=>axe(q,o.age),.84,-.24);
             return p;
         },
         infantry: (o = {}) => {
@@ -420,10 +460,7 @@
                 part(p,'box',[.07,.95,.07],'wood',{y:1.08,z:-.21,rz:.6});
             } else if(tier===1) {
                 shoulders(p,'leather');
-                held(p,'club','armR',[.37,.77,.045],q=>{
-                    strip(q,'wood',[[-.108,0,.033,.033],[.19,0,.038,.038],[.42,.022,.079,.075],[.52,.036,.069,.061],[.565,.039,.037,.036]],{},true);
-                    band(q,.29,.061,.055);
-                },.35);
+                held(p,'club','armR',[.37,.77,.045],q=>club(q,o.age),.70,-.24);
             } else {
                 shoulders(p);
                 // Polished breastplate behind a team-colour tabard.
@@ -459,7 +496,8 @@
                     }
                 }
                 const name=o.unit==='berserker'?'axe':o.unit==='hoplite'||o.unit==='phalanx'?'spear':o.unit==='jaguar_warrior'?'club':'sword';
-                held(p,name,'armR',[.37,.77,.045],q=>sidearm(q,o));
+                const wide=name!=='spear';
+                held(p,name,'armR',[.37,.77,.045],q=>sidearm(q,o),wide?.84:.42,wide?-.24:null);
                 if(tier>=3) {
                     part(p,'cylinder',[.245,.25,.035,12],'gold',{y:1.28,sz:.80});
                     for(const side of [-1,1]) oval(p,'iron',side*.13,.38,.07,.105,.19,.09,{bone:side<0?'legL':'legR'});
@@ -699,7 +737,7 @@
         // and carries bronze wherever its model says metal, a unit of the Iron Age iron.
         // The shapes are the same; the colour of the metal tells the two apart from any
         // height. Left out, the metal is iron, as it always was.
-        if (o.metal === 'bronze') for (const p of parts) if (p.tex === 'iron') p.tex = 'bronze';
+        if (o.metal === 'bronze') for (const p of parts) if (p.tex === 'iron' && p.attachment !== 'club') p.tex = 'bronze';
         if (type === 'infantry' && (o.unit === 'scout' || o.unit === 'spotter')) parrot(parts);   // 'spotter' until b1077
         if(o.badge)for(const p of parts)if(p.capePaint)p.badgePaint=p.capePaint;
         return parts;

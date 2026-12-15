@@ -2331,8 +2331,8 @@
             const tint = this._tintOf(window.WarIdentity ? WarIdentity.color(unit.owner, unit.civilization, unit.seat, unit.color) : unit.color);
             const bdef = (typeof getTeamBadge === 'function') ? getTeamBadge(unit.seat) : null;
             const badge = this._badgeTints(unit.seat, tint);
-            // Military metal follows the definition's tier. Workers skip military
-            // upgrades, so their tool follows the owner's current era instead.
+            // Military metal follows the definition's tier. Workers and militia stay
+            // train-available across all eras, so their axe/club follows the owner's age.
             const def = unit.type !== 'worker' && typeof getUnitDefFor === 'function' ? getUnitDefFor(unit.civilization, unit.type) : null;
             const metal = def && def.tier && def.tier !== 'iron' ? 'bronze' : 'iron';
             const options={civ:unit.civilization,unit:unit.type,metal,badge:bdef?bdef.shape:null,
@@ -2341,7 +2341,7 @@
                 coat:engineType==='cavalry'&&EngineUnits.coatVariant?EngineUnits.coatVariant(unit._appearanceId ?? unit.handle ?? unit.id ?? ''):0};
             // A remembered unit has no recorded tool age. Use the same generic
             // appearance throughout the fog instead of revealing a hidden upgrade.
-            if(unit.type==='worker' && !unit._remembered && !unit._anStale) options.age=this._workerAge(unit);
+            if((unit.type==='worker' || unit.type==='militia') && !unit._remembered && !unit._anStale) options.age=this._workerAge(unit);
             const modelKey=JSON.stringify([engineType,options.civ,options.unit,options.badge,options.age,options.variant,options.coat,metal]);
             if(!this._unitModels) this._unitModels=new Map();
             if(!this._unitModels.has(modelKey)) this._unitModels.set(modelKey,this._unitModel(EngineUnits.parts(engineType,options)));
