@@ -456,7 +456,7 @@
                     part(q,'box',[.14,.152,.27],'wood',{y:.45});
                     for(const z of [-.123,.123]) part(q,'box',[.15,.16,.04],'iron',{y:.45,z});
                     band(q,.36,.038,.045);
-                },.35);
+                },.70,-.24);
                 part(p,'box',[.07,.95,.07],'wood',{y:1.08,z:-.21,rz:.6});
             } else if(tier===1) {
                 shoulders(p,'leather');
