@@ -28,15 +28,16 @@ test('treading adds up, most at the centre, to worn bare and no further; only th
     assert.deepEqual([...m.stale], [8 * TILES + 8]);
     for (let i = 0; i < 10; i++) m.tread(25, 25, 60, 2);
     assert.equal(wearAt(m, 25, 25), 255);
-    // Sent as it stands: nothing is painted for it, and the wear rides in the second channel.
+    // Sent as it stands: nothing is painted for it, and the wear rides in the alpha (b1427: in RGBA,
+    // with a building's yard in the green; it was LUMINANCE_ALPHA, the wear the second channel).
     log.length = 0;
     const painted = m.painted;
     assert.equal(m.sync(gl, () => { throw new Error('nothing to paint'); }, 24), 1);
     assert.equal(m.painted, painted);
     const part = log.find(l => l[0] === 'texSubImage2D');
-    assert.deepEqual(part.slice(3, 9), [512, 512, 64, 64, 'LUMINANCE_ALPHA', 'UNSIGNED_BYTE']);
-    const local = ((Math.floor(m.px(25)) - 512) * TILE + (Math.floor(m.px(25)) - 512)) * 2;
-    assert.deepEqual([part[9][local], part[9][local + 1]], [0, 255], 'what stands, then the wear');
+    assert.deepEqual(part.slice(3, 9), [512, 512, 64, 64, 'RGBA', 'UNSIGNED_BYTE']);
+    const local = ((Math.floor(m.px(25)) - 512) * TILE + (Math.floor(m.px(25)) - 512)) * 4;
+    assert.deepEqual(Array.from(part[9].slice(local, local + 4)), [0, 0, 0, 255], 'what stands, the yard, nothing, then the wear');
     // Painting a tile again for what stands on it keeps its wear.
     m.touch(25, 25, 1);
     m.sync(gl, () => [], 24);
@@ -231,7 +232,9 @@ test('the shader: broad variation and relief on open ground, bare soil and thinn
     // clods and small stones in both; and all of it only as far as the ground is worn.
     assert.match(f, /float core=smoothstep\(0\.38,0\.94,ground\.y\+patches\*0\.42\+clod\*0\.4\+grain\*0\.2\);/);
     assert.match(f, /vec3 earth=uSoil\.rgb\*\(1\.12\+[^;]+\)\*\(1\.0-0\.54\*core\);/);
-    assert.match(f, /base=mix\(base,earth,worn\*min\(1\.0,uSoil\.a\*\(1\.0\+0\.7\*core\)\)\);\s+groundCover\*=1\.0-worn;\s+\}/);
+    // Build 1427: a building's yard is laid on a quarter more thinly than a path (YARD_SHOW).
+    assert.match(f, /base=mix\(base,earth,worn\*min\(1\.0,uSoil\.a\*\(1\.0\+0\.7\*core\)\)\*\(1\.0-\(1\.0-YARD_SHOW\)\*yardOnly\)\);\s+groundCover\*=1\.0-worn;\s+\}/);
+    assert.match(f, /#define YARD_SHOW 0\.75\n/);
     // Unworn ground stays as it is, whatever its grain (build 1181: as first written, the grain alone
     // passed the threshold and all ground took specks of soil, in Simple lighting and on Low too).
     // The same sum in numbers: the grain runs to about 0.6 either way, the wobble to 0.09.
@@ -255,9 +258,15 @@ test('the shader: broad variation and relief on open ground, bare soil and thinn
     assert.match(f, /if \(uVegetation > 0\.5 && vPebble < 0\.5 && ground\.y > 0\.004\)\s+base = mix\(base, uSoil\.rgb/);
     // Build 1228 (asp67: the paths "are too dominant, can we make them 50% transparent"): a path shows at half of
     // what the land allows. Only how much is SHOWN: what is worn, and the thinner grass on it, are as they were.
-    assert.match(src, /this\._soil = \[\.\.\.palette\.soil\.map\(v => v \/ 255 \* bare\[0\]\), bare\[1\] \* EngineRenderer\.WORN_SHOW\];/);
+    assert.match(src, /this\._soil = \[\.\.\.palette\.soil\.map\(v => v \/ 255 \* bare\[0\]\), bare\[1\] \* EngineRenderer\.WORN_SHOW \* \(EngineRenderer\.WORN_TONE\[theme\] \|\| EngineRenderer\.WORN_TONE\.summer\)\];/);
     assert.equal(R.WORN_SHOW, 0.5);
-    assert.deepEqual([R.WORN.summer[1], R.WORN.desert[1], R.WORN.winter[1]].map(v => Math.round(v * R.WORN_SHOW * 1000) / 1000), [0.425, 0.275, 0.25]);
+    // Build 1427 (asp67: "Tone down the dirt texture for summer by 25%, winter by 10% and desert by 50%").
+    assert.deepEqual([R.WORN_TONE.summer, R.WORN_TONE.winter, R.WORN_TONE.desert], [0.75, 0.9, 0.5]);
+    assert.deepEqual(['summer', 'desert', 'winter'].map(t => Math.round(R.WORN[t][1] * R.WORN_SHOW * R.WORN_TONE[t] * 10000) / 10000), [0.3188, 0.1375, 0.225]);
+    // And a building's yard is worn to 0.6 (b1427), not on a farm.
+    assert.equal(R.YARD, 1);
+    assert.match(src, /yard: box\.apron \? EngineRenderer\.YARD : 0/);
+    assert.match(src, /apron: b\.type !== 'farm'/);
     assert.match(src, /gl\.uniform4fv\(this\.prog\.uniforms\.uSoil, this\._soil \|\| \[0\.5, 0\.45, 0\.35, 0\]\);/);
     assert.match(src, /gl\.uniform2f\(this\.prog\.uniforms\.uGroundVary, vary\[0\], vary\[1\]\);/);
     assert.ok(R.WORN.summer[1] > R.WORN.winter[1] && R.WORN.summer[1] > R.WORN.desert[1], 'a path shows most across a meadow');

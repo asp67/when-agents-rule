@@ -6,7 +6,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const Occl = require(path.join(root, 'js/engine/occlusion.js'));
-const { SIZE, TILE, TILES, REACH } = Occl;
+const { SIZE, TILE, TILES, REACH, YARD_GROW, YARD_BLUR } = Occl;
 
 // A canvas that records what is painted on it, and a card that records what it is sent.
 function canvas() {
@@ -69,15 +69,16 @@ test('painting takes a few tiles a frame: each cleared, painted from what stands
     assert.deepEqual(asked[0], [-REACH, -REACH, 50 + REACH, 50 + REACH]);
     // The whole texture is made once, empty; then one piece per tile at the tile's own place.
     const whole = log.filter(l => l[0] === 'texImage2D'), parts = log.filter(l => l[0] === 'texSubImage2D');
-    assert.deepEqual([whole.length, whole[0].slice(1, 9).join()], [1, 'TEXTURE_2D,0,LUMINANCE_ALPHA,1024,1024,0,LUMINANCE_ALPHA,UNSIGNED_BYTE']);
-    assert.deepEqual(parts.map(p => p.slice(1, 9).join()), ['TEXTURE_2D,0,512,512,64,64,LUMINANCE_ALPHA,UNSIGNED_BYTE', 'TEXTURE_2D,0,640,512,64,64,LUMINANCE_ALPHA,UNSIGNED_BYTE']);
-    assert.ok(parts[0][9] instanceof Uint8Array && parts[0][9].length === 64 * 64 * 2, 'two channels a pixel');
+    assert.deepEqual([whole.length, whole[0].slice(1, 9).join()], [1, 'TEXTURE_2D,0,RGBA,1024,1024,0,RGBA,UNSIGNED_BYTE']);
+    assert.deepEqual(parts.map(p => p.slice(1, 9).join()), ['TEXTURE_2D,0,512,512,64,64,RGBA,UNSIGNED_BYTE', 'TEXTURE_2D,0,640,512,64,64,RGBA,UNSIGNED_BYTE']);
+    assert.ok(parts[0][9] instanceof Uint8Array && parts[0][9].length === 64 * 64 * 4, 'four channels a pixel (b1427: two until the yard)');
     // One buffer serves every tile (the card copies it as it is sent), so it holds the last one
-    // here: the tile at 640, whose stand-in pixels count up from 10 in red. What stands is the
-    // red of what was painted; the other channel is the wear, none here.
+    // here: the tile at 640, whose stand-in pixels count up from 10 in red and are 7 in green.
+    // What stands is the red of what was painted, the yard its green (b1427), the wear the alpha, none here.
     assert.equal(parts[0][9], parts[1][9]);
-    assert.deepEqual(Array.from(parts[1][9].slice(0, 6)), [10, 0, 11, 0, 12, 0]);
+    assert.deepEqual(Array.from(parts[1][9].slice(0, 8)), [10, 7, 0, 0, 11, 7, 0, 0]);
     assert.deepEqual([m.occ[512 * 1024 + 640], m.occ[512 * 1024 + 641]], [10, 11], 'and it is kept, so a tile can be sent again without being painted again');
+    assert.deepEqual([m.yard[512 * 1024 + 640], m.yard[512 * 1024 + 641]], [7, 7], 'and so is the yard');
     // On the canvas, per tile: clip to the tile, clear it, then paint so that overlaps take the darker of the two.
     const k = c.calls.map(x => x[0] + (x.length > 1 ? ' ' + x.slice(1).join(',') : ''));
     const first = k.slice(0, k.indexOf('restore') + 2);
@@ -108,7 +109,30 @@ test('a round thing fades from its body outward; a box is darkest along its wall
     assert.ok(rect[3] / 2 > 5 * 1.28 && rect[4] / 2 > 3 * 1.28, 'wider than its walls');
     assert.ok((rect[3] / 2) / 1.28 - 5 + 0 < REACH && c.calls.some(x => x[0] === 'set shadowBlur' && x[1] > 2 && x[1] / 1.28 + (rect[3] / 2) / 1.28 - 5 <= REACH + 1e-9), 'and all of it within reach');
     assert.equal(set.shadowOffsetX, 0, 'the shadow settings are put back');
-    assert.ok(c.calls.some(x => x[0] === 'set shadowColor' && x[1] === 'rgb(255,255,255)'));
+    assert.ok(c.calls.some(x => x[0] === 'set shadowColor' && x[1] === 'rgb(255,0,0)'), 'what stands, in red');
+    assert.equal(c.calls.filter(x => x[0] === 'fillRect').length, 1, 'no yard asked for: none painted');
+});
+
+test('a building\'s yard (b1427): painted in green round its walls, well past them, inside the reach', () => {
+    const c = canvas(), m = new Occl.Map(800, () => c);
+    c.calls.length = 0;
+    m.paint({ x: 0, z: 0, ex: 5, ez: 3, strength: 1, yard: 0.6 });
+    const rects = c.calls.filter(x => x[0] === 'fillRect');
+    assert.equal(rects.length, 2);
+    const colours = c.calls.filter(x => x[0] === 'set shadowColor').map(x => x[1]);
+    assert.deepEqual(colours, ['rgb(255,0,0)', 'rgb(0,153,0)', 'transparent']);
+    const yard = rects[1], half = yard[3] / 2 / 1.28;
+    assert.ok(Math.abs(half - 5 - YARD_GROW) < 1e-9 && Math.abs(yard[4] / 2 / 1.28 - 3 - YARD_GROW) < 1e-9, 'grown alike on every side');
+    assert.ok(yard[1] + yard[3] < 0, 'only its shadow lands on the map');
+    assert.ok(YARD_GROW + YARD_BLUR <= REACH, 'and a changed building repaints all of it');
+    assert.ok(c.calls.some(x => x[0] === 'set shadowBlur' && Math.abs(x[1] - YARD_BLUR * 1.28) < 1e-9));
+    // The yard goes to the card beside the wear, each as it is: the shader tells them apart.
+    const { gl, log } = card();
+    m.dirty.clear(); m.wear.fill(0);
+    m.yard[0] = 150; m.wear[1] = 200; m.wear[2] = 20; m.yard[2] = 90;
+    m.stale.add(0); m.sync(gl, () => [], 24);
+    const sent = log.filter(l => l[0] === 'texSubImage2D')[0][9];
+    assert.deepEqual(Array.from(sent.slice(0, 12)), [0, 150, 0, 0, 0, 0, 0, 200, 0, 90, 0, 20]);
 });
 
 // ---- the renderer --------------------------------------------------------------------
@@ -215,8 +239,8 @@ test('the shader reads the map for the ground and the grass, never under fog, an
     // One read of the map, for the ground and the grass, and nothing of it under fog: only where the
     // ground is explored in full (since build 1231 the fog picture has a middle level, the analyzer's
     // part-explored squares, on which the grass stands but the map's marks do not show).
-    assert.match(f, /bool onGround = \(uMaterial > 0\.5 && uMaterial < 1\.5\) \|\| uVegetation > 0\.5;\s+if \(uOcclMap\.y > 0\.0 && onGround\) \{\s+vec4 standing = texture2D\(uOccl, vWorld\.xz\*uOcclMap\.x \+ 0\.5\);\s+(?:\/\/[^\n]*\s+)*vec2 spot = uVegetation > 0\.5 \? vRoot : vWorld\.xz;\s+spot \+= [^;]+;\s+ground = vec2\(standing\.r, texture2D\(uOccl, spot\*uOcclMap\.x \+ 0\.5\)\.a\);\s+if \(uClutterFog > 0\.5\) ground \*= step\(0\.99, texture2D\(uClutterVisibility, vWorld\.xz\/uClutterMapSize \+ 0\.5\)\.r\);/);
-    assert.equal((f.match(/texture2D\(uOccl/g) || []).length, 2, 'what stands, and the wear a little aside of it (b1426): both above, before the fog takes them');
+    assert.match(f, /bool onGround = \(uMaterial > 0\.5 && uMaterial < 1\.5\) \|\| uVegetation > 0\.5;\s+if \(uOcclMap\.y > 0\.0 && onGround\) \{\s+vec4 standing = texture2D\(uOccl, vWorld\.xz\*uOcclMap\.x \+ 0\.5\);\s+(?:\/\/[^\n]*\s+)*vec2 spot = uVegetation > 0\.5 \? vRoot : vWorld\.xz;\s+spot \+= [^;]+;\s+(?:\/\/[^\n]*\s+)*vec4 trodden = texture2D\(uOccl, spot\*uOcclMap\.x \+ 0\.5\);\s+ground = vec2\(standing\.r, max\(trodden\.a, trodden\.g\)\);\s+yardOnly = smoothstep\(0\.0, 0\.15, trodden\.g - trodden\.a\);\s+if \(uClutterFog > 0\.5\) ground \*= step\(0\.99, texture2D\(uClutterVisibility, vWorld\.xz\/uClutterMapSize \+ 0\.5\)\.r\);/);
+    assert.equal((f.match(/texture2D\(uOccl/g) || []).length, 2, 'what stands, and the wear and the yard a little aside of it (b1426, b1427): both above, before the fog takes them');
     assert.match(f, /if \(onGround\) \{\s+contact = 1\.0 - ground\.x\*uOcclMap\.y;/);
     assert.match(f, /\} else if \(uMaterial < 0\.5\) \{\s+contact = mix\(1\.0 - 0\.55\*uOcclMap\.y, 1\.0, smoothstep\(0\.0, 1\.5, vWorld\.y\)\);/);
     // Simple lighting is not touched by it.

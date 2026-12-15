@@ -1,6 +1,6 @@
 # Grass and ground cover
 
-Build 1426. The file name and the internal quality key `cinematic` refer to
+Build 1427. The file name and the internal quality key `cinematic` refer to
 **High** graphics. The Cinematic lighting style is independent of grass.
 Auto uses the active tier. Changing tier or map releases the tile buffers.
 
@@ -48,6 +48,16 @@ those beside it turn toward the colour of the soil. The path itself has dark
 trodden earth along its middle and pale dust at its sides, with clods and small
 stones, and wanders a little within its width. The wear map is unchanged: where
 and how fast a path forms is as before. Low and Simple lighting show no paths.
+Since build 1427 the earth is laid on more thinly per land: 75% in summer, 90%
+in winter and 50% in the desert (`EngineRenderer.WORN_TONE`).
+
+Every standing building except a farm has a yard of the same bare earth: worn in
+full along its walls, half from three units out, gone about where the grass is
+back in full. It lives in its own channel of the ground map (green, beside the
+wear in alpha), so it is there as long as the building stands and never grows
+over. The shader draws it exactly as a path, with the same clods, stones and
+thinning tufts, and lays it on a quarter more thinly (`YARD_SHOW`). Where a path
+crosses a yard and is worn deeper, the path shows at full strength.
 
 Grass and stones respect measured building footprints with room for entrances.
 Round a building they thin out: the ground is bare up to 1.7 units from the

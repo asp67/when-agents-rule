@@ -448,7 +448,7 @@
             // across a meadow is earth, one across snow is grey slush, one across sand
             // is only firmer sand.
             const bare = EngineRenderer.WORN[theme] || EngineRenderer.WORN.summer;
-            this._soil = [...palette.soil.map(v => v / 255 * bare[0]), bare[1] * EngineRenderer.WORN_SHOW];
+            this._soil = [...palette.soil.map(v => v / 255 * bare[0]), bare[1] * EngineRenderer.WORN_SHOW * (EngineRenderer.WORN_TONE[theme] || EngineRenderer.WORN_TONE.summer)];
             // theme atmosphere: sun character first, then the sea beyond the map.
             this._sun = theme === 'winter' ? [0.74, 0.77, 0.83]
                 : (theme === 'desert' ? [0.99, 0.82, 0.59] : [0.96, 0.84, 0.66]);
@@ -2211,7 +2211,8 @@
                     }
             for (const box of o.shown.values())
                 if (box.x + box.ex >= x0 && box.x - box.ex <= x1 && box.z + box.ez >= z0 && box.z - box.ez <= z1)
-                    out.push({ x: box.x, z: box.z, ex: Math.max(0.5, box.ex - 1), ez: Math.max(0.5, box.ez - 1), strength: box.strength });
+                    out.push({ x: box.x, z: box.z, ex: Math.max(0.5, box.ex - 1), ez: Math.max(0.5, box.ez - 1), strength: box.strength,
+                        yard: box.apron ? EngineRenderer.YARD : 0 });
             return out;
         }
 
@@ -5252,6 +5253,16 @@
     // more?" So a path is half ground and half soil at its most worn, in every land. What is
     // worn, where and how fast is unchanged, and so is the thinner grass on a path.
     EngineRenderer.WORN_SHOW = 0.5;
+    // And of that, per land. asp67, 15 December 2026: "Tone down the dirt texture for summer by
+    // 25%, winter by 10% and desert by 50%." The earth, its clods and stones are laid over the
+    // ground this much more thinly; where, how wide and how fast paths wear is unchanged.
+    EngineRenderer.WORN_TONE = { summer: 0.75, desert: 0.5, winter: 0.9 };
+    // A building's yard (b1427): the earth round it is bare while it stands, worn in full along
+    // its walls and less and less out to where the grass is back. asp67, 15 December 2026: a dirt
+    // area round the houses, "fainter than the dirt paths by 25%", with a few stones or tufts in it
+    // as a path has. The shader draws it as a path worn this far and lays it on a quarter more
+    // thinly (EngineAtmosphere: YARD_SHOW). Not on a farm, whose field is its own ground.
+    EngineRenderer.YARD = 1;
     // A flower against the size it was first given (build 1204): its height over the ground and
     // the size of its head. The stems keep their thickness.
     EngineRenderer.FLOWERS = { height: 0.5, head: 0.5 };

@@ -314,6 +314,8 @@
         // The far ground's mottle (b1361): how strong, and how far its light clumps lean to straw.
         #define FAR_GRAIN 1.0
         #define FAR_STRAW 4.0
+        // A building's yard against a path (b1427, asp67: "fainter than the dirt paths by 25%").
+        #define YARD_SHOW 0.75
         uniform sampler2D uTex, uShadowMap, uCoast, uGroundDetail;
         uniform sampler2D uClutterVisibility;
         uniform float uClutterMapSize, uClutterFog, uPebbleGround, uGrayGravel, uGroundGain;
@@ -447,6 +449,7 @@
             // how worn it is. Read by the ground and the grass; nothing under fog, which
             // would give away what the fog hides.
             vec2 ground = vec2(0.0);
+            float yardOnly = 0.0;
             bool onGround = (uMaterial > 0.5 && uMaterial < 1.5) || uVegetation > 0.5;
             if (uOcclMap.y > 0.0 && onGround) {
                 vec4 standing = texture2D(uOccl, vWorld.xz*uOcclMap.x + 0.5);
@@ -456,7 +459,11 @@
                 vec2 spot = uVegetation > 0.5 ? vRoot : vWorld.xz;
                 spot += 0.26*vec2(sin(spot.y*1.31 + 1.4*sin(spot.x*0.53)), sin(spot.x*1.17 - 1.6*sin(spot.y*0.47)))
                     + 0.16*vec2(sin(spot.y*3.7 + spot.x*1.9), sin(spot.x*4.1 - spot.y*1.6));
-                ground = vec2(standing.r, texture2D(uOccl, spot*uOcclMap.x + 0.5).a);
+                // A building's yard (b1427, green) is worn ground as a path is (alpha), drawn a
+                // quarter fainter where it is more than the path; a path through it is a path.
+                vec4 trodden = texture2D(uOccl, spot*uOcclMap.x + 0.5);
+                ground = vec2(standing.r, max(trodden.a, trodden.g));
+                yardOnly = smoothstep(0.0, 0.15, trodden.g - trodden.a);
                 if (uClutterFog > 0.5) ground *= step(0.99, texture2D(uClutterVisibility, vWorld.xz/uClutterMapSize + 0.5).r);
             }
             // Grass does not grow where it is walked on: clump by clump it gives out as the
@@ -613,7 +620,7 @@
                     // A few small stones trodden into it.
                     float grit=texture2D(uGroundDetail,mat2(0.8,-0.6,0.6,0.8)*vWorld.xz/11.0).b*nearDetail;
                     earth=mix(earth,mix(vec3(0.60,0.56,0.48),vec3(0.62),uGrayGravel)*(0.8+grain),grit*0.75);
-                    base=mix(base,earth,worn*min(1.0,uSoil.a*(1.0+0.7*core)));
+                    base=mix(base,earth,worn*min(1.0,uSoil.a*(1.0+0.7*core))*(1.0-(1.0-YARD_SHOW)*yardOnly));
                     groundCover*=1.0-worn;
                 }
             }
