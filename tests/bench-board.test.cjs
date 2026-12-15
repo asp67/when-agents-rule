@@ -203,7 +203,7 @@ test('at full size the models stand side by side, and the sections run gameplay,
         'bench.b.errDrift', 'bench.b.idleDrift', 'bench.b.latRatio',
         'bench.b.hallucinations', 'bench.b.constraints', 'bench.b.recovery', 'bench.t.loops', 'bench.b.lost', 'bench.h.help']);
     assert.match(fig['eval.index'][0], new RegExp('^' + a.index.value.toFixed(1)));
-    assert.match(fig['eval.tactical'][0], /^50/);                      // no combat, activityGate = 1
+    assert.equal(fig['eval.tactical'][0], '–');                        // no combat: untested, N/A (b1432; was 50 x activityGate)
     assert.deepEqual([fig['bench.b.tokPerDec'], fig['bench.b.outPerOk']], [['9k (9k·300)', '42k (40k·2k)'], ['429', '2000']]);
     assert.deepEqual([fig['bench.b.hallucinations'], fig['bench.b.constraints'], fig['bench.b.recovery'], fig['bench.t.loops'], fig['bench.b.lost']],
         [['10.0 %', '0 %'], ['20.0 %', '0 %'], ['66.7 %', '–'], ['0', '0'], ['0', '0']]);
