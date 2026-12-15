@@ -410,6 +410,7 @@
                 hairBlond: T(TexGen.solid(170,128,58)),
                 hairWhite: T(TexGen.solid(214,209,195)),
                 cleanFace: T(TexGen.cleanFace(166)),
+                parrotHead: T(TexGen.parrotHead()),
                 feather: T(TexGen.solid(206,42,34)),   // the Maya spotter's macaw (b1060)
                 featherGreen: T(TexGen.solid(52,201,72)),   // green plumes (b1066)
                 featherYellow: T(TexGen.solid(250,196,36)),  // the macaw's wing band, plumes (b1068)

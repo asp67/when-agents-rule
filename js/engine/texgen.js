@@ -614,6 +614,35 @@
         return c;
     };
 
+    // Scarlet Macaw head (sphere front u=1/4 -> x=64 on 256px): bare ivory-white
+    // cheek patches sweeping onto both sides with crisp lateral black dot eyes.
+    TexGen.parrotHead = (size = 256) => {
+        const c = canvas(size), ctx = c.getContext('2d'), S = size / 256;
+        ctx.fillStyle = 'rgb(206,42,34)';
+        ctx.fillRect(0, 0, size, size);
+        const grad = ctx.createLinearGradient(0, 0, 0, size);
+        grad.addColorStop(0, 'rgba(255,120,80,0.16)');
+        grad.addColorStop(0.5, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(90,10,8,0.22)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        for (const side of [-1, 1]) {
+            ctx.save();
+            ctx.translate((64 + side * 34) * S, 126 * S);
+            ctx.rotate(side * -0.08);
+            ctx.fillStyle = '#efe8d8';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 20 * S, 18 * S, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            ctx.fillStyle = '#121010';
+            ctx.beginPath();
+            ctx.arc((64 + side * 35) * S, 122 * S, 4.4 * S, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        return c;
+    };
+
     // Leather: smooth mottled brown — horse hides, boots, caps.
     TexGen.leather = (seed = 15, size = 64) => {
         const rand = TexGen.rng(seed);

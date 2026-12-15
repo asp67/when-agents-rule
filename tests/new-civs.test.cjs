@@ -177,9 +177,10 @@ test('the Maya draw as themselves: El Castillo, feathers, the spotter\'s parrot'
     assert.notEqual(keys(EngineBuildings.parts('el_castillo', {})), keys(EngineBuildings.parts('pyramid', {})), 'not Egypt\'s pyramid');
     assert.notEqual(keys(EngineUnits.parts('infantry', { civ: 'maya', unit: 'jaguar_warrior' })),
         keys(EngineUnits.parts('infantry', { civ: 'nobody', unit: 'jaguar_warrior' })));
-    const spotter = EngineUnits.parts('infantry', { civ: 'maya', unit: 'scout' }).length;
-    const plain = EngineUnits.parts('infantry', { civ: 'maya', unit: 'militia' }).length;
-    assert.equal(spotter - plain, 11, 'the parrot: body, head, beak, a tail of two and two wings of three triangles (b1068)');
+    const spotter = EngineUnits.parts('infantry', { civ: 'maya', unit: 'scout' });
+    const plain = EngineUnits.parts('infantry', { civ: 'maya', unit: 'militia' });
+    assert.ok(spotter.length > plain.length + 20, 'the Scarlet Macaw adds sculpted torso, head, layered 4-band wings, and 7-feather tail');
+    assert.ok(spotter.some(p => p.tex === 'parrotHead'), 'painted Scarlet Macaw head texture is attached');
 });
 
 test('the new civilizations\' Town Centers, houses and academies are their own (b1061)', () => {
@@ -215,19 +216,28 @@ test('the spotter\'s parrot sits on its shoulder at rest and flies beside it, hi
     const scope = { window: {} }; vm.createContext(scope);
     for (const f of ['math3d', 'mesh', 'buildings', 'units']) vm.runInContext(source('engine/' + f + '.js'), scope);
     const { EngineUnits } = scope.window;
-    const bones = EngineUnits.parts('infantry', { civ: 'maya', unit: 'scout' }).map(p => p.bone);
-    assert.equal(bones.filter(b => b === 'parrot').length, 5);
-    assert.equal(bones.filter(b => b === 'parrotWing').length, 3, 'a wing on each side (b1066): red, yellow, blue (b1068)');
-    assert.equal(bones.filter(b => b === 'parrotWingR').length, 3);
+    const scoutParts = EngineUnits.parts('infantry', { civ: 'maya', unit: 'scout' });
+    const bones = scoutParts.map(p => p.bone);
+    const uniqueBones = new Set(bones.filter(Boolean));
+    assert.ok(uniqueBones.size <= EngineUnits.MAX_BONES, 'scout + articulated parrot fits within MAX_BONES (' + uniqueBones.size + '/' + EngineUnits.MAX_BONES + ')');
+    for (const b of ['parrot', 'parrotHead', 'parrotWing', 'parrotWingR', 'parrotTipL', 'parrotTipR', 'parrotTail', 'parrotTailMidL', 'parrotTailMidR', 'parrotTailL', 'parrotTailR']) {
+        assert.ok(bones.includes(b), 'parrot bone ' + b);
+    }
     const [sx, sy, sz] = EngineUnits.PARROT_SEAT;
-    const at = (m) => [m[0] * sx + m[4] * sy + m[8] * sz + m[12], m[1] * sx + m[5] * sy + m[9] * sz + m[13], m[2] * sx + m[6] * sy + m[10] * sz + m[14]];
+    const at = (m, pt = [sx, sy, sz]) => [m[0] * pt[0] + m[4] * pt[1] + m[8] * pt[2] + m[12], m[1] * pt[0] + m[5] * pt[1] + m[9] * pt[2] + m[13], m[2] * pt[0] + m[6] * pt[1] + m[10] * pt[2] + m[14]];
     for (const t of [0, 1.7, 9.3]) {
-        const rest = at(EngineUnits.parrotPose(0, t, 0.4).parrot);
+        const restPose = EngineUnits.parrotPose(0, t, 0.4);
+        const rest = at(restPose.parrot);
         assert.ok(Math.hypot(rest[0] - sx, rest[1] - sy, rest[2] - sz) < 1e-4, 'on the shoulder');
-        const fly = at(EngineUnits.parrotPose(1, t, 0.4).parrot);
+        const flyPose = EngineUnits.parrotPose(1, t, 0.4);
+        const fly = at(flyPose.parrot);
         assert.ok(fly[1] > 4.2 && fly[1] < 5.0, 'high above: ' + fly[1]);
         const [fx, , fz] = EngineUnits.PARROT_FLIGHT;
-        assert.ok(Math.hypot(fly[0] - fx, fly[2] - fz) < 1e-4, 'beside its spotter, not circling (b1067)');   // Float32 matrices
+        assert.ok(Math.hypot(fly[0] - fx, fly[2] - fz) < 1e-4, 'beside its spotter, not circling (b1067)');
+        // Tail stays sleek & narrow at rest and spreads into a wide steering fan in flight.
+        const restSpan = Math.abs(at(restPose.parrotTailL, [sx - 0.014, 1.075, -0.263])[0] - at(restPose.parrotTailR, [sx + 0.014, 1.075, -0.263])[0]);
+        const flySpan  = Math.abs(at(flyPose.parrotTailL,  [sx - 0.014, 1.075, -0.263])[0] - at(flyPose.parrotTailR,  [sx + 0.014, 1.075, -0.263])[0]);
+        assert.ok(flySpan > restSpan * 5, 'tail fans wide in flight (' + flySpan.toFixed(3) + ' vs ' + restSpan.toFixed(3) + ')');
     }
 });
 

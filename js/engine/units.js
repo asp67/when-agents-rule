@@ -677,55 +677,179 @@
     // opts.civ ('greek' | 'egyptian' | 'yamato' | 'persian') picks the cultural
     // headgear/accents; opts.unit (specific id like 'champion') picks the tier
     // dressing. Omit both for the generic look (engine-test).
-    // The Maya's spotter carries a parrot on its left shoulder (asp67's idea, b1060):
-    // the far sight, explained. A scarlet macaw with a gold wing and a long tail in
-    // the owner's colour, perched on the shoulder (1.23) beside the head (1.49).
-    // Its own bones (b1065): 'parrot' moves the bird, 'parrotWing' flaps the wing on
-    // top of that -- it takes off and circles high over the spotter while it walks,
-    // and settles back on the shoulder when it stops (EngineUnits.parrotPose).
-    EngineUnits.PARROT_SEAT = [-.40, 1.42, -.03];
-    // A wing on each side (b1066), hinged at the shoulder of the bird. Folded, each lies
-    // flat along the body and tapers down and back; in flight it swings out about the
-    // bird's long axis and beats.
-    const PARROT_WING_ROOT_L = [-.49, 1.50, -.03], PARROT_WING_ROOT_R = [-.31, 1.50, -.03];
+    // The Maya's spotter carries a Scarlet Macaw on its left shoulder (asp67's idea,
+    // b1060): perched sleekly behind the shoulder crest (clear of the arm), then
+    // pitching smoothly into level flight with articulated 4-band wings, lagging blue
+    // primary wingtips, and a 7-feather tail that spreads into a steering rudder.
+    const PARROT_Z = -0.055; // seated slightly back so tail & folded wings clear the shoulder pad and arm
+    EngineUnits.PARROT_SEAT = [-.36, 1.44, -.02 + PARROT_Z];
+    const PARROT_HEAD_ROOT = [-.36, 1.560, .025 + PARROT_Z];
+    const PARROT_TAIL_ROOT = [-.36, 1.325, -.085 + PARROT_Z];
+    const PARROT_WING_ROOT_L = [-.432, 1.495, -.005 + PARROT_Z], PARROT_WING_ROOT_R = [-.288, 1.495, -.005 + PARROT_Z];
+    const PARROT_TIP_ROOT_L  = [-.440, 1.345, -.068 + PARROT_Z], PARROT_TIP_ROOT_R  = [-.280, 1.345, -.068 + PARROT_Z];
     const parrot = p => {
-        const bone = 'parrot';
-        oval(p,'feather',-.40,1.42,-.03,.09,.13,.09,{bone});                // body
-        oval(p,'feather',-.40,1.58,.03,.075,.075,.075,{bone});              // head
-        part(p,'cylinder',[0,.03,.08,6],'white',{x:-.40,y:1.57,z:.12,rx:Math.PI/2,bone});   // beak
-        for (const [side, b] of [[-1, 'parrotWing'], [1, 'parrotWingR']]) {   // the wings, bright green
-            const x = -.40 + side * .095;
-            // A scarlet macaw's wing in three flat triangles (b1068, after asp67's photo):
-            // red coverts at the shoulder, a yellow band, long blue flight feathers. Each
-            // layer a little further in, so the longer one shows past the shorter. A
-            // prism [thickness, base, length] turned point-down is a flat triangular plate.
-            part(p,'prism',[.012,.13,.11],'feather',{x:x+side*.012,y:1.50,z:-.04,rx:Math.PI-.3,bone:b});
-            part(p,'prism',[.012,.12,.17],'featherYellow',{x,y:1.49,z:-.06,rx:Math.PI-.35,bone:b});
-            part(p,'prism',[.012,.09,.29],'featherBlue',{x:x-side*.012,y:1.48,z:-.09,rx:Math.PI-.45,bone:b});
+        const cx = EngineUnits.PARROT_SEAT[0], z0 = PARROT_Z, bone = 'parrot';
+        // 1. Sculpted 7-station avian torso + cobalt lower-back rump + neck ruff
+        const torso = [
+            [1.312, -.092 + z0, .032, .036], [1.355, -.056 + z0, .058, .064],
+            [1.410, -.008 + z0, .074, .088], [1.468,  .012 + z0, .073, .084],
+            [1.518,  .016 + z0, .062, .068], [1.556,  .024 + z0, .048, .052],
+            [1.580,  .030 + z0, .039, .042]
+        ];
+        strip(p, 'feather', torso, { x: cx, bone }, true, [torso[0], torso[2], torso[4], torso[6]]);
+        oval(p, 'feather', cx, 1.560, .025 + z0, .042, .030, .044, { bone }); detail(p);
+        const rump = [
+            [1.305, -.102 + z0, .034, .018], [1.362, -.098 + z0, .050, .022],
+            [1.425, -.076 + z0, .050, .020], [1.472, -.052 + z0, .034, .014]
+        ];
+        strip(p, 'featherBlue', rump, { x: cx, bone }, false, [rump[0], rump[2], rump[3]]);
+        // Feathered crimson thighs + dark legs + zygodactyl toes gripping the shoulder pad
+        for (const side of [-1, 1]) {
+            const lx = cx + side * .033;
+            oval(p, 'feather', lx, 1.358, -.014 + z0, .024, .032, .026, { bone }); detail(p);
+            part(p, 'cylinder', [.010, .009, .052, 5], 'hairBlack', { x: lx, y: 1.328, z: -.006 + z0, rx: .22, bone }); detail(p);
+            for (const spread of [-.26, .26]) {
+                part(p, 'box', [.009, .010, .032], 'hairBlack', { x: lx + spread * .026, y: 1.306, z: .015 + z0, ry: spread, bone }); detail(p);
+            }
+            part(p, 'box', [.010, .010, .024], 'hairBlack', { x: lx, y: 1.306, z: -.016 + z0, bone }); detail(p);
         }
-        // The tail: a long red point over broader blue outer feathers.
-        part(p,'prism',[.02,.06,.34],'feather',{x:-.40,y:1.34,z:-.08,rx:Math.PI-.3,bone});
-        part(p,'prism',[.015,.11,.24],'featherBlue',{x:-.40,y:1.34,z:-.09,rx:Math.PI-.3,bone});
+        // 2. Smooth round head with painted cheeks & lateral black dot eyes + compact hooked beak
+        const hb = 'parrotHead';
+        part(p, 'sphere', [1, 12, 8], 'parrotHead', { x: cx, y: 1.606, z: .036 + z0, sx: .048, sy: .047, sz: .053, bone: hb });
+        const upperBeak = [
+            [1.608, .079 + z0, .015, .012], [1.605, .101 + z0, .012, .011],
+            [1.591, .112 + z0, .007, .008], [1.575, .108 + z0, .0025, .003]
+        ];
+        strip(p, 'white', upperBeak, { x: cx, bone: hb }, true, [upperBeak[0], upperBeak[2], upperBeak[3]]);
+        const lowerBeak = [
+            [1.591, .077 + z0, .011, .008], [1.585, .093 + z0, .007, .006], [1.583, .100 + z0, .003, .003]
+        ];
+        strip(p, 'hairBlack', lowerBeak, { x: cx, bone: hb }, true); detail(p);
+        // 3. Articulated 2-segment layered wings (red -> yellow -> green -> fanned cobalt primaries)
+        for (const [side, wb, tb] of [[-1, 'parrotWing', 'parrotTipL'], [1, 'parrotWingR', 'parrotTipR']]) {
+            const wx = cx + side * .073;
+            const coverts = [
+                [1.516,  .000 + z0, .016, .056], [1.462, -.022 + z0, .022, .076],
+                [1.404, -.048 + z0, .019, .074], [1.364, -.066 + z0, .014, .062]
+            ];
+            strip(p, 'feather', coverts, { x: wx, bone: wb }, false, [coverts[0], coverts[1], coverts[3]]);
+            const yellowBar = [
+                [1.428, -.038 + z0, .014, .064], [1.372, -.062 + z0, .016, .072], [1.326, -.082 + z0, .013, .062]
+            ];
+            strip(p, 'featherYellow', yellowBar, { x: wx + side * .006, bone: wb }, false, [yellowBar[0], yellowBar[2]]);
+            const greenBar = [
+                [1.360, -.068 + z0, .012, .058], [1.314, -.088 + z0, .013, .060], [1.280, -.104 + z0, .010, .048]
+            ];
+            strip(p, 'featherGreen', greenBar, { x: wx + side * .008, bone: wb }, false); detail(p);
+            const secondaries = [
+                [1.385, -.088 + z0, .009, .032], [1.318, -.118 + z0, .009, .034], [1.258, -.142 + z0, .005, .018]
+            ];
+            strip(p, 'featherBlue', secondaries, { x: wx + side * .001, bone: wb }, false); detail(p);
+            const leadPrimary = [
+                [1.352, -.066 + z0, .012, .042], [1.258, -.102 + z0, .011, .038],
+                [1.162, -.136 + z0, .008, .024], [1.088, -.160 + z0, .003, .008]
+            ];
+            strip(p, 'featherBlue', leadPrimary, { x: wx + side * .004, bone: tb }, false, [leadPrimary[0], leadPrimary[2], leadPrimary[3]]);
+            const midPrimary = [
+                [1.348, -.084 + z0, .010, .028], [1.245, -.128 + z0, .009, .026], [1.148, -.168 + z0, .005, .012]
+            ];
+            strip(p, 'featherBlue', midPrimary, { x: wx + side * .001, bone: tb }, false); detail(p);
+            const innerPrimary = [
+                [1.346, -.102 + z0, .009, .024], [1.262, -.144 + z0, .008, .022], [1.192, -.178 + z0, .004, .010]
+            ];
+            strip(p, 'featherBlue', innerPrimary, { x: wx - side * .002, bone: tb }, false); detail(p);
+        }
+        // 4. Seamless 7-feather graduated tail: sleek pointy when perched, fans wide in flight
+        const mainTail = [
+            [1.335, -.082 + z0, .022, .012], [1.175, -.156 + z0, .019, .010],
+            [0.985, -.242 + z0, .011, .007], [0.895, -.284 + z0, .004, .004]
+        ];
+        strip(p, 'feather', mainTail, { x: cx, bone: 'parrotTail' }, false, [mainTail[0], mainTail[2], mainTail[3]]);
+        for (const [side, mb] of [[-1, 'parrotTailMidL'], [1, 'parrotTailMidR']]) {
+            const innerMid = [
+                [1.334, -.084 + z0, .018, .010], [1.180, -.155 + z0, .017, .009],
+                [1.010, -.233 + z0, .009, .006], [0.950, -.260 + z0, .004, .004]
+            ];
+            strip(p, 'feather', innerMid, { x: cx + side * .005, bone: mb }, false, [innerMid[0], innerMid[2], innerMid[3]]);
+        }
+        for (const [side, tb] of [[-1, 'parrotTailL'], [1, 'parrotTailR']]) {
+            const midTail = [
+                [1.333, -.086 + z0, .015, .009], [1.185, -.154 + z0, .014, .008], [1.015, -.232 + z0, .005, .004]
+            ];
+            strip(p, 'feather', midTail, { x: cx + side * .009, bone: tb }, false); detail(p);
+            const sideTail = [
+                [1.330, -.089 + z0, .015, .009], [1.205, -.148 + z0, .014, .008], [1.075, -.208 + z0, .005, .004]
+            ];
+            strip(p, 'featherBlue', sideTail, { x: cx + side * .014, bone: tb }, false, [sideTail[0], sideTail[2]]);
+        }
     };
     // Where the parrot is: `lift` 0 on the shoulder, 1 in full flight, eased between by
     // the renderer. In flight it keeps pace beside the spotter, 1.1 out on its left and
-    // about 4.6 up, facing the way it walks, the wings beating, drawn 1.275x so it reads
-    // at a playing zoom (b1067: b1065 circled the spotter, which was too much).
-    // Unit-local, so it turns with its spotter.
+    // about 4.6 up, pitching into level flight with asymmetric power wingbeats, flexing
+    // blue wingtips, and a spread rudder tail; at rest it glances curiously on the shoulder.
     EngineUnits.PARROT_FLIGHT = [-1.1, 4.6, 0.2];
     EngineUnits.parrotPose = (lift, t, phase = 0) => {
-        const m3 = M(), k = lift * lift * (3 - 2 * lift), [sx, sy, sz] = EngineUnits.PARROT_SEAT;
-        const [fx, fy, fz] = EngineUnits.PARROT_FLIGHT;
-        const tx = fx, ty = fy + Math.sin(t * 2.3 + phase) * 0.15, tz = fz;
-        const grow = 1 + 0.275 * k;   // 1.275x in flight (b1066: was 1.7x)
-        const body = m3.multiply(m3.translation(sx + (tx - sx) * k, sy + (ty - sy) * k, sz + (tz - sz) * k),
-            m3.multiply(m3.rotationX(0.15 * k), m3.multiply(m3.scaling(grow, grow, grow), m3.translation(-sx, -sy, -sz))));
-        // Spread out to the side (about 70 degrees from folded), beating around it.
-        const open = (1.25 + Math.sin(t * 16 + phase) * 0.6) * k;
+        const m3 = M(), smooth = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
+        const k = smooth(lift);
+        // Wings stay fully open & flapping down into the final ~0.34 landing approach,
+        // while the body flares gently upright (0.55 -> 0) before the wings fold at touchdown.
+        const wingK = smooth(lift / 0.34), pitchK = smooth(lift / 0.55);
+        const [sx, sy, sz] = EngineUnits.PARROT_SEAT, [fx, fy, fz] = EngineUnits.PARROT_FLIGHT;
+        const u = t * 11.2 + phase;
+        const beat = Math.sin(u) + 0.22 * Math.sin(2 * u);
+        const tipLag = Math.sin(u - 0.55) + 0.20 * Math.sin(2 * (u - 0.55));
+        const bob = (-Math.cos(u) * 0.075 * wingK + Math.sin(t * 2.1 + phase) * 0.08 * k);
+        const bank = Math.sin(t * 1.4 + phase) * 0.08 * k;
+        const grow = 1 + 0.275 * k;
+        const cx = sx + (fx - sx) * k, cy = sy + (fy - sy) * k + bob, cz = sz + (fz - sz) * k;
+        const pitch = 1.14 * pitchK + beat * 0.045 * wingK;
+        const unbanked = m3.multiply(m3.translation(cx, cy, cz),
+            m3.multiply(m3.rotationX(pitch), m3.multiply(m3.scaling(grow, grow, grow), m3.translation(-sx, -sy, -sz))));
+        const body = m3.multiply(m3.rotateAround(m3.rotationZ(bank), cx, cy, cz), unbanked);
+
+        // Perched curious head glances; levels forward smoothly with body pitch when airborne
+        const gw = Math.sin(t * 0.95 + phase);
+        const glance = (1 - wingK) * (Math.abs(gw) > 0.45 ? Math.sign(gw) * (Math.abs(gw) - 0.45) * 0.65 : 0);
+        const headPitch = -0.92 * pitchK + (1 - wingK) * Math.sin(t * 1.9 + phase) * 0.05;
+        const head = m3.multiply(body, m3.rotateAround(
+            m3.multiply(m3.rotationY(glance), m3.multiply(m3.rotationZ(glance * 0.28), m3.rotationX(headPitch))),
+            ...PARROT_HEAD_ROOT));
+
+        // Tail stays fanned for aerodynamic braking during descent, then tucks sleek at touchdown
+        const SPINE = 1.14, toSpine = m3.rotationX(SPINE), fromSpine = m3.rotationX(-SPINE);
+        const inSpine = R => m3.multiply(fromSpine, m3.multiply(R, toSpine));
+        const tailPitch = -0.06 * pitchK - beat * 0.08 * wingK, tailSteer = bank * 1.45 * k;
+        const tail = m3.multiply(body, m3.rotateAround(
+            m3.multiply(m3.rotationZ(tailSteer), m3.rotationX(tailPitch)), ...PARROT_TAIL_ROOT));
+        const fan = 0.34 * wingK, midFan = 0.17 * wingK;
+        const tailMidL = m3.multiply(tail, m3.rotateAround(inSpine(m3.rotationY( midFan)), ...PARROT_TAIL_ROOT));
+        const tailMidR = m3.multiply(tail, m3.rotateAround(inSpine(m3.rotationY(-midFan)), ...PARROT_TAIL_ROOT));
+        const tailL    = m3.multiply(tail, m3.rotateAround(inSpine(m3.rotationY( fan)),    ...PARROT_TAIL_ROOT));
+        const tailR    = m3.multiply(tail, m3.rotateAround(inSpine(m3.rotationY(-fan)),    ...PARROT_TAIL_ROOT));
+
+        // Spine-aligned wing unfold & beat: stays wide open & flapping through descent, folds at touchdown
+        const xf = (m, pt) => [
+            m[0] * pt[0] + m[4] * pt[1] + m[8] * pt[2] + m[12],
+            m[1] * pt[0] + m[5] * pt[1] + m[9] * pt[2] + m[13],
+            m[2] * pt[0] + m[6] * pt[1] + m[10] * pt[2] + m[14]
+        ];
+        const wingPair = (side, root, tipRoot) => {
+            const flap = (0.06 + beat * 0.50) * wingK;
+            const wRot = inSpine(m3.multiply(m3.rotationZ(side * flap),
+                m3.multiply(m3.rotationY(-side * 1.28 * wingK), m3.rotationZ(-side * 1.50 * wingK))));
+            const wLocal = m3.rotateAround(wRot, ...root);
+            const wing = m3.multiply(body, wLocal);
+            const tipFlex = (tipLag * 0.38 - 0.06) * wingK;
+            const sTip = xf(wLocal, tipRoot);
+            const tip = m3.multiply(body, m3.multiply(m3.rotateAround(inSpine(m3.rotationZ(side * tipFlex)), ...sTip), wLocal));
+            return [wing, tip];
+        };
+        const [wingL, tipL] = wingPair(-1, PARROT_WING_ROOT_L, PARROT_TIP_ROOT_L);
+        const [wingR, tipR] = wingPair( 1, PARROT_WING_ROOT_R, PARROT_TIP_ROOT_R);
         return {
-            parrot: body,
-            parrotWing: m3.multiply(body, m3.rotateAround(m3.rotationZ(-open), ...PARROT_WING_ROOT_L)),
-            parrotWingR: m3.multiply(body, m3.rotateAround(m3.rotationZ(open), ...PARROT_WING_ROOT_R))
+            parrot: body, parrotHead: head,
+            parrotTail: tail, parrotTailMidL: tailMidL, parrotTailMidR: tailMidR, parrotTailL: tailL, parrotTailR: tailR,
+            parrotWing: wingL, parrotWingR: wingR, parrotTipL: tipL, parrotTipR: tipR
         };
     };
     EngineUnits.parts = (type, opts) => {
