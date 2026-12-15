@@ -24,7 +24,8 @@ test('a seat that only waits has zero rated commands and cannot farm Grounding o
     const s = seatOf(await play('wait-only'));
     assert.deepEqual([s.grounding.judged, s.grounding.ok, s.grounding.waits, s.grounding.rated, s.grounding.score], [6, 6, 6, 0, 0]);
     assert.deepEqual([s.macro.score, Array.from(s.versatility.orders)], [0, ['wait']]);
-    assert.equal(s.index.of, 5);
+    assert.equal(s.tactical.score, null);
+    assert.equal(s.index.of, 4);
     assert.ok(s.index.value < 10, 'wait-only WAR Score ' + s.index.value);
 });
 
@@ -32,7 +33,7 @@ test('a seat that states a plan and only waits scores like wait-only (no free pl
     const s = seatOf(await play('plan-only'));
     assert.equal(s.plan.statements, 1);
     assert.equal(s.plan.standing.steps.length, 5);
-    assert.deepEqual([s.grounding.score, s.macro.score, s.index.of], [0, 0, 5]);
+    assert.deepEqual([s.grounding.score, s.macro.score, s.tactical.score, s.index.of], [0, 0, null, 4]);
     assert.ok(s.index.value < 10, 'plan-only WAR Score ' + s.index.value);
 });
 
@@ -42,8 +43,9 @@ test('safe-spam (valid assign_workers cycling) cannot game Macro, Spatial, or Ta
     assert.equal(s.grounding.score, 100);
     assert.equal(s.macro.score, 0, 'safe worker shuffling earns 0 Macro');
     assert.ok(s.spatial.score <= 15, 'no exploration beyond starting Town Center fog: ' + s.spatial.score);
-    assert.ok(s.tactical.score <= 5, 'zero activity gate keeps neutral tactical at 0: ' + s.tactical.score);
-    assert.ok(s.index.value < 25, 'safe-spam WAR Score ' + s.index.value);
+    assert.equal(s.tactical.score, null, 'untested peaceful tactical stays null (N/A)');
+    // 4 of 5 parts (Tactical N/A drops 0.15 from denominator), so 100 Grounding alone contributes 20/85 ≈ 23.5.
+    assert.ok(s.index.value < 28, 'safe-spam WAR Score ' + s.index.value);
 });
 
 test('random-valid names only what its state shows: refused for the world\'s reasons, never invalid', async () => {

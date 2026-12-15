@@ -329,20 +329,21 @@ test('each multi-map schedule gives every participant each seat and civ on every
     }
 });
 
-test('full rotation gives 6, 9 or 12 matches on one seed, starting from the chosen difficulty', async () => {
+test('full rotation (2x2x2) gives 6, 9 or 12 matches, reseeding each difficulty and honoring chosen civs', async () => {
     const levels = ['easy', 'medium', 'hard'];
     const previous = uiSb.getDifficulty;
     try {
         for (const [count, total] of [[2, 6], [3, 9], [4, 12]]) for (const first of levels) {
             const ui = Object.create(UIManager.prototype);
-            ui._arenaConfig = { count, seriesMaps: 3 };
+            const startCivs = UIManager.civIds().slice(0, count);
+            ui._arenaConfig = { count, slots: startCivs.map(civ => ({ civ })) };
             ui.renderArenaSlots = ui.saveSetup = () => {};
             uiSb.getDifficulty = () => first;
             ui.setSetupSeriesCount('full');
             assert.equal(ui.seriesChoice(), 'full');
             assert.equal(ui.setupSeriesCount(), total);
             assert.ok(ui.mcpPlayLine({ harness: 'claude-code', mcpToken: 'test' }).includes(total + '-match'));
-            const baseSetup = Array.from({ length: count }, (_, i) => ({ civ: 'c' + i, profile: 'p' + i }));
+            const baseSetup = startCivs.map((civ, i) => ({ civ, profile: 'p' + i }));
             const schedule = ui.setupSeriesSchedule('olive');
             ui.game = {
                 arenaSeries: { schedule, round: 1, total, baseSetup, seed: 'olive' },
@@ -350,22 +351,29 @@ test('full rotation gives 6, 9 or 12 matches on one seed, starting from the chos
                 startArenaFromSetup(spec) { this.arenaSpec = spec; this.arenaSeries = spec.series; }
             };
             uiSb.getDifficulty = () => 'hard';
-            ui.setSetupSeriesCount('maps2');
+            ui.setSetupSeriesCount('2x2');
             assert.equal(ui.fullRotation(), false);
             assert.equal(ui.setupSeriesCount(), count * 2);
-            const seen = new Set();
+            const seen = new Set(), blockCivSets = new Map();
             for (let i = 0; i < total; i++) {
                 const spec = ui.game.arenaSpec;
-                assert.equal(spec.seed, 'olive');
-                assert.equal(spec.difficulty, levels[(levels.indexOf(first) + Math.floor(i / count)) % 3]);
+                const pass = Math.floor(i / count);
+                const expectedSeed = pass === 0 ? 'olive' : 'olive-map' + (pass + 1);
+                assert.equal(spec.seed, expectedSeed);
+                assert.equal(spec.difficulty, levels[(levels.indexOf(first) + pass) % 3]);
                 assert.equal(schedule[i].difficulty, spec.difficulty);
-                assert.equal(schedule[i].map, 1);
+                assert.equal(schedule[i].map, pass + 1);
+                const roundCivs = spec.setup.map(s => s.civ);
+                assert.equal(new Set(roundCivs).size, count, 'every seat has a distinct civ within the match');
+                if (!blockCivSets.has(pass)) blockCivSets.set(pass, roundCivs.join(','));
+                else assert.equal(blockCivSets.get(pass), roundCivs.join(','), 'civs stay fixed across swaps inside a block');
                 spec.setup.forEach((s, seat) => {
-                    assert.equal(s.civ, 'c' + seat);
-                    seen.add([spec.difficulty, seat, s.profile].join('/'));
+                    assert.equal(s.civ, schedule[i].civs[seat]);
+                    seen.add([spec.difficulty, spec.seed, seat, s.profile].join('/'));
                 });
                 await ui.startNextSeriesMatch();
             }
+            assert.deepEqual([...blockCivSets.values()].map(s => s.split(',')), Array(3).fill(Array.from(startCivs)), 'chosen civs are honored across all 3 difficulty blocks');
             assert.equal(seen.size, total * count);
             assert.equal(ui.game.arenaSeries.round, total);
             ui.setSetupSeriesCount('full');
@@ -375,14 +383,79 @@ test('full rotation gives 6, 9 or 12 matches on one seed, starting from the chos
     } finally { uiSb.getDifficulty = previous; }
 });
 
+test('swapped seats and 2x2 start at chosen difficulty and step up one level (wrapping Hard -> Easy)', () => {
+    const prevGet = uiSb.getDifficulty;
+    let curDiff = 'easy';
+    uiSb.getDifficulty = () => curDiff;
+    try {
+        const ui = Object.create(UIManager.prototype);
+        ui._arenaConfig = { count: 2, slots: [{ civ: 'greek' }, { civ: 'persian' }] };
+        ui.renderArenaSlots = ui.saveSetup = () => {};
+
+        curDiff = 'hard';
+        ui.setSetupSeriesCount('swap');
+        assert.equal(ui.seriesChoice(), 'swap');
+        assert.equal(ui.setupSeriesCount(), 2);
+        const swapSch = ui.setupSeriesSchedule('oak');
+        assert.deepEqual(swapSch.map(r => [r.mapSeed, r.difficulty, r.rotation]), [['oak', 'hard', 0], ['oak', 'hard', 1]]);
+
+        ui.setSetupSeriesCount('2x2');
+        assert.equal(ui.seriesChoice(), '2x2');
+        assert.equal(ui.setupSeriesCount(), 4);
+        for (const [first, second] of [['easy', 'medium'], ['medium', 'hard'], ['hard', 'easy']]) {
+            curDiff = first;
+            const sch = ui.setupSeriesSchedule('oak');
+            assert.deepEqual(sch.map(r => [r.mapSeed, r.difficulty, r.rotation]), [
+                ['oak', first, 0], ['oak', first, 1],
+                ['oak-map2', second, 0], ['oak-map2', second, 1]
+            ]);
+            assert.deepEqual(sch[0].civs, ['greek', 'persian']);
+            assert.deepEqual(sch[2].civs, ['greek', 'persian'], 'chosen civ pair is honored across both difficulty blocks');
+        }
+    } finally {
+        uiSb.getDifficulty = prevGet;
+    }
+});
+
+test('random civilization slots stay Random across all preview blocks and draw 6 distinct civs at runtime', async () => {
+    const ui = Object.create(UIManager.prototype);
+    ui._arenaConfig = { count: 2, slots: [{ civ: 'random' }, { civ: 'random' }] };
+    ui.renderArenaSlots = ui.saveSetup = () => {};
+    ui.setSetupSeriesCount('full');
+    const schedule = ui.setupSeriesSchedule('pine');
+    for (const r of schedule) assert.deepEqual(r.civs, ['random', 'random'], 'preview shows Random for every block');
+
+    // Match 1 resolved Random -> ['maya', 'viking']; subsequent blocks draw fresh unused civs and swap them cleanly.
+    const baseSetup = [{ civ: 'maya', profile: 'p0' }, { civ: 'viking', profile: 'p1' }];
+    ui.game = {
+        arenaSeries: { schedule, round: 1, total: 6, baseSetup, seed: 'pine' },
+        arenaSpec: { setup: baseSetup, difficulty: 'easy', seed: 'pine' },
+        startArenaFromSetup(spec) { this.arenaSpec = spec; this.arenaSeries = spec.series; }
+    };
+    const byBlock = new Map();
+    for (let i = 0; i < 6; i++) {
+        const spec = ui.game.arenaSpec;
+        const pass = Math.floor(i / 2);
+        const pair = spec.setup.map(s => s.civ);
+        assert.ok(!pair.includes('random'), 'runtime match never runs with literal random');
+        assert.equal(new Set(pair).size, 2, 'two seats never share a civ');
+        if (!byBlock.has(pass)) byBlock.set(pass, pair.join(','));
+        else assert.equal(byBlock.get(pass), pair.join(','), 'swap round inside a block uses the same drawn civ pair');
+        await ui.startNextSeriesMatch();
+    }
+    const allSix = [...byBlock.values()].flatMap(s => s.split(','));
+    assert.equal(new Set(allSix).size, 6, 'all 3 random blocks draw 6 completely distinct civilizations');
+});
+
 test('benchmark presets keep the roster, preserve a custom seed and restore the original settings', () => {
     const ui = Object.create(UIManager.prototype);
     const slots = [{control:'m1'}, {control:'m2'}];
     const cfg = ui._arenaConfig = {slots, count:2, mapSize:1200, seriesCount:4, roundTimeoutSec:300};
     const original = {...cfg};
     ui.renderArenaSlots = ui.saveSetup = ui.renderSetupOptions = () => {};
-    ui.applyArenaPreset('maps3');
-    assert.equal(ui.setupSeriesCount(),6);
+    ui.applyArenaPreset('2x2');
+    assert.equal(ui.seriesChoice(), '2x2');
+    assert.equal(ui.setupSeriesCount(), 4);
     assert.equal(ui.setupSeed(),'war-01');
     assert.equal(cfg.turnBased,true);
     assert.equal(cfg.roundTimeoutSec,180);
@@ -391,21 +464,22 @@ test('benchmark presets keep the roster, preserve a custom seed and restore the 
     assert.equal(cfg.slots,slots);
     ui.applyArenaPreset('full');
     assert.equal(ui.seriesChoice(),'full');
-    assert.equal(ui.setupSeriesMaps(),1);
+    assert.equal(ui.setupSeriesCount(), 6);
+    assert.equal(ui.setupSeriesMaps(), 3);
     ui.applyArenaPreset('undo');
     assert.deepEqual(cfg,original);
     cfg.seed='garden';
-    ui.applyArenaPreset('maps3');
+    ui.applyArenaPreset('2x2');
     assert.equal(ui.setupSeed(),'garden');
     ui._setupMode='campaign';
     ui.applyArenaPreset('full');
-    assert.equal(cfg.seriesMaps,3);
+    assert.equal(cfg.seriesMaps, 2);
 });
 
 test('legacy series stay on one seed, seat counts resize balanced series, campaigns stay single', () => {
     const ui = Object.create(UIManager.prototype);
     ui._arenaConfig = { count: 3, seriesCount: 4 };
-    assert.equal(ui.seriesChoice(), '4');
+    assert.equal(ui.seriesChoice(), 'swap');
     assert.deepEqual(Array.from(ui.setupSeriesSchedule('a'), r => r.mapSeed), ['a', 'a', 'a', 'a']);
     ui._arenaConfig.seriesMaps = 2;
     assert.equal(ui.setupSeriesCount(), 6);

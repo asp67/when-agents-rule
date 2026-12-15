@@ -174,12 +174,12 @@ test('the view is off until asked for, B switches it, and it redraws only when a
         const s = ledger.profile().seats[0];
         return WarEval.SCORED.map(k => s[k].score == null ? '–' : String(Math.round(s[k].score)));
     };
-    assert.deepEqual(cells(matrix()), ['61', '52', '0', '50', '–']);     // Bayesian K=8 grounding, pop-20 macro dev, 0 spatial, peaceful tactical prior (50*activityGate), no power reading yet
+    assert.deepEqual(cells(matrix()), ['61', '52', '0', '–', '–']);     // Bayesian K=8 grounding, pop-20 macro dev, 0 spatial, untested tactical N/A, no power reading yet
     assert.deepEqual(cells(matrix()), expectedCells());
     // A new reading on the timeline redraws the panels too: even power -> Bradley-Terry tie = 50.
     u.game._timeline = { samples: [{ t: 5, p: { a: { pw: 300 }, b: { pw: 300 } } }], ages: [] };
     u.updateBenchView();
-    assert.deepEqual(cells(matrix()), ['61', '52', '0', '50', '50']);
+    assert.deepEqual(cells(matrix()), ['61', '52', '0', '–', '50']);
     assert.deepEqual(cells(matrix()), expectedCells());
     els.benchMatrix.innerHTML = 'untouched';
     u.updateBenchView();

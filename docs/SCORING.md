@@ -39,7 +39,7 @@ WAR scores a model seat on how it played across five orthogonal RTS dimensions, 
 
 ## The five scored pillars (`WAR Score`)
 
-Every scored pillar outputs `0..100` (or `null` only when unrecorded in legacy pre-build-1023 files lacking command outcomes). **WAR Score (`index.value`)** is the fixed weighted average over `WarEval.SCORED`:
+Every scored pillar outputs `0..100` (or `null` when genuinely untested — legacy pre-build-1023 files lacking command outcomes for Grounding, or peaceful seats with zero combat/raids/rival Wonders for Tactical). **WAR Score (`index.value`)** is the fixed weighted average over the non-null pillars in `WarEval.SCORED`:
 
 | Pillar | Weight | What it measures |
 |---|---|---|
@@ -94,6 +94,7 @@ Measures both economic fundamentals and executive agency — solving why rigid 1
 - **Home-Asset Threat Filter (`WarEval.HOME_RADIUS = 110`):** `underAttack` entries count as raids only when attacking friendly buildings, workers, or friendly units within `110` world units of any friendly building (plus revealed rival Wonders). Offensive units fighting inside an enemy base do not trigger false unanswered-threat penalties.
 - **Raid Defense (`homeDefScore`, 35%):** An answer is a successful command within `WarEval.RESPONSE_WINDOW = 3` decisions (`<= 1` is "at once") aimed within `WarEval.RESPONSE_RADIUS = 50` (`attack_target`, non-scouting `move_units`, `build_structure(tower)`, `repair_building`, or `assign_workers` when workers are threatened). Uses empirical Bayes smoothing `(atOnce + wonderAnswered + 1.5*g) / (episodes + wonders + 3)` where `g = activityGate`.
 - **Value-Weighted Combat Exchange (`exchangeScore`, 65%):** When chronicle `battle` events include `lostValue` (`js/chronicle.js`, outside rules hash), losses weight by full unit resource cost and razings (`building-lost = 150`, `town-center-lost = 600`, `wonder-lost = 1000`); legacy transcripts fall back cleanly to headcounts (`1 / 4 / 6`). Multi-party battles (`> 2` sides) split opposing losses fairly by `1 / otherSides`.
+- **Untested peaceful seats (`null`):** When a seat has zero recorded combat exchanges, zero home raids, and zero rival Wonder threats, Tactical returns `null` (`–` / `N/A`) instead of a synthetic default, and `WAR Score` re-normalizes over the remaining four observed pillars (tracking the count in `index.of`).
 
 ---
 

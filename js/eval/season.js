@@ -126,6 +126,7 @@
         return { v: 1, ...(ex ? { setupId:ex.setupId, assisted, incomplete } : {}),
             scale: profile.scale || null, matchId: header.matchId || null, at: header.startedAt || null,
             build: header.build == null ? null : header.build, promptVersion: header.promptVersion || null,
+            difficulty: header.difficulty || null,
             mapSeed: header.mapSeed == null ? null : String(header.mapSeed), mapSize: header.mapSize || null,
             duration: (results && results.duration) || null, outcome: (results && results.outcome) || null,
             // Which civilization sat in which seat: with the map seed, what a rematch must share.
@@ -174,6 +175,22 @@
         return !!(xa && xb && ya && yb) && xa.seat != null && xb.seat != null && xa.seat === yb.seat && xb.seat === ya.seat && xa.seat !== xb.seat;
     }
 
+    // Natural outcome difference for one match between models a and b (points per 100, excluding manual ends).
+    function naturalOutcome(m, aKey, bKey) {
+        const out = m.e.outcome;
+        if (out === 'manual' || out === 'stopped' || out === 'aborted') return null;
+        if (out === 'mutual_destruction' || out === 'draw') return { diff: 0, side: 0 };
+        const a = m.by.get(aKey), b = m.by.get(bKey);
+        if (!a || !b || a.rank == null || b.rank == null) return null;
+        if ((m.e.players || 2) === 2) {
+            if (a.rank < b.rank) return { diff: 100, side: 1 };
+            if (b.rank < a.rank) return { diff: -100, side: -1 };
+            return { diff: 0, side: 0 };
+        }
+        const aw = a.rank === 1 ? 1 : 0, bw = b.rank === 1 ? 1 : 0;
+        return { diff: (aw - bw) * 100, side: aw - bw };
+    }
+
     // Everything the table shows, from a list of entries. A match counted once, by its id.
     function table(entries) {
         const seen = new Set(), groups = new Map(), unrecorded = [], alone = [];
@@ -197,9 +214,9 @@
                 (m.all || (m.all = [])).push(s);
             }
         }
-        const out = [];
+        const out = [], crossBuckets = new Map();
         for (const g of groups.values()) {
-            const models = new Map();
+            const models = new Map(), partCounts = new Set();
             // In the order the matches were played, so the values and the places read as a history.
             const played = [...g.in.values()].sort((x, y) => (x.e.at || 0) - (y.e.at || 0));
             for (const m of played) for (const s of m.all) {
@@ -207,6 +224,7 @@
                 let row = models.get(k);
                 if (!row) models.set(k, row = { key: k, name: s.name, model: s.model, via: null, values: {}, matches: 0, firsts: 0, ranks: [], lat: [] });
                 row.matches++;
+                if (s.counts && s.counts.parts != null) partCounts.add(s.counts.parts);
                 if (typeof s.latencyMs === 'number' && isFinite(s.latencyMs)) row.lat.push(s.latencyMs);
                 if (row.via == null && s.via) row.via = s.via;
                 if (s.rank === 1) row.firsts++;
@@ -247,20 +265,50 @@
             const swaps = [];
             for (const h of meets.values()) {
                 const used = new Set(), diffs = Object.fromEntries(PARTS.map(p => [p, []]));
-                let pairs = 0;
+                const outDiffs = [], pairSeeds = new Set();
+                let pairs = 0, aW = 0, bW = 0, dr = 0;
+                const crossKey = (g.core || '') + '\u0001' + (g.protocol || '') + '\u0001' + (g.scale || '') + '\u0001' + h.a + '\u0001' + h.b;
                 for (let i = 0; i < list.length; i++) {
                     if (used.has(i)) continue;
                     for (let j = i + 1; j < list.length; j++) {
                         if (used.has(j) || !swapped(list[i], list[j], h.a, h.b)) continue;
                         used.add(i); used.add(j); pairs++;
+                        if (list[i].e.mapSeed) pairSeeds.add(list[i].e.mapSeed);
+                        const partVals = {};
                         for (const p of PARTS) {
                             const d = [list[i], list[j]].map(m => { const a = m.by.get(h.a).scores[p], b = m.by.get(h.b).scores[p]; return a == null || b == null ? null : a - b; });
-                            if (d[0] != null && d[1] != null) diffs[p].push((d[0] + d[1]) / 2);
+                            if (d[0] != null && d[1] != null) {
+                                const avg = (d[0] + d[1]) / 2;
+                                diffs[p].push(avg);
+                                partVals[p] = avg;
+                            }
+                        }
+                        const n0 = naturalOutcome(list[i], h.a, h.b), n1 = naturalOutcome(list[j], h.a, h.b);
+                        let pairOut = null, pairWins = [0, 0, 0];
+                        if (n0 && n1) {
+                            pairOut = (n0.diff + n1.diff) / 2;
+                            outDiffs.push(pairOut);
+                            for (const n of [n0, n1]) { if (n.side > 0) { aW++; pairWins[0]++; } else if (n.side < 0) { bW++; pairWins[1]++; } else { dr++; pairWins[2]++; } }
+                        }
+                        // Also feed cross-block stratified rollup (e.g. 2x2x2 across Easy/Medium/Hard).
+                        if (g.core && g.protocol) {
+                            let cb = crossBuckets.get(crossKey);
+                            if (!cb) crossBuckets.set(crossKey, cb = { a: h.a, b: h.b, core: g.core, protocol: g.protocol, scale: g.scale,
+                                groupIds: new Set(), seeds: new Set(), difficulties: new Set(), pairs: 0, wins: [0, 0, 0], outDiffs: [], diffs: Object.fromEntries(PARTS.map(p => [p, []])) });
+                            cb.groupIds.add(g.id);
+                            if (list[i].e.mapSeed) cb.seeds.add(list[i].e.mapSeed);
+                            if (list[i].e.difficulty) cb.difficulties.add(list[i].e.difficulty);
+                            cb.pairs++;
+                            cb.wins[0] += pairWins[0]; cb.wins[1] += pairWins[1]; cb.wins[2] += pairWins[2];
+                            if (pairOut != null) cb.outDiffs.push(pairOut);
+                            for (const p of PARTS) if (partVals[p] != null) cb.diffs[p].push(partVals[p]);
                         }
                         break;
                     }
                 }
-                if (pairs) swaps.push({ a: h.a, b: h.b, pairs, diff: Object.fromEntries(PARTS.map(p => [p, interval(diffs[p], -100, 100)])) });
+                if (pairs) swaps.push({ a: h.a, b: h.b, pairs, seeds: pairSeeds.size, wins: [aW, bW, dr],
+                    outcome: interval(outDiffs, -100, 100),
+                    diff: Object.fromEntries(PARTS.map(p => [p, interval(diffs[p], -100, 100)])) });
             }
             // One model in one match under conditions nobody else shared: nothing to add up
             // and nothing to compare. Listed together, not as a table each.
@@ -272,13 +320,26 @@
             }
             out.push({ id: g.id, scale: g.scale, protocol: g.protocol, core: g.core, builds: [...g.builds].sort((a, b) => a - b), prompts: [...g.prompts].sort(),
                 seeds: new Set(list.map(m => m.e.mapSeed).filter(s => s != null)).size,
+                mixedParts: partCounts.size > 1,
                 matches: g.in.size, models: rows, leaders, headToHead: [...meets.values()], swaps });
         }
+        // Stratified swap rollups spanning multiple condition groups (e.g. 2x2x2 Easy/Medium/Hard).
+        const seriesSwaps = [...crossBuckets.values()]
+            .filter(cb => cb.groupIds.size > 1 && cb.pairs >= 2)
+            .map(cb => ({
+                a: cb.a, b: cb.b, core: cb.core, protocol: cb.protocol, scale: cb.scale,
+                pairs: cb.pairs, seeds: cb.seeds.size,
+                difficulties: ['easy', 'medium', 'hard'].filter(d => cb.difficulties.has(d)),
+                wins: cb.wins,
+                outcome: interval(cb.outDiffs, -100, 100),
+                diff: Object.fromEntries(PARTS.map(p => [p, interval(cb.diffs[p], -100, 100)]))
+            }))
+            .sort((x, y) => y.pairs - x.pairs || String(x.a).localeCompare(String(y.a)));
         // The groups with the most to compare first.
         out.sort((a, b) => b.matches - a.matches || b.models.length - a.models.length || String(a.id).localeCompare(String(b.id)));
         unrecorded.sort((a, b) => (a.at || 0) - (b.at || 0));
         alone.sort((a, b) => (a.at || 0) - (b.at || 0));
-        return { kind: 'war-season/1', matches, groups: out, alone, unrecorded };
+        return { kind: 'war-season/1', matches, groups: out, seriesSwaps, alone, unrecorded };
     }
 
     const label = key => { const [name, model] = String(key).split('\u0000'); return name || model || '?'; };
@@ -466,16 +527,16 @@
             } else if (a.perMatch.spatial.length) {
                 spatial = round1(meanOf(a.perMatch.spatial));
             }
-            // 4. Pooled Tactical
+            // 4. Pooled Tactical (N/A when no combat, home raid, or rival Wonder occurred)
             let tactical = null;
-            if (a.turns > 0 || a.destroyedEff > 0 || a.lostEff > 0 || a.episodes > 0 || a.wonders > 0) {
+            const hasCombat = (a.destroyedEff + a.lostEff > 0) || (a.episodes + a.wonders > 0);
+            if (hasCombat) {
                 const g = activityGate;
                 const pNum = (a.valueWeighted ? 400 : 4) * g, pDen = a.valueWeighted ? 800 : 8;
                 const homeDef = 100 * (a.atOnce + a.wonderAnswered + 1.5 * g) / (a.episodes + a.wonders + 3);
                 const exch = 100 * (a.destroyedEff + pNum) / (a.destroyedEff + a.lostEff + pDen);
-                const hasCombat = (a.destroyedEff + a.lostEff > 0) || (a.episodes + a.wonders > 0);
-                tactical = round1(!a.tacJudged ? exch : hasCombat ? (0.65 * exch + 0.35 * homeDef) : (50 * g));
-            } else if (a.perMatch.tactical.length) {
+                tactical = round1(!a.tacJudged ? exch : (0.65 * exch + 0.35 * homeDef));
+            } else if (!a.turns && a.perMatch.tactical.length) {
                 tactical = round1(meanOf(a.perMatch.tactical));
             }
             // 5. Dominance (mean across matches)

@@ -1121,8 +1121,8 @@
             const exchange = (destroyedEff + lostEff) > 0 ? destroyedEff / (destroyedEff + lostEff) : null;
             const destroyed = round1(destroyedHeads);
 
-            const score = !turns.length ? null
-                : round1(!judged ? exchangeScore : hasCombat ? (0.65 * exchangeScore + 0.35 * homeDefScore) : (50 * g));
+            const score = !turns.length || !hasCombat ? null
+                : round1(!judged ? exchangeScore : (0.65 * exchangeScore + 0.35 * homeDefScore));
 
             return {
                 episodes: episodes.length,

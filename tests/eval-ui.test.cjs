@@ -51,9 +51,9 @@ test('a seat card shows a compact horizontal 5-pillar strip, WAR badge, and agen
     assert.match(html, /is-grounding" title="eval\.groundingTip\{&quot;ok&quot;:39,&quot;judged&quot;:40,&quot;pct&quot;:&quot;97\.5 %&quot;,&quot;contended&quot;:0\} eval\.mistakes\{&quot;code&quot;:&quot;cannotAfford&quot;,&quot;n&quot;:1,&quot;repeated&quot;:0\}">.*eval\.short\.grounding<\/span><span class="lb-dim-track"><i style="width:91%"><\/i><\/span><b>91<\/b>/);
     assert.match(html, /is-macro".*eval\.short\.macro<\/span>/);
     assert.match(html, /is-spatial".*eval\.short\.spatial<\/span>/);
-    assert.match(html, /is-tactical" title="eval\.tacticalNone">.*eval\.short\.tactical<\/span>/);
-    // WAR Score badge sits after the 5 pillar columns (no Early label once >= 15 rated commands).
-    assert.match(html, /class="lb-dim lb-index" title="eval\.indexTip\{&quot;n&quot;:4,&quot;parts&quot;:5\}">.*eval\.indexShort<\/span><b>/);
+    assert.match(html, /is-tactical is-empty" title="eval\.tacticalNone">.*eval\.short\.tactical<\/span>.*<b>–<\/b>/);
+    // WAR Score badge sits after the 5 pillar columns (no Early label once >= 15 rated commands; 3 of 5 parts until Tactical & Strategy exist).
+    assert.match(html, /class="lb-dim lb-index" title="eval\.indexTip\{&quot;n&quot;:3,&quot;parts&quot;:5\}">.*eval\.indexShort<\/span><b>/);
     assert.doesNotMatch(html, /bench\.early/);
     assert.match(html, /class="lb-foot"><span class="bb-batch is-compact"/);
     assert.ok(html.indexOf('lb-index') > html.indexOf('eval.short.strategy<'));
@@ -271,7 +271,7 @@ test('the saved results carry the profile as a table, and name the heuristic as 
     const md = u.buildResultsMarkdown({ reports: [], reason: 'timeout', durStr: '10:00', playerCount: 3, profile });
     assert.match(md, /## Evaluation profile\n\nScale v4\.3\. One match is one sample/);
     assert.match(md, /\| Seat \| Grounding \(20%\) \| Macro & Agency \(25%\) \| Spatial \(15%\) \| Tactical \(15%\) \| Dominance \(25%\) \| WAR Score \|/);
-    assert.match(md, /\| Seat a \| 91 \(97\.5 % of 40\) \| 0 \(– bw, 0 passive waits\) \| 0 \(– map, 0\/0 opp\) \| 0 \(no combat\) \| 80 \(74 dom, placed 1\) \| 38\.3 \|/);
+    assert.match(md, /\| Seat a \| 91 \(97\.5 % of 40\) \| 0 \(– bw, 0 passive waits\) \| 0 \(– map, 0\/0 opp\) \| – \(no combat\) \| 80 \(74 dom, placed 1\) \| 45\.1 \|/);
     assert.ok(md.indexOf('## Evaluation profile') < md.indexOf('## Ranking'));
     // Without a profile (no model seat, or nothing recorded) the file is what it always was.
     assert.doesNotMatch(u.buildResultsMarkdown({ reports: [], reason: 'timeout', durStr: '10:00', playerCount: 2 }), /Evaluation profile/);

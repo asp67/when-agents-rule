@@ -326,3 +326,66 @@ test('podium markers use the shared rank even when a tie skips a medal',()=>{
     const html=recap.series({escapeHtml:String},{pooled:{models}});
     assert.deepEqual([...html.matchAll(/class="wr-rank rank-(\d+)"/g)].map(m=>m[1]),['1','1','3','4']);
 });
+
+test('stratified 2x2x2 rotations (fresh seed + civ/seat swap per difficulty) produce balanced blocks and natural wins',()=>{
+    const stats=require('../js/eval/season.js');
+    const blocks=[['easy','seed-e',['greek','maya'],'setup-e'], ['medium','seed-m',['roman','persian'],'setup-m'], ['hard','seed-h',['egyptian','viking'],'setup-h']];
+    const matches=[], histA=[], histB=[];
+    let round=0;
+    for (const [difficulty,mapSeed,civs,setupId] of blocks) {
+        for (let swap=0; swap<2; swap++) {
+            round++;
+            const aSeat=swap, bSeat=1-swap;
+            // Model A wins 4 of 6 naturally (2-0 on easy, 1-1 on medium, 1-1 on hard) despite lower Match Profile index!
+            const aWon=(difficulty==='easy') || swap===0;
+            matches.push({
+                round, difficulty, mapSeed, scale:'v4.3', setupId, comparable:true, outcome:'last_standing',
+                seats:[
+                    {seat:aSeat, civ:civs[aSeat], rank:aWon?1:2, winner:aWon, decisions:20, scores:{index:51.3}},
+                    {seat:bSeat, civ:civs[bSeat], rank:aWon?2:1, winner:!aWon, decisions:20, scores:{index:58.4}}
+                ]
+            });
+            histA.push({round, seat:aSeat, civ:civs[aSeat], rank:aWon?1:2, index:51.3, scores:{grounding:20, macro:70, spatial:40, tactical:65, strategy:70}});
+            histB.push({round, seat:bSeat, civ:civs[bSeat], rank:aWon?2:1, index:58.4, scores:{grounding:90, macro:72, spatial:45, tactical:45, strategy:40}});
+        }
+    }
+    const models=[{name:'Qwen',history:histA},{name:'Inkling',history:histB}];
+    const pair=recap.paired(...recap.seriesModels(models,matches));
+    const ev=recap.rotationEvidence(pair,stats);
+    assert.ok(ev);
+    assert.equal(ev.byMap,false);
+    assert.equal(ev.stratified,true);
+    assert.equal(ev.worlds,3);
+    assert.equal(ev.blocks.length,3);
+    assert.ok(ev.blocks.every(b=>b.complete));
+    assert.deepEqual(ev.outcomes.wins,[4,2,0]);
+    assert.deepEqual(ev.outcomes.gaps,[100,0,0]);
+    const html=recap.series({escapeHtml:String},{pooled:{models},matches});
+    assert.match(html,/Summer · seed-e/);
+    assert.match(html,/Winter · seed-m/);
+    assert.match(html,/Desert · seed-h/);
+    assert.match(html,/Natural wins/);
+    assert.match(html,/3 balanced worlds \(6 games, seat & civ swapped per difficulty\)/);
+    assert.match(html,/wr-callout.*Qwen won on the board despite a lower Match Profile \(51\.3 vs 58\.4\)/);
+});
+
+test('single match recap surfaces a callout when the natural winner had a lower Match Profile index',()=>{
+    const mk=(id,seat,name,rank,winner,index)=>({
+        id, seat, name, civ:'maya', decisions:20, warmup:false,
+        grounding:{rated:10,okNonWait:winner?1:9,score:winner?0.1:90.3},
+        macro:{score:70,idleTurns:10,avgIdle:0.1},
+        spatial:{score:33,maxExplored:40},
+        tactical:{judged:true,episodes:1,atOnce:1,battles:3,score:winner?71:33,list:[]},
+        strategy:{score:winner?72:27,leadShare:0.5,ages:[]},
+        efficiency:{latencyMs:{median:4000,p90:8000},outputPerValidOrder:120},
+        index:{value:index,of:5,parts:5}
+    });
+    const ledger={
+        match:{matchId:'m1',build:1428},
+        results:{outcome:'last_standing',ranking:[{id:'a',rank:1,winner:true,power:600},{id:'b',rank:2,winner:false,power:300}]},
+        profile:()=>({scale:'v4.3',seats:[mk('a',0,'Qwen',1,true,51.3),mk('b',1,'Inkling',2,false,52.4)]}),
+        seats:new Map()
+    };
+    const html=recap.html({escapeHtml:String},ledger);
+    assert.match(html,/wr-callout.*Qwen won on the board despite a lower Match Profile \(51\.3 vs 52\.4\)/);
+});

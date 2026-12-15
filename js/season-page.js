@@ -161,17 +161,33 @@ class SeasonPage {
             const d = s.diff.index;
             const what = d.mean == null ? '–' : d.n < 2 ? t('season.swapOne', { d: signed(d.mean) })
                 : t(WarSeason.apartFromZero(d) ? 'season.swapApart' : 'season.swapTouch', { d: signed(d.mean), lo: signed(d.lo), hi: signed(d.hi) });
-            return `<li>${L(s.a)} − ${L(s.b)}: ${this.esc(t('season.swap', { n: s.pairs }))} ${this.esc(what)}</li>`;
+            const w = s.wins && (s.wins[0] + s.wins[1] + s.wins[2] > 0)
+                ? ' · ' + this.esc(t('season.swapWins', { aW: s.wins[0], bW: s.wins[1] })) : '';
+            return `<li>${L(s.a)} − ${L(s.b)}: ${this.esc(t('season.swap', { n: s.pairs }))} ${this.esc(what)}${w}</li>`;
         }).join('');
+        const mixedParts = g.mixedParts ? `<p class="season-note">${this.esc(t('season.mixedParts'))}</p>` : '';
         return `<section class="season-group">
             <h3>${this.esc(t('season.conditions'))} <code>${this.esc(g.id)}</code><small>${this.esc(t('season.groupMeta', { protocol: g.protocol || '?', builds: g.builds.join(', ') || '–', scale: g.scale || '?', n: g.matches }))}</small></h3>
             <p class="season-note">${this.esc(t('season.seedCount', { n: g.seeds || 0 }))}</p>
             <div class="season-scroll"><table class="season-table"><thead>${this.head()}</thead><tbody>${rows}</tbody></table></div>
-            <p class="season-verdict">${this.esc(verdict)}</p>${mixed}
+            <p class="season-verdict">${this.esc(verdict)}</p>${mixed}${mixedParts}
             ${h2h ? `<h4>${this.esc(t('season.headToHead'))}</h4><ul class="season-list">${h2h}</ul>` : ''}
             ${swaps ? `<h4>${this.esc(t('season.swaps'))}</h4><ul class="season-list">${swaps}</ul>` : ''}
             ${this.share(g)}
         </section>`;
+    }
+    stratifiedSwaps(list) {
+        if (!list || !list.length) return '';
+        const L = k => this.esc(WarSeason.label(k)), signed = v => (v > 0 ? '+' : '') + v.toFixed(1);
+        const items = list.map(s => {
+            const d = s.diff?.index?.mean == null ? '–' : signed(s.diff.index.mean);
+            const levels = s.difficulties && s.difficulties.length ? s.difficulties.join('/') : '–';
+            return `<li><strong>${L(s.a)} vs ${L(s.b)}</strong> (${this.esc(s.protocol || '?')} · ${this.esc(s.scale || '?')}): `
+                + `${this.esc(t('season.seriesSwapRow', { pairs: s.pairs, seeds: s.seeds, levels, aW: s.wins[0], bW: s.wins[1], d }))}</li>`;
+        }).join('');
+        return `<section class="season-group season-stratified"><h3>${this.esc(t('season.seriesSwaps'))}</h3>`
+            + `<p class="season-note">${this.esc(t('season.seriesSwapsNote'))}</p>`
+            + `<ul class="season-list">${items}</ul></section>`;
     }
     // ---- a chart to share (build 1226) ----------------------------------------------
     // A group as one picture (js/eval/share.js): a point a model, how fast it decides to
@@ -258,6 +274,7 @@ class SeasonPage {
         const how = `<p class="season-how">${this.esc(t('season.how'))}</p>`;
         if (!table.matches) return bar + seriesBanner + note + how + `<p class="season-empty">${this.esc(t(this.samples ? 'season.empty' : 'season.loading'))}</p>`;
         return bar + seriesBanner + note + how
+            + this.stratifiedSwaps(table.seriesSwaps)
             + (table.groups.length ? table.groups.map(g => this.group(g)).join('') : `<p class="season-empty">${this.esc(t('season.noGroups'))}</p>`)
             + this.loose('season.alone', table.alone, true) + this.loose('season.unrecorded', table.unrecorded, false) + this.kept();
     }

@@ -550,11 +550,11 @@ test('a rival Wonder is a threat from the decision that first showed it, answere
     assert.equal(tactical([calm, scene(null, [], wonder), calm, calm, scene(null, [{ action: 'attack_target', targetId: 'w1' }], wonder)]).score, 45.6);
 });
 
-test('peaceful tactical falls back to 50 * activityGate, and unjudged transcripts use exchangeScore', () => {
+test('untested peaceful tactical returns null (N/A), and unjudged transcripts with combat use exchangeScore', () => {
     const none = tactical([calm, calm, calm]);
-    assert.deepEqual([none.episodes, none.wonders, none.score, none.list.length], [0, 0, 50, 0]);
+    assert.deepEqual([none.episodes, none.wonders, none.score, none.list.length], [0, 0, null, 0]);
     const idleCalm = tactical([scene(null, [], { population: { used: 3 }, friendlyBuildings: [{ type: 'town_center', x: 0, z: 0 }] })]);
-    assert.equal(idleCalm.score, 0);
+    assert.equal(idleCalm.score, null);
     const old = tactical([JSON.stringify({ turn: 1, playerId: 'a', parsed: { commands: [{ action: 'attack_target', params: { targetX: 108, targetZ: 100 } }] },
         state: { population: { used: 20 }, threats: { underAttack: raid, enemyWonders: [] } } })]);
     assert.deepEqual([old.judged, old.episodes, old.answered, old.score], [false, 1, null, 50]);
@@ -700,17 +700,17 @@ test('WAR Score uses fixed Scale v4 weights (20/25/15/15/25), denies wait-only f
     [seatsLine, orderTurn([['build_structure', 'tower']], { plan: ['Build a tower'], state: { population: { used: 3 } } })].forEach(x => l.addLine(x));
     let s = l.profile().seats[0];
     assert.equal(s.index.parts, 5);
-    assert.equal(s.index.of, 4);                                       // no strategy sample yet
+    assert.equal(s.index.of, 3);                                       // no tactical combat and no strategy sample yet
     l.addLine(timelineOf([tick(5, 100, 500)])); l.addLine(resultsOf('b'));
     s = l.profile().seats.find(x => x.id === 'a');
-    assert.equal(s.index.of, 5);
-    // Plan + wait-only talker earns 0 grounding, 0 macro, 0 tactical -> near-zero WAR Score.
+    assert.equal(s.index.of, 4);                                       // peaceful match leaves tactical N/A
+    // Plan + wait-only talker earns 0 grounding, 0 macro, null (N/A) tactical -> near-zero WAR Score.
     const talker = WarEval.createLedger();
     [seatsLine, orderTurn([['wait']], { plan: ['Build a tower', 'Train militia'], state: { population: { used: 3 }, workers: { total: 3, idle: 3 } } })]
         .concat(Array.from({ length: 12 }, () => orderTurn([['wait']], { state: { population: { used: 3 }, workers: { total: 3, idle: 3 } } })), [over])
         .forEach(x => talker.addLine(x));
     const ts = talker.profile().seats[0];
-    assert.deepEqual([ts.grounding.score, ts.macro.score, ts.tactical.score], [0, 0, 0]);
+    assert.deepEqual([ts.grounding.score, ts.macro.score, ts.tactical.score], [0, 0, null]);
     assert.ok(ts.index.value < 5);
     // A seat no model decided for has no WAR Score.
     const other = l.profile().seats.find(x => x.id === 'b');

@@ -86,7 +86,7 @@ class UIManager {
     // The civilizations, from their data (b1056). Every list of them in this file was
     // written out by hand -- five copies of the names, two of the colours, three of the
     // ids -- so a new civilization would have been missing from half the screens.
-    static civIds() { return typeof CIVILIZATIONS !== 'undefined' ? Object.keys(CIVILIZATIONS) : ['egyptian', 'greek', 'persian', 'yamato']; }
+    static civIds() { return typeof CIVILIZATIONS !== 'undefined' ? Object.keys(CIVILIZATIONS) : ['egyptian', 'greek', 'persian', 'yamato', 'roman', 'viking', 'maya']; }
     civNames() {
         const out = {};
         for (const id of UIManager.civIds()) {
@@ -748,7 +748,11 @@ class UIManager {
         if (sizeEl) sizeEl.value = String(this.setupMapSize());
         // Map/difficulty lives on the setup screens (shared global setting).
         const diffEl = document.getElementById('setupDifficulty');
-        if (diffEl && typeof getDifficulty === 'function') diffEl.value = getDifficulty();
+        if (diffEl) {
+            if (typeof getDifficulty === 'function') diffEl.value = getDifficulty();
+            diffEl.disabled = false;
+            diffEl.title = '';
+        }
         // Turn-based is an ARENA setting: it only means anything when seats are
         // competing for turns, so the campaign screen hides it entirely.
         const tbWrap = document.getElementById('setupTurnBased');
@@ -851,26 +855,51 @@ class UIManager {
         return s || null;
     }
 
-    // Fixed-length runs keep the original single seed. Multi-map runs always
-    // finish a complete rotation before moving to the next layout.
+    // Stratified multi-difficulty blocks (`2x2`, `full`) start at the chosen
+    // difficulty, swap seats & civs inside each block, and step up one difficulty
+    // (wrapping Hard -> Easy) with a fresh map seed + fresh civilizations per block.
+    // `swap` rotates all seats on a single map/difficulty.
+    seriesMode() {
+        if (this._setupMode === 'campaign') return '1';
+        const cfg = this._arenaConfig;
+        if (!cfg) return '1';
+        const m = cfg.seriesMode;
+        if (m === '1' || m === 'swap' || m === '2x2' || m === 'full') return m;
+        if (m === '2x2em' || m === '2x2mh') return '2x2';
+        if (cfg.seriesFull === true) return 'full';
+        if (cfg.seriesMaps === 2 || cfg.seriesMaps === 3) return 'maps' + cfg.seriesMaps;
+        const n = parseInt(cfg.seriesCount, 10);
+        return (isFinite(n) && n >= 2 && n <= 4) ? String(n) : '1';
+    }
     setupSeriesMaps() {
-        const n = this._arenaConfig?.seriesMaps;
-        return this._setupMode !== 'campaign' && (n === 2 || n === 3) ? n : 1;
+        const m = this.seriesMode();
+        if (m === 'full' || m === 'maps3') return 3;
+        if (m === '2x2' || m === 'maps2') return 2;
+        return 1;
     }
     fullRotation() {
-        return this._setupMode !== 'campaign' && this._arenaConfig?.seriesFull === true;
+        return this.seriesMode() === 'full';
+    }
+    isStratifiedSeries() {
+        const m = this.seriesMode();
+        return m === '2x2' || m === 'full';
     }
     setupSeriesCount() {
         if (this._setupMode === 'campaign') return 1;
-        const maps = this.setupSeriesMaps();
-        if (this.fullRotation()) return 3 * this.setupSlotCount();
-        if (maps > 1) return maps * this.setupSlotCount();
-        const n = parseInt(this._arenaConfig?.seriesCount, 10);
+        const seats = this.setupSlotCount(), m = this.seriesMode();
+        if (m === 'full' || m === 'maps3') return 3 * seats;
+        if (m === '2x2' || m === 'maps2') return 2 * seats;
+        if (m === 'swap') return seats;
+        const n = parseInt(m, 10);
         return (isFinite(n) && n >= 1 && n <= 4) ? n : 1;
     }
     seriesChoice() {
-        if (this.fullRotation()) return 'full';
-        return this.setupSeriesMaps() > 1 ? 'maps' + this.setupSeriesMaps() : String(this.setupSeriesCount());
+        const m = this.seriesMode();
+        if (m === '1' || m === 'swap' || m === '2x2' || m === 'full') return m;
+        // Map legacy saved configs cleanly onto the 4 dropdown choices.
+        if (m === 'maps2') return '2x2';
+        if (m === 'maps3') return 'full';
+        return 'swap';
     }
     // Presets only edit the draft. Keep a single undo point across both
     // shortcuts and never copy the roster, credentials or prompts into it.
@@ -885,12 +914,13 @@ class UIManager {
             }
             this._beforePreset = null;
         } else {
-            if (choice !== 'maps3' && choice !== 'full') return;
-            const keys = ['seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','lockstepSliceMs','seed'];
+            const norm = (choice === 'maps3' || choice === '2x2em' || choice === '2x2mh') ? '2x2' : choice;
+            if (norm !== '2x2' && norm !== 'full') return;
+            const keys = ['seriesMode','seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','lockstepSliceMs','seed'];
             if (!this._beforePreset) this._beforePreset = Object.fromEntries(keys.map(k => [k,cfg[k]]));
             Object.assign(cfg, { turnBased: true, roundTimeoutSec: 180, lockstepSliceMs: 5000,
                 seed: this.setupSeed() || 'war-01' });
-            this.setSeriesChoice(choice);
+            this.setSeriesChoice(norm);
         }
         this.saveSetup();
         this.renderSetupOptions();
@@ -898,9 +928,26 @@ class UIManager {
     }
 
     setSeriesChoice(v) {
-        this._arenaConfig.seriesFull = v === 'full';
-        this._arenaConfig.seriesMaps = v === 'maps2' ? 2 : v === 'maps3' ? 3 : 1;
-        this._arenaConfig.seriesCount = Math.min(4, Math.max(1, parseInt(v, 10) || 1));
+        const cfg = this._arenaConfig;
+        if (!cfg) return;
+        const seats = this.setupSlotCount();
+        const norm = (v === '2x2em' || v === '2x2mh') ? '2x2' : v;
+        if (norm === '1' || norm === 'swap' || norm === '2x2' || norm === 'full') {
+            cfg.seriesMode = norm;
+            cfg.seriesFull = norm === 'full';
+            cfg.seriesMaps = norm === 'full' ? 3 : norm === '2x2' ? 2 : 1;
+            cfg.seriesCount = norm === '1' ? 1 : norm === 'swap' ? seats : cfg.seriesMaps * seats;
+        } else if (norm === 'maps2' || norm === 'maps3') {
+            delete cfg.seriesMode;
+            cfg.seriesFull = false;
+            cfg.seriesMaps = norm === 'maps3' ? 3 : 2;
+            cfg.seriesCount = 1;
+        } else {
+            delete cfg.seriesMode;
+            cfg.seriesFull = false;
+            cfg.seriesMaps = 1;
+            cfg.seriesCount = Math.min(4, Math.max(1, parseInt(norm, 10) || 1));
+        }
     }
     setSetupSeriesCount(v) {
         if (!this._arenaConfig) return;
@@ -910,19 +957,45 @@ class UIManager {
         this.renderArenaSlots();
     }
 
+    // Keep each slot's chosen civilization across blocks. Slots set to 'random'
+    // stay 'random' in the preview and draw fresh unused civilizations at runtime
+    // whenever a new difficulty block starts in startNextSeriesMatch().
+    static blockCivsFor(baseCivs, pass, seats) {
+        const k = Math.max(1, Number(seats) || 2);
+        const pool = UIManager.civIds();
+        return Array.isArray(baseCivs) && baseCivs.length >= k
+            ? baseCivs.slice(0, k)
+            : pool.slice(0, k);
+    }
+
+    setupSlotCivs() {
+        const seats = this.setupSlotCount();
+        const slots = this._arenaConfig && Array.isArray(this._arenaConfig.slots) ? this._arenaConfig.slots : null;
+        if (!slots || slots.length < seats) return null;
+        const civs = slots.slice(0, seats).map(s => s && s.civ).filter(Boolean);
+        return civs.length === seats ? civs : null;
+    }
+
     setupSeriesSchedule(seed) {
-        const seats = this.setupSlotCount(), full = this.fullRotation();
-        const multi = !full && this.setupSeriesMaps() > 1;
+        const seats = this.setupSlotCount(), m = this.seriesMode();
+        const strat = this.isStratifiedSeries();
+        const multiMap = strat || m === 'maps2' || m === 'maps3';
         const levels = ['easy', 'medium', 'hard'];
         const first = typeof getDifficulty === 'function' ? getDifficulty() : 'easy';
         const start = Math.max(0, levels.indexOf(first));
+        const blockLevels = m === '2x2' ? [levels[start], levels[(start + 1) % 3]]
+            : m === 'full' ? [levels[start], levels[(start + 1) % 3], levels[(start + 2) % 3]]
+            : null;
+        const baseCivs = strat ? this.setupSlotCivs() : null;
         return Array.from({ length: this.setupSeriesCount() }, (_, i) => {
-            // A complete pass of the seats changes either difficulty or seed.
+            // A complete pass of the seats steps to the next difficulty block / seed.
             const pass = Math.floor(i / seats);
-            const map = multi ? 1 + pass : 1;
-            const difficulty = levels[(start + (full ? pass : 0)) % levels.length];
+            const map = multiMap ? 1 + pass : 1;
+            const difficulty = blockLevels ? blockLevels[pass % blockLevels.length] : first;
             const mapSeed = map === 1 || seed == null ? seed : seed + '-map' + map;
-            return { round: i + 1, map, mapSeed, difficulty, rotation: i % seats };
+            const item = { round: i + 1, map, mapSeed, difficulty, rotation: i % seats };
+            if (strat) item.civs = UIManager.blockCivsFor(baseCivs, pass, seats);
+            return item;
         });
     }
 
@@ -931,24 +1004,45 @@ class UIManager {
         if (!plan) return;
         const total = this.setupSeriesCount();
         plan.hidden = total < 2;
-        const full = this.fullRotation();
+        const mode = this.seriesMode(), choice = this.seriesChoice();
+        const full = mode === 'full', strat = this.isStratifiedSeries();
         const label = document.querySelector('label[for="setupDifficulty"]');
         if (label) {
-            label.dataset.i18n = full ? 'ar.seriesFirst' : 'ar.fDifficulty';
+            label.dataset.i18n = strat ? 'ar.seriesFirst' : 'ar.fDifficulty';
             label.textContent = t(label.dataset.i18n);
         }
         if (this._setupMode === 'campaign') return;
         const seats = this.setupSlotCount();
         const select = document.getElementById('setupSeriesCount');
-        for (const n of [2, 3]) {
-            const opt = select.querySelector('option[value="maps' + n + '"]');
-            opt.textContent = t('ar.seriesMaps', { maps: n, n: n * seats });
+        if (select) {
+            const labels = {
+                '1':    t('ar.series1'),
+                'swap': t('ar.seriesSwap', { n: seats }),
+                '2x2':  seats === 2 ? t('ar.series2x2', { n: seats * 2 }) : t('ar.series2x2N', { n: seats * 2 }),
+                'full': seats === 2 ? t('ar.seriesFull2', { n: seats * 3 }) : t('ar.fullRotation', { n: seats * 3 })
+            };
+            for (const [val, lbl] of Object.entries(labels)) {
+                const opt = select.querySelector(`option[value="${val}"]`);
+                if (opt) { opt.textContent = lbl; opt.removeAttribute('title'); }
+            }
+            select.value = choice;
+            // Native <select> popups ignore <option title> and show select/ancestor title
+            // over every hovered item, so keep one clean 4-line legend on the field instead.
+            select.removeAttribute('title');
+            const field = select.closest && select.closest('.f-series');
+            if (field) {
+                field.title = [
+                    `${labels['1']} — ${t('ar.series1Tip').replace(/^[^—]+—\s*/, '')}`,
+                    `${labels['swap']} — ${t('ar.seriesSwapTip').replace(/^[^—]+—\s*/, '')}`,
+                    `${labels['2x2']} — ${t('ar.series2x2Tip').replace(/^[^—]+—\s*/, '')}`,
+                    `${labels['full']} — ${t('ar.seriesFullTip').replace(/^[^—]+—\s*/, '')}`
+                ].join('\n');
+            }
         }
-        select.querySelector('option[value="full"]').textContent = t('ar.fullRotation', { n: seats * 3 });
-        select.value = this.seriesChoice();
         if (plan.hidden) return;
         const schedule = this.setupSeriesSchedule(this.setupSeed());
         const esc = s => this.escapeHtml(String(s));
+        const civNames = this.civNames();
         const players = Array.from({ length: seats }, (_, i) => i);
         const blocks = new Map();
         for (const r of schedule) {
@@ -962,13 +1056,16 @@ class UIManager {
             const paths = players.map(i =>
                 `<td data-label="${esc(t('ar.seriesPlayer', { n: i + 1 }))}">${block.map(r => (i + r.rotation) % seats + 1).join(' → ')}</td>`);
             const terrain = { easy: 'summer', medium: 'winter', hard: 'desert' }[first.difficulty];
-            const level = full ? `<td class="series-level ${terrain}" data-label="${esc(t('ar.fDifficulty'))}">${esc(t('art.terrain.' + terrain))}</td>` : '';
-            return `<tr><th scope="row" data-label="${esc(t('ar.fSeries'))}">${first.round}–${last.round}</th><td>${esc(seed)}</td>${level}${paths.join('')}</tr>`;
+            const level = strat ? `<td class="series-level ${terrain}" data-label="${esc(t('ar.fDifficulty'))}">${esc(t('art.terrain.' + terrain))}</td>` : '';
+            const civList = strat && Array.isArray(first.civs)
+                ? `<td data-label="${esc(t('ar.seriesCivs'))}">${esc(first.civs.map(c => c === 'random' ? t('ar.civRandom') : (civNames[c] || c)).join(' / '))}</td>` : '';
+            return `<tr><th scope="row" data-label="${esc(t('ar.fSeries'))}">${first.round}–${last.round}</th><td>${esc(seed)}</td>${level}${civList}${paths.join('')}</tr>`;
         });
         const balanced = total % seats === 0;
         plan.classList.toggle('is-partial', !balanced);
-        plan.innerHTML = `<p><b>${esc(t('ar.seriesTotal', { n: total }))}</b> ${esc(t(full ? 'ar.seriesFull' : balanced ? 'ar.seriesEven' : 'ar.seriesPartial'))}</p>
-            <div class="series-plan-scroll"><table><thead><tr><th>${esc(t('ar.fSeries'))}</th><th>${esc(t('series.mapSeed'))}</th>${full ? '<th>' + esc(t('ar.fDifficulty')) + '</th>' : ''}
+        const descKey = full ? 'ar.seriesFull' : strat ? 'ar.seriesStrat' : balanced ? 'ar.seriesEven' : 'ar.seriesPartial';
+        plan.innerHTML = `<p><b>${esc(t('ar.seriesTotal', { n: total }))}</b> ${esc(t(descKey))}</p>
+            <div class="series-plan-scroll"><table><thead><tr><th>${esc(t('ar.fSeries'))}</th><th>${esc(t('series.mapSeed'))}</th>${strat ? '<th>' + esc(t('ar.fDifficulty')) + '</th><th>' + esc(t('ar.seriesCivs')) + '</th>' : ''}
             ${players.map(i => `<th>${esc(t('ar.seriesPlayer', { n: i + 1 }))}</th>`).join('')}</tr></thead>
             <tbody>${rows.join('')}</tbody></table></div>`;
     }
@@ -2939,18 +3036,20 @@ class UIManager {
     }
 
     // Rotate ALL participants by `roundIdx` spawn corners on a fixed-seed map.
-    // Each spawn slot keeps its original civilization, so with distinct civs configured
-    // every participant plays a new spawn corner AND a new civilization every match.
-    static rotateSeriesSetup(baseSetup, roundIdx) {
+    // Each spawn slot keeps its original civilization (or uses `blockCivs[i]` when
+    // stepping into a fresh stratified difficulty block), so every participant plays
+    // each spawn corner AND each civilization in the block once.
+    static rotateSeriesSetup(baseSetup, roundIdx, blockCivs) {
         const src = Array.isArray(baseSetup) ? baseSetup : [];
         const k = src.length;
         if (!k) return [];
         const r = ((Math.floor(Number(roundIdx) || 0) % k) + k) % k;
+        const civs = Array.isArray(blockCivs) && blockCivs.length === k ? blockCivs : null;
         return src.map((slot, i) => {
             const from = ((i - r) % k + k) % k;
             const mover = src[from];
             return Object.assign({}, JSON.parse(JSON.stringify(mover)), {
-                civ: slot.civ,
+                civ: civs && civs[i] && civs[i] !== 'random' ? civs[i] : slot.civ,
                 seriesKey: UIManager.seriesKeyOf(mover, from)
             });
         });
@@ -7205,8 +7304,12 @@ class UIManager {
         this.clearSeriesTimer();
         const agg = WarSeason.poolSeries(series.matches || []);
         const done = series.matches.length;
-        const levels = new Set(series.schedule?.map(r => r.difficulty));
-        const meta = levels.size > 1 ? 'series.fullMeta' : series.schedule?.some(r => r.map > 1) ? 'series.multiMeta' : 'series.meta';
+        const levels = [...new Set((series.schedule || []).map(r => r.difficulty).filter(Boolean))];
+        const metaText = levels.length >= 3
+            ? t('series.fullMeta', { seed: series.seed })
+            : levels.length === 2
+                ? t('series.stratMeta', { seed: series.seed, levels: levels.map(l => t('ar.diffShort.' + l)).join(' / ') })
+                : t(series.schedule?.some(r => r.map > 1) ? 'series.multiMeta' : 'series.meta', { seed: series.seed });
         const more = !series.stopped && series.round < series.total;
         const civNames = this.civNames();
         const esc = s => this.escapeHtml(String(s == null ? '' : s));
@@ -7261,7 +7364,7 @@ class UIManager {
             <div class="series-head">
                 <h3>${esc(t(titleKey, { r: done, n: series.total }))}</h3>
             </div>
-            <p class="series-meta">${esc(t(meta, { seed: series.seed }))}</p>
+            <p class="series-meta">${esc(metaText)}</p>
             <details class="series-results"${el.querySelector?.('.series-results')?.open ? ' open' : ''}>
                 <summary>${esc(t('series.boardSummarySec'))}</summary>
             <div class="series-table-wrap">
@@ -7335,7 +7438,34 @@ class UIManager {
         this.clearSeriesTimer();
         const nextRound = series.round + 1;
         const planned = series.schedule?.[nextRound - 1];
-        const nextSetup = UIManager.rotateSeriesSetup(series.baseSetup, planned?.rotation ?? nextRound - 1);
+        // When stepping into a new stratified block that still has 'random' civ slots,
+        // draw fresh civilizations not used in earlier blocks and lock them across all
+        // swap rounds of this block so both seats play the same drawn civ pair.
+        if (planned && planned.map > 1 && Array.isArray(planned.civs) && planned.civs.includes('random')) {
+            const all = UIManager.civIds();
+            const used = new Set((series.baseSetup || []).map(s => s && s.civ).filter(c => c && c !== 'random'));
+            for (const r of (series.schedule || [])) {
+                if (r.map < planned.map && Array.isArray(r.civs)) {
+                    for (const c of r.civs) if (c && c !== 'random') used.add(c);
+                }
+            }
+            for (const c of planned.civs) if (c && c !== 'random') used.add(c);
+            const inBlock = new Set(planned.civs.filter(c => c && c !== 'random'));
+            const resolved = planned.civs.map(c => {
+                if (c !== 'random') return c;
+                let pool = all.filter(x => !used.has(x));
+                if (!pool.length) pool = all.filter(x => !inBlock.has(x));
+                if (!pool.length) pool = all;
+                const pick = pool[Math.floor(Math.random() * pool.length)];
+                used.add(pick);
+                inBlock.add(pick);
+                return pick;
+            });
+            for (const r of (series.schedule || [])) {
+                if (r.map === planned.map) r.civs = resolved.slice();
+            }
+        }
+        const nextSetup = UIManager.rotateSeriesSetup(series.baseSetup, planned?.rotation ?? nextRound - 1, planned?.civs);
         const rec = this.game.openAIAIManager && this.game.openAIAIManager.transcripts;
         try { if (rec) await rec.purge(); } catch (e) { /* starting anyway */ }
         const nextSeries = Object.assign({}, series, { round: nextRound });
@@ -7355,7 +7485,9 @@ class UIManager {
             kind: 'war-series-report/1',
             scale: typeof WarEval !== 'undefined' ? WarEval.SCALE : null,
             seed: series.seed,
-            schedule: series.schedule?.map(({ round, map, mapSeed, difficulty, rotation }) => ({ round, map, mapSeed, difficulty, rotation })),
+            schedule: series.schedule?.map(({ round, map, mapSeed, difficulty, rotation, civs }) => civs
+                ? { round, map, mapSeed, difficulty, rotation, civs: civs.slice() }
+                : { round, map, mapSeed, difficulty, rotation }),
             totalMatches: series.total,
             completedMatches: (series.matches || []).length,
             pooled: WarSeason.poolSeries(series.matches || []),

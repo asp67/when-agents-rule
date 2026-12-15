@@ -202,7 +202,7 @@
             return {
                 name: s.name || s.model || s.id, id: s.id, seat: s.seat, civ: s.civ,
                 decisions: s.decisions, rank: number(row.rank), winner: !!row.winner,
-                warmup: !!s.warmup, scores, battles: number(t.battles),
+                warmup: !!s.warmup, scores, index: number(s.index?.value), battles: number(t.battles),
                 lead: s.strategy?.leadShare==null ? null : number(100*s.strategy.leadShare),
                 example: example(g,turns), nextTurn, incidents: incidents(t,recorded),
                 progress: advancement(turns,s.strategy?.ages), retries: retries(recorded),
@@ -253,7 +253,10 @@
             shared:'Shared rounds', led:'Ahead', early:'Early sample', unknown:'No comparable data',
             lead:'Power lead incl. ties', battles:'Battles', errors:'Recorded refusals', clear:'No rated orders refused', next:'Next turn, orders accepted', again:'Same issue again',
             reasons:['Insufficient resources','Building unavailable at this age','Unit unavailable at this age','Invalid map tile','No workers available to build','No workers available for farms','No workers to reassign','Target out of sight','Missing input','Unreadable command','Invalid reference','Requirement unmet'],
-            tie:'Tie', gap:'pts', inspect:'Most frequent refusal', rounds:'Rounds with scores'
+            tie:'Tie', gap:'pts', inspect:'Most frequent refusal', rounds:'Rounds with scores',
+            naturalWins:'Natural wins', draws:'draws',
+            stratifiedNote:'{0} balanced worlds ({1} games, seat & civ swapped per difficulty). Descriptive evidence for this series.',
+            winnerVsProfile:'{0} won on the board despite a lower Match Profile ({1} vs {2}) — natural victory always decides the match.'
         },
         de: {
             evidence:["Bleibt der Vorsprung bestehen?", "Jede Spalte zeigt den mittleren Punktabstand, nachdem beide Modelle jeden Platz gespielt haben. Ein Strich steht für fehlende Werte oder Plätze.", "Punktabstand", "Ca. 95%-Intervall", "Jede Karte zählt einmal. Enthält das Intervall die Null, bleibt die Führung offen. Bei wenigen Karten ist die Schätzung unsicher. Ein Strich bedeutet fehlende Werte oder zu wenig Streuung.", "Ein Intervall benötigt mindestens drei Karten mit gleichen geprüften Einstellungen, vollständigen Rotationen und messbarer Streuung.", "Unklar", "Vorteil für"],
@@ -270,7 +273,10 @@
             shared:'Gemeinsame Runden', led:'Vorn', early:'Wenig Daten', unknown:'Keine Vergleichsdaten',
             lead:'Stärkste Partei inkl. Gleichstand', battles:'Gefechte', errors:'Abgelehnte Befehle', clear:'Kein gewerteter Befehl abgelehnt', next:'Im Folgezug angenommen', again:'Gleicher Fehler erneut',
             reasons:['Ressourcen fehlen','Gebäude in diesem Zeitalter nicht verfügbar','Einheit in diesem Zeitalter nicht verfügbar','Ungültiges Kartenfeld','Keine Arbeiter zum Bauen verfügbar','Keine Arbeiter für Felder verfügbar','Keine Arbeiter zum Umverteilen','Ziel außer Sicht','Fehlende Angabe','Unlesbarer Befehl','Ungültiger Verweis','Voraussetzung fehlt'],
-            tie:'Gleichstand', gap:'Pkt.', inspect:'Häufigster Ablehnungsgrund', rounds:'Runden mit Wertung'
+            tie:'Gleichstand', gap:'Pkt.', inspect:'Häufigster Ablehnungsgrund', rounds:'Runden mit Wertung',
+            naturalWins:'Echte Siege', draws:'Unentschieden',
+            stratifiedNote:'{0} ausgeglichene Welten ({1} Partien, Startplatz & Zivilisation je Stufe getauscht). Beschreibender Überblick für diese Serie.',
+            winnerVsProfile:'{0} gewann das Spiel trotz niedrigerem Spielprofil ({1} gegen {2}) — der Sieg auf der Karte zählt immer.'
         },
         es: {
             evidence:["¿Se mantiene la ventaja?", "Cada columna muestra la diferencia media de puntos tras jugar ambos modelos en cada posición. Una raya indica que faltan puntuaciones o posiciones.", "Diferencia", "Intervalo aprox. del 95 %", "Cada mapa cuenta una vez. Si el intervalo incluye el cero, la ventaja es incierta. Con pocos mapas la estimación es frágil. Una raya indica datos incompletos o variación insuficiente.", "El intervalo requiere al menos tres mapas con ajustes verificados idénticos, rotaciones completas y variación medible.", "Sin claridad", "Favorece a"],
@@ -287,7 +293,10 @@
             shared:'Rondas compartidas', led:'Por delante', early:'Pocos datos', unknown:'Sin datos comparables',
             lead:'Liderazgo en poder con empates', battles:'Batallas', errors:'Órdenes rechazadas', clear:'Ninguna orden evaluada fue rechazada', next:'Órdenes aceptadas en el siguiente turno', again:'Se repitió el problema',
             reasons:['Recursos insuficientes','Edificio no disponible en esta edad','Unidad no disponible en esta edad','Casilla no válida','Sin trabajadores para construir','Sin trabajadores para granjas','Sin trabajadores para reasignar','Objetivo fuera de vista','Falta un parámetro','Orden ilegible','Referencia no válida','Requisito incumplido'],
-            tie:'Empate', gap:'pts', inspect:'Motivo de rechazo más frecuente', rounds:'Rondas puntuadas'
+            tie:'Empate', gap:'pts', inspect:'Motivo de rechazo más frecuente', rounds:'Rondas puntuadas',
+            naturalWins:'Victorias naturales', draws:'empates',
+            stratifiedNote:'{0} mundos equilibrados ({1} partidas, asiento y civilización intercambiados por dificultad). Evidencia descriptiva de esta serie.',
+            winnerVsProfile:'{0} ganó la partida pese a un perfil inferior ({1} frente a {2}): la victoria en el mapa siempre decide.'
         },
         zh: {
             evidence:["领先优势稳定吗？", "双方都轮换所有席位后，每列显示平均分差。横线表示分数或席位不完整。", "分差", "约 95% 区间", "每张地图只计一次。若区间包含零，则领先优势不明确。地图较少时，估计不稳定。横线表示数据不完整或差异波动过小。", "估算区间需要至少三张地图，设置相同且经过验证，席位轮换完整，分差存在可测的波动。", "尚不明确", "倾向于"],
@@ -304,7 +313,10 @@
             shared:'共同对局', led:'领先', early:'数据较少', unknown:'无可比数据',
             lead:'实力领先（含并列）', battles:'战斗次数', errors:'被拒绝的指令', clear:'没有被拒绝的已评分指令', next:'下一回合接受的非等待指令', again:'同一问题再次出现',
             reasons:['资源不足','当前时代无法建造此建筑','当前时代无法训练此单位','地图格无效','没有工人可供建造','没有工人可供耕作','没有工人可供调配','目标不在视野内','缺少参数','无法解析指令','引用无效','未满足条件'],
-            tie:'持平', gap:'分', inspect:'最常见的拒绝原因', rounds:'有评分的对局'
+            tie:'持平', gap:'分', inspect:'最常见的拒绝原因', rounds:'有评分的对局',
+            naturalWins:'自然胜场', draws:'平局',
+            stratifiedNote:'共 {0} 个均衡世界（{1} 局，各难度互换席位与文明）。仅作本系列赛的描述性记录。',
+            winnerVsProfile:'{0} 虽然对局画像分数较低（{1} 对比 {2}），但赢得了实际对局——自然胜负始终决定结果。'
         }
     };
     const lang = () => copy[typeof getUiLang === 'function' ? getUiLang() : 'en'] || copy.en;
@@ -357,7 +369,8 @@
             lineup:'The number is the starting seat. The civilization stays with that seat while models rotate.',
             record:'First places out of matches played, then finishing positions in round order. Orders accepted counts valid orders out of those rated. Waits are excluded.',
             best:'The category with this model’s largest average lead. The fraction counts rounds it led in that category.',
-            by:'by', range:'{0} to {1}', overall:'Entire series'
+            by:'by', range:'{0} to {1}', overall:'Entire series',
+            naturalWins:'Actual natural victories (Wonder or Last Standing), separate from the five descriptive Match Profile bars. Manual ends are excluded.'
         },
         de:{
             pressure:{
@@ -405,7 +418,8 @@
             lineup:'Die Zahl bezeichnet den Startplatz. Beim Modellwechsel bleibt die Zivilisation am Platz.',
             record:'Erste Plätze von allen Partien, dann die Platzierungen in Spielreihenfolge. Angenommene Befehle im Verhältnis zu den gewerteten Befehlen, ohne Warten.',
             best:'Kategorie mit dem größten mittleren Vorsprung dieses Modells. Der Bruch zählt die Partien mit Führung in dieser Kategorie.',
-            by:'mit',range:'{0} bis {1}',overall:'Gesamte Serie'
+            by:'mit',range:'{0} bis {1}',overall:'Gesamte Serie',
+            naturalWins:'Tatsächliche Siege auf der Karte (Weltwunder oder Letzter Überlebender), getrennt von den fünf beschreibenden Profilbalken. Manuelle Abbrüche zählen nicht.'
         },
         es:{
             pressure:{
@@ -453,7 +467,8 @@
             lineup:'El número indica la posición inicial. La civilización permanece en ella al rotar los modelos.',
             record:'Primeros puestos de todas las partidas, luego posiciones finales en orden. Órdenes aceptadas de todas las evaluadas, sin esperas.',
             best:'Categoría con la mayor ventaja media del modelo. La fracción indica las partidas en las que superó al rival.',
-            by:'por',range:'{0} a {1}',overall:'Toda la serie'
+            by:'por',range:'{0} a {1}',overall:'Toda la serie',
+            naturalWins:'Victorias naturales reales (Maravilla o Último en pie), separadas de las cinco barras descriptivas del perfil. Se excluyen finales manuales.'
         },
         zh:{
             pressure:{
@@ -494,7 +509,8 @@
             lineup:'数字为初始席位。模型轮换时，文明保持在原席位。',
             record:'第一名次数与总局数，随后依次列出每局排名。已接受指令占被评估指令的比例，不含等待。',
             best:'该模型平均领先最多的类别。分数表示在该类别中领先的局数与有效局数。',
-            by:'领先',range:'{0} 至 {1}',overall:'整个系列'
+            by:'领先',range:'{0} 至 {1}',overall:'整个系列',
+            naturalWins:'实际自然胜场（奇观或最后存活），与五项描述性对局画像分开展示。手动结束的对局不计入。'
         }
     };
     const help=()=>guidance[typeof getUiLang==='function'?getUiLang():'en'] || guidance.en;
@@ -912,8 +928,24 @@
         }).join('')+'</div>';
     }
 
-    // Collapse each complete seat rotation to one paired difference. A
-    // difficulty change on the same seed never becomes another map sample.
+    // Natural outcome gap for one shared round (points per 100, excluding manual ends).
+    function naturalRoundGap(a, b, count) {
+        const out = a.outcome || b.outcome;
+        if (out === 'manual' || out === 'stopped' || out === 'aborted') return null;
+        if (out === 'mutual_destruction' || out === 'draw') return { gap: 0, side: 0 };
+        if (a.rank == null || b.rank == null) return null;
+        if (count === 2) {
+            if (a.rank < b.rank) return { gap: 100, side: 1 };
+            if (b.rank < a.rank) return { gap: -100, side: -1 };
+            return { gap: 0, side: 0 };
+        }
+        const aw = a.rank === 1 ? 1 : 0, bw = b.rank === 1 ? 1 : 0;
+        return { gap: (aw - bw) * 100, side: aw - bw };
+    }
+
+    // Collapse each complete seat rotation to one paired difference. Supports
+    // same-difficulty multi-map rotations, single-seed multi-difficulty series,
+    // and stratified 2x2x2 series (fresh seed + civ/seat swap per difficulty).
     function rotationEvidence(pair, stats) {
         if (pair.mixed || !pair.rounds) return null;
         const seeds=new Set(), levels=new Set(), groups=new Map(), setups=new Set();
@@ -933,15 +965,30 @@
             groups.get(key).rounds.push([a,b]);
         }
         const byMap=levels.size===1;
-        if (groups.size<2 || (!byMap && seeds.size!==1)) return null;
+        const stratified=levels.size>1 && seeds.size>1;
+        if (groups.size<2) return null;
         const blocks=Array.from(groups.values());
+        let totalA=0, totalB=0, totalDraws=0;
         for (const block of blocks) {
             block.complete=block.rounds.length===count && [0,1].every(side=>{
                 const seats=new Set(block.rounds.map(r=>r[side].seat));
                 return seats.size===count && [...seats].every(i=>Number.isInteger(i) && i>=0 && i<count);
             });
+            let aW=0, bW=0, dr=0, gapSum=0, allNatural=block.complete;
+            for (const [a,b] of block.rounds) {
+                const ng=naturalRoundGap(a,b,count);
+                if (!ng) { allNatural=false; continue; }
+                if (ng.side>0) aW++; else if (ng.side<0) bW++; else dr++;
+                gapSum+=ng.gap;
+            }
+            block.wins=[aW,bW,dr];
+            block.outcomeGap=allNatural ? gapSum/count : null;
+            totalA+=aW; totalB+=bW; totalDraws+=dr;
         }
         const allow=verified && setups.size===1 && byMap && seeds.size>=3 && typeof stats?.interval==='function';
+        const outcomeGaps=blocks.map(b=>b.outcomeGap);
+        const outcomeEst=allow && outcomeGaps.every(Number.isFinite) ? stats.interval(outcomeGaps,-100,100) : null;
+        const outcomes={gaps:outcomeGaps,wins:[totalA,totalB,totalDraws],interval:outcomeEst?.sd>0 ? outcomeEst : null};
         const rows=axes.map(key=>{
             const gaps=blocks.map(({rounds,complete})=>{
                 if (!complete) return null;
@@ -957,32 +1004,61 @@
             // Avoid implying certainty from identical or indistinguishable gaps.
             return {gaps,interval:estimate?.sd>0 ? estimate : null};
         });
-        return {byMap,blocks,rows};
+        return {byMap,stratified,worlds:seeds.size,blocks,outcomes,rows};
     }
 
     function rotationTable(pair,left,right) {
         const data=rotationEvidence(pair,typeof WarSeason==='undefined' ? null : WarSeason);
         if (!data) return '';
         const c=lang(), w=c.evidence;
-        const hasInterval=data.rows.some(r=>r.interval);
+        const hasInterval=data.rows.some(r=>r.interval) || !!data.outcomes?.interval;
         const h=help(), ci=h.ci;
         const short=[left,right].some(m=>String(m.name).length>22);
         const display=m=>short?h.model+(m===left?' A':' B'):m.name;
         const legend=short?'<div class="wr-legend">'+[left,right].map((m,i)=>
             '<strong class="wr-h'+i+'">'+display(m)+' · '+escape(m.name)+'</strong>').join('')+'</div>':'';
-        const headers=data.blocks.map(b=>'<th scope="col">'+(data.byMap ?
-            hint(h.map+' · '+escape(b.seed),h.seed) : c.terrain[b.level])+'</th>').join('');
+        const blockTitle=b=>data.byMap ? h.map+' · '+escape(b.seed)
+            : data.stratified ? c.terrain[b.level]+' · '+escape(b.seed)
+            : c.terrain[b.level];
+        const headers=data.blocks.map(b=>'<th scope="col">'+((data.byMap || data.stratified) ?
+            hint(blockTitle(b),h.seed) : c.terrain[b.level])+'</th>').join('');
         const endpoint=v=>v===0 ? '0' : display(v>0?left:right)+' +'+Math.abs(v).toFixed(1);
         function cell(gap,block,key) {
             if (gap==null) return '<td>'+hint('—',h.skipped)+'</td>';
             const v=tenth(gap), winner=v>0?left:right, other=v>0?right:left;
             const mean=j=>(block.rounds.reduce((sum,r)=>sum+r[j].scores[key],0)/block.rounds.length).toFixed(1);
-            const detail=fill(h.block,block.rounds.length,data.byMap?block.seed:c.terrain[block.level],
+            const detail=fill(h.block,block.rounds.length,data.byMap?block.seed:data.stratified?(c.terrain[block.level]+' · '+block.seed):c.terrain[block.level],
                 left.name,mean(0),right.name,mean(1));
             const label=v===0 ? c.tie : '<strong class="wr-h'+(v>0?0:1)+'">'+escape(display(winner))+
                 '</strong> '+h.by+' '+Math.abs(v).toFixed(1)+' '+c.gap;
             const why=v===0 ? h.tie : fill(h.gap,winner.name,other.name,Math.abs(v).toFixed(1));
             return '<td>'+hint(label,why+' '+detail)+'</td>';
+        }
+        function outcomeRow() {
+            if (!data.outcomes || !data.outcomes.gaps.some(g=>g!=null)) return '';
+            const cells=data.blocks.map((b,j)=>{
+                const gap=data.outcomes.gaps[j];
+                if (gap==null) return '<td>'+hint('—',h.skipped)+'</td>';
+                const [aw,bw,dr]=b.wins;
+                const score=aw+'–'+bw+(dr?' ('+dr+' '+c.draws+')':'');
+                const lbl=aw>bw ? '<strong class="wr-h0">'+escape(display(left))+'</strong> '+score
+                    : bw>aw ? '<strong class="wr-h1">'+escape(display(right))+'</strong> '+bw+'–'+aw+(dr?' ('+dr+' '+c.draws+')':'')
+                    : c.tie+' '+score;
+                return '<td>'+hint(lbl,h.naturalWins)+'</td>';
+            }).join('');
+            let range='';
+            if (hasInterval) {
+                const iv=data.outcomes.interval;
+                if (!iv) range='<td>'+hint('—',h.noCI)+'</td>';
+                else {
+                    const side=iv.lo>0 ? 0 : iv.hi<0 ? 1 : null;
+                    const label=side==null ? w[6] : '<strong class="wr-h'+side+'">'+w[7]+' '+escape(display(side?right:left))+'</strong>';
+                    const bounds=side==null ? fill(h.range,endpoint(iv.lo),endpoint(iv.hi)) :
+                        fill(h.range,Math.min(Math.abs(iv.lo),Math.abs(iv.hi)).toFixed(1),Math.max(Math.abs(iv.lo),Math.abs(iv.hi)).toFixed(1))+' '+c.gap;
+                    range='<td>'+hint(label+'<small>'+escape(bounds)+'</small>',ci)+'</td>';
+                }
+            }
+            return '<tr class="wr-outcome-row"><th scope="row">'+hint(c.naturalWins,h.naturalWins)+'</th>'+cells+range+'</tr>';
         }
         const rows=data.rows.map(({gaps,interval},i)=>{
             let range=hint('—',h.noCI);
@@ -999,10 +1075,12 @@
                 gaps.map((gap,j)=>cell(gap,data.blocks[j],axes[i])).join('')+
                 (hasInterval?'<td>'+range+'</td>':'')+'</tr>';
         }).join('');
+        const foot=data.byMap ? '<p>'+(hasInterval?w[4]:w[5])+'</p>'
+            : data.stratified ? '<p>'+fill(c.stratifiedNote,data.worlds,pair.rounds)+'</p>' : '';
         return '<details class="wr-evidence" open><summary>'+w[0]+'</summary>'+
             legend+'<p>'+h.intro+'</p><div tabindex="0" class="wr-scroll"><table><thead><tr><th scope="col">'+w[2]+'</th>'+headers+
-            (hasInterval?'<th scope="col">'+hint(w[3],ci)+'</th>':'')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
-            (data.byMap?'<p>'+(hasInterval?w[4]:w[5])+'</p>':'')+'</details>';
+            (hasInterval?'<th scope="col">'+hint(w[3],ci)+'</th>':'')+'</tr></thead><tbody>'+outcomeRow()+rows+'</tbody></table></div>'+
+            foot+'</details>';
     }
 
     function roundTable(pair,left,right) {
@@ -1113,7 +1191,27 @@
         });
         const drift=!isSeries && (a.stale || b.stale) ? '<p class="wr-fair">'+
             (timingCopy[uiLanguage()] || timingCopy.en).drift+' · '+help().model+' A '+(a.stale||0)+' · '+help().model+' B '+(b.stale||0)+'</p>' : '';
-        return '<div class="wr-scores">'+highlights(a,b,pair)+(pair ? '<p>'+hint(c.shared+' · '+pair.rounds,help().shared)+'</p>' : '')+rows.join('')+'</div>'+drift+
+        let outcomeHead='';
+        if (pair && pair.rounds) {
+            let aw=0, bw=0, dr=0, ixA=0, ixB=0, ixN=0;
+            for (const [ra,rb] of pair.shared) {
+                const ng=naturalRoundGap(ra,rb,ra.seatCount || 2);
+                if (ng) { if (ng.side>0) aw++; else if (ng.side<0) bw++; else dr++; }
+                if (ra.index!=null && rb.index!=null) { ixA+=ra.index; ixB+=rb.index; ixN++; }
+            }
+            if (aw+bw+dr > 0) {
+                const lead=aw>bw ? 0 : bw>aw ? 1 : -1;
+                const mA=ixN ? ixA/ixN : null, mB=ixN ? ixB/ixN : null;
+                const disagree=lead===0 && mA!=null && mB!=null && mA<mB ? fill(c.winnerVsProfile,escape(a.name),mA.toFixed(1),mB.toFixed(1))
+                    : lead===1 && mA!=null && mB!=null && mB<mA ? fill(c.winnerVsProfile,escape(b.name),mB.toFixed(1),mA.toFixed(1)) : '';
+                outcomeHead='<p class="wr-outcome-bar">'+hint('<strong>'+c.naturalWins+':</strong> '+
+                    '<span class="wr-h0">'+escape(a.name)+' '+aw+'</span> · '+
+                    '<span class="wr-h1">'+escape(b.name)+' '+bw+'</span>'+
+                    (dr ? ' · '+dr+' '+c.draws : ''),help().naturalWins)+'</p>'+
+                    (disagree ? '<p class="wr-callout">'+disagree+'</p>' : '');
+            }
+        }
+        return '<div class="wr-scores">'+outcomeHead+highlights(a,b,pair)+(pair ? '<p>'+hint(c.shared+' · '+pair.rounds,help().shared)+'</p>' : '')+rows.join('')+'</div>'+drift+
             (pair ? rotationTable(pair,a,b)+roundTable(pair,a,b) : timing(a,b)+retryPanel(a,b)+pressure(a,b))+
             (isSeries || (!a.example && !b.example) ? '' : '<div class="wr-inspect"><strong>'+c.inspect+'</strong><div>'+refusal(a)+refusal(b)+'</div></div>');
     }
@@ -1428,7 +1526,14 @@
         const build=meta.build==null ? null : typeof t==='function' ? t('share.build',{n:meta.build}) : '#'+meta.build;
         const mode=meta.mode && typeof t==='function' ? t('bench.mode.'+meta.mode) : null;
         const save=saveButton([meta.matchId,build,mode,ledger.profile().scale,meta.promptVersion]);
-        return '<section class="war-recap">'+save+'<small>'+w[0]+'</small><h3>'+hero+'</h3>'+duel(models.map(({nextTurn,errors,...s})=>s))+
+        let callout='';
+        if (d.winner && d.winner.index!=null && !d.winner.warmup) {
+            const top=d.seats.filter(s=>s.index!=null && s.decisions && !s.warmup).sort((x,y)=>y.index-x.index)[0];
+            if (top && top!==d.winner && top.index > d.winner.index) {
+                callout='<p class="wr-callout">'+fill(lang().winnerVsProfile,name(d.winner),d.winner.index.toFixed(1),top.index.toFixed(1))+'</p>';
+            }
+        }
+        return '<section class="war-recap">'+save+'<small>'+w[0]+'</small><h3>'+hero+'</h3>'+callout+duel(models.map(({nextTurn,errors,...s})=>s))+
             '<details class="wr-all"><summary>'+lang().all+'</summary><div class="wr-facts">'+facts.join('')+
             '</div><div class="wr-scroll" tabindex="0"><table><thead><tr><th></th>'+d.seats.map(s=>'<th scope="col">'+(ui.teamDotHtml ? ui.teamDotHtml(s.seat,10)+' ' : '')+(s.rank?'#'+s.rank+' · ':'')+name(s)+'<small>'+esc(s.civ)+' · '+s.decisions+' '+w[22]+'</small></th>').join('')+'</tr></thead><tbody>'+
             row(w[7],s=>s.rated ? bar(s.rate)+' <small>'+s.ok+' / '+s.rated+'</small>' : '—')+
@@ -1461,7 +1566,9 @@
             const place=h?.rank ?? s?.rank;
             const rank=Number.isSafeInteger(place) && place>0 ? place : null;
             const observed=recordedFacts(st,rank,seatCount);
-            return {round,scores,rank,observed,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty,seatCount,setupId};
+            const outcome=m?.outcome || null;
+            const index=number(h?.index ?? h?.scores?.index ?? s?.scores?.index);
+            return {round,scores,index,rank,outcome,observed,seat:h?.seat,civ:h?.civ ?? s?.civ,seed:m?.mapSeed,scale:m?.scale,difficulty,seatCount,setupId};
         };
         // Pool each available difficulty once. Only numerical summaries travel
         // with the picker. A seat can belong to a different model every round.

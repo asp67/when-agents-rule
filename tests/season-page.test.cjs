@@ -88,7 +88,7 @@ test('what cannot be compared is listed apart and labelled; swapped pairs and ke
     Page.keep(match([['Solo', 0, 1, 55, 'cond-solo']], { source: 'imported', file: 'solo.jsonl' }));
     p.samples = [match([['Ancient', 0, 1, 77, null]], { id: 's1', source: 'sample' })];
     let html = p.html();
-    assert.match(html, /season\.swaps<\/h4><ul class="season-list"><li>Alpha − Beta: season\.swap\{&quot;n&quot;:1\} season\.swapOne\{&quot;d&quot;:&quot;\+10\.0&quot;\}<\/li>/);
+    assert.match(html, /season\.swaps<\/h4><ul class="season-list"><li>Alpha − Beta: season\.swap\{&quot;n&quot;:1\} season\.swapOne\{&quot;d&quot;:&quot;\+10\.0&quot;\} · season\.swapWins\{&quot;aW&quot;:1,&quot;bW&quot;:1\}<\/li>/);
     assert.match(html, /<summary>season\.alone\{&quot;n&quot;:1\}<\/summary>\s*<p class="season-verdict">season\.aloneNote<\/p>[\s\S]*<th scope="row">Solo<\/th><td title="sum\.condTip"><code>cond-solo<\/code><\/td>/);
     assert.match(html, /<summary>season\.unrecorded\{&quot;n&quot;:1\}<\/summary>\s*<p class="season-verdict">season\.unrecordedNote<\/p>[\s\S]*<th scope="row">Ancient<\/th>/);
     assert.match(html, /<summary>season\.kept\{&quot;n&quot;:3\}<\/summary>/);
@@ -202,6 +202,38 @@ test('build 1225: raw models and agent harnesses in one table are tagged, and th
     // Every string is keyed in all four languages.
     const ctx = vm.createContext({ window: {}, navigator: { language: 'en' }, localStorage: { getItem: () => null, setItem() {} }, document: { documentElement: {}, querySelectorAll: () => [], addEventListener() {} } });
     vm.runInContext(fs.readFileSync(path.join(root, 'js/i18n.js'), 'utf8') + ';this.I = I18N;', ctx);
-    for (const lang of ['en', 'de', 'es', 'zh']) for (const k of ['season.places', 'season.placesTip', 'season.spreadTip', 'season.mixed', 'bench.h.raw', 'bench.h.harness', 'bench.h.rawTip', 'bench.h.harnessTip'])
+    for (const lang of ['en', 'de', 'es', 'zh']) for (const k of ['season.places', 'season.placesTip', 'season.spreadTip', 'season.mixed', 'season.mixedParts', 'season.swapWins', 'season.seriesSwaps', 'season.seriesSwapsNote', 'season.seriesSwapRow', 'bench.h.raw', 'bench.h.harness', 'bench.h.rawTip', 'bench.h.harnessTip'])
         assert.ok(k in ctx.I[lang], lang + ' lacks ' + k);
+});
+
+test('2x2x2 stratified swap blocks across difficulties roll up into seriesSwaps with natural wins', () => {
+    const { Page, p } = page();
+    const block = (cond, difficulty, seed, layout, winsA) => {
+        const g1 = match([['Alpha', 0, winsA >= 1 ? 1 : 2, 70, cond], ['Beta', 1, winsA >= 1 ? 2 : 1, 60, cond]], { seed, at: 1795000000000 });
+        const g2 = match([['Beta', 0, winsA === 2 ? 2 : 1, 62, cond], ['Alpha', 1, winsA === 2 ? 1 : 2, 68, cond]], { seed, at: 1795000600000 });
+        for (const g of [g1, g2]) {
+            g.difficulty = difficulty;
+            g.layout = layout;
+            g.outcome = 'last_standing';
+            g.seats.forEach(s => { s.core = 'core12345678'; s.protocol = 'turn-based'; });
+        }
+        return [g1, g2];
+    };
+    const all = [
+        ...block('cond-e', 'easy', 'seed-e', 'greek,maya', 2),
+        ...block('cond-m', 'medium', 'seed-m', 'roman,persian', 1),
+        ...block('cond-h', 'hard', 'seed-h', 'egyptian,viking', 1),
+    ];
+    for (const e of all) Page.keep(e);
+    p.samples = [];
+    const tbl = WarSeason.table(all);
+    assert.equal(tbl.groups.length, 3);
+    assert.equal(tbl.seriesSwaps.length, 1);
+    assert.deepEqual(tbl.seriesSwaps[0].wins, [4, 2, 0]);
+    assert.equal(tbl.seriesSwaps[0].pairs, 3);
+    assert.equal(tbl.seriesSwaps[0].seeds, 3);
+    assert.deepEqual(tbl.seriesSwaps[0].difficulties, ['easy', 'medium', 'hard']);
+    const html = p.html();
+    assert.match(html, /season-stratified.*season\.seriesSwaps/);
+    assert.match(html, /season\.seriesSwapRow\{&quot;pairs&quot;:3,&quot;seeds&quot;:3,&quot;levels&quot;:&quot;easy\/medium\/hard&quot;,&quot;aW&quot;:4,&quot;bW&quot;:2/);
 });
