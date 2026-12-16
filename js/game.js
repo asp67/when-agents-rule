@@ -1501,7 +1501,8 @@ class Game {
         if (!attacker || attacker.health <= 0 || !attacker.unitType || attacker.owner === w.owner) return;
         if (w.isAttacking && w.attackTarget && w.attackTarget.health > 0) return;
         w._draftReturn = { task: w.task, harvestTarget: w.harvestTarget || null, farmRef: w.farmRef || null,
-            buildTarget: w.buildTarget || null, targetX: w.targetX, targetZ: w.targetZ, isMoving: !!w.isMoving };
+            buildTarget: w.buildTarget || null, repairTarget: w.repairTarget || null,
+            targetX: w.targetX, targetZ: w.targetZ, isMoving: !!w.isMoving };
         if (w.farmRef && w.farmRef.assignedWorker === w) w.farmRef.assignedWorker = null;
         w.farmRef = null; w.isHarvesting = false;
         w.task = null;
@@ -2335,6 +2336,28 @@ class Game {
         unit.attackTarget = null;
         if (this.applyQueuedAssign(unit)) return;   // ordered onward while it was fighting
         if (!r) return;
+        // The job it was on when it was hit comes first: a site to build, a building to
+        // mend. A worker borrowed from a node or a field keeps that node in harvestTarget
+        // (its way back after the build is _formerTask), and the node used to win here:
+        // the worker went back to chopping and the site stood forgotten (b1439, asp67).
+        // Built or mended, releaseBuilder or the repair's end takes it on from there.
+        if (r.task === 'building' && r.buildTarget && r.buildTarget.health > 0 && r.buildTarget.underConstruction) {
+            unit.task = 'building';
+            unit.buildTarget = r.buildTarget;
+            unit.isMoving = true;
+            unit.targetX = r.buildTarget.x;
+            unit.targetZ = r.buildTarget.z;
+            return;
+        }
+        if (r.task === 'repairing' && r.repairTarget && r.repairTarget.health > 0 && !r.repairTarget.underConstruction
+            && r.repairTarget.health < r.repairTarget.maxHealth) {
+            unit.task = 'repairing';
+            unit.repairTarget = r.repairTarget;
+            unit.isMoving = true;
+            unit.targetX = r.repairTarget.x;
+            unit.targetZ = r.repairTarget.z;
+            return;
+        }
         // A load still in hand goes home first (b1033). Sent back to its node instead, the
         // worker arrived full -- and a full worker does not gather (the arrival needs empty
         // hands), so it stood at the node for good with the stone it was carrying (asp67).
@@ -2386,17 +2409,8 @@ class Game {
             this.retargetDepletedWorker(unit, this.getOwner(unit));
             return;
         }
-        // A builder goes back to its site while it still needs building; a scout picks
-        // its trip up where it left it. Both were lost before: the worker stood idle at
-        // the fight.
-        if (r.task === 'building' && r.buildTarget && r.buildTarget.health > 0 && r.buildTarget.underConstruction) {
-            unit.task = 'building';
-            unit.buildTarget = r.buildTarget;
-            unit.isMoving = true;
-            unit.targetX = r.targetX != null ? r.targetX : r.buildTarget.x;
-            unit.targetZ = r.targetZ != null ? r.targetZ : r.buildTarget.z;
-            return;
-        }
+        // A scout picks its trip up where it left it. It was lost before: the worker
+        // stood idle at the fight. (A builder or a repairer went back to its job above.)
         if (r.task === 'scouting' && Number.isFinite(r.targetX) && Number.isFinite(r.targetZ)) {
             unit.task = 'scouting';
             unit.isMoving = true;

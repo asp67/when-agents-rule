@@ -94,3 +94,56 @@ test('a worker hit on its way home with a load delivers it, then goes back to it
     assert.equal(w.harvestTarget, node);
     assert.equal(w.isHarvesting, true, 'and gathering at its node again');
 });
+
+// asp67, 16 Dec 2026 (b1439): a gatherer sent to build was hit on its way to the site,
+// killed its attacker -- and went back to its wood node. The node it was borrowed from
+// was still in harvestTarget and won over the site. It builds first, then goes back to
+// the wood; a repairer mends its building first in the same way.
+async function borrowed() {
+    const m = await createMatch({ kind: 'board', seed: 'builder-retal', seats: [
+        { civ: 'greek', age: 'bronze', techs: ['house'], resources: { wood: 500, food: 500, gold: 500, stone: 500 },
+          buildings: [['town_center', -150, 0], ['house', -40, 20, { tag: 'hurt' }]], units: [['worker', -120, 0, { tag: 'w' }]] },
+        { civ: 'persian', age: 'bronze', buildings: [['town_center', 200, 0]],
+          units: [['warrior', -60, 3, { tag: 'raider', health: 12 }]] }] });
+    const g = m.game, node = { type: 'wood', x: -118, z: -4, amount: 400, id: 'wood-b1439' };
+    g.terrain.resources.push(node);
+    m.tags.raider.speed = 0;
+    Object.assign(m.tags.w, { task: 'harvesting', harvestTarget: node });
+    m.advance(200);
+    return { m, g, w: m.tags.w, raider: m.tags.raider, node, c: m.controllers[0] };
+}
+const fightOnTheWay = (m, w, raider) => {
+    for (let i = 0; i < 400 && Math.hypot(w.x - raider.x, w.z - raider.z) > 6; i++) m.advance(50);
+    hit(m, raider, w);
+    assert.equal(w.attackTarget, raider, 'it answers its attacker');
+    for (let i = 0; i < 600 && raider.health > 0; i++) m.advance(50);
+    assert.ok(raider.health <= 0, 'the raider fell');
+    m.advance(200);
+};
+
+test('a gatherer sent to build, hit on the way, builds the site and then goes back to its node', async () => {
+    const { m, w, raider, node, c } = await borrowed();
+    assert.match(String(m.command(c, 'build_structure', { buildingType: 'house', targetX: -40, targetZ: 0 })), /^OK/);
+    const site = w.buildTarget;
+    assert.ok(site && site.underConstruction, 'it was sent to the site');
+    fightOnTheWay(m, w, raider);
+    assert.equal(w.task, 'building', 'back to the site, not to the wood');
+    assert.equal(w.buildTarget, site);
+    for (let i = 0; i < 1200 && site.underConstruction; i++) m.advance(50);
+    assert.equal(site.underConstruction, false, 'the house is built');
+    m.advance(200);
+    assert.equal(w.task, 'harvesting', 'then back to its job');
+    assert.equal(w.harvestTarget, node, 'at the same node');
+});
+
+test('a gatherer sent to repair, hit on the way, mends the building first', async () => {
+    const { m, g, w, raider } = await borrowed();
+    const house = m.tags.hurt;
+    house.health = house.maxHealth - 200;
+    assert.equal(g.assignWorkersToBuilding([w], house), 'repairing');
+    fightOnTheWay(m, w, raider);
+    assert.equal(w.task, 'repairing', 'back to the building, not to the wood');
+    assert.equal(w.repairTarget, house);
+    for (let i = 0; i < 1200 && house.health < house.maxHealth; i++) m.advance(50);
+    assert.equal(house.health, house.maxHealth, 'mended');
+});
