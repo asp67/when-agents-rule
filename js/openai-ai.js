@@ -10148,9 +10148,42 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             this.outcome('log.out.refuseDestroyLastTC', {});
             return `[ERROR] Refusing to destroy your last Town Center — that would eliminate you.`;
         }
+        const refund = this.demolitionRefund(ai, game, victim);
         game.destroyOwnBuilding(victim);
         this.outcome('log.out.destroyed', { buildingType, x: Math.round(victim.x), z: Math.round(victim.z) });
-        return `OK - Destroyed your ${buildingType} at (${Math.round(victim.x)}, ${Math.round(victim.z)}).`;
+        const back = ['food', 'wood', 'stone', 'gold'].filter(k => refund[k] > 0).map(k => `${refund[k]} ${k}`).join(', ');
+        return `OK - Destroyed your ${buildingType} at (${Math.round(victim.x)}, ${Math.round(victim.z)}); ${back ? back + ' returned' : 'nothing returned'}.`;
+    }
+
+    // A seat that demolishes its own building gets part of the price back (b1440, asp67):
+    // a quarter of a finished building, all of a site nobody has started, and between the
+    // two by how far it was built -- (1 - built) + built * 0.25. Said in the reply to
+    // destroy_building and nowhere else: not in the tools, the rules or the system prompt.
+    // Many models demolish to get resources back, which the game never did; whether they
+    // notice that it now does, and then pull down what they need rather than whatever
+    // stands, is the thing to watch. Only this command pays: a building razed by an enemy
+    // returns nothing. The price is buildingCost, the one price every player pays, so the
+    // starting buildings nobody paid for return the same as any other. Straight to the
+    // stockpile, as refundUnstartedSite does: addResource would count it as gathered.
+    // A trebuchet site not begun is that refund already (its _prepaid, in full); it is
+    // taken here so it is said once and paid once.
+    demolitionRefund(ai, game, building) {
+        const share = Game.DEMOLITION_KEEP, out = { food: 0, wood: 0, stone: 0, gold: 0 };
+        let full = null, frac = 1;
+        if (building._prepaid && Game.hiddenSite(building)) { full = building._prepaid; building._prepaid = null; }
+        else {
+            const def = this.buildingDefFor(ai, building.type);
+            full = def ? ((typeof buildingCost === 'function') ? buildingCost(def, ai.age) : def.cost) : null;
+            const built = building.underConstruction ? Math.min(1, Math.max(0, (building.buildProgress || 0) / (building.buildTime || 10000))) : 1;
+            frac = (1 - built) + built * share;
+        }
+        if (!full || !ai.resources) return out;
+        for (const k of Object.keys(out)) {
+            out[k] = Math.floor((full[k] || 0) * frac + 1e-9);
+            if (out[k] > 0) ai.resources[k] += out[k];
+        }
+        if (ai.resources.onResourcesChanged) ai.resources.onResourcesChanged();
+        return out;
     }
 
     isOwnedByAI(entity, ai) {

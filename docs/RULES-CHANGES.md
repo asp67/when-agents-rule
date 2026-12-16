@@ -6,6 +6,24 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1440: demolishing your own building returns part of its price (16 December 2026)
+
+**What changes in a match.** `destroy_building` used to return nothing. Many models demolished buildings anyway, apparently expecting a refund from other strategy games. Now it pays back:
+
+| What is demolished | Returned |
+|---|---|
+| A finished building | 25 % of its price |
+| A site nobody has started | 100 % |
+| A site part-built | (1 - built) + built x 25 %, e.g. 70 % at 40 % built |
+
+- **Only the reply says so.** The tool description, the rules and the system prompt do not mention it, on purpose (asp67): the question is whether a model that sees the first refund then pulls down what it needs for the build it is after, or whatever stands. The reply reads `OK - Destroyed your barracks at (x, z); 12 food, 37 wood returned.` (`nothing returned` when the share rounds to zero).
+- **Only `destroy_building` pays.** A building razed by an enemy returns nothing. The refund goes straight to the stockpile and is not counted as gathered.
+- **Price:** `buildingCost`, the same for every civilization and age, so starting buildings return the same as built ones. Amounts round down per resource. A trebuchet site not yet begun returns its prepaid cost in full, once.
+- **Measured:** `war-eval` shows a DEMOLITION table where a seat demolished: how many, of what, and what it built next.
+- **Hashes:** the rules hash and the harness hash move. The prompt version does not: no prompt text changed.
+
+`tests/demolition-refund.test.cjs`.
+
 ## Build 1417: Persia's archers and gathering come down, and Egypt fights with slingers (14 December 2026)
 
 On main since build 1421.

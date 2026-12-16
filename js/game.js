@@ -4255,6 +4255,11 @@ class Game {
         return true;
     }
 
+    // What a demolished finished building returns of its price (b1440); a site returns
+    // more, by how little of it was built. Paid by destroy_building alone:
+    // OpenAIAIManager.demolitionRefund.
+    static get DEMOLITION_KEEP() { return 0.25; }
+
     // Demolish one of `owner`'s own buildings and free any farmer. The population
     // bonus is reversed inside destroyTarget (one source for demolition AND
     // combat destruction — it used to be missed entirely when a house fell in war).

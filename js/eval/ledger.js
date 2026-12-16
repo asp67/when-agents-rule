@@ -1333,6 +1333,28 @@
             };
         }
 
+        // Demolitions (b1440): destroy_building has returned part of the price since then,
+        // said only in its reply. What to read is whether a seat that saw it tears down what
+        // it needs for the build it is after, or whatever stands. Per seat: how many, of
+        // what, and what it built next -- the first build_structure that went through in
+        // the same decision or the two after. Beside the score, never inside it.
+        _demolition(s) {
+            const turns = s.turns, types = {}, thenBuilt = {};
+            let n = 0, firstSec = null, funded = 0;
+            for (let i = 0; i < turns.length; i++) for (let ci = 0; ci < turns[i].cmds.length; ci++) {
+                const c = turns[i].cmds[ci];
+                if (c.action !== 'destroy_building' || c.ok !== true) continue;
+                n++;
+                if (c.name) types[c.name] = (types[c.name] || 0) + 1;
+                if (firstSec == null && turns[i].sec != null) firstSec = turns[i].sec;
+                let next = null;
+                for (let j = i; j < Math.min(turns.length, i + 3) && !next; j++)
+                    next = turns[j].cmds.find((b, bi) => (j > i || bi > ci) && b.action === 'build_structure' && b.ok === true && b.name) || null;
+                if (next) { funded++; thenBuilt[next.name] = (thenBuilt[next.name] || 0) + 1; }
+            }
+            return { n, types, firstSec, funded, thenBuilt };
+        }
+
         _harness(s) {
             const h = s.harness, via = { tool_call: 0, content: 0, unknown: 0 };
             for (const t of s.turns) via[t.via === 'tool_call' || t.via === 'content' ? t.via : 'unknown']++;
@@ -1579,6 +1601,7 @@
                     drift: this._drift(s.turns),
                     plan: this._plan(s.turns),
                     harness: this._harness(s),
+                    demolition: this._demolition(s),
                     index: { value: indexVal, of: ofCount, parts: WarEval.SCORED.length }
                 };
             });

@@ -98,6 +98,11 @@ function report(file, p) {
     out.push('', table([['RANGE USED', 'unit types', 'buildings', 'technologies', 'kinds of order']].concat(
         p.seats.map(s => { const v = s.versatility; return [name(s), v.units.length, v.buildings.length, v.techs.length, v.orders.length]; }))));
 
+    // Only where somebody demolished (b1440: destroy_building returns part of the price).
+    const bag = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => k + ' ' + n).join(', ') || '-';
+    if (p.seats.some(s => s.demolition && s.demolition.n)) out.push('', table([['DEMOLITION', 'razed own', 'first', 'what', 'then built', 'built next']].concat(
+        p.seats.map(s => { const d = s.demolition || {}; return [name(s), d.n || 0, clock(d.firstSec), bag(d.types), d.funded || 0, bag(d.thenBuilt)]; }))));
+
     out.push('', 'Score scale ' + p.scale + '. Weights: 20% Grounding + 25% Macro & Agency + 15% Spatial + 15% Tactical + 25% Dominance. Warmup when < 5m and < 15 rated commands.');
     return out.join('\n');
 }
