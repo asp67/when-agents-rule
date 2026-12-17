@@ -32,7 +32,8 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 //        they return them, and before that turn the hub has none to return.
 // 0.3.7: a real-time turn (no round) that closed before the harness's command arrived says
 //        so, not that "the round ran out".
-const VERSION = '0.3.8';
+// 0.3.9: add submit_evaluation meta-tool for opt-in post-match / post-series Q1a -> Q1 -> Q2 seat surveys.
+const VERSION = '0.3.9';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
