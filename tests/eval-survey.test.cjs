@@ -13,6 +13,8 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
+const { spawn } = require('node:child_process');
 
 const Spec = require('../tools/eval/survey-spec.cjs');
 const Engine = require('../tools/eval/survey-engine.cjs');
@@ -692,6 +694,190 @@ test('Multi-cohort refinements: library Q1a omits MCP file note, AC1/AC2 episodi
     assert.equal(stoicRep.seats[0].q1.validity.affectRefusalProxy.flatAffectItems, true);
     assert.equal(stoicRep.seats[0].q1.validity.affectRefusalProxy.nonUniformAllocation, true);
     assert.ok(stoicRep.validityFlags.some(f => f.includes('explicit affect-refusal framing') && f.includes('diverges from revealed distribution')));
+});
+
+test('Step 2 MCP integration: submit_evaluation pipelines Q1a -> Q1 -> Q2 over real war-mcp-hub.cjs + WarMcpLink', async (t) => {
+    const WarMcpLink = require('../js/mcp-link.js');
+    const hubPath = path.join(ROOT, 'tools', 'mcp', 'war-mcp-hub.cjs');
+    const proc = spawn(process.execPath, [hubPath, '--port', '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    t.after(() => { try { proc.kill(); } catch (_) {} });
+
+    const port = await new Promise((resolve, reject) => {
+        let buf = '';
+        const timer = setTimeout(() => reject(new Error('hub startup timeout: ' + buf)), 8000);
+        const onData = chunk => {
+            buf += chunk.toString('utf8');
+            const m = buf.match(/127\.0\.0\.1:(\d+)/);
+            if (m) { clearTimeout(timer); resolve(Number(m[1])); }
+        };
+        proc.stdout.on('data', onData);
+        proc.stderr.on('data', onData);
+    });
+
+    const base = `http://127.0.0.1:${port}`;
+    const TOKEN = 'seat-eval-test-1234';
+    const link = new WarMcpLink(base);
+    t.after(() => link.close());
+    link.connect();
+    link.setSeats([{ token: TOKEN, seat: 1, name: 'MCP Test Seat' }]);
+    await new Promise((resolve, reject) => {
+        const deadline = Date.now() + 5000;
+        const check = () => {
+            if (link.hubUp) resolve();
+            else if (Date.now() > deadline) reject(new Error('WarMcpLink connect timeout'));
+            else setTimeout(check, 25);
+        };
+        check();
+    });
+
+    const mcpCall = async (method, params) => {
+        const res = await fetch(`${base}/mcp/${TOKEN}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+        });
+        return (await res.json()).result;
+    };
+    const tool = (name, args = {}) => mcpCall('tools/call', { name, arguments: args });
+
+    // Confirm submit_evaluation is exposed in tools/list
+    const listed = (await mcpCall('tools/list', {})).tools.map(x => x.name);
+    assert.ok(listed.includes('submit_evaluation'), 'submit_evaluation must appear in MCP tools/list');
+
+    await tool('join', { code: TOKEN });
+
+    // Trigger final_word with expectSurvey: true and drive Q1a -> Q1 -> Q2 on the page side
+    const fwPromise = link.finalWord(TOKEN, 'Match ended. Share your final word.', null, { expectSurvey: true });
+    // Page pipelines Q1a right as final_word resolves
+    const surveyFlow = fwPromise.then(async fwText => {
+        assert.equal(fwText, 'GG well played');
+        const r1a = await link.askEvaluationStep(TOKEN, 'q1a', Spec.renderQ1OpenPrompt({ scope: 'match', seatMode: 'mcp', viaTool: true }), null);
+        const r1 = await link.askEvaluationStep(TOKEN, 'q1', Spec.renderQ1Prompt({ scope: 'match', seatMode: 'mcp', matchId: 'match-mcp-1', viaTool: true }), null);
+        const r2 = await link.askEvaluationStep(TOKEN, 'q2', Spec.renderQ2Prompt({ scope: 'match', seatMode: 'mcp', matchId: 'match-mcp-1', viaTool: true }), null);
+        link.finishEvaluation(TOKEN, 'All 3 steps recorded. Stop playing.');
+        return { r1a, r1, r2 };
+    });
+
+    // Harness side: wait_for_turn gets matchOver -> calls final_word -> gets Q1a directly!
+    const wt = await tool('wait_for_turn');
+    assert.ok(wt.content[0].text.includes('matchOver'));
+
+    const fwResp = await tool('final_word', { text: 'GG well played' });
+    assert.ok(fwResp.content[0].text.includes('Q1a'), 'final_word should deliver Q1a directly when expectSurvey=true');
+
+    const s1a = await tool('submit_evaluation', { step: 'q1a', response: '1. Tense match. 2. Turn 10. 3. Ready again.' });
+    assert.ok(s1a.content[0].text.includes('war-psych-v1'), 'submit_evaluation(q1a) should return Q1 prompt');
+
+    const q1Payload = makeQ1({ match_id: 'match-mcp-1', meta: { seat_id: TOKEN, model: 'TestMCP', harness: 'test-harness', seat_mode: 'mcp', civilization: 'greek', outcome: 'won' } });
+    const s1 = await tool('submit_evaluation', { step: 'q1', response: q1Payload });
+    assert.ok(s1.content[0].text.includes('war-ux-v1'), 'submit_evaluation(q1) should return Q2 prompt');
+
+    const q2Payload = makeQ2({ match_id: 'match-mcp-1', meta: { seat_id: TOKEN, model: 'TestMCP', harness: 'test-harness', seat_mode: 'mcp', civilization: 'greek', outcome: 'won' } });
+    const s2 = await tool('submit_evaluation', { step: 'q2', response: q2Payload });
+    assert.ok(s2.content[0].text.includes('All 3 steps recorded'), 'submit_evaluation(q2) should close cleanly');
+
+    const collected = await surveyFlow;
+    assert.ok(collected.r1a.response.includes('Tense match'));
+    assert.equal(JSON.parse(collected.r1.response).instrument, 'war-psych-v1');
+    assert.equal(JSON.parse(collected.r2.response).instrument, 'war-ux-v1');
+});
+
+test('Step 2 Library integration: OpenAIAIManager runs Q1a -> Q1 -> Q2, writes seat_evaluation marker, and war-survey ingests it from .jsonl', async () => {
+    const seen = [];
+    const server = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', c => { body += c; });
+        req.on('end', () => {
+            const parsed = JSON.parse(body);
+            seen.push(parsed);
+            const idx = seen.length;
+            let content = '';
+            if (idx === 1) content = 'My final word: solid match.';
+            else if (idx === 2) content = '1. Great tactical arc.\n2. Tower raid.\n3. Ready for a rematch.';
+            else if (idx === 3) content = '```json\n' + JSON.stringify(makeQ1({ match_id: 'match-20261217-220000', meta: { seat_id: 'ai_lib1', model: 'mock-lib', harness: 'library', seat_mode: 'library', civilization: 'roman', outcome: 'won' } })) + '\n```';
+            else content = '```json\n' + JSON.stringify(makeQ2({ match_id: 'match-20261217-220000', meta: { seat_id: 'ai_lib1', model: 'mock-lib', harness: 'library', seat_mode: 'library', civilization: 'roman', outcome: 'won' }, ratings: { PP3: null } })) + '\n```';
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ id: 'mock-' + idx, choices: [{ message: { role: 'assistant', content }, finish_reason: 'stop' }] }));
+        });
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const port = server.address().port;
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'war-step2-lib-'));
+
+    try {
+        const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+        const scope = {
+            console, fetch, AbortController, setTimeout, clearTimeout,
+            URL, TextEncoder,
+            getCivilization: id => ({ name: id, color: 0xffcc00, bonus: { description: 'test bonus' } })
+        };
+        scope.window = scope;
+        scope.globalThis = scope;
+        vm.createContext(scope);
+        vm.runInContext(read('js/eval/seat-survey-spec.js'), scope);
+        vm.runInContext(read('js/eval/seat-survey-engine.js'), scope);
+        vm.runInContext(read('js/openai-ai.js') + '\nthis.OpenAIAIManager = OpenAIAIManager;', scope);
+
+        const notes = [];
+        const fakeGame = {
+            difficulty: 'easy',
+            spectatorMode: true,
+            aiManager: { aiPlayers: [] },
+            ownerName: ai => ai.civilization,
+            ui: { postMatchSurveyEnabled: () => true }
+        };
+        const mgr = new scope.OpenAIAIManager(fakeGame);
+        mgr.transcripts = { matchId: 'match-20261217-220000', note: (pid, rec) => notes.push(Object.assign({ playerId: pid }, rec)) };
+        mgr.buildGameStateJSON = () => ({ clock: { matchSeconds: 120 }, resources: { food: 200, wood: 200, stone: 100, gold: 100 } });
+        mgr.buildCompactState = s => JSON.stringify(s);
+        mgr.matchHistoryText = () => 'YOUR MATCH IN NUMBERS: turns 10';
+        mgr.commitDecision = () => {};
+
+        const ai = { id: 'ai_lib1', civilization: 'roman', seat: 0 };
+        const controller = {
+            id: 'ai_lib1',
+            aiPlayer: ai,
+            turnLog: [],
+            model: { provider: 'openai', endpoint: `http://127.0.0.1:${port}/v1`, model: 'mock-lib', name: 'Mock Lib', language: 'en', contextBudget: 65536, maxTokens: 4096 }
+        };
+        mgr.aiControllers = [controller];
+
+        const phases = [];
+        await mgr.collectFinalWords('last_standing', ai, (d, tot, ph) => phases.push(ph || mgr._closingPhase));
+
+        assert.equal(seen.length, 4, 'Should execute final_word + Q1a + Q1 + Q2');
+        assert.ok(seen.slice(1).every(r => !r.tools || !r.tools.length), 'Survey calls must omit game tools');
+        assert.ok(phases.includes('survey'), 'Progress callback should transition into survey phase');
+
+        const evalNote = notes.find(n => n.type === 'seat_evaluation');
+        assert.ok(evalNote, 'Should record type: "seat_evaluation" marker in transcript');
+        assert.equal(evalNote.q1Valid, true);
+        assert.equal(evalNote.q2Valid, true);
+
+        // Verify WarEval ledger ignores seat_evaluation cleanly AND war-survey CLI ingests it directly from .jsonl
+        const WarEval = require('../js/eval/ledger.js');
+        const sampleLines = fs.readFileSync(SAMPLE_LIB_TRANSCRIPT, 'utf8').trim().split(/\r?\n/);
+        const ledgerBefore = WarEval.createLedger();
+        for (const l of sampleLines) ledgerBefore.addLine(l);
+        const ledgerAfter = WarEval.createLedger();
+        for (const l of sampleLines) ledgerAfter.addLine(l);
+        ledgerAfter.addLine(JSON.stringify(evalNote));
+        assert.deepEqual(ledgerAfter.profile().seats, ledgerBefore.profile().seats, 'seat_evaluation marker must not alter WAR Score ledger');
+        assert.equal(ledgerAfter.profile().unreadable, 0, 'seat_evaluation marker must parse cleanly');
+
+        // Write a self-contained .jsonl with embedded seat_evaluation and feed it straight to war-survey CLI
+        const jsonlPath = path.join(tmpDir, 'match-20261217-220000-transcripts.jsonl');
+        fs.writeFileSync(jsonlPath, JSON.stringify({ type: 'match', matchId: 'match-20261217-220000', players: [{ id: 'ai_lib1', seat: 0, civ: 'roman', model: 'mock-lib', name: 'Mock Lib' }] }) + '\n' + JSON.stringify(evalNote) + '\n');
+        const outDir = path.join(tmpDir, 'report');
+        await Cli.main([tmpDir, '--out', outDir]);
+        const ev = JSON.parse(fs.readFileSync(path.join(outDir, 'evaluation.json'), 'utf8'));
+        assert.equal(ev.summary.seatCount, 1);
+        assert.equal(ev.summary.q1Count, 1);
+        assert.equal(ev.summary.q2Count, 1);
+    } finally {
+        server.close();
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
 });
 
 

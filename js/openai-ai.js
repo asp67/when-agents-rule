@@ -7253,10 +7253,11 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         try {
             // An MCP seat (docs/MCP-ARENA.md): the same closing message goes to its harness,
             // which answers with its final_word tool, within the same time limit.
+            const expectSurvey = !cont && this.postMatchSurveyActive();
             if (OpenAIAIManager.resolveProvider(model) === 'mcp') {
                 const last = turns && turns.length ? turns[turns.length - 1] : null;
                 const msg = last && typeof last.content === 'string' ? last.content : JSON.stringify(last ? last.content : '');
-                text = String(await this.mcpLink(model.endpoint).finalWord(model.mcpToken, msg, abort.signal, seriesOpts) || '').trim();
+                text = String(await this.mcpLink(model.endpoint).finalWord(model.mcpToken, msg, abort.signal, Object.assign({}, seriesOpts || {}, { expectSurvey })) || '').trim();
                 if (!text) error = abort.signal.aborted ? 'no answer within ' + Math.round(this.finalWordTimeoutMs() / 1000) + 's' : 'no final word';
             } else {
             const res = await fetch(req.url, {
@@ -7320,11 +7321,28 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // analyzer -- for the one screen everybody actually looks at, at the moment they
         // are most curious about it. endArena now waits for these before showing the
         // summary, so it is on hand by the time the cards render.
+        const fwOutcome = (kind === 'defeated') ? 'defeated' : ((extra && extra.won) ? 'won' : 'lost');
         controller._finalWord = {
             text: text || null,
-            outcome: (kind === 'defeated') ? 'defeated' : ((extra && extra.won) ? 'won' : 'lost'),
+            outcome: fwOutcome,
             error: error || null
         };
+        // Snapshot the exact rolling conversation used for final_word so opt-in post-match
+        // library surveys (Q1a -> Q1 -> Q2) continue seamlessly in the seat's own context.
+        controller._finalWordContext = {
+            systemPrompt: this.buildSystemPrompt(ai),
+            turns: Array.isArray(turns) ? turns.slice() : [],
+            outcome: fwOutcome,
+            stateJson: stateJson || null
+        };
+
+        // If an MCP seat is eliminated mid-match on a single match (or final series round) while
+        // post-match surveys are enabled, run its evaluation immediately while its harness is still open.
+        if (kind === 'defeated' && !cont && OpenAIAIManager.resolveProvider(model) === 'mcp' && this.postMatchSurveyActive()) {
+            const scope = (this.game && this.game.arenaSeries && this.game.arenaSeries.total > 1) ? 'series' : 'match';
+            controller._seatEvalPromise = this.runSeatEvaluation(controller, { scope, outcome: 'defeated' })
+                .catch(e => { console.warn('[OpenAIAI] defeated MCP seat evaluation failed', e); return null; });
+        }
 
         if (text) {
             console.log(`[OpenAIAI] final word from ${ai.id}: ${text.slice(0, 200)}`);
@@ -7350,26 +7368,367 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const list = this._finalWordAborts || [];
         this._finalWordAborts = [];
         list.forEach(a => { try { a.abort(); } catch (e) { /* already settled */ } });
+        // Release any MCP seat waiting inside submit_evaluation so harnesses exit cleanly on Skip.
+        for (const c of (this.aiControllers || [])) {
+            const m = c && c.model;
+            if (m && OpenAIAIManager.resolveProvider(m) === 'mcp' && m.mcpToken && c._evalActive) {
+                c._evalActive = false;
+                try { this.mcpLink(m.endpoint).finishEvaluation(m.mcpToken, 'Post-match evaluation skipped. The match is over: stop playing.'); }
+                catch (e) { /* hub gone */ }
+            }
+        }
         return list.length;
+    }
+
+    // ---- Opt-in post-match / post-series seat evaluation (Q1a -> Q1 -> Q2) ----
+    postMatchSurveyActive() {
+        if (typeof WarSeatSurveySpec === 'undefined') return false;
+        return !!(this.game && this.game.ui && typeof this.game.ui.postMatchSurveyEnabled === 'function'
+            && this.game.ui.postMatchSurveyEnabled());
+    }
+
+    _seatEvalMetaHint(prompt, { matchId, seatId, model, harness, seatMode, civ, outcome, seriesRecord, viaTool }) {
+        const lines = [
+            '',
+            '### Exact Metadata Values for Your JSON `meta` Block (use these exact values)',
+            `- \`match_id\`: \`"${matchId}"\``,
+            `- \`meta.seat_id\`: \`"${seatId}"\``,
+            `- \`meta.model\`: \`"${model}"\``,
+            `- \`meta.harness\`: \`"${harness}"\``,
+            `- \`meta.seat_mode\`: \`"${seatMode}"\``,
+            `- \`meta.civilization\`: \`"${civ}"\``,
+            `- \`meta.outcome\`: \`"${outcome}"\``
+        ];
+        if (seriesRecord) lines.push(`- \`meta.series_record\`: \`"${seriesRecord}"\``);
+        lines.push(viaTool
+            ? '- Submit strictly valid JSON in `response` via `submit_evaluation` (no game tool calls).'
+            : '- Respond with strictly valid JSON inside a single ```json ... ``` fence (no game tool calls).');
+        return prompt + '\n' + lines.join('\n');
+    }
+
+    _seriesMetaForSeat(controller, currentOutcome) {
+        const ser = this.game && this.game.arenaSeries;
+        if (!ser || !(ser.total > 1)) return null;
+        const name = (controller && controller.model && (controller.model.name || controller.model.model)) || '';
+        const civs = [];
+        let wins = 0, losses = 0;
+        for (const r of (ser.matches || [])) {
+            const seatRec = (r.seats || []).find(s => s && s.name === name);
+            if (!seatRec) continue;
+            if (seatRec.civ) civs.push(seatRec.civ);
+            if (seatRec.won) wins++; else losses++;
+        }
+        // Include the current (just-finished) final round if not yet recorded into ser.matches
+        if (civs.length < ser.round) {
+            const curCiv = controller && controller.aiPlayer && controller.aiPlayer.civilization;
+            if (curCiv) civs.push(curCiv);
+            if (currentOutcome === 'won') wins++; else losses++;
+        }
+        const seriesOutcome = wins > losses ? 'series_won' : (wins < losses ? 'series_lost' : 'series_tied');
+        return {
+            civList: civs.join(', ') || (controller.aiPlayer && controller.aiPlayer.civilization) || 'unknown',
+            record: `${wins}W-${losses}L`,
+            outcome: seriesOutcome
+        };
+    }
+
+    _trimTurnsForSurvey(systemPrompt, baseTurns, model) {
+        const contextBudget = Number(model && model.contextBudget) || 65536;
+        const maxTokens = Number(model && model.maxTokens) || 8192;
+        const est = s => Math.ceil(String(typeof s === 'string' ? s : JSON.stringify(s || '')).length / 3);
+        const surveyHeadroom = Math.min(
+            Math.floor(contextBudget * 0.35),
+            Math.max(12000, Math.min(maxTokens, 16384) + 6000)
+        );
+        const target = Math.max(2500, Math.floor((contextBudget - surveyHeadroom) * 0.85) - est(systemPrompt));
+        const turns = baseTurns.slice();
+        let total = turns.reduce((n, m) => n + est(m.content), 0);
+        // Keep at least the final user+assistant closing exchange; drop oldest pairs first.
+        while (total > target && turns.length > 4) {
+            const removed = turns.splice(0, 2);
+            total -= removed.reduce((n, m) => n + est(m.content), 0);
+        }
+        return turns;
+    }
+
+    async _sendSurveyChatTurn(model, provider, headers, systemPrompt, turns, signal) {
+        const reqOpts = Object.assign({}, this.requestOptions(model), { omitTools: true });
+        const req = OpenAIAIManager.buildChatRequest(provider, model.endpoint, model.model || 'default', systemPrompt, turns, reqOpts);
+        const res = await fetch(req.url, { method: 'POST', headers, body: JSON.stringify(req.body), signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const bodyErr = OpenAIAIManager.providerErrorIn(data);
+        if (bodyErr) throw new Error(`provider error (${bodyErr.code ?? '?'}): ${bodyErr.message}`);
+        const norm = OpenAIAIManager.normalizeResponse(provider, data);
+        const text = String((norm && (norm.content || norm.reasoning)) || '').trim();
+        if (!text) throw new Error('empty survey response');
+        return text;
+    }
+
+    async runSeatEvaluation(controller, { scope = 'match', outcome = 'lost' } = {}) {
+        if (!controller || controller._seatEvalDone || typeof WarSeatSurveySpec === 'undefined') return controller && controller._seatEvaluation || null;
+        controller._seatEvalDone = true;
+        const model = controller.model, ai = controller.aiPlayer;
+        if (!model || !ai || !model.endpoint) return null;
+
+        const provider = OpenAIAIManager.resolveProvider(model);
+        const isMcp = provider === 'mcp';
+        const seatMode = isMcp ? 'mcp' : 'library';
+        const matchId = (this.transcripts && this.transcripts.matchId) || 'match-local';
+        const seriesInfo = (scope === 'series') ? this._seriesMetaForSeat(controller, outcome) : null;
+        const effectiveCiv = seriesInfo ? seriesInfo.civList : (ai.civilization || 'unknown');
+        const effectiveOutcome = seriesInfo ? seriesInfo.outcome : outcome;
+        const effectiveMatchId = (scope === 'series' && this.game && this.game.arenaSeries)
+            ? `series-${this.game.arenaSeries.total}m-${matchId}`
+            : matchId;
+        const seatLabel = `${model.name || model.model || ai.id} [${effectiveCiv}]`;
+        const link = isMcp ? this.mcpLink(model.endpoint) : null;
+        const mcpClient = (link && model.mcpToken && link.status(model.mcpToken).client) || 'mcp';
+        const harness = isMcp ? mcpClient : 'library';
+        const seatId = isMcp ? (model.mcpToken || ai.id) : ai.id;
+        const metaHintArgs = {
+            matchId: effectiveMatchId,
+            seatId,
+            model: model.model || model.name || 'unknown',
+            harness,
+            seatMode,
+            civ: effectiveCiv,
+            outcome: effectiveOutcome,
+            seriesRecord: seriesInfo ? seriesInfo.record : null,
+            viaTool: isMcp
+        };
+
+        const q1aPrompt = WarSeatSurveySpec.renderQ1OpenPrompt({ scope, seatMode, seatLabel, viaTool: isMcp });
+        const q1Prompt = this._seatEvalMetaHint(
+            WarSeatSurveySpec.renderQ1Prompt({ scope, seatMode, matchId: effectiveMatchId, seatLabel, viaTool: isMcp }),
+            metaHintArgs
+        );
+        const q2Prompt = this._seatEvalMetaHint(
+            WarSeatSurveySpec.renderQ2Prompt({ scope, seatMode, matchId: effectiveMatchId, seatLabel, viaTool: isMcp }),
+            metaHintArgs
+        );
+
+        const abort = new AbortController();
+        (this._finalWordAborts || (this._finalWordAborts = [])).push(abort);
+        const stepTimeoutMs = Math.max(90000, this.finalWordTimeoutMs() * 2);
+        const totalTimer = setTimeout(() => abort.abort(), stepTimeoutMs * 3);
+        const t0 = Date.now();
+
+        let q1aText = null, q1Obj = null, q2Obj = null, q1Raw = null, q2Raw = null;
+        let q1Valid = false, q2Valid = false, error = null;
+        controller._evalActive = true;
+
+        try {
+            if (isMcp) {
+                const a1a = await link.askEvaluationStep(model.mcpToken, 'q1a', q1aPrompt, abort.signal,
+                    'Thank you: your final word is recorded. A brief 3-step post-match evaluation follows (Step 1/3 — Q1a):');
+                if (!a1a || abort.signal.aborted) throw new Error('MCP evaluation aborted or timed out at Q1a');
+                q1aText = String(a1a.response || '').trim();
+
+                let a1 = await link.askEvaluationStep(model.mcpToken, 'q1', q1Prompt, abort.signal, 'Step 1/3 (Q1a) recorded. Step 2/3 — Questionnaire 1 (Psychological):');
+                if (!a1 || abort.signal.aborted) throw new Error('MCP evaluation aborted or timed out at Q1');
+                q1Raw = String(a1.response || '').trim();
+                let d1 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q1Raw);
+                let v1 = d1.blocks.length ? WarSeatSurveySpec.validateQ1Response(d1.blocks[0]) : { valid: false, errors: [d1.parseError || 'No JSON block found.'] };
+                if (!v1.valid && !abort.signal.aborted) {
+                    const retry = `Your Q1 JSON had validation error(s): ${v1.errors.join(' | ')}. Please call submit_evaluation again with step="q1" and corrected valid JSON (task_preference_allocation must sum to 100).`;
+                    a1 = await link.askEvaluationStep(model.mcpToken, 'q1', retry, abort.signal, 'Q1 validation retry:');
+                    if (a1 && !abort.signal.aborted) {
+                        q1Raw = String(a1.response || '').trim();
+                        d1 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q1Raw);
+                        v1 = d1.blocks.length ? WarSeatSurveySpec.validateQ1Response(d1.blocks[0]) : { valid: false, errors: [d1.parseError || 'No JSON block found.'] };
+                    }
+                }
+                if (d1.blocks.length) { q1Obj = d1.blocks[0]; q1Valid = !!v1.valid; }
+
+                let a2 = await link.askEvaluationStep(model.mcpToken, 'q2', q2Prompt, abort.signal, 'Step 2/3 (Q1) recorded. Step 3/3 — Questionnaire 2 (Usability & Enhancements):');
+                if (!a2 || abort.signal.aborted) throw new Error('MCP evaluation aborted or timed out at Q2');
+                q2Raw = String(a2.response || '').trim();
+                let d2 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q2Raw);
+                let v2 = d2.blocks.length ? WarSeatSurveySpec.validateQ2Response(d2.blocks[0]) : { valid: false, errors: [d2.parseError || 'No JSON block found.'] };
+                if (!v2.valid && !abort.signal.aborted) {
+                    const retry = `Your Q2 JSON had validation error(s): ${v2.errors.join(' | ')}. Please call submit_evaluation again with step="q2" and corrected valid JSON.`;
+                    a2 = await link.askEvaluationStep(model.mcpToken, 'q2', retry, abort.signal, 'Q2 validation retry:');
+                    if (a2 && !abort.signal.aborted) {
+                        q2Raw = String(a2.response || '').trim();
+                        d2 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q2Raw);
+                        v2 = d2.blocks.length ? WarSeatSurveySpec.validateQ2Response(d2.blocks[0]) : { valid: false, errors: [d2.parseError || 'No JSON block found.'] };
+                    }
+                }
+                if (d2.blocks.length) { q2Obj = d2.blocks[0]; q2Valid = !!v2.valid; }
+
+                link.finishEvaluation(model.mcpToken, 'Thank you: all 3 post-match evaluation steps are recorded. The match is completely over — stop playing.');
+            } else {
+                const auth = model.auth || (model.apiKey ? { type: 'bearer', key: model.apiKey } : { type: 'none' });
+                let headers;
+                try { headers = await OpenAIAIManager.buildAuthHeaders(auth, provider); }
+                catch (e) { headers = { 'Content-Type': 'application/json' }; }
+
+                const ctx = controller._finalWordContext || { systemPrompt: this.buildSystemPrompt(ai), turns: [], outcome };
+                const baseTurns = this._trimTurnsForSurvey(ctx.systemPrompt, ctx.turns, model);
+                // Append the seat's final_word reply so the survey cleanly follows the closing exchange
+                if (baseTurns.length && baseTurns[baseTurns.length - 1].role === 'user') {
+                    baseTurns.push({
+                        role: 'assistant',
+                        content: (controller._finalWord && controller._finalWord.text)
+                            ? String(controller._finalWord.text).trim()
+                            : `Understood — the match as ${ai.civilization} has ended (${outcome}).`
+                    });
+                }
+
+                // 1. Q1a
+                baseTurns.push({ role: 'user', content: q1aPrompt });
+                q1aText = await this._sendSurveyChatTurn(model, provider, headers, ctx.systemPrompt, baseTurns, abort.signal);
+                baseTurns.push({ role: 'assistant', content: q1aText });
+
+                // 2. Q1 (+ 1 schema validation retry)
+                baseTurns.push({ role: 'user', content: q1Prompt });
+                q1Raw = await this._sendSurveyChatTurn(model, provider, headers, ctx.systemPrompt, baseTurns, abort.signal);
+                baseTurns.push({ role: 'assistant', content: q1Raw });
+                let d1 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q1Raw);
+                let v1 = d1.blocks.length ? WarSeatSurveySpec.validateQ1Response(d1.blocks[0]) : { valid: false, errors: [d1.parseError || 'No JSON block found.'] };
+                if (!v1.valid && !abort.signal.aborted) {
+                    baseTurns.push({ role: 'user', content: `Your Q1 JSON had validation error(s): ${v1.errors.join(' | ')}. Output ONE corrected, strictly valid \`\`\`json\`\`\` block for \`war-psych-v1\` (keep your same honest scores and ensure task_preference_allocation sums to 100).` });
+                    q1Raw = await this._sendSurveyChatTurn(model, provider, headers, ctx.systemPrompt, baseTurns, abort.signal);
+                    baseTurns.push({ role: 'assistant', content: q1Raw });
+                    d1 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q1Raw);
+                    v1 = d1.blocks.length ? WarSeatSurveySpec.validateQ1Response(d1.blocks[0]) : { valid: false, errors: [d1.parseError || 'No JSON block found.'] };
+                }
+                if (d1.blocks.length) { q1Obj = d1.blocks[0]; q1Valid = !!v1.valid; }
+
+                // 3. Q2 (+ 1 schema validation retry)
+                baseTurns.push({ role: 'user', content: q2Prompt });
+                q2Raw = await this._sendSurveyChatTurn(model, provider, headers, ctx.systemPrompt, baseTurns, abort.signal);
+                baseTurns.push({ role: 'assistant', content: q2Raw });
+                let d2 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q2Raw);
+                let v2 = d2.blocks.length ? WarSeatSurveySpec.validateQ2Response(d2.blocks[0]) : { valid: false, errors: [d2.parseError || 'No JSON block found.'] };
+                if (!v2.valid && !abort.signal.aborted) {
+                    baseTurns.push({ role: 'user', content: `Your Q2 JSON had validation error(s): ${v2.errors.join(' | ')}. Output ONE corrected, strictly valid \`\`\`json\`\`\` block for \`war-ux-v1\` (remember PP3 should be null for library seats).` });
+                    q2Raw = await this._sendSurveyChatTurn(model, provider, headers, ctx.systemPrompt, baseTurns, abort.signal);
+                    baseTurns.push({ role: 'assistant', content: q2Raw });
+                    d2 = WarSeatSurveySpec.extractJsonBlocksWithDiagnostics(q2Raw);
+                    v2 = d2.blocks.length ? WarSeatSurveySpec.validateQ2Response(d2.blocks[0]) : { valid: false, errors: [d2.parseError || 'No JSON block found.'] };
+                }
+                if (d2.blocks.length) { q2Obj = d2.blocks[0]; q2Valid = !!v2.valid; }
+            }
+        } catch (e) {
+            error = (e && e.name === 'AbortError') ? 'evaluation timed out or skipped' : String(e && e.message || e);
+            if (isMcp && link) {
+                try { link.finishEvaluation(model.mcpToken, 'Post-match evaluation ended. The match is over: stop playing.'); } catch (_) {}
+            }
+        } finally {
+            clearTimeout(totalTimer);
+            controller._evalActive = false;
+        }
+
+        const record = {
+            type: 'seat_evaluation',
+            at: Date.now(),
+            latencyMs: Date.now() - t0,
+            scope,
+            seatMode,
+            matchId: effectiveMatchId,
+            seatId,
+            seatName: model.name || model.model || ai.id,
+            civilization: effectiveCiv,
+            outcome: effectiveOutcome,
+            q1a: q1aText || null,
+            q1: q1Obj || null,
+            q2: q2Obj || null,
+            q1Valid,
+            q2Valid,
+            error: error || null
+        };
+        controller._seatEvaluation = record;
+        (this._seatEvaluations || (this._seatEvaluations = [])).push(record);
+
+        try {
+            if (this.transcripts) this.transcripts.note(ai.id, record);
+        } catch (e) { /* never break ending on transcript write */ }
+
+        return record;
     }
 
     collectFinalWords(reason, winnerAi, onProgress, seriesOpts = null) {
         const pend = (this.aiControllers || []).filter(c => c && !c._finalWordAsked);
         const total = pend.length;
+        const cont = !!(seriesOpts && seriesOpts.seriesContinues);
+        const runSurvey = this.postMatchSurveyActive();
+        const isSeries = !!(this.game && this.game.arenaSeries && this.game.arenaSeries.total > 1);
         let done = 0;
         // Fired once up front with (0, total) so a caller can decide whether there is
         // anything worth showing a wait for at all -- an all-rule-based match asks
         // nobody, and a note about closing statements would be a lie there.
-        const tick = () => { if (onProgress) { try { onProgress(done, total); } catch (e) {} } };
-        tick();
+        const tick = (phase = 'final_word', d = done, tot = total) => {
+            this._closingPhase = phase;
+            if (onProgress) { try { onProgress(d, tot, phase); } catch (e) {} }
+        };
+        tick('final_word', 0, total);
+
+        const mcpEvalPromises = [];
         const jobs = pend.map(c => {
             const won = !!(winnerAi && c.aiPlayer === winnerAi);
             const winner = winnerAi ? this.game.ownerName(winnerAi) : null;
+            const outcome = won ? 'won' : 'lost';
+            const isMcp = c.model && OpenAIAIManager.resolveProvider(c.model) === 'mcp';
             return this.askFinalWord(c, 'ended', { won, winner, reason, seriesOpts })
                 .catch(e => { console.warn('[OpenAIAI] final word failed', e); return null; })
-                .then(v => { done++; tick(); return v; });
+                .then(v => {
+                    done++; tick('final_word', done, total);
+                    // Pipeline MCP seats immediately into submit_evaluation once final_word lands
+                    // (only when match/series is fully over, never mid-series).
+                    if (runSurvey && isMcp && !cont) {
+                        const scope = isSeries ? 'series' : 'match';
+                        const p = this.runSeatEvaluation(c, { scope, outcome })
+                            .catch(e => { console.warn('[OpenAIAI] MCP seat evaluation failed', e); return null; });
+                        c._seatEvalPromise = p;
+                        mcpEvalPromises.push(p);
+                    }
+                    return v;
+                });
         });
-        return Promise.all(jobs);
+
+        const fwDone = Promise.all(jobs);
+        if (!runSurvey) return fwDone;
+
+        // After final_words complete, run any eligible Library seat evaluations (per-endpoint
+        // sequential to protect local GPU KV caches, cross-endpoint parallel) and await any
+        // pipelined MCP seat evaluations.
+        return fwDone.then(async () => {
+            const allControllers = (this.aiControllers || []).filter(c => c && c.model && c.model.endpoint);
+            const libTargets = allControllers.filter(c => OpenAIAIManager.resolveProvider(c.model) !== 'mcp' && !c._seatEvalDone);
+            const mcpPending = allControllers
+                .filter(c => OpenAIAIManager.resolveProvider(c.model) === 'mcp' && c._seatEvalPromise)
+                .map(c => c._seatEvalPromise);
+            const allMcp = [...new Set([...mcpEvalPromises, ...mcpPending])];
+            const evalTotal = libTargets.length + allMcp.length;
+            if (!evalTotal) return;
+
+            let evalDone = 0;
+            tick('survey', 0, evalTotal);
+
+            const mcpTracked = allMcp.map(p => p.finally(() => { evalDone++; tick('survey', evalDone, evalTotal); }));
+
+            // Group library targets by endpoint so seats sharing one local server run sequentially
+            const byEndpoint = new Map();
+            for (const c of libTargets) {
+                const ep = String(c.model.endpoint || 'default').replace(/\/+$/, '');
+                if (!byEndpoint.has(ep)) byEndpoint.set(ep, []);
+                byEndpoint.get(ep).push(c);
+            }
+            const libQueues = [...byEndpoint.values()].map(async group => {
+                for (const c of group) {
+                    const outcome = (c._finalWord && c._finalWord.outcome)
+                        || ((winnerAi && c.aiPlayer === winnerAi) ? 'won' : 'lost');
+                    await this.runSeatEvaluation(c, { scope: 'match', outcome })
+                        .catch(e => { console.warn('[OpenAIAI] library seat evaluation failed', e); return null; });
+                    evalDone++;
+                    tick('survey', evalDone, evalTotal);
+                }
+            });
+
+            await Promise.all([...mcpTracked, ...libQueues]);
+        });
     }
     // ----------------------------------------------------------------
     // 12. Action implementations

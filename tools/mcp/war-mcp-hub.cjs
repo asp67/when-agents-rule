@@ -92,6 +92,12 @@ const META_TOOLS = [
     { name: 'final_word', description: 'Only when the match has ended and wait_for_turn handed you its final message: '
         + 'your answer to it, in your own words. Nothing is executed; it is recorded with the match.',
       inputSchema: { type: 'object', properties: { text: { type: 'string', description: 'Your final word on the match.' } }, required: ['text'] } },
+    { name: 'submit_evaluation', description: 'Only when the match or series has ended and final_word (or a previous submit_evaluation call) handed you a post-match evaluation step: '
+        + 'submit your answer for step "q1a", "q1", or "q2". Nothing affects any match score or result; returns the next step prompt or confirms completion.',
+      inputSchema: { type: 'object', properties: {
+          step: { type: 'string', enum: ['q1a', 'q1', 'q2'], description: 'Evaluation step being answered ("q1a", "q1", or "q2").' },
+          response: { description: 'Your response for this step: plain English text for "q1a", or the complete valid JSON object or JSON string for "q1" and "q2".' }
+      }, required: ['step', 'response'] } },
     // The setup assistant's test (asp67, 27 Oct): a call that proves the harness reaches the
     // hub and may use its tools, and starts nothing -- join would set a harness polling for
     // turns, spending tokens until a match begins.
@@ -123,7 +129,8 @@ function seat(token) {
     let s = seats.get(token);
     if (!s) seats.set(token, s = { token, listed: false, seat: null, name: '', rules: '',
         seen: false, joined: false, pendingTurn: null, turn: null, commands: 0, waiters: [], over: null,
-        listers: new Set(), player: null, lost: null });
+        listers: new Set(), player: null, lost: null,
+        expectSurvey: false, evalStep: null, pendingEval: null, evalWaiter: null });
     return s;
 }
 // Who holds a seat (0.3.5). `listers` are the pages whose arena lists the seat; `player` the
@@ -284,10 +291,44 @@ function fromPage(msg, pg) {
             s.final = String(msg.text || '');
             s.seriesContinues = !!msg.seriesContinues;
             s.series = msg.series || null;
+            s.expectSurvey = !!(msg.expectSurvey && !s.seriesContinues);
+            s.evalStep = null;
+            s.pendingEval = null;
             s.turn = s.pendingTurn = null;
             for (const w of s.waiters.splice(0)) if (w.alive()) w(textResult(JSON.stringify(overResult(s))));
-            if (!s.seriesContinues) s.joined = false;
-            log(s.token, s.seriesContinues ? 'series round over: final message sent (continuing)' : 'match over: final message sent');
+            if (!s.seriesContinues && !s.expectSurvey) s.joined = false;
+            log(s.token, s.seriesContinues ? 'series round over: final message sent (continuing)' : (s.expectSurvey ? 'match over: final message sent (evaluation follows)' : 'match over: final message sent'));
+            break;
+        }
+        case 'eval_prompt': {       // post-match evaluation step (q1a -> q1 -> q2) pushed by WAR page
+            const s = seats.get(msg.token);
+            if (!s) return;
+            s.expectSurvey = true;
+            s.evalStep = String(msg.step || 'q1a');
+            const payload = { kind: 'prompt', step: s.evalStep, prompt: String(msg.prompt || ''), prefix: String(msg.prefix || '') };
+            if (s.evalWaiter) {
+                const w = s.evalWaiter; s.evalWaiter = null;
+                w(payload);
+            } else {
+                s.pendingEval = payload;
+            }
+            log(s.token, `evaluation prompt sent (${s.evalStep})`);
+            break;
+        }
+        case 'eval_done': {         // post-match evaluation finished or skipped
+            const s = seats.get(msg.token);
+            if (!s) return;
+            s.expectSurvey = false;
+            s.evalStep = null;
+            s.joined = false;
+            const payload = { kind: 'done', message: String(msg.message || 'Thank you: evaluation complete. The match is over: stop playing.') };
+            if (s.evalWaiter) {
+                const w = s.evalWaiter; s.evalWaiter = null;
+                w(payload);
+            } else {
+                s.pendingEval = payload;
+            }
+            log(s.token, 'evaluation finished');
             break;
         }
         case 'over': {
@@ -320,6 +361,10 @@ function fromPage(msg, pg) {
             s.final = null;
             s.seriesContinues = false;
             s.series = msg.series || null;
+            s.expectSurvey = false;
+            s.evalStep = null;
+            s.pendingEval = null;
+            if (s.evalWaiter) { const w = s.evalWaiter; s.evalWaiter = null; w({ kind: 'done', message: 'Next series match starting.' }); }
             s.turn = null;
             s.pendingTurn = null;
             s.commands = 0;
@@ -453,6 +498,36 @@ async function callTool(token, name, args, signal, ctx) {
         return textResult('Connected: WAR reaches this harness, and its tools work. Nothing more to do now: stop here. '
             + 'When the user starts a match, they will send you the message to play; until then, call no other WAR tool.');
     }
+    // Helper: await the next eval_prompt or eval_done pushed by the WAR page (bounded so harnesses never hang)
+    const waitEvalNext = (s, fallbackDone) => new Promise(resolve => {
+        if (s.pendingEval) {
+            const p = s.pendingEval; s.pendingEval = null;
+            resolve(p);
+            return;
+        }
+        const timer = setTimeout(() => {
+            if (s.evalWaiter === done) s.evalWaiter = null;
+            s.expectSurvey = false;
+            s.evalStep = null;
+            s.joined = false;
+            resolve({ kind: 'done', message: fallbackDone });
+        }, 30000);
+        const done = payload => { clearTimeout(timer); resolve(payload); };
+        s.evalWaiter = done;
+        if (signal) {
+            signal.addEventListener('abort', () => {
+                if (s.evalWaiter === done) { clearTimeout(timer); s.evalWaiter = null; resolve({ kind: 'done', message: fallbackDone }); }
+            }, { once: true });
+        }
+    });
+    const formatEvalPayload = (payload, ackLine) => {
+        if (!payload || payload.kind === 'done') {
+            return textResult(payload && payload.message ? payload.message : ackLine);
+        }
+        const head = payload.prefix || ackLine;
+        return textResult(`${head}\n\n${payload.prompt}`);
+    };
+
     if (name === 'final_word') {
         if (s.final == null) return textResult('There is no final message to answer.' + (s.over ? (s.seriesContinues ? ' Call wait_for_turn for the next match.' : ' The match is over: stop playing.') : ''));
         toPage({ type: 'final_word', token, text: String((args && args.text) || '') });
@@ -465,7 +540,23 @@ async function callTool(token, name, args, signal, ctx) {
             const nextLabel = ser ? `Match ${ser.nextRound || (ser.round + 1)}/${ser.total}` : 'the next match';
             return textResult(`Thank you: your final word is recorded. ${nextLabel} of the series starts next — DO NOT STOP. ${NEXT_WAIT}`);
         }
+        if (s.expectSurvey) {
+            const next = await waitEvalNext(s, 'Thank you: your final word is recorded with the match. The match is over: stop playing.');
+            return formatEvalPayload(next, 'Thank you: your final word is recorded. A brief 3-step post-match evaluation follows (call submit_evaluation for each step):');
+        }
         return textResult('Thank you: your final word is recorded with the match. The match is over: stop playing.');
+    }
+    if (name === 'submit_evaluation') {
+        if (!s.expectSurvey) {
+            return textResult('No post-match evaluation is currently active for your seat.' + (s.over ? ' The match is over: stop playing.' : ''), true);
+        }
+        const step = String((args && args.step) || s.evalStep || '').toLowerCase();
+        const rawResp = args ? args.response : '';
+        const responseText = (typeof rawResp === 'string') ? rawResp : JSON.stringify(rawResp);
+        toPage({ type: 'eval_answer', token, step, response: responseText });
+        log(token, `evaluation answer submitted (${step})`);
+        const next = await waitEvalNext(s, 'Thank you: your evaluation response is recorded. The match is over: stop playing.');
+        return formatEvalPayload(next, `Step "${step}" recorded. Next step:`);
     }
     if (s.over && name !== 'join' && name !== 'get_rules') {
         const res = overResult(s);

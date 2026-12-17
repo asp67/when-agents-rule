@@ -18,6 +18,7 @@ class WarMcpLink {
         this.state = new Map();        // token -> { harness, joined }
         this.turns = new Map();        // token -> { turn, calls, resolve, reject, counted }
         this.finals = new Map();       // token -> resolve(text|null): a closing message out
+        this.evalAnswers = new Map();  // token -> resolve({ step, response }|null): post-match survey step out
         this.rulesSent = new Set();    // tokens whose harness has had the rules
         this.hubWatch = false;         // the setup assistant follows the hub
         this.pausedSeats = new Set();  // tokens the user paused in the arena
@@ -174,6 +175,11 @@ class WarMcpLink {
             if (f) { this.finals.delete(m.token); f(String(m.text || '')); }
             return;
         }
+        if (m.type === 'eval_answer') {
+            const f = this.evalAnswers.get(m.token);
+            if (f) { this.evalAnswers.delete(m.token); f({ step: String(m.step || ''), response: String(m.response || '') }); }
+            return;
+        }
         if (m.type === 'end_turn') {
             const t = this.turns.get(m.token);
             if (t && t.turn === m.turn) { this.turns.delete(m.token); t.resolve(t.calls); }
@@ -245,6 +251,7 @@ class WarMcpLink {
         this.rulesSent.delete(token);
         this.turns.delete(token);
         this.finals.delete(token);
+        this.evalAnswers.delete(token);
         this._seriesBanner = this._seriesBanner || new Map();
         this._seriesBanner.set(token, { seat: seatNo, round, total, civ: civ || null });
         const s = this.seats.find(x => x.token === token);
@@ -262,8 +269,9 @@ class WarMcpLink {
             this.finals.set(token, resolve);
             this.turns.delete(token);
             const cont = !!(opts && opts.seriesContinues);
-            this._send({ type: 'final', token, text: String(text || ''), seriesContinues: cont, series: (opts && opts.series) || null });
-            if (!cont) {
+            const expectSurvey = !!(opts && opts.expectSurvey && !cont);
+            this._send({ type: 'final', token, text: String(text || ''), seriesContinues: cont, series: (opts && opts.series) || null, expectSurvey });
+            if (!cont && !expectSurvey) {
                 const s = this.state.get(token);
                 if (s && s.joined) { s.joined = false; this._changed(token); }
             }
@@ -272,6 +280,30 @@ class WarMcpLink {
                 if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
             }
         });
+    }
+
+    // Deliver one post-match evaluation step prompt (q1a -> q1 -> q2) via the MCP hub's
+    // submit_evaluation tool and resolve with { step, response } or null on abort/timeout.
+    askEvaluationStep(token, step, prompt, signal, prefix = '') {
+        return new Promise(resolve => {
+            const prev = this.evalAnswers.get(token);
+            if (prev) prev(null);
+            this.evalAnswers.set(token, resolve);
+            this._send({ type: 'eval_prompt', token, step: String(step || 'q1a'), prompt: String(prompt || ''), prefix: String(prefix || '') });
+            if (signal) {
+                const stop = () => { if (this.evalAnswers.get(token) === resolve) { this.evalAnswers.delete(token); resolve(null); } };
+                if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+            }
+        });
+    }
+
+    // Close the post-match evaluation session for an MCP seat cleanly (releasing any pending tool call).
+    finishEvaluation(token, message = 'Thank you: your post-match evaluation is recorded. The match is over: stop playing.') {
+        const prev = this.evalAnswers.get(token);
+        if (prev) { this.evalAnswers.delete(token); prev(null); }
+        this._send({ type: 'eval_done', token, message: String(message || '') });
+        const s = this.state.get(token);
+        if (s && s.joined) { s.joined = false; this._changed(token); }
     }
 }
 if (typeof window !== 'undefined') window.WarMcpLink = WarMcpLink;

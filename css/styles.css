@@ -2051,6 +2051,28 @@ body.spectator-mode #unitInfo.spectator-card {
 .summary-conditions p { margin: 6px 0 0; }
 .sum-sound-name { flex: 0 0 34%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--civ, #dfe5ee); }
 .summary-transcript-note { text-align: center; font-size: 0.82rem; color: #94a0b8; margin: 0 0 12px; }
+.summary-eval-card {
+    margin: 12px 0; padding: 14px 16px; border-radius: 10px;
+    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(239, 204, 141, 0.25);
+    color: #e6edf3; font-size: 0.86rem;
+}
+.summary-eval-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 12px; margin-bottom: 10px;
+}
+.summary-eval-head strong { color: #efcc8d; font-size: 0.95rem; }
+.summary-eval-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.summary-eval-actions button {
+    padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; cursor: pointer;
+    border: 1px solid rgba(239, 204, 141, 0.35); background: rgba(30, 41, 59, 0.85); color: #f3ecdc;
+}
+.summary-eval-actions button:hover { background: rgba(51, 65, 85, 0.95); }
+.summary-eval-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.summary-eval-table th, .summary-eval-table td {
+    padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left;
+}
+.summary-eval-table th { color: #94a0b8; font-weight: 600; }
+.summary-eval-table td.num, .summary-eval-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Organized 3-group bottom action bar */
 .summary-buttons {
@@ -3640,6 +3662,7 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .campaign-setup-row.is-clean .f-turnbased .arena-subfield { flex: 1 1 135px; min-width: 110px; }
 .campaign-setup-row.is-clean .f-seed { flex: 1 1 150px; min-width: 130px; }
 .campaign-setup-row.is-clean .f-autosave { flex: 0 1 155px; min-width: 135px; }
+.campaign-setup-row.is-clean .f-evalsurvey { flex: 0 1 215px; min-width: 185px; }
 .campaign-setup-row.is-clean .diff-table { font-size: 0.75em; margin-top: 4px; opacity: 0.8; }
 
 .arena-prompt-fold { padding: 0; overflow: hidden; }

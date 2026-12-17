@@ -251,15 +251,24 @@ async function main(argv) {
         for (const b of diag.blocks) records.push(b);
     }
 
+    const telemetryProfiles = [];
+    for (const tf of transcriptPaths) {
+        telemetryProfiles.push(await Engine.loadTranscriptProfile(tf));
+        // Also extract any embedded `type: "seat_evaluation"` markers written directly into match-*.jsonl by WAR
+        try {
+            const rawJsonl = fs.readFileSync(tf, 'utf8');
+            const embedded = Engine.extractEvaluationRecordsFromJsonl(rawJsonl);
+            if (embedded.length) {
+                for (const rec of embedded) records.push(rec);
+                console.error(`Notice: loaded ${embedded.length} embedded seat_evaluation record(s) from ${path.basename(tf)}`);
+            }
+        } catch (_) {}
+    }
+
     if (!records.length) {
         console.error('No valid Q1/Q2 response records found.');
         process.exitCode = 1;
         return;
-    }
-
-    const telemetryProfiles = [];
-    for (const tf of transcriptPaths) {
-        telemetryProfiles.push(await Engine.loadTranscriptProfile(tf));
     }
 
     let coding = null;

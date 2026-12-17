@@ -612,6 +612,13 @@
                             <span data-i18n="ar.autoSaveOn">Auto-Speichern</span>
                         </label>
                     </div>
+                    <div class="arena-field f-evalsurvey" data-i18n-title="ar.evalSurveyHint">
+                        <label for="setupEvalSurvey" data-i18n="ar.fEvalSurvey">Evaluation</label>
+                        <label class="arena-check">
+                            <input type="checkbox" id="setupEvalSurvey" onchange="game.ui.setPostMatchSurvey(this.checked)">
+                            <span data-i18n="ar.evalSurveyOn">Nach-Spiel-Umfrage (Q1+Q2)</span>
+                        </label>
+                    </div>
                 </div>
                 <div id="arenaSeriesPlan" class="series-plan" hidden></div>
                 <div id="arenaSlotsList" class="arena-slots"></div>
@@ -739,6 +746,7 @@
                 </details>
                 <details class="summary-conditions" id="summaryConditions" hidden></details>
             </div>
+            <div class="summary-eval-card" id="summaryEvalCard" style="display:none"></div>
             <p class="summary-transcript-note" id="summaryTranscriptNote" style="display:none"></p>
             <div class="summary-buttons" id="summaryButtons">
                 <div class="summary-btn-group is-play">
@@ -756,6 +764,7 @@
                         <button class="menu-btn back-btn" id="summarySeasonBtn" onclick="game.ui.seasonPage().open()" data-i18n="season.open" data-i18n-title="season.openTip" title="" style="display:none">📅 Season table</button>
                         <button class="menu-btn back-btn" id="summarySaveBtn" onclick="game.ui.downloadArenaResults()" data-i18n="sum.saveResults">💾 Ergebnisse speichern</button>
                         <button class="menu-btn back-btn" id="summaryTranscriptBtn" onclick="game.ui.downloadTranscripts()" data-i18n="sum.saveTranscripts">🗒️ Transkripte speichern</button>
+                        <button class="menu-btn back-btn" id="summaryEvalBtn" onclick="game.ui.downloadSeatEvalHtml()" data-i18n="sum.evalReport" data-i18n-title="sum.evalReportTip" title="" style="display:none">📊 Seat Evaluation Report</button>
                     </div>
                 </div>
                 <div class="summary-btn-group is-exit">
@@ -823,6 +832,8 @@
     <script src="js/strategic-layer.js?v=973"></script>
     <script src="js/ui.js?v=1432"></script>
     <script src="js/eval/recap-report.js?v=1408"></script>
+    <script src="js/eval/seat-survey-spec.js?v=1440"></script>
+    <script src="js/eval/seat-survey-engine.js?v=1440"></script>
     <script src="js/eval/recap.js?v=1432"></script>
     <script src="js/eval/bench-view.js?v=1413"></script>
     <script src="js/eval/marks.js?v=1233"></script>

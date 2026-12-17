@@ -744,6 +744,12 @@ class UIManager {
             const field = autoSaveEl.closest('.arena-field');
             if (field) field.style.display = campaign ? 'none' : '';
         }
+        const evalSurveyEl = document.getElementById('setupEvalSurvey');
+        if (evalSurveyEl) {
+            evalSurveyEl.checked = this.postMatchSurveyEnabled();
+            const field = evalSurveyEl.closest('.arena-field');
+            if (field) field.style.display = campaign ? 'none' : '';
+        }
         const sizeEl = document.getElementById('setupMapSize');
         if (sizeEl) sizeEl.value = String(this.setupMapSize());
         // Map/difficulty lives on the setup screens (shared global setting).
@@ -1078,6 +1084,18 @@ class UIManager {
     setAutoSaveTranscripts(on) {
         if (!this._arenaConfig) return;
         this._arenaConfig.autoSaveTranscripts = !!on;
+        this.saveSetup();
+    }
+
+    // Opt-in post-match / post-series seat evaluation surveys (Q1 war-psych-v1 + Q2 war-ux-v1).
+    // Strictly OFF by default so standard arena matches spend zero extra tokens or time.
+    postMatchSurveyEnabled() {
+        if (this._setupMode === 'campaign') return false;
+        return !!(this._arenaConfig && this._arenaConfig.postMatchSurvey === true);
+    }
+    setPostMatchSurvey(on) {
+        if (!this._arenaConfig) return;
+        this._arenaConfig.postMatchSurvey = !!on;
         this.saveSetup();
     }
 
@@ -5712,9 +5730,12 @@ class UIManager {
             el.className = 'fw-wait';
             document.body.appendChild(el);
         }
+        const isSurvey = !!(this.game && this.game.openAIAIManager && this.game.openAIAIManager._closingPhase === 'survey');
+        const titleKey = isSurvey ? 'arena.evalSurvey' : 'arena.finalWords';
+        const countKey = isSurvey ? 'arena.evalSurveyCount' : 'arena.finalWordsCount';
         el.innerHTML = '<div class="fw-card"><div class="fw-title">'
-            + this.escapeHtml(t('arena.finalWords')) + '</div><div class="fw-count">'
-            + this.escapeHtml(t('arena.finalWordsCount', { done: done, n: total }))
+            + this.escapeHtml(t(titleKey)) + '</div><div class="fw-count">'
+            + this.escapeHtml(t(countKey, { done: done, n: total }))
             // Falls back to simply closing the card. The hook is null once the ending
             // has run, and `null && null()` is a button that is visibly there and does
             // nothing -- which is how this became an undismissable screen rather than a
@@ -7169,6 +7190,7 @@ class UIManager {
             if (sEl) { sEl.style.display = 'none'; sEl.innerHTML = ''; }
             this.clearSeriesTimer();
         }
+        if (this.updateSeatEvaluationSummary) this.updateSeatEvaluationSummary(snapshot, rec);
         if (this.updateSummaryProfile) this.updateSummaryProfile();
         if (this.updateSummaryReel) this.updateSummaryReel();
         this.renderSummaryChart();
@@ -10980,6 +11002,138 @@ class UIManager {
         } catch (e) {
             this.showErrorMessage(t('sum.saveFailed'));
         }
+    }
+
+    // ---- Post-Match / Post-Series Seat Evaluation Report (Q1 + Q2) -----------
+    _collectEvaluationBundle(rec) {
+        const mgr = this.game && this.game.openAIAIManager;
+        const curEvals = (mgr && Array.isArray(mgr._seatEvaluations)) ? mgr._seatEvaluations.slice() : [];
+        const curProfile = (rec && rec.ledger && typeof rec.ledger.profile === 'function') ? rec.ledger.profile() : null;
+        if (curProfile && rec) {
+            curProfile._file = `${rec.matchId || 'match'}-transcripts.jsonl`;
+            const players = (rec.matchMeta && rec.matchMeta.players) || [];
+            for (const s of (curProfile.seats || [])) {
+                const hp = players.find(p => (s.id && p.id === s.id) || (s.name && p.name === s.name));
+                if (hp) s.provider = (hp.settings && hp.settings.provider) || hp.provider || s.provider || null;
+            }
+        }
+        const series = this.game && this.game.arenaSeries;
+        if (series && series.total > 1) {
+            series._evalRecords = series._evalRecords || [];
+            series._evalProfiles = series._evalProfiles || [];
+            series._evalRecordedRounds = series._evalRecordedRounds || new Set();
+            if (!series._evalRecordedRounds.has(series.round)) {
+                series._evalRecordedRounds.add(series.round);
+                for (const ev of curEvals) series._evalRecords.push(ev);
+                if (curProfile) series._evalProfiles.push(curProfile);
+            }
+            return {
+                evalRecords: series._evalRecords.slice(),
+                telemetryProfiles: series._evalProfiles.slice(),
+                baseId: `series-${series.total}m-${(rec && rec.matchId) || 'war'}`
+            };
+        }
+        return {
+            evalRecords: curEvals,
+            telemetryProfiles: curProfile ? [curProfile] : [],
+            baseId: (rec && rec.matchId) || 'match-war'
+        };
+    }
+
+    updateSeatEvaluationSummary(snapshot, rec) {
+        const card = document.getElementById('summaryEvalCard');
+        const btn = document.getElementById('summaryEvalBtn');
+        if (snapshot || typeof WarSeatSurveyEngine === 'undefined') {
+            if (card) card.style.display = 'none';
+            if (btn) btn.style.display = 'none';
+            return;
+        }
+        const bundle = this._collectEvaluationBundle(rec);
+        const records = [];
+        for (const ev of bundle.evalRecords) {
+            if (ev && ev.q1 && typeof ev.q1 === 'object') records.push(ev.q1);
+            if (ev && ev.q2 && typeof ev.q2 === 'object') records.push(ev.q2);
+        }
+        if (!records.length) {
+            this._lastEvalReport = null;
+            if (card) card.style.display = 'none';
+            if (btn) btn.style.display = 'none';
+            return;
+        }
+        let report;
+        try {
+            report = WarSeatSurveyEngine.evaluateResponses({
+                records,
+                telemetryProfiles: bundle.telemetryProfiles
+            });
+        } catch (e) {
+            console.warn('[eval-survey] browser report build failed', e);
+            this._lastEvalReport = null;
+            if (card) card.style.display = 'none';
+            if (btn) btn.style.display = 'none';
+            return;
+        }
+        this._lastEvalReport = { report, baseId: bundle.baseId };
+        if (btn) btn.style.display = '';
+        if (card) {
+            const esc = s => this.escapeHtml(String(s == null ? '' : s));
+            const rows = (report.seats || []).map(s => {
+                const pos = s.q1 && s.q1.positiveExperience != null ? s.q1.positiveExperience.toFixed(1) : '-';
+                const war = s.q1 && s.q1.taskPreference ? `${s.q1.taskPreference.warShare}%` : '-';
+                const ux = s.q2 && s.q2.gameLayerUsability != null ? s.q2.gameLayerUsability.toFixed(1) : '-';
+                const arch = (s.q1 && s.q1.archetype) || '-';
+                const ws = s.telemetry && s.telemetry.warScore != null ? s.telemetry.warScore.toFixed(1) : '-';
+                return `<tr><td><strong>${esc(s.label)}</strong></td><td>${esc(s.meta.outcome || '-')}</td>`
+                    + `<td class="num">${esc(ws)}</td><td class="num">${esc(pos)}</td>`
+                    + `<td class="num">${esc(war)}</td><td class="num">${esc(ux)}</td><td>${esc(arch)}</td></tr>`;
+            }).join('');
+            card.innerHTML = `<div class="summary-eval-head"><strong>${esc(t('sum.evalCardTitle'))}</strong>`
+                + `<div class="summary-eval-actions">`
+                + `<button type="button" onclick="game.ui.downloadSeatEvalHtml()">${esc(t('sum.evalDownloadHtml'))}</button>`
+                + `<button type="button" onclick="game.ui.downloadSeatEvalJson()">${esc(t('sum.evalDownloadJson'))}</button>`
+                + `<button type="button" onclick="game.ui.downloadSeatEvalSheets()">${esc(t('sum.evalDownloadSheets'))}</button>`
+                + `</div></div>`
+                + `<table class="summary-eval-table"><thead><tr><th>Seat</th><th>Outcome</th><th class="num">WAR</th>`
+                + `<th class="num">Pos. Exp.</th><th class="num">WAR Pref</th><th class="num">Game UX</th><th>Archetype</th></tr></thead>`
+                + `<tbody>${rows}</tbody></table>`;
+            card.style.display = '';
+        }
+    }
+
+    _downloadTextBlob(content, mime, filename) {
+        if (typeof document === 'undefined' || !document.body || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    downloadSeatEvalHtml() {
+        if (!this._lastEvalReport || typeof WarSeatSurveyEngine === 'undefined') { this.showErrorMessage(t('sum.saveNoData')); return; }
+        const html = WarSeatSurveyEngine.renderHtmlReport(this._lastEvalReport.report);
+        this._downloadTextBlob(html, 'text/html;charset=utf-8', `war-seat-eval-${this._lastEvalReport.baseId}.html`);
+        this.showInfoMessage(t('sum.saveDone'));
+    }
+
+    downloadSeatEvalJson() {
+        if (!this._lastEvalReport) { this.showErrorMessage(t('sum.saveNoData')); return; }
+        const json = JSON.stringify(this._lastEvalReport.report, null, 2);
+        this._downloadTextBlob(json, 'application/json;charset=utf-8', `war-seat-eval-${this._lastEvalReport.baseId}.json`);
+        this.showInfoMessage(t('sum.saveDone'));
+    }
+
+    downloadSeatEvalSheets() {
+        if (!this._lastEvalReport || typeof WarSeatSurveyEngine === 'undefined') { this.showErrorMessage(t('sum.saveNoData')); return; }
+        const sheets = (this._lastEvalReport.report.seats || [])
+            .map(s => WarSeatSurveyEngine.renderSeatAnswerSheet(s))
+            .join('\n\n---\n\n');
+        this._downloadTextBlob(sheets + '\n', 'text/markdown;charset=utf-8', `war-seat-eval-${this._lastEvalReport.baseId}-sheets.md`);
+        this.showInfoMessage(t('sum.saveDone'));
     }
 }
 
