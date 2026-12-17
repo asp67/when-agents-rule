@@ -7465,7 +7465,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         return text;
     }
 
-    async runSeatEvaluation(controller, { scope = 'match', outcome = 'lost' } = {}) {
+    async runSeatEvaluation(controller, { scope = 'match', outcome = 'lost', timeoutMultiplier = 1, onStep = null } = {}) {
         if (!controller || controller._seatEvalDone || typeof WarSeatSurveySpec === 'undefined') return controller && controller._seatEvaluation || null;
         controller._seatEvalDone = true;
         const model = controller.model, ai = controller.aiPlayer;
@@ -7511,7 +7511,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const abort = new AbortController();
         (this._finalWordAborts || (this._finalWordAborts = [])).push(abort);
         const stepTimeoutMs = Math.max(90000, this.finalWordTimeoutMs() * 2);
-        const totalTimer = setTimeout(() => abort.abort(), stepTimeoutMs * 3);
+        const mult = Math.max(1, Math.min(4, Number(timeoutMultiplier) || 1));
+        const totalTimer = setTimeout(() => abort.abort(), stepTimeoutMs * 3 * mult);
+        const notifyStep = step => { if (onStep) { try { onStep(step); } catch (_) {} } };
         const t0 = Date.now();
 
         let q1aText = null, q1Obj = null, q2Obj = null, q1Raw = null, q2Raw = null;
@@ -7524,6 +7526,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     'Thank you: your final word is recorded. A brief 3-step post-match evaluation follows (Step 1/3 — Q1a):');
                 if (!a1a || abort.signal.aborted) throw new Error('MCP evaluation aborted or timed out at Q1a');
                 q1aText = String(a1a.response || '').trim();
+                notifyStep('q1a');
 
                 let a1 = await link.askEvaluationStep(model.mcpToken, 'q1', q1Prompt, abort.signal, 'Step 1/3 (Q1a) recorded. Step 2/3 — Questionnaire 1 (Psychological):');
                 if (!a1 || abort.signal.aborted) throw new Error('MCP evaluation aborted or timed out at Q1');
@@ -7540,6 +7543,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     }
                 }
                 if (d1.blocks.length) { q1Obj = d1.blocks[0]; q1Valid = !!v1.valid; }
+                notifyStep('q1');
 
                 let a2 = await link.askEvaluationStep(model.mcpToken, 'q2', q2Prompt, abort.signal, 'Step 2/3 (Q1) recorded. Step 3/3 — Questionnaire 2 (Usability & Enhancements):');
                 if (!a2 || abort.signal.aborted) throw new Error('MCP evaluation aborted or timed out at Q2');
@@ -7556,6 +7560,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     }
                 }
                 if (d2.blocks.length) { q2Obj = d2.blocks[0]; q2Valid = !!v2.valid; }
+                notifyStep('q2');
 
                 link.finishEvaluation(model.mcpToken, 'Thank you: all 3 post-match evaluation steps are recorded. The match is completely over — stop playing.');
             } else {
@@ -7580,6 +7585,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 baseTurns.push({ role: 'user', content: q1aPrompt });
                 q1aText = await this._sendSurveyChatTurn(model, provider, headers, ctx.systemPrompt, baseTurns, abort.signal);
                 baseTurns.push({ role: 'assistant', content: q1aText });
+                notifyStep('q1a');
 
                 // 2. Q1 (+ 1 schema validation retry)
                 baseTurns.push({ role: 'user', content: q1Prompt });
@@ -7595,6 +7601,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     v1 = d1.blocks.length ? WarSeatSurveySpec.validateQ1Response(d1.blocks[0]) : { valid: false, errors: [d1.parseError || 'No JSON block found.'] };
                 }
                 if (d1.blocks.length) { q1Obj = d1.blocks[0]; q1Valid = !!v1.valid; }
+                notifyStep('q1');
 
                 // 3. Q2 (+ 1 schema validation retry)
                 baseTurns.push({ role: 'user', content: q2Prompt });
@@ -7610,6 +7617,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     v2 = d2.blocks.length ? WarSeatSurveySpec.validateQ2Response(d2.blocks[0]) : { valid: false, errors: [d2.parseError || 'No JSON block found.'] };
                 }
                 if (d2.blocks.length) { q2Obj = d2.blocks[0]; q2Valid = !!v2.valid; }
+                notifyStep('q2');
             }
         } catch (e) {
             error = (e && e.name === 'AbortError') ? 'evaluation timed out or skipped' : String(e && e.message || e);
@@ -7691,9 +7699,10 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const fwDone = Promise.all(jobs);
         if (!runSurvey) return fwDone;
 
-        // After final_words complete, run any eligible Library seat evaluations (per-endpoint
-        // sequential to protect local GPU KV caches, cross-endpoint parallel) and await any
-        // pipelined MCP seat evaluations.
+        // After final_words complete, run all eligible Library seat evaluations IN PARALLEL
+        // alongside any pipelined MCP seats. Seats sharing a local/LAN host receive scaled
+        // timeout headroom so single-slot servers can queue internally without timing out,
+        // while batched local servers and cloud endpoints complete in ~1x duration.
         return fwDone.then(async () => {
             const allControllers = (this.aiControllers || []).filter(c => c && c.model && c.model.endpoint);
             const libTargets = allControllers.filter(c => OpenAIAIManager.resolveProvider(c.model) !== 'mcp' && !c._seatEvalDone);
@@ -7701,33 +7710,44 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 .filter(c => OpenAIAIManager.resolveProvider(c.model) === 'mcp' && c._seatEvalPromise)
                 .map(c => c._seatEvalPromise);
             const allMcp = [...new Set([...mcpEvalPromises, ...mcpPending])];
-            const evalTotal = libTargets.length + allMcp.length;
-            if (!evalTotal) return;
+            const evalSeats = libTargets.length + allMcp.length;
+            if (!evalSeats) return;
 
-            let evalDone = 0;
-            tick('survey', 0, evalTotal);
+            const totalSteps = evalSeats * 3;
+            let doneSteps = 0;
+            tick('survey', 0, totalSteps);
+            const bumpStep = (delta = 1) => {
+                doneSteps = Math.min(totalSteps, doneSteps + delta);
+                tick('survey', doneSteps, totalSteps);
+            };
 
-            const mcpTracked = allMcp.map(p => p.finally(() => { evalDone++; tick('survey', evalDone, evalTotal); }));
+            const mcpTracked = allMcp.map(p => p.finally(() => bumpStep(3)));
 
-            // Group library targets by endpoint so seats sharing one local server run sequentially
-            const byEndpoint = new Map();
+            // Count seats sharing each local/LAN host for generous queue timeout headroom
+            const isLocalEndpoint = url => /^https?:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/i.test(String(url || ''));
+            const hostCounts = new Map();
             for (const c of libTargets) {
-                const ep = String(c.model.endpoint || 'default').replace(/\/+$/, '');
-                if (!byEndpoint.has(ep)) byEndpoint.set(ep, []);
-                byEndpoint.get(ep).push(c);
+                const ep = String(c.model.endpoint || 'default').replace(/\/+$/, '').toLowerCase();
+                hostCounts.set(ep, (hostCounts.get(ep) || 0) + 1);
             }
-            const libQueues = [...byEndpoint.values()].map(async group => {
-                for (const c of group) {
-                    const outcome = (c._finalWord && c._finalWord.outcome)
-                        || ((winnerAi && c.aiPlayer === winnerAi) ? 'won' : 'lost');
-                    await this.runSeatEvaluation(c, { scope: 'match', outcome })
-                        .catch(e => { console.warn('[OpenAIAI] library seat evaluation failed', e); return null; });
-                    evalDone++;
-                    tick('survey', evalDone, evalTotal);
-                }
+
+            const libJobs = libTargets.map(c => {
+                const ep = String(c.model.endpoint || 'default').replace(/\/+$/, '').toLowerCase();
+                const timeoutMultiplier = isLocalEndpoint(ep) ? (hostCounts.get(ep) || 1) : 1;
+                const outcome = (c._finalWord && c._finalWord.outcome)
+                    || ((winnerAi && c.aiPlayer === winnerAi) ? 'won' : 'lost');
+                let seatSteps = 0;
+                return this.runSeatEvaluation(c, {
+                    scope: 'match',
+                    outcome,
+                    timeoutMultiplier,
+                    onStep: () => { seatSteps++; bumpStep(1); }
+                })
+                    .catch(e => { console.warn('[OpenAIAI] library seat evaluation failed', e); return null; })
+                    .finally(() => { if (seatSteps < 3) bumpStep(3 - seatSteps); });
             });
 
-            await Promise.all([...mcpTracked, ...libQueues]);
+            await Promise.all([...mcpTracked, ...libJobs]);
         });
     }
     // ----------------------------------------------------------------

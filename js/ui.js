@@ -11042,10 +11042,8 @@ class UIManager {
 
     updateSeatEvaluationSummary(snapshot, rec) {
         const card = document.getElementById('summaryEvalCard');
-        const btn = document.getElementById('summaryEvalBtn');
         if (snapshot || typeof WarSeatSurveyEngine === 'undefined') {
             if (card) card.style.display = 'none';
-            if (btn) btn.style.display = 'none';
             return;
         }
         const bundle = this._collectEvaluationBundle(rec);
@@ -11057,7 +11055,6 @@ class UIManager {
         if (!records.length) {
             this._lastEvalReport = null;
             if (card) card.style.display = 'none';
-            if (btn) btn.style.display = 'none';
             return;
         }
         let report;
@@ -11070,11 +11067,25 @@ class UIManager {
             console.warn('[eval-survey] browser report build failed', e);
             this._lastEvalReport = null;
             if (card) card.style.display = 'none';
-            if (btn) btn.style.display = 'none';
             return;
         }
         this._lastEvalReport = { report, baseId: bundle.baseId };
-        if (btn) btn.style.display = '';
+
+        // Auto-save the complete offline HTML report once the single match or final series round finishes
+        // (staggered 450ms after transcript auto-save so browsers don't swallow the 2nd download).
+        const series = this.game && this.game.arenaSeries;
+        const isFinalRound = !series || !(series.round < series.total);
+        const htmlFilename = `war-seat-eval-${bundle.baseId}.html`;
+        let autoSavedFile = (this._lastAutoSavedEvalId === bundle.baseId) ? htmlFilename : null;
+        if (isFinalRound && this.postMatchSurveyEnabled() && this._lastAutoSavedEvalId !== bundle.baseId) {
+            this._lastAutoSavedEvalId = bundle.baseId;
+            autoSavedFile = htmlFilename;
+            setTimeout(() => {
+                try { this.downloadSeatEvalHtml({ auto: true }); }
+                catch (e) { console.warn('[eval-survey] auto-save HTML failed', e); }
+            }, 450);
+        }
+
         if (card) {
             const esc = s => this.escapeHtml(String(s == null ? '' : s));
             const rows = (report.seats || []).map(s => {
@@ -11087,12 +11098,16 @@ class UIManager {
                     + `<td class="num">${esc(ws)}</td><td class="num">${esc(pos)}</td>`
                     + `<td class="num">${esc(war)}</td><td class="num">${esc(ux)}</td><td>${esc(arch)}</td></tr>`;
             }).join('');
+            const savedNote = autoSavedFile
+                ? `<p class="summary-eval-saved">${esc(t('sum.evalAutoSaved', { file: autoSavedFile }))}</p>`
+                : '';
             card.innerHTML = `<div class="summary-eval-head"><strong>${esc(t('sum.evalCardTitle'))}</strong>`
                 + `<div class="summary-eval-actions">`
-                + `<button type="button" onclick="game.ui.downloadSeatEvalHtml()">${esc(t('sum.evalDownloadHtml'))}</button>`
-                + `<button type="button" onclick="game.ui.downloadSeatEvalJson()">${esc(t('sum.evalDownloadJson'))}</button>`
-                + `<button type="button" onclick="game.ui.downloadSeatEvalSheets()">${esc(t('sum.evalDownloadSheets'))}</button>`
+                + `<button type="button" title="${esc(t('sum.evalDownloadHtmlTip'))}" onclick="game.ui.downloadSeatEvalHtml()">${esc(t('sum.evalDownloadHtml'))}</button>`
+                + `<button type="button" title="${esc(t('sum.evalDownloadJsonTip'))}" onclick="game.ui.downloadSeatEvalJson()">${esc(t('sum.evalDownloadJson'))}</button>`
+                + `<button type="button" title="${esc(t('sum.evalDownloadSheetsTip'))}" onclick="game.ui.downloadSeatEvalSheets()">${esc(t('sum.evalDownloadSheets'))}</button>`
                 + `</div></div>`
+                + savedNote
                 + `<table class="summary-eval-table"><thead><tr><th>Seat</th><th>Outcome</th><th class="num">WAR</th>`
                 + `<th class="num">Pos. Exp.</th><th class="num">WAR Pref</th><th class="num">Game UX</th><th>Archetype</th></tr></thead>`
                 + `<tbody>${rows}</tbody></table>`;
@@ -11113,11 +11128,14 @@ class UIManager {
         setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
 
-    downloadSeatEvalHtml() {
-        if (!this._lastEvalReport || typeof WarSeatSurveyEngine === 'undefined') { this.showErrorMessage(t('sum.saveNoData')); return; }
+    downloadSeatEvalHtml(opts = null) {
+        if (!this._lastEvalReport || typeof WarSeatSurveyEngine === 'undefined') {
+            if (!(opts && opts.auto)) this.showErrorMessage(t('sum.saveNoData'));
+            return;
+        }
         const html = WarSeatSurveyEngine.renderHtmlReport(this._lastEvalReport.report);
         this._downloadTextBlob(html, 'text/html;charset=utf-8', `war-seat-eval-${this._lastEvalReport.baseId}.html`);
-        this.showInfoMessage(t('sum.saveDone'));
+        if (!(opts && opts.auto)) this.showInfoMessage(t('sum.saveDone'));
     }
 
     downloadSeatEvalJson() {
