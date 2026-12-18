@@ -473,6 +473,8 @@
                     <input type="text" value="${e(m.modelVersion)}" oninput="game.ui.setModelField(${m.id},'modelVersion',this.value)" placeholder="${e(t('ar.fModelVersionPh'))}" spellcheck="false"></div>
                 <div class="arena-field"><label>${t('ar.fQuantization')}</label>
                     <input type="text" list="warQuantPresets" value="${e(m.quantization)}" oninput="game.ui.setModelField(${m.id},'quantization',this.value)" placeholder="${e(t('ar.fQuantizationPh'))}" spellcheck="false"></div>
+                <div class="arena-field"><label>${t('ar.fReasoning')}</label>
+                    <input type="text" list="warReasoningPresets" value="${e(m.reasoning)}" oninput="game.ui.setModelField(${m.id},'reasoning',this.value)" placeholder="high / medium / off" spellcheck="false"></div>
             </div>
             <div class="model-card-top">
                 <div class="arena-field"><label>${t('mcp.fHub')}</label>

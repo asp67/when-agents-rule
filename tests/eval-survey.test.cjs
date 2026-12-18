@@ -167,7 +167,7 @@ test('Q1 is psychological (runs first) and Q2 is usability (runs second); static
         ['Q2-usability-match-library.md', Spec.renderQ2Prompt({ scope: 'match', seatMode: 'library' })]
     ];
     for (const [file, expected] of pairs) {
-        const disk = fs.readFileSync(path.join(surveyDir, file), 'utf8').trim();
+        const disk = fs.readFileSync(path.join(surveyDir, file), 'utf8').replace(/\r\n/g, '\n').trim();
         assert.equal(disk, expected.trim(), `Prompt file docs/surveys/${file} drifted from survey-spec.cjs`);
     }
 });
@@ -939,7 +939,7 @@ test('Build 1443 OAAT: portable archive round-trip, deduplication, Rules-Era par
             _file: 'C:\\Users\\secret\\Downloads\\match-20261218-100001-transcripts.jsonl',
             match: { matchId: 'match-20261218-100001', build: 1442, promptVersion: 'agents-rule-v115', winReason: 'wonder', duration: '42:15', durationSec: 2535 },
             contract: { schema: 'war-contract/1', rulesId: 'classic@0', coreHash: 'aaaa111122223333', harnessHash: 'hhhh1111' },
-            seats: [{ id: 'ai_q1', name: 'Qwen NVFP4', model: 'qwen4-35b-a3b-nvfp4', civ: 'greek', provider: 'openai', quantization: 'NVFP4', contextBudget: 131072, maxTokens: 32768, index: { value: 72.4 }, grounding: { score: 90 }, macro: { score: 80 }, spatial: { score: 75 }, tactical: { score: 70 }, strategy: { score: 74, rank: 1, of: 2 }, decisions: 25 }]
+            seats: [{ id: 'ai_q1', name: 'Qwen NVFP4', model: 'qwen4-35b-a3b-nvfp4', civ: 'greek', provider: 'openai', servedBy: 'basalt', quantization: 'NVFP4', reasoning: 'high', temperature: 0.6, topP: 0.95, topK: 40, minP: 0.05, presencePenalty: 0.2, repetitionPenalty: 1.05, contextBudget: 131072, maxTokens: 32768, index: { value: 72.4 }, grounding: { score: 90 }, macro: { score: 80 }, spatial: { score: 75 }, tactical: { score: 70 }, strategy: { score: 74, rank: 1, of: 2 }, decisions: 25 }]
         };
         const profB = {
             _file: '/home/secret/match-20261218-200002-transcripts.jsonl',
@@ -978,6 +978,14 @@ test('Build 1443 OAAT: portable archive round-trip, deduplication, Rules-Era par
         assert.equal(pooled.seats[0].telemetry.winReason, 'wonder', 'Archive must preserve winReason across round-trip');
         assert.equal(pooled.seats[0].telemetry.durationSec, 2535, 'Archive must preserve durationSec across round-trip');
         assert.equal(pooled.seats[0].telemetry.seatModelMeta.contextBudget, 131072, 'Archive must preserve contextBudget across round-trip');
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.servedBy, 'basalt', 'Archive must preserve servedBy inference server');
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.reasoning, 'high');
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.temperature, 0.6);
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.topP, 0.95);
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.topK, 40);
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.minP, 0.05);
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.presencePenalty, 0.2);
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.repetitionPenalty, 1.05);
 
         // Verify --era slicing narrows to one exact Rules Era
         const eraDir = path.join(tmpDir, 'era-v116');

@@ -600,6 +600,8 @@ function sanitizeTelemetryProfile(profile) {
             topP: s.topP ?? null,
             topK: s.topK ?? null,
             minP: s.minP ?? null,
+            presencePenalty: s.presencePenalty ?? null,
+            repetitionPenalty: s.repetitionPenalty ?? null,
             contextBudget: s.contextBudget ?? null,
             maxTokens: s.maxTokens ?? null,
             minimizeTokens: s.minimizeTokens != null ? !!s.minimizeTokens : null,
@@ -821,7 +823,12 @@ function triangulateSeat(seat, telemetryMatch) {
             contextBudget: seatModelMeta.contextBudget ?? null,
             maxTokens: seatModelMeta.maxTokens ?? null,
             reasoning: seatModelMeta.reasoning ?? null,
-            temperature: seatModelMeta.temperature ?? null
+            temperature: seatModelMeta.temperature ?? null,
+            topP: seatModelMeta.topP ?? null,
+            topK: seatModelMeta.topK ?? null,
+            minP: seatModelMeta.minP ?? null,
+            presencePenalty: seatModelMeta.presencePenalty ?? null,
+            repetitionPenalty: seatModelMeta.repetitionPenalty ?? null
         } : null
     };
 }

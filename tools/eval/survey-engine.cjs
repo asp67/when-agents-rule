@@ -85,6 +85,8 @@ async function loadTranscriptProfile(filePath) {
                 if (st.topP != null) s.topP = st.topP;
                 if (st.topK != null) s.topK = st.topK;
                 if (st.minP != null) s.minP = st.minP;
+                if (st.presencePenalty != null) s.presencePenalty = st.presencePenalty;
+                if (st.repetitionPenalty != null) s.repetitionPenalty = st.repetitionPenalty;
                 if (st.contextBudget != null) s.contextBudget = st.contextBudget;
                 if (st.maxTokens != null) s.maxTokens = st.maxTokens;
                 if (st.minimizeTokens != null) s.minimizeTokens = !!st.minimizeTokens;

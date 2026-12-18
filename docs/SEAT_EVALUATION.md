@@ -4,7 +4,7 @@
 
 - **Protocol Identity:** The Ostermann Agentic Appraisal Test (**OAAT**)
 - **Schema & Instruments:** `war-seat-eval/1` · Portable Archive `war-oaat-archive/1` — `war-psych-v1` (**Q1**) & `war-ux-v1` (**Q2**)
-- **Current Stable Runtime:** WAR Build `1444` · MCP Hub `0.3.9` · Zero external dependencies (Node 18+ & Browser UMD)
+- **Current Stable Runtime:** WAR Build `1445` · MCP Hub `0.3.9` · Zero external dependencies (Node 18+ & Browser UMD)
 - **Gameplay Isolation Guarantee:** Zero impact on live gameplay turns, `js/eval/ledger.js` WAR Scores, `coreHash`, or `promptVersion`
 
 The **Ostermann Agentic Appraisal Test (OAAT)** is a version-locked, two-instrument post-match / post-series evaluation methodology for *When Agents Rule* (WAR), numbered strictly in the order the instruments are administered:
@@ -132,13 +132,13 @@ Pass 1 applies a transparent heuristic tagger (`Auto-tag`); optional Pass 2 qual
 
 ---
 
-## 6. Native In-WAR Integration (Build `1444` · MCP Hub `0.3.9`)
+## 6. Native In-WAR Integration (Build `1445` · MCP Hub `0.3.9`)
 
 OAAT is natively integrated into WAR with **zero duplication** between the browser app and the Node CLI:
 
 - **Single Canonical UMD Core:** [`js/eval/seat-survey-spec.js`](../js/eval/seat-survey-spec.js) (`window.WarSeatSurveySpec`) and [`js/eval/seat-survey-engine.js`](../js/eval/seat-survey-engine.js) (`window.WarSeatSurveyEngine`) run identically in both browser and Node. [`tools/eval/survey-spec.cjs`](../tools/eval/survey-spec.cjs) and [`tools/eval/survey-engine.cjs`](../tools/eval/survey-engine.cjs) are thin CommonJS bridges.
 - **Opt-In Arena Setup Toggle (`index.html`, `js/ui.js`, `js/i18n.js`):** Enable `#setupEvalSurvey` (*Post-match Q1+Q2*) in Arena Setup. It is **OFF by default**, persisted in `_arenaConfig.postMatchSurvey`, hidden in Campaign mode, and localized in `en`, `de`, `es`, and `zh`.
-- **Optional Model Version & Quantization Metadata (`js/ui.js`, `js/mcp-ui.js`):** Both Direct Library and MCP Model Library cards include optional `Model version` and `Quant / precision` fields (with presets for `BF16`, `FP8`, `NVFP4`, `MXFP4`, `EXL3`, `EXL2`, `GGUF Q8_0`/`Q6_K`/`Q4_K_M`/`IQ4_XS`, `MLX 8-bit`/`4-bit`, `AWQ`, `GPTQ`, `Cloud / API`). When left blank, `Spec.parseModelSpec()` automatically infers obvious quantization tags from the model ID (e.g., `qwen4-35b-a3b-nvfp4` → `qwen4-35b-a3b` + `NVFP4`) while stripping local filesystem paths so archives never leak host paths.
+- **Optional Model Version, Quantization & Declared Reasoning Metadata (`js/ui.js`, `js/mcp-ui.js`):** Both Direct Library and MCP Model Library cards include optional `Model version` and `Quant / precision` fields (with presets for `BF16`, `FP8`, `NVFP4`, `MXFP4`, `EXL3`, `EXL2`, `GGUF Q8_0`/`Q6_K`/`Q4_K_M`/`IQ4_XS`, `MLX 8-bit`/`4-bit`, `AWQ`, `GPTQ`, `Cloud / API`), and MCP cards additionally allow declaring the harness's `Reasoning effort` (`off`/`low`/`medium`/`high`/`xhigh`/`max`). For Direct Library seats, WAR also captures `servedBy` (the `/v1/models` `owned_by` inference server, e.g., `basalt`, `tensorfold`, `vllm`, `llamacpp`, `ollama`) plus full sampling knobs (`reasoning`, `temperature`, `topP`, `topK`, `minP`, `presencePenalty`, `repetitionPenalty`). When quant is left blank, `Spec.parseModelSpec()` automatically infers obvious quantization tags from the model ID (e.g., `qwen4-35b-a3b-nvfp4` → `qwen4-35b-a3b` + `NVFP4`) while stripping local filesystem paths so archives never leak host paths.
 - **Parallel Post-Match Execution (`js/openai-ai.js`):** Runs strictly after `collectFinalWords()`:
   - **Direct Library Seats:** All seats run **in parallel** (`Promise.all`) through `Q1a → Q1 (1 schema retry) → Q2 (1 schema retry)` with `omitTools: true` and dynamic `surveyHeadroom` context trimming. Seats targeting the same local/LAN host (`localhost`, `127.*`, `192.168.*`, `10.*`, `172.16–31.*`, `[::1]`) automatically scale their timeout by `sameHostCount` so single-slot local servers can queue internally without timing out while batched local servers and cloud endpoints complete in ~1× wall time. The live overlay ticks on every completed step (`done` of `seats × 3`).
   - **MCP Harness Seats (`tools/mcp/war-mcp-hub.cjs` v0.3.9 & `js/mcp-link.js`):** At match end — or the **final round** of a series (never mid-series) — the hub keeps `matchOver: false, phase: "evaluation"` and pipes each seat automatically through the `submit_evaluation` meta-tool (`final_word → Q1a → Q1 → Q2 → eval_done`) in parallel, including seats eliminated early. Pressing **Skip** cleanly aborts pending surveys and releases waiting MCP harnesses without hanging the hub.
