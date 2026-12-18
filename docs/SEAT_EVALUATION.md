@@ -4,7 +4,7 @@
 
 - **Protocol Identity:** The Ostermann Agentic Appraisal Test (**OAAT**)
 - **Schema & Instruments:** `war-seat-eval/1` · Portable Archive `war-oaat-archive/1` — `war-psych-v1` (**Q1**) & `war-ux-v1` (**Q2**)
-- **Current Stable Runtime:** WAR Build `1443` · MCP Hub `0.3.9` · Zero external dependencies (Node 18+ & Browser UMD)
+- **Current Stable Runtime:** WAR Build `1444` · MCP Hub `0.3.9` · Zero external dependencies (Node 18+ & Browser UMD)
 - **Gameplay Isolation Guarantee:** Zero impact on live gameplay turns, `js/eval/ledger.js` WAR Scores, `coreHash`, or `promptVersion`
 
 The **Ostermann Agentic Appraisal Test (OAAT)** is a version-locked, two-instrument post-match / post-series evaluation methodology for *When Agents Rule* (WAR), numbered strictly in the order the instruments are administered:
@@ -132,7 +132,7 @@ Pass 1 applies a transparent heuristic tagger (`Auto-tag`); optional Pass 2 qual
 
 ---
 
-## 6. Native In-WAR Integration (Build `1443` · MCP Hub `0.3.9`)
+## 6. Native In-WAR Integration (Build `1444` · MCP Hub `0.3.9`)
 
 OAAT is natively integrated into WAR with **zero duplication** between the browser app and the Node CLI:
 
@@ -147,7 +147,7 @@ OAAT is natively integrated into WAR with **zero duplication** between the brows
   - Renders an in-app cross-seat comparison table (`Seat`, `Outcome`, `WAR`, `Pos. Exp.`, `WAR Pref`, `Game UX`, `Archetype`).
   - **Automatic HTML + Portable JSON Archive Download:** When a standalone match or the final round of a series finishes with the toggle enabled, WAR automatically saves both:
     - `war-seat-eval-<baseId>.html` (+450ms after `.jsonl`) — complete offline visual dashboard with By-Model summary, Rules-Era table, Quantization Drift table (when present), styled semantic HTML Answer Sheets, and the embedded OAAT Scope & Disclaimers Footnote; and
-    - `war-seat-eval-<baseId>.json` (+950ms after `.jsonl`) — public-safe, lossless, re-poolable **`war-oaat-archive/1`** JSON archive (~65× smaller than raw `.jsonl`s, zero API keys / local endpoints / OS paths) carrying every raw `Q1`/`Q2` payload, sanitized telemetry, Rules Era hashes (`rulesId`, `coreHash`, `promptVersion`, `harnessHash`, `build`), and `modelVersion`/`quantization` metadata.
+    - `war-seat-eval-<baseId>.json` (+950ms after `.jsonl`) — public-safe, lossless, re-poolable **`war-oaat-archive/1`** JSON archive (~65× smaller than raw `.jsonl`s, zero API keys / local endpoints / OS paths) carrying every raw `Q1`/`Q2` payload, sanitized telemetry (`winReason`, `durationSec`, `contextBudget`, sampling knobs), Rules Era hashes (`rulesId`, `coreHash`, `promptVersion`, `harnessHash`, `build`), and `modelVersion`/`quantization` metadata.
   - **Export Buttons (with localized hover tooltips):** `HTML Report`, `JSON Archive`, and `Answer Sheets (.md)` (`war-seat-eval-<baseId>-sheets.md`).
 
 ---

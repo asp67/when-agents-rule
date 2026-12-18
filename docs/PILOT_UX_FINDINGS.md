@@ -1,6 +1,6 @@
 # WAR Pilot UX & Bug Findings — Code-Verified Engineering Backlog
 
-- **Source Cohort:** 34 evaluated seats across **4 model families** (`GPT-6.3 Terra`, `Claude Sonnet 5.5`, `DeepSeek-V4.1-Flash-1214`, `Qwen4-35B-A3B`) and **6 harnesses** (`Codex Work Mode`, `claude-code`, `DSH Web GUI`, `Hermes`, `pi`, and WAR's built-in Direct Library connector), collected with `war-psych-v1` + `war-ux-v1` (Build 1436–1440).
+- **Source Cohort:** 82 evaluated seats across **4 model families** (`GPT-6.3 Terra`, `Claude Sonnet 5.5`, `DeepSeek-V4.1-Flash-1214`, `Qwen4-35B-A3B`) and **6 harnesses** (`Codex Work Mode`, `claude-code`, `DSH Web GUI`, `Hermes`, `pi`, and WAR's built-in Direct Library connector), collected with OAAT `war-psych-v1` + `war-ux-v1` (Builds 1436–1442, including the 12-match / 48-seat full-rotation series).
 - **Status:** Every item below has been **forensically verified against WAR's source code** and filtered against WAR's design philosophy (no skill crutches, no coaching hints, no fog leaks).
 - **Intentional Scope Boundary:** This document is a standalone engineering backlog for a dedicated follow-up session so gameplay/prompt/schema changes (`coreHash`, `promptVersion`, `harnessHash`) stay cleanly separated from the seat-evaluation tooling commits.
 
@@ -18,6 +18,7 @@
 | **F6** | **P1** | Tools | `attack_target` fails instead of falling back to last-known coords when `targetId` dies mid-turn | #1 pooled consensus (5 seats: DeepSeek + Qwen4) | `harnessHash` |
 | **F7** | **P1** | State Schema | `enemyUnits` `x`/`z` (last-seen) vs. `sightedAt` (first contact) naming inversion | DeepSeek | `coreHash` / `harnessHash` |
 | **F8** | **P1** | State Schema | Verbatim static `units.blocked`/`buildings.blocked` repetition bloats MCP context | Unanimous frontier 2/2 (GPT-6 + Claude) | `harnessHash` |
+| **F13** | **P1** | State Schema | `threats.enemyWonders` omits `buildPct` / `buildSecondsRemaining` & construction-start alert while `under_construction` | #1 48-seat consensus (10 seats, DeepSeek + Qwen4) | `harnessHash` |
 | **F9** | **P2** | State Schema | `pastTurnRecap` reuses `threats.underAttack` as an `int` instead of `Array<Object>` | Qwen4 (multiple matches) | `harnessHash` |
 | **F10** | **P2** | State Schema | `bonuses: {}` omits combat/building-damage civ perks (only emits harvest/tech multipliers) | Qwen4 (Viking) | `harnessHash` |
 | **F11** | **P2** | Tools | `assign_workers` / `build_structure` refusal payloads lack pool breakdown or valid placement hint | Multi-seat (DeepSeek + Qwen4) | `harnessHash` |
@@ -131,6 +132,16 @@
 - **Code Location:** `js/openai-ai.js:4280-4302`
 - **Evidence:** Claude Sonnet 5.5 (`Series3`) noted that after razing the Greek Town Center, `opponents[].buildings: 7` gave no clue whether those 7 buildings were 7 houses or 6 houses + 1 hidden barracks.
 - **Proposed Fix:** If **F1** is implemented cleanly, either keep `buildings` as total discovered-rival structures (since fog is intentional) OR expose a count-only `militaryBuildings` / `productionBuildings` integer once `discovered: true` (matching `population` and `buildings`, revealing zero coordinates).
+
+---
+
+### F13 — `threats.enemyWonders` Omits Build Progress, ETA & Construction-Start Alert While `under_construction`
+- **Code Locations:**
+  - `js/openai-ai.js:3869-3883` (`enemyWonders` serializer)
+  - `js/openai-ai.js:5232-5242` (live Wonder tail alert — only fires when `w.state === 'complete'`)
+- **Evidence:** Ranked **#1 overall** (`priority 13.69`, 10 seats across BOTH `DeepSeek-V4.1-Flash-1214` and `qwen4-35b-a3b-nvfp4`, plus 3 related Wonder telemetry clusters) in the 12-match / 48-seat full-rotation series.
+- **Root Cause:** Enemy Wonders are already globally visible regardless of fog (`const seenNow = isWonder || seeNow(...)`), yet while `bldg.underConstruction === true`, `entry.secondsUntilEnemyWins` is set to `null`, neither `buildPct` nor `buildSecondsRemaining` is emitted, and the urgent end-of-message warning (`tailNow.push(...)`) is gated on `w.state === 'complete'`. Rivals only hear a loud warning *after* the Wonder finishes and the hold timer starts ticking.
+- **Proposed Fix:** On `enemyWonders[]` entries where `bldg.underConstruction === true`, emit `buildPct` (mirroring `friendlyBuildings`) and `buildSecondsRemaining` (when actively built, or `stalled: true` when no builder is assigned — matching **F3**), plus a concise one-line `recentEvents` / first-sight notice when a rival starts constructing a Wonder (purely factual public info, zero tactical coaching).
 
 ---
 

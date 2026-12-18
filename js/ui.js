@@ -11022,6 +11022,15 @@ class UIManager {
         if (curProfile && rec) {
             curProfile._file = `${rec.matchId || 'match'}-transcripts.jsonl`;
             const meta = rec.matchMeta || {};
+            const sum = this._lastSummary || null;
+            const parseDurSec = (str) => {
+                if (typeof str !== 'string') return null;
+                const parts = str.trim().split(':').map(Number);
+                if (parts.some(n => !Number.isFinite(n))) return null;
+                if (parts.length === 2) return parts[0] * 60 + parts[1];
+                if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+                return null;
+            };
             curProfile.match = Object.assign({}, curProfile.match || {}, {
                 matchId: meta.matchId || rec.matchId || null,
                 startedAt: meta.startedAt || null,
@@ -11031,7 +11040,10 @@ class UIManager {
                 difficulty: meta.difficulty || null,
                 mapSize: meta.mapSize || null,
                 mode: meta.mode || null,
-                turnBased: meta.turnBased ?? null
+                turnBased: meta.turnBased ?? null,
+                winReason: (sum && sum.reason) || null,
+                duration: (sum && sum.durStr) || null,
+                durationSec: parseDurSec(sum && sum.durStr)
             });
             const contract = mgr && mgr.contract;
             if (contract && typeof contract === 'object') {
@@ -11053,6 +11065,14 @@ class UIManager {
                     if (st.servedBy) s.servedBy = st.servedBy;
                     if (st.reasoning != null && st.reasoning !== '') s.reasoning = st.reasoning;
                     if (st.temperature != null) s.temperature = st.temperature;
+                    if (st.topP != null) s.topP = st.topP;
+                    if (st.topK != null) s.topK = st.topK;
+                    if (st.minP != null) s.minP = st.minP;
+                    if (st.contextBudget != null) s.contextBudget = st.contextBudget;
+                    if (st.maxTokens != null) s.maxTokens = st.maxTokens;
+                    if (st.minimizeTokens != null) s.minimizeTokens = !!st.minimizeTokens;
+                    if (st.toolFallback != null) s.toolFallback = !!st.toolFallback;
+                    if (st.lanes != null && st.lanes > 1) s.lanes = st.lanes;
                 }
             }
         }

@@ -937,15 +937,15 @@ test('Build 1443 OAAT: portable archive round-trip, deduplication, Rules-Era par
 
         const profA = {
             _file: 'C:\\Users\\secret\\Downloads\\match-20261218-100001-transcripts.jsonl',
-            match: { matchId: 'match-20261218-100001', build: 1442, promptVersion: 'agents-rule-v115' },
+            match: { matchId: 'match-20261218-100001', build: 1442, promptVersion: 'agents-rule-v115', winReason: 'wonder', duration: '42:15', durationSec: 2535 },
             contract: { schema: 'war-contract/1', rulesId: 'classic@0', coreHash: 'aaaa111122223333', harnessHash: 'hhhh1111' },
-            seats: [{ id: 'ai_q1', name: 'Qwen NVFP4', model: 'qwen4-35b-a3b-nvfp4', civ: 'greek', provider: 'openai', quantization: 'NVFP4', index: { value: 72.4 }, grounding: { score: 90 }, macro: { score: 80 }, spatial: { score: 75 }, tactical: { score: 70 }, strategy: { score: 74, rank: 1, of: 2 }, decisions: 25 }]
+            seats: [{ id: 'ai_q1', name: 'Qwen NVFP4', model: 'qwen4-35b-a3b-nvfp4', civ: 'greek', provider: 'openai', quantization: 'NVFP4', contextBudget: 131072, maxTokens: 32768, index: { value: 72.4 }, grounding: { score: 90 }, macro: { score: 80 }, spatial: { score: 75 }, tactical: { score: 70 }, strategy: { score: 74, rank: 1, of: 2 }, decisions: 25 }]
         };
         const profB = {
             _file: '/home/secret/match-20261218-200002-transcripts.jsonl',
-            match: { matchId: 'match-20261218-200002', build: 1450, promptVersion: 'agents-rule-v116' },
+            match: { matchId: 'match-20261218-200002', build: 1450, promptVersion: 'agents-rule-v116', winReason: 'last_standing', duration: '61:10', durationSec: 3670 },
             contract: { schema: 'war-contract/1', rulesId: 'classic@0', coreHash: 'bbbb444455556666', harnessHash: 'hhhh2222' },
-            seats: [{ id: 'ai_q2', name: 'Qwen EXL3', model: 'qwen4-35b-a3b-exl3-4.25bpw', civ: 'roman', provider: 'openai', index: { value: 64.1 }, grounding: { score: 85 }, macro: { score: 72 }, spatial: { score: 68 }, tactical: { score: 61 }, strategy: { score: 50, rank: 2, of: 2 }, decisions: 28 }]
+            seats: [{ id: 'ai_q2', name: 'Qwen EXL3', model: 'qwen4-35b-a3b-exl3-4.25bpw', civ: 'roman', provider: 'openai', contextBudget: 65536, maxTokens: 16384, index: { value: 64.1 }, grounding: { score: 85 }, macro: { score: 72 }, spatial: { score: 68 }, tactical: { score: 61 }, strategy: { score: 50, rank: 2, of: 2 }, decisions: 28 }]
         };
 
         const rep = Engine.evaluateResponses({ records: [q1A, q2A, q1B, q2B], telemetryProfiles: [profA, profB] });
@@ -975,6 +975,9 @@ test('Build 1443 OAAT: portable archive round-trip, deduplication, Rules-Era par
         assert.equal(pooled.summary.seatCount, 2, 'Overlapping archives must deduplicate seats cleanly');
         assert.equal(pooled.summary.telemetryLinkedCount, 2, 'Round-tripped archives must preserve telemetry links');
         assert.equal(pooled.summary.eraCount, 2, 'Round-tripped archives must preserve Rules Eras');
+        assert.equal(pooled.seats[0].telemetry.winReason, 'wonder', 'Archive must preserve winReason across round-trip');
+        assert.equal(pooled.seats[0].telemetry.durationSec, 2535, 'Archive must preserve durationSec across round-trip');
+        assert.equal(pooled.seats[0].telemetry.seatModelMeta.contextBudget, 131072, 'Archive must preserve contextBudget across round-trip');
 
         // Verify --era slicing narrows to one exact Rules Era
         const eraDir = path.join(tmpDir, 'era-v116');

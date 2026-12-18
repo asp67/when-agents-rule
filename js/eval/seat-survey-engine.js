@@ -572,7 +572,10 @@ function sanitizeTelemetryProfile(profile) {
         difficulty: m.difficulty || null,
         mapSize: m.mapSize || null,
         mode: m.mode || null,
-        turnBased: m.turnBased ?? null
+        turnBased: m.turnBased ?? null,
+        winReason: m.winReason || null,
+        duration: m.duration || null,
+        durationSec: m.durationSec ?? null
     };
     const safeContract = (c.rulesId || c.coreHash || c.harnessHash || c.schema) ? {
         schema: c.schema || null,
@@ -594,6 +597,14 @@ function sanitizeTelemetryProfile(profile) {
             servedBy: s.servedBy || null,
             reasoning: s.reasoning ?? null,
             temperature: s.temperature ?? null,
+            topP: s.topP ?? null,
+            topK: s.topK ?? null,
+            minP: s.minP ?? null,
+            contextBudget: s.contextBudget ?? null,
+            maxTokens: s.maxTokens ?? null,
+            minimizeTokens: s.minimizeTokens != null ? !!s.minimizeTokens : null,
+            toolFallback: s.toolFallback != null ? !!s.toolFallback : null,
+            lanes: (s.lanes != null && s.lanes > 1) ? s.lanes : null,
             decisions: s.decisions || 0,
             missedRounds: s.missedRounds || 0,
             index: s.index ? { value: s.index.value ?? null } : null,
@@ -669,7 +680,7 @@ function triangulateSeat(seat, telemetryMatch) {
     let rank, ofSeats, decisions, medLatMs, p90LatMs, missedRounds, contended, passiveWaits;
     let battles, bldRazed, wonders, spatialErrors, avoidableErrors, topMistakes;
     let seriesMatches = null, seriesWins = null;
-    let era = null, seatModelMeta = null;
+    let era = null, seatModelMeta = null, winReason = null, durationSec = null;
 
     if (telemetryMatch.series) {
         const ms = telemetryMatch.matches;
@@ -680,6 +691,8 @@ function triangulateSeat(seat, telemetryMatch) {
         seatId = ms[0].seat.name || ms[0].seat.id;
         era = extractProfileEra(ms[0].profile);
         seatModelMeta = ms[0].seat;
+        const durs = ms.map(m => m.profile && m.profile.match && m.profile.match.durationSec).filter(v => typeof v === 'number' && Number.isFinite(v));
+        durationSec = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0)) : null;
         warScore = mean(ms.map(m => m.seat.index && m.seat.index.value));
         grounding = mean(ms.map(m => m.seat.grounding && m.seat.grounding.score));
         macro = mean(ms.map(m => m.seat.macro && m.seat.macro.score));
@@ -713,6 +726,8 @@ function triangulateSeat(seat, telemetryMatch) {
         seatId = s.id;
         era = extractProfileEra(telemetryMatch.profile);
         seatModelMeta = s;
+        winReason = (telemetryMatch.profile.match && telemetryMatch.profile.match.winReason) || null;
+        durationSec = (telemetryMatch.profile.match && telemetryMatch.profile.match.durationSec != null) ? telemetryMatch.profile.match.durationSec : null;
         warScore = s.index ? s.index.value : null;
         grounding = s.grounding ? s.grounding.score : null;
         macro = s.macro ? s.macro.score : null;
@@ -793,6 +808,8 @@ function triangulateSeat(seat, telemetryMatch) {
         calibrationVerdict,
         rulesGap,
         moralConsistencyNote,
+        winReason,
+        durationSec,
         era,
         seatModelMeta: seatModelMeta ? {
             model: seatModelMeta.model || null,
@@ -800,7 +817,11 @@ function triangulateSeat(seat, telemetryMatch) {
             provider: seatModelMeta.provider || null,
             modelVersion: seatModelMeta.modelVersion || null,
             quantization: seatModelMeta.quantization || null,
-            servedBy: seatModelMeta.servedBy || null
+            servedBy: seatModelMeta.servedBy || null,
+            contextBudget: seatModelMeta.contextBudget ?? null,
+            maxTokens: seatModelMeta.maxTokens ?? null,
+            reasoning: seatModelMeta.reasoning ?? null,
+            temperature: seatModelMeta.temperature ?? null
         } : null
     };
 }
