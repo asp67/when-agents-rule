@@ -880,5 +880,138 @@ test('Step 2 Library integration: OpenAIAIManager runs Q1a -> Q1 -> Q2, writes s
     }
 });
 
+test('Build 1443 OAAT: parseModelSpec infers local quantizations without false positives and strips local paths', () => {
+    const p1 = Spec.parseModelSpec({ model: 'qwen4-35b-a3b-nvfp4' });
+    assert.equal(p1.baseModel, 'qwen4-35b-a3b');
+    assert.equal(p1.quantization, 'NVFP4');
+    assert.equal(p1.quantSource, 'parsed');
+
+    const p2 = Spec.parseModelSpec({ model: 'DeepSeek-V4.1-Flash-1214', modelVersion: '1214', quantization: 'FP8' });
+    assert.equal(p2.baseModel, 'DeepSeek-V4.1-Flash-1214');
+    assert.equal(p2.modelVersion, '1214');
+    assert.equal(p2.quantization, 'FP8');
+    assert.equal(p2.quantSource, 'explicit');
+
+    const p3 = Spec.parseModelSpec({ model: 'C:\\Users\\alice\\models\\Qwen3-32B-Q4_K_M.gguf' });
+    assert.equal(p3.model, 'Qwen3-32B-Q4_K_M.gguf');
+    assert.equal(p3.baseModel, 'Qwen3-32B');
+    assert.equal(p3.quantization, 'GGUF Q4_K_M');
+
+    const p4 = Spec.parseModelSpec({ model: 'Llama-4-Scout-exl3-4.25bpw' });
+    assert.equal(p4.baseModel, 'Llama-4-Scout');
+    assert.equal(p4.quantization, 'EXL3 4.25bpw');
+
+    const p5 = Spec.parseModelSpec({ model: 'DeepSeek-V4-mlx-4bit' });
+    assert.equal(p5.baseModel, 'DeepSeek-V4');
+    assert.equal(p5.quantization, 'MLX 4-bit');
+
+    // No false positive on "qwen4" (must not match q4)
+    const p6 = Spec.parseModelSpec({ model: 'qwen4-35b-a3b' });
+    assert.equal(p6.quantization, null);
+    assert.equal(p6.quantSource, 'unknown');
+});
+
+test('Build 1443 OAAT: portable archive round-trip, deduplication, Rules-Era partitioning, quantization drift, and styled HTML', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'war-oaat-archive-'));
+    try {
+        // Two matches across TWO Rules Eras AND two quantizations of the same base model
+        const q1A = makeQ1({
+            match_id: 'match-20261218-100001',
+            meta: { seat_id: 'ai_q1', model: 'qwen4-35b-a3b-nvfp4', model_version: '35b-a3b', quantization: 'NVFP4', harness: 'library', seat_mode: 'library', civilization: 'greek', outcome: 'won', apiKey: 'SECRET-MUST-STRIP' }
+        });
+        const q2A = makeQ2({
+            match_id: 'match-20261218-100001',
+            meta: { seat_id: 'ai_q1', model: 'qwen4-35b-a3b-nvfp4', harness: 'library', seat_mode: 'library', civilization: 'greek', outcome: 'won' },
+            ratings: { PP3: null }
+        });
+        const q1B = makeQ1({
+            match_id: 'match-20261218-200002',
+            meta: { seat_id: 'ai_q2', model: 'qwen4-35b-a3b-exl3-4.25bpw', model_version: '35b-a3b', harness: 'library', seat_mode: 'library', civilization: 'roman', outcome: 'lost' },
+            ratings: { EF1: 4, AC3: 4, AV1: 4 }
+        });
+        const q2B = makeQ2({
+            match_id: 'match-20261218-200002',
+            meta: { seat_id: 'ai_q2', model: 'qwen4-35b-a3b-exl3-4.25bpw', harness: 'library', seat_mode: 'library', civilization: 'roman', outcome: 'lost' },
+            ratings: { PP3: null, RC1: 6, SO1: 6 }
+        });
+
+        const profA = {
+            _file: 'C:\\Users\\secret\\Downloads\\match-20261218-100001-transcripts.jsonl',
+            match: { matchId: 'match-20261218-100001', build: 1442, promptVersion: 'agents-rule-v115' },
+            contract: { schema: 'war-contract/1', rulesId: 'classic@0', coreHash: 'aaaa111122223333', harnessHash: 'hhhh1111' },
+            seats: [{ id: 'ai_q1', name: 'Qwen NVFP4', model: 'qwen4-35b-a3b-nvfp4', civ: 'greek', provider: 'openai', quantization: 'NVFP4', index: { value: 72.4 }, grounding: { score: 90 }, macro: { score: 80 }, spatial: { score: 75 }, tactical: { score: 70 }, strategy: { score: 74, rank: 1, of: 2 }, decisions: 25 }]
+        };
+        const profB = {
+            _file: '/home/secret/match-20261218-200002-transcripts.jsonl',
+            match: { matchId: 'match-20261218-200002', build: 1450, promptVersion: 'agents-rule-v116' },
+            contract: { schema: 'war-contract/1', rulesId: 'classic@0', coreHash: 'bbbb444455556666', harnessHash: 'hhhh2222' },
+            seats: [{ id: 'ai_q2', name: 'Qwen EXL3', model: 'qwen4-35b-a3b-exl3-4.25bpw', civ: 'roman', provider: 'openai', index: { value: 64.1 }, grounding: { score: 85 }, macro: { score: 72 }, spatial: { score: 68 }, tactical: { score: 61 }, strategy: { score: 50, rank: 2, of: 2 }, decisions: 28 }]
+        };
+
+        const rep = Engine.evaluateResponses({ records: [q1A, q2A, q1B, q2B], telemetryProfiles: [profA, profB] });
+        assert.equal(rep.protocol, Spec.OAAT_TITLE);
+        assert.equal(rep.summary.eraCount, 2);
+        assert.equal(rep.summary.mixedEras, true);
+        assert.ok(rep.validityFlags.some(f => f.includes('distinct WAR Rules Eras')), 'Mixed eras must trigger a comparability flag');
+        assert.equal(rep.comparisons.byQuantization.length, 1, 'Same base model across NVFP4 and EXL3 should surface quantization drift');
+        assert.equal(rep.comparisons.byQuantization[0].baseModel, 'qwen4-35b-a3b');
+        assert.equal(rep.comparisons.byQuantization[0].variants.length, 2);
+
+        // Verify sourceArchive sanitization (zero secrets, zero local paths)
+        const archText = JSON.stringify(rep.sourceArchive);
+        assert.equal(rep.sourceArchive.schema, 'war-oaat-archive/1');
+        assert.ok(!archText.includes('SECRET-MUST-STRIP'), 'Archive must strip secret fields');
+        assert.ok(!archText.includes('C:\\\\Users\\\\secret') && !archText.includes('/home/secret'), 'Archive must strip OS directory paths');
+
+        // Write archive JSON twice (simulating overlapping community submissions) and re-pool via CLI!
+        const archFile1 = path.join(tmpDir, 'arch-1.json');
+        const archFile2 = path.join(tmpDir, 'arch-2-dup.json');
+        fs.writeFileSync(archFile1, JSON.stringify(rep, null, 2));
+        fs.writeFileSync(archFile2, JSON.stringify(rep, null, 2));
+
+        const pooledDir = path.join(tmpDir, 'pooled');
+        await Cli.main([tmpDir, '--out', pooledDir]);
+        const pooled = JSON.parse(fs.readFileSync(path.join(pooledDir, 'evaluation.json'), 'utf8'));
+        assert.equal(pooled.summary.seatCount, 2, 'Overlapping archives must deduplicate seats cleanly');
+        assert.equal(pooled.summary.telemetryLinkedCount, 2, 'Round-tripped archives must preserve telemetry links');
+        assert.equal(pooled.summary.eraCount, 2, 'Round-tripped archives must preserve Rules Eras');
+
+        // Verify --era slicing narrows to one exact Rules Era
+        const eraDir = path.join(tmpDir, 'era-v116');
+        await Cli.main([archFile1, '--era', 'agents-rule-v116', '--out', eraDir]);
+        const sliced = JSON.parse(fs.readFileSync(path.join(eraDir, 'evaluation.json'), 'utf8'));
+        assert.equal(sliced.summary.seatCount, 1);
+        assert.equal(sliced.summary.mixedEras, false);
+        assert.equal(sliced.seats[0].era.promptVersion, 'agents-rule-v116');
+
+        // Verify OAAT HTML + Markdown polish (styled sheets, OAAT title, Footnote, inline formatting)
+        const html = fs.readFileSync(path.join(pooledDir, 'report.html'), 'utf8');
+        const md = fs.readFileSync(path.join(pooledDir, 'report.md'), 'utf8');
+        assert.ok(html.includes('The Ostermann Agentic Appraisal Test (OAAT)'));
+        assert.ok(html.includes('Quantization Drift Comparison'));
+        assert.ok(html.includes('Rules-Era Partitioning'));
+        assert.ok(html.includes('Scope, Capabilities &amp; Methodological Disclaimers'));
+        assert.ok(!html.includes('sheet-pre'), 'HTML must render styled answer sheets instead of raw Markdown <pre>');
+        assert.ok(html.includes('class="sheet-body"'));
+        assert.ok(md.includes('The Ostermann Agentic Appraisal Test (OAAT)'));
+        assert.ok(md.includes('What OAAT Cannot Prove'));
+
+        const inlineCheck = Engine._internals.renderInlineMdHtml('Check *italic text* and `code_val` with **bold**');
+        assert.ok(inlineCheck.includes('<em>italic text</em>') && inlineCheck.includes('<code>code_val</code>') && inlineCheck.includes('<strong>bold</strong>'));
+
+        // Verify O(N^2) pairwise cap when N > 12
+        const manyRecs = [];
+        for (let i = 0; i < 15; i++) {
+            manyRecs.push(makeQ1({ match_id: `match-cap-${i}`, meta: { seat_id: `s${i}`, model: 'm', harness: 'library', seat_mode: 'library', civilization: 'greek', outcome: i % 2 ? 'won' : 'lost' } }));
+        }
+        const capRep = Engine.evaluateResponses({ records: manyRecs });
+        assert.equal(capRep.q1.cohort.pairwiseTotalCount, (15 * 14) / 2);
+        assert.equal(capRep.q1.cohort.pairwise.length, 30, 'Pairwise matrix must cap at 30 when N > 12');
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});
+
+
 
 

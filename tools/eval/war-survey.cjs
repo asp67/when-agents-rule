@@ -16,6 +16,7 @@
 // Options:
 //   --transcript <file.jsonl>       Link match transcript for telemetry triangulation (repeatable)
 //   --coding <coding.json>          Apply optional Pass-2 qualitative coding / clustering overrides
+//   --era <filter>                  Slice pooled archives to one Rules Era (matches promptVersion, coreHash, rulesId, or build)
 //   --out <dir>                     Write report.md, report.html, evaluation.json, and sheets/<seat>-answers.md
 //   --no-html                       Skip report.html when writing --out
 //   --json                          Print full evaluation JSON to stdout instead of Markdown
@@ -66,6 +67,7 @@ function parseArgs(argv) {
         inputs: [],
         transcripts: [],
         coding: null,
+        era: null,
         out: null,
         noHtml: false,
         json: false,
@@ -86,6 +88,7 @@ function parseArgs(argv) {
         else if (a === '--write-prompts') opts.writePrompts = true;
         else if (a === '--transcript' && i + 1 < argv.length) opts.transcripts.push(argv[++i]);
         else if (a === '--coding' && i + 1 < argv.length) opts.coding = argv[++i];
+        else if (a === '--era' && i + 1 < argv.length) opts.era = argv[++i];
         else if (a === '--out' && i + 1 < argv.length) opts.out = argv[++i];
         else if (a === '--print-prompt' && i + 1 < argv.length) opts.printPrompt = argv[++i].toLowerCase();
         else if (a === '--scope' && i + 1 < argv.length) opts.scope = argv[++i].toLowerCase();
@@ -169,7 +172,7 @@ function writeStaticPrompts() {
 
 async function main(argv) {
     const opts = parseArgs(argv);
-    if (opts.help || (!opts.printPrompt && !opts.writePrompts && !opts.inputs.length)) {
+    if (opts.help || (!opts.printPrompt && !opts.writePrompts && !opts.inputs.length && !opts.transcripts.length)) {
         const header = fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 25).map(l => l.replace(/^\/\/ ?/, '')).join('\n');
         console.log(header);
         if (!opts.help) process.exitCode = 2;
@@ -230,9 +233,13 @@ async function main(argv) {
     };
     for (const tf of opts.transcripts) collectTranscriptsFrom(tf, false);
     for (const inp of opts.inputs) {
-        if (fs.existsSync(inp) && fs.statSync(inp).isDirectory()) collectTranscriptsFrom(inp, true);
+        if (!fs.existsSync(inp)) continue;
+        const st = fs.statSync(inp);
+        if (st.isDirectory()) collectTranscriptsFrom(inp, true);
+        else if (st.isFile() && inp.toLowerCase().endsWith('.jsonl')) addTranscript(inp, true);
     }
     const records = [];
+    const telemetryProfiles = [];
     const parseNotices = [];
     for (const f of files) {
         const raw = fs.readFileSync(f, 'utf8');
@@ -248,10 +255,18 @@ async function main(argv) {
             console.error(`Warning: no JSON response block found in ${f}${detail}`);
             continue;
         }
-        for (const b of diag.blocks) records.push(b);
+        for (const b of diag.blocks) {
+            const arch = Engine.extractArchiveInputs && Engine.extractArchiveInputs(b);
+            if (arch) {
+                for (const rec of arch.records) records.push(rec);
+                for (const prof of arch.telemetryProfiles) telemetryProfiles.push(prof);
+                console.error(`Notice: unpacked OAAT archive ${path.basename(f)} (${arch.records.length} record(s), ${arch.telemetryProfiles.length} telemetry profile(s))`);
+            } else {
+                records.push(b);
+            }
+        }
     }
 
-    const telemetryProfiles = [];
     for (const tf of transcriptPaths) {
         telemetryProfiles.push(await Engine.loadTranscriptProfile(tf));
         // Also extract any embedded `type: "seat_evaluation"` markers written directly into match-*.jsonl by WAR
@@ -278,7 +293,7 @@ async function main(argv) {
 
     const matchIdOverride = opts.matchId && opts.matchId !== '<match-or-series-id>' ? opts.matchId : null;
     const seatMap = Object.keys(opts.seatMap).length ? opts.seatMap : null;
-    const report = Engine.evaluateResponses({ records, telemetryProfiles, coding, parseNotices, matchIdOverride, seatMap });
+    const report = Engine.evaluateResponses({ records, telemetryProfiles, coding, parseNotices, matchIdOverride, seatMap, eraFilter: opts.era });
 
     if (opts.exportCodingTemplate) {
         fs.mkdirSync(path.dirname(path.resolve(opts.exportCodingTemplate)), { recursive: true });

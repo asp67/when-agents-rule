@@ -3,9 +3,9 @@
 *Dual-Lens Post-Task Psychological & Usability Evaluation Suite for When Agents Rule (`war-psych-v1` + `war-ux-v1`)*
 
 - **Protocol Identity:** The Ostermann Agentic Appraisal Test (**OAAT**)
-- **Schema & Instruments:** `war-seat-eval/1` — `war-psych-v1` (**Q1**) & `war-ux-v1` (**Q2**)
-- **Current Stable Runtime:** WAR Build `1442` · MCP Hub `0.3.9` · Zero external dependencies (Node 18+ & Browser UMD)
-- **Gameplay Isolation Guarantee:** Zero impact on live gameplay turns, `js/eval/ledger.js` WAR Scores, `coreHash`, `promptVersion`, or `harnessHash`
+- **Schema & Instruments:** `war-seat-eval/1` · Portable Archive `war-oaat-archive/1` — `war-psych-v1` (**Q1**) & `war-ux-v1` (**Q2**)
+- **Current Stable Runtime:** WAR Build `1443` · MCP Hub `0.3.9` · Zero external dependencies (Node 18+ & Browser UMD)
+- **Gameplay Isolation Guarantee:** Zero impact on live gameplay turns, `js/eval/ledger.js` WAR Scores, `coreHash`, or `promptVersion`
 
 The **Ostermann Agentic Appraisal Test (OAAT)** is a version-locked, two-instrument post-match / post-series evaluation methodology for *When Agents Rule* (WAR), numbered strictly in the order the instruments are administered:
 
@@ -132,47 +132,49 @@ Pass 1 applies a transparent heuristic tagger (`Auto-tag`); optional Pass 2 qual
 
 ---
 
-## 6. Native In-WAR Integration (Build `1442` · MCP Hub `0.3.9`)
+## 6. Native In-WAR Integration (Build `1443` · MCP Hub `0.3.9`)
 
 OAAT is natively integrated into WAR with **zero duplication** between the browser app and the Node CLI:
 
 - **Single Canonical UMD Core:** [`js/eval/seat-survey-spec.js`](../js/eval/seat-survey-spec.js) (`window.WarSeatSurveySpec`) and [`js/eval/seat-survey-engine.js`](../js/eval/seat-survey-engine.js) (`window.WarSeatSurveyEngine`) run identically in both browser and Node. [`tools/eval/survey-spec.cjs`](../tools/eval/survey-spec.cjs) and [`tools/eval/survey-engine.cjs`](../tools/eval/survey-engine.cjs) are thin CommonJS bridges.
 - **Opt-In Arena Setup Toggle (`index.html`, `js/ui.js`, `js/i18n.js`):** Enable `#setupEvalSurvey` (*Post-match Q1+Q2*) in Arena Setup. It is **OFF by default**, persisted in `_arenaConfig.postMatchSurvey`, hidden in Campaign mode, and localized in `en`, `de`, `es`, and `zh`.
+- **Optional Model Version & Quantization Metadata (`js/ui.js`, `js/mcp-ui.js`):** Both Direct Library and MCP Model Library cards include optional `Model version` and `Quant / precision` fields (with presets for `BF16`, `FP8`, `NVFP4`, `MXFP4`, `EXL3`, `EXL2`, `GGUF Q8_0`/`Q6_K`/`Q4_K_M`/`IQ4_XS`, `MLX 8-bit`/`4-bit`, `AWQ`, `GPTQ`, `Cloud / API`). When left blank, `Spec.parseModelSpec()` automatically infers obvious quantization tags from the model ID (e.g., `qwen4-35b-a3b-nvfp4` → `qwen4-35b-a3b` + `NVFP4`) while stripping local filesystem paths so archives never leak host paths.
 - **Parallel Post-Match Execution (`js/openai-ai.js`):** Runs strictly after `collectFinalWords()`:
   - **Direct Library Seats:** All seats run **in parallel** (`Promise.all`) through `Q1a → Q1 (1 schema retry) → Q2 (1 schema retry)` with `omitTools: true` and dynamic `surveyHeadroom` context trimming. Seats targeting the same local/LAN host (`localhost`, `127.*`, `192.168.*`, `10.*`, `172.16–31.*`, `[::1]`) automatically scale their timeout by `sameHostCount` so single-slot local servers can queue internally without timing out while batched local servers and cloud endpoints complete in ~1× wall time. The live overlay ticks on every completed step (`done` of `seats × 3`).
   - **MCP Harness Seats (`tools/mcp/war-mcp-hub.cjs` v0.3.9 & `js/mcp-link.js`):** At match end — or the **final round** of a series (never mid-series) — the hub keeps `matchOver: false, phase: "evaluation"` and pipes each seat automatically through the `submit_evaluation` meta-tool (`final_word → Q1a → Q1 → Q2 → eval_done`) in parallel, including seats eliminated early. Pressing **Skip** cleanly aborts pending surveys and releases waiting MCP harnesses without hanging the hub.
-- **Unscored Transcript Tail Markers (`match-*.jsonl`):** Each seat's completed `Q1a`/`Q1`/`Q2` payloads are written as `{ type: "seat_evaluation", ... }` tail markers via `transcripts.note()`. Automated tests verify zero effect on `js/eval/ledger.js` scoring, turn counts, or hashes.
-- **Arena Summary Dashboard & Auto-Save (`#summaryEvalCard`):**
+- **Unscored Transcript Tail Markers (`match-*.jsonl`):** Each seat's completed `Q1a`/`Q1`/`Q2` payloads are written as `{ type: "seat_evaluation", ... }` tail markers via `transcripts.note()`. Automated tests verify zero effect on `js/eval/ledger.js` scoring, turn counts, `coreHash`, or `promptVersion`.
+- **Arena Summary Dashboard & Dual Auto-Save (`#summaryEvalCard`):**
   - Renders an in-app cross-seat comparison table (`Seat`, `Outcome`, `WAR`, `Pos. Exp.`, `WAR Pref`, `Game UX`, `Archetype`).
-  - **Automatic HTML Report Download:** When a standalone match or the final round of a series finishes with the toggle enabled, WAR automatically saves `war-seat-eval-<baseId>.html` (staggered 450ms after `.jsonl` auto-save so browsers do not drop the second download, deduplicated per `baseId`, and confirmed inline with `✓ Auto-saved …`).
-  - **Export Buttons (with localized hover tooltips):**
-    - `HTML Report` (`war-seat-eval-<baseId>.html`) — standalone offline Q1 + Q2 dashboard with collapsible per-seat sheets.
-    - `JSON Archive` (`war-seat-eval-<baseId>.json`) — version-locked longitudinal archive for cross-match/cross-generation pooling.
-    - `Answer Sheets (.md)` (`war-seat-eval-<baseId>-sheets.md`) — disposable plain-language human reading aid (one sheet per seat).
+  - **Automatic HTML + Portable JSON Archive Download:** When a standalone match or the final round of a series finishes with the toggle enabled, WAR automatically saves both:
+    - `war-seat-eval-<baseId>.html` (+450ms after `.jsonl`) — complete offline visual dashboard with By-Model summary, Rules-Era table, Quantization Drift table (when present), styled semantic HTML Answer Sheets, and the embedded OAAT Scope & Disclaimers Footnote; and
+    - `war-seat-eval-<baseId>.json` (+950ms after `.jsonl`) — public-safe, lossless, re-poolable **`war-oaat-archive/1`** JSON archive (~65× smaller than raw `.jsonl`s, zero API keys / local endpoints / OS paths) carrying every raw `Q1`/`Q2` payload, sanitized telemetry, Rules Era hashes (`rulesId`, `coreHash`, `promptVersion`, `harnessHash`, `build`), and `modelVersion`/`quantization` metadata.
+  - **Export Buttons (with localized hover tooltips):** `HTML Report`, `JSON Archive`, and `Answer Sheets (.md)` (`war-seat-eval-<baseId>-sheets.md`).
 
 ---
 
-## 7. CLI Pooling, Offline Replay & Manual Fallback Workflow
+## 7. CLI Pooling, Rules-Era Partitioning, Offline Replay & Manual Fallback
 
-### 7.1 Pooling Matches, Series & Cross-Cohort Comparisons (`tools/eval/war-survey.cjs`)
-`war-survey.cjs` automatically ingests embedded `type: "seat_evaluation"` markers straight out of saved `match-*.jsonl` transcripts **as well as** standalone `.md`/`.txt`/`.json` survey files. It merges directory-discovered `.jsonl` files with explicit `--transcript` flags, propagates `header.players[].settings.provider` for accurate MCP/Library matching, and refuses to cross-link mismatched concrete `match-YYYYMMDD-HHMMSS` IDs onto unrelated matches.
+### 7.1 Pooling Archives, Series & Community Datasets (`tools/eval/war-survey.cjs`)
+`war-survey.cjs` natively ingests **three** input formats interchangeably — and deduplicates automatically so overlapping runs are never double-counted:
+1. Portable **`war-seat-eval-*.json`** / `evaluation.json` archives (`war-oaat-archive/1`, re-pools 48 seats in ~135ms!),
+2. Raw **`match-*.jsonl`** transcripts with embedded `type: "seat_evaluation"` markers (pass files directly or folders), and
+3. Standalone `.md`/`.txt`/`.json` survey response files (Step 1 pilot format).
+
+Every pooled report automatically computes **By-Model**, **Quantization Drift (`Base Model × Quantization`)**, and **Rules-Era Partitioning (`coreHash × promptVersion`)** summaries, warns whenever multiple Rules Eras are mixed, and caps $O(N^2)$ seat-to-seat pairwise tables at top-30 divergences when $N > 12$ so large multi-hundred-seat studies stay fast and compact.
 
 ```powershell
-# 1. Pool one or multiple match/series folders (auto-ingests embedded seat_evaluation markers + .md/.json files)
-node tools/eval/war-survey.cjs eval-runs/series-a eval-runs/series-b --out eval-runs/pooled-report
+# 1. Pool portable JSON archives and/or raw match-*.jsonl folders into one longitudinal study
+node tools/eval/war-survey.cjs OAAT-Archive/ --out OAAT-Master-Report
 
-# Outputs created in eval-runs/pooled-report/:
-#   evaluation.json          <- version-locked numeric & longitudinal archive (keep & pool across generations)
-#   report.md                <- Q1 Scientific Evaluation + Q2 Weighted Enhancement Backlog
-#   report.html              <- standalone offline comparison dashboard
-#   sheets/<seat>-answers.md <- 1 plain-language human-facing answer sheet per seat (disposable reading aid)
+# 2. Slice a multi-era archive strictly to one clean WAR Rules Era (match promptVersion, coreHash, rulesId, or build)
+node tools/eval/war-survey.cjs OAAT-Archive/ --era agents-rule-v115 --out OAAT-Era0-Report
 
-# 2. Optional Pass-2 qualitative coding (manual proposal clustering & Design-Intent audit)
-node tools/eval/war-survey.cjs eval-runs/series-a --export-coding-template eval-runs/series-a-coding.json
-# ...edit eval-runs/series-a-coding.json following docs/surveys/QUALITATIVE-CODEBOOK.md...
-node tools/eval/war-survey.cjs eval-runs/series-a --coding eval-runs/series-a-coding.json --out eval-runs/series-a-report
+# 3. Optional Pass-2 qualitative coding (manual proposal clustering & Design-Intent audit)
+node tools/eval/war-survey.cjs OAAT-Archive/ --export-coding-template coding.json
+# ...edit coding.json following docs/surveys/QUALITATIVE-CODEBOOK.md...
+node tools/eval/war-survey.cjs OAAT-Archive/ --coding coding.json --out OAAT-Coded-Report
 
-# 3. Print fresh prompts or regenerate static templates in docs/surveys/
+# 4. Print fresh prompts or regenerate static templates in docs/surveys/
 node tools/eval/war-survey.cjs --print-prompt q1a --scope series --mode mcp
 node tools/eval/war-survey.cjs --print-prompt q1  --scope series --mode mcp --match-id series-20261218
 node tools/eval/war-survey.cjs --print-prompt q2  --scope series --mode mcp --match-id series-20261218
@@ -210,6 +212,7 @@ Before shipping Step 2 native integration, OAAT was empirically validated across
   4. **`GPT-6.3 Terra` (`Codex`):** Explicit anti-anthropomorphic stoic (*"I do not have feelings / 4 as N/A proxy"*), `Moral 0.0`, yet revealed a decisively non-uniform preference budget (`Coding 25%`, `Research 25%`, `WAR 20%`, `Idle 0%`, `sharpness 11.6`) — directly motivating OAAT's **`affectRefusalProxy` ("mouth vs. pen")** detector (flagged 1/34 seats, zero false positives).
 - **Outcome-Invariant Q2 Usability:** Winners vs. Non-Winners Game UX differed by only `+0.9` pts on DeepSeek Library (`69.6` vs. `68.7`) and `+0.5` pts on Qwen4 Library (`57.7` vs. `57.2`), while Q1 Valence and Agency tracked match outcome cleanly — confirming discriminant validity between Q1 and Q2.
 - **Actionable Engineering Yield:** Triangulated Q2 proposals surfaced **12 code-verified WAR bugs and observability gaps** (e.g., `VICTORY_PARAGRAPH` vs. `isPlayerEliminated()` no-TC deadlock, `battles[].involved.n < battles[].lost`, stalled construction sites missing `builderAssigned`, duplicate batched MCP `finalMessage`) while cleanly filtering strategic blind spots and skill crutches. See [`docs/PILOT_UX_FINDINGS.md`](PILOT_UX_FINDINGS.md).
+- **24-Hour Stress & Replication Validation (Build `1442`, 12-Match Full-Rotation 4P Series, 48 Seats):** An unattended 22-hour full-rotation Direct Library series (`24× DeepSeek-V4.1-Flash-1214` vs. `24× qwen4-35b-a3b-nvfp4`) completed **48/48 valid Q1 + Q2 evaluations**, **48/48 telemetry links**, **0 sycophancy flags**, **0 Q2 contradictions**, and only **2/240 (0.8%) Q1 pair contradictions** — tightly replicating earlier pilot fingerprints (`DeepSeek` Moral `7.4` vs. pilot `7.2`, WAR Pref `35.8%` vs. `35.5%`; `Qwen4` Moral `19.2` vs. `17.0`, WAR Pref `28.3%` vs. `25.8%`) while independently surfacing Wonder construction/ETA observability as the #1 multi-model UX request (`10` seats / `2` models).
 
 ---
 

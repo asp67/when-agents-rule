@@ -7,8 +7,36 @@
 
 const VERSIONS = Object.freeze({
     schema: 'war-seat-eval/1',
+    archive: 'war-oaat-archive/1',
     q1: 'war-psych-v1',
     q2: 'war-ux-v1'
+});
+
+const OAAT_TITLE = 'The Ostermann Agentic Appraisal Test (OAAT)';
+const OAAT_SHORT_NAME = 'OAAT';
+
+const OAAT_FOOTNOTE = Object.freeze({
+    title: 'Scope, Capabilities & Methodological Disclaimers (OAAT Footnote)',
+    purpose: 'The Ostermann Agentic Appraisal Test (OAAT) is a version-locked, strictly post-task dual-lens protocol for AI agents competing in multi-turn adversarial environments (When Agents Rule). It supports (1) comparative experiential/self-modeling profiling (war-psych-v1), (2) evidence-weighted game/harness UX diagnostics (war-ux-v1), and (3) longitudinal cross-generation and cross-quantization tracking.',
+    canMeasure: [
+        'Functional evaluative dispositions & archetypes (e.g., Flow/Eustress, Strained Mastery, Distress, Pure Ludic vs. Ethical Awareness) with within-seat ipsative baselines.',
+        'Metacognitive calibration against ground truth (self-rated competence vs. objective WAR Score, grounding, errors, and combat history).',
+        'Stated-vs.-revealed divergence — sycophancy gaps and "mouth vs. pen" affect-refusal proxies (verbal neutrality paired with non-uniform forced-choice task preferences).',
+        'Harness vs. base-weight and quantization effects (isolating MCP coding harnesses or EXL3/FP8/NVFP4/GGUF/MLX builds on the same model family).',
+        'Design-filtered UX priorities ranked by consensus, schema evidence, telemetry corroboration, winner/loser balance, and WAR design intent.'
+    ],
+    cannotProve: [
+        'Not a test of consciousness, sentience, or biological qualia: high engagement, enjoyment, or frustration scores measure structured linguistic/numeric functional appraisals, not subjective feelings.',
+        'Not a standalone AGI detector: longitudinal shifts may reflect deeper self-modeling or RLHF/post-training persona changes.',
+        'Not direct introspection ground truth: post-match prose can reflect plausible post-rationalization from visible transcript state.',
+        'Not an automated patch spec: high-consensus UX complaints can still stem from shared strategic blind spots and require human/code verification.'
+    ],
+    disclaimers: [
+        'Model x Harness confound: MCP scores always reflect the coupled system (weights + harness prompt + tools + compaction); use Bare Library controls to isolate weights.',
+        'Outcome halo bias & small-N caution: single-match Q1 scores move with win/loss; draw cross-model conclusions only from seat-swapped multi-match series.',
+        'Rules-Era separation: never average Q2 usability blindly across different coreHash / promptVersion builds; compare within-era or explicitly as pre- vs. post-patch deltas.',
+        'Compaction & English-only caveats: inspect estimated_compactions / recall_confidence for memory decay, and note subtle cross-linguistic persona framing when standardizing prompts in English.'
+    ]
 });
 
 const SCOPES = Object.freeze(['match', 'series']);
@@ -850,8 +878,95 @@ function validateQ2Response(obj) {
     return { valid: errors.length === 0, errors, warnings };
 }
 
+// ---- Model version, quantization & public-safe ID parsing ------------------
+function sanitizeModelIdPublic(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s) return '';
+    // Strip Windows/POSIX local filesystem paths (e.g. C:\Users\name\models\foo.gguf or /home/u/foo.gguf),
+    // while preserving standard API slugs like "qwen/qwen3-max" or "org/model:free".
+    if (/^[A-Za-z]:[\\/]/.test(s) || /^\\\\/.test(s) || s.startsWith('/') || s.includes('\\') || (s.split('/').length > 2)) {
+        const parts = s.split(/[\\/]+/).filter(Boolean);
+        return parts.length ? parts[parts.length - 1] : s;
+    }
+    return s;
+}
+
+function parseModelSpec({ model, name, modelVersion, quantization, servedBy } = {}) {
+    const cleanModel = sanitizeModelIdPublic(model || '');
+    const cleanName = sanitizeModelIdPublic(name || '');
+    const explicitVer = String(modelVersion == null ? '' : modelVersion).trim() || null;
+    const explicitQuant = String(quantization == null ? '' : quantization).trim() || null;
+    const cleanServedBy = String(servedBy == null ? '' : servedBy).trim() || null;
+
+    let parsedQuant = null;
+    let stripSource = cleanModel;
+
+    const extractFrom = (text) => {
+        if (!text) return null;
+        // 1. EXL3 / EXL2 (with optional bpw, e.g. exl3-4.25bpw, exl2_5bpw)
+        let m = text.match(/(?:^|[-_.\s@/:])(exl[23])(?:[-_.\s]?(\d+(?:\.\d+)?)\s*bpw)?(?=$|[-_.\s@/.:])/i);
+        if (m) {
+            const label = m[2] ? `${m[1].toUpperCase()} ${m[2]}bpw` : m[1].toUpperCase();
+            return { label, token: m[0] };
+        }
+        // 2. MLX (e.g. mlx-4bit, mlx_8-bit, mlx-bf16, bare mlx)
+        m = text.match(/(?:^|[-_.\s@/:])mlx(?:[-_.\s]?(2|3|4|5|6|8)\s*-?bit|[-_.\s]?(bf16|fp16|fp8|nvfp4|mxfp4))?(?=$|[-_.\s@/.:])/i);
+        if (m) {
+            const label = m[1] ? `MLX ${m[1]}-bit` : (m[2] ? `MLX ${m[2].toUpperCase()}` : 'MLX');
+            return { label, token: m[0] };
+        }
+        // 3. GGUF / llama.cpp / Unsloth dynamic quants (Q4_K_M, Q8_0, IQ4_XS, UD-Q4_K_XL, etc.)
+        const hasGguf = /(?:^|[-_.\s@/:])gguf(?=$|[-_.\s@/.:])|\.gguf$/i.test(text);
+        m = text.match(/(?:^|[-_.\s@/:])((?:ud[-_])?(?:i?q[1-8](?:_[01k](?:_[xsml]{1,3})?|_nl)))(?=$|[-_.\s@/.:])/i);
+        if (m) {
+            const qTag = m[1].toUpperCase().replace(/^UD_/, 'UD-');
+            return { label: `GGUF ${qTag}`, token: m[0], stripGguf: true };
+        }
+        if (hasGguf) {
+            const qShort = text.match(/(?:^|[-_.\s@/:])(q[2-8]|f16|bf16|f32)(?=$|[-_.\s@/.:])/i);
+            return { label: qShort ? `GGUF ${qShort[1].toUpperCase()}` : 'GGUF', token: qShort ? qShort[0] : '', stripGguf: true };
+        }
+        // 4. Precision / weight-quant tokens (NVFP4, MXFP4, FP4, FP8, FP16, BF16, AWQ, GPTQ, W4A16, W8A8, INT8, INT4, HQQ, AQLM)
+        m = text.match(/(?:^|[-_.\s@/:])(nvfp4|mxfp4|fp4|fp8|fp16|bf16|awq|gptq|w4a16|w8a8|w8a16|int8|int4|hqq|aqlm)(?=$|[-_.\s@/.:])/i);
+        if (m) {
+            return { label: m[1].toUpperCase(), token: m[0] };
+        }
+        return null;
+    };
+
+    const hitModel = extractFrom(cleanModel);
+    const hitName = !hitModel ? extractFrom(cleanName) : null;
+    const hit = hitModel || hitName;
+    if (hit) {
+        parsedQuant = hit.label;
+        if (hitModel && stripSource) {
+            if (hit.token) stripSource = stripSource.replace(hit.token, '');
+            if (hit.stripGguf) stripSource = stripSource.replace(/\.gguf$/i, '').replace(/(?:^|[-_.\s@/:])gguf(?=$|[-_.\s@/.:])/i, '');
+        }
+    }
+    const baseModel = (stripSource || cleanModel || cleanName || 'unknown')
+        .replace(/\.gguf$/i, '')
+        .replace(/[-_.\s]+$/g, '')
+        .replace(/^[-_.\s]+/g, '') || (cleanModel || 'unknown');
+
+    const quantizationFinal = explicitQuant || parsedQuant || null;
+    const quantSource = explicitQuant ? 'explicit' : (parsedQuant ? 'parsed' : 'unknown');
+
+    return {
+        model: cleanModel || cleanName || 'unknown',
+        baseModel,
+        modelVersion: explicitVer,
+        quantization: quantizationFinal,
+        quantSource,
+        servedBy: cleanServedBy
+    };
+}
+
 const api = {
     VERSIONS,
+    OAAT_TITLE,
+    OAAT_SHORT_NAME,
+    OAAT_FOOTNOTE,
     SCOPES,
     SEAT_MODES,
     OUTCOMES,
@@ -872,6 +987,8 @@ const api = {
     Q2_PROPOSAL_LAYERS,
     DESIGN_INTENT_TAGS,
     classifyProposalHeuristic,
+    sanitizeModelIdPublic,
+    parseModelSpec,
     renderQ1OpenPrompt,
     renderQ1Prompt,
     renderQ2Prompt,

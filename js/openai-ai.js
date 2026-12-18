@@ -2022,6 +2022,8 @@ class OpenAIAIManager {
         ['temperature', 'topP', 'topK', 'minP', 'presencePenalty', 'repetitionPenalty']
             .forEach(k => { if (conn[k] != null) out[k] = conn[k]; });
         if (conn.reasoning) out.reasoning = conn.reasoning;
+        if (conn.modelVersion) out.modelVersion = String(conn.modelVersion).trim();
+        if (conn.quantization) out.quantization = String(conn.quantization).trim();
         if (conn.extraBody) out.extraBody = OpenAIAIManager.redactSecrets(conn.extraBody);
         // Only when it DIFFERS from the shared template, which the match header carries
         // once. Every slot's systemPrompt is populated — it falls back to the template —
@@ -7629,6 +7631,16 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             controller._evalActive = false;
         }
 
+        // Stamp optional archival model version / quantization onto parsed survey meta (without mutating gameplay)
+        const stampArchivalMeta = (obj) => {
+            if (!obj || typeof obj !== 'object') return;
+            if (!obj.meta || typeof obj.meta !== 'object') obj.meta = {};
+            if (model.modelVersion && !obj.meta.model_version) obj.meta.model_version = String(model.modelVersion).trim();
+            if (model.quantization && !obj.meta.quantization) obj.meta.quantization = String(model.quantization).trim();
+        };
+        stampArchivalMeta(q1Obj);
+        stampArchivalMeta(q2Obj);
+
         const record = {
             type: 'seat_evaluation',
             at: Date.now(),
@@ -7638,6 +7650,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             matchId: effectiveMatchId,
             seatId,
             seatName: model.name || model.model || ai.id,
+            modelVersion: model.modelVersion ? String(model.modelVersion).trim() : null,
+            quantization: model.quantization ? String(model.quantization).trim() : null,
             civilization: effectiveCiv,
             outcome: effectiveOutcome,
             q1a: q1aText || null,

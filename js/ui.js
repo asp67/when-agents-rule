@@ -1208,6 +1208,8 @@ class UIManager {
             name: opts.name || '',
             endpoint: opts.endpoint || '',
             model: opts.model || '',
+            modelVersion: opts.modelVersion || '',
+            quantization: opts.quantization || '',
             provider: opts.provider || 'auto', // auto | openai | anthropic | ollama | google
             maxTokens: opts.maxTokens || '',   // '' = use the default (8192)
             // Sampling knobs. '' means "don't send it", so the provider's own default for
@@ -1401,7 +1403,7 @@ class UIManager {
         }
         if (m.maxTokens == null) m.maxTokens = '';
         ['temperature', 'topP', 'topK', 'minP', 'presencePenalty', 'repetitionPenalty',
-         'reasoning', 'extraBody'].forEach(k => { if (m[k] == null) m[k] = ''; });
+         'reasoning', 'extraBody', 'modelVersion', 'quantization'].forEach(k => { if (m[k] == null) m[k] = ''; });
         if (!m.rejectedParams || typeof m.rejectedParams !== 'object') m.rejectedParams = {};
         if (m.contextSize == null) m.contextSize = '';
         m.minimizeTokens = !!m.minimizeTokens;
@@ -1991,7 +1993,12 @@ class UIManager {
             <div class="model-select-row sampling-row">
                 <div class="arena-field" style="flex:0 0 230px"><label>${t('ar.fReasoning')}${rejectedTag('omitReasoning')}</label>
                     ${reasoningControl}</div>
+                <div class="arena-field" style="flex:0 1 190px"><label>${t('ar.fModelVersion')}</label>
+                    <input type="text" value="${e(m.modelVersion)}" oninput="game.ui.setModelField(${m.id},'modelVersion',this.value)" placeholder="${e(t('ar.fModelVersionPh'))}" spellcheck="false"></div>
+                <div class="arena-field" style="flex:1 1 230px"><label>${t('ar.fQuantization')}</label>
+                    <input type="text" list="warQuantPresets" value="${e(m.quantization)}" oninput="game.ui.setModelField(${m.id},'quantization',this.value)" placeholder="${e(t('ar.fQuantizationPh'))}" spellcheck="false"></div>
             </div>
+            <p class="auth-hint">${t('ar.modelSpecHint')}</p>
             <p class="auth-hint">${t(reasoningHintKey, reasoningHintVars)}</p>
             ${thinkingConflicts}
             <p class="auth-hint">${t('ar.maxTokensHint')}</p>
@@ -2948,6 +2955,7 @@ class UIManager {
             systemPrompt: ((slot.prompt && slot.prompt.trim()) ? slot.prompt : (cfg.prompt || '')).trim(),
             connection: { name: (m.name || '').trim() || (this.mcpHarnessName ? this.mcpHarnessName(m.harness) : 'MCP'),
                 endpoint: m.endpoint.trim(), provider: 'mcp', model: (m.model || '').trim() || 'harness',
+                modelVersion: (m.modelVersion || '').trim() || null, quantization: (m.quantization || '').trim() || null,
                 mcpToken: m.mcpToken, harness: m.harness || 'other', language: m.language || 'en', libraryId: m.id, lanes: 1 }
         };
         return {
@@ -2958,6 +2966,8 @@ class UIManager {
                 name: (m.name || m.model || m.endpoint).trim(),
                 endpoint: m.endpoint.trim(),
                 model: (m.model || '').trim(),
+                modelVersion: (m.modelVersion || '').trim() || null,
+                quantization: (m.quantization || '').trim() || null,
                 provider: m.provider || 'auto',
                 maxTokens: (() => { const n = parseInt(m.maxTokens, 10); return (n && n >= 64) ? n : null; })(),
                 // null = omit. parseFloat so 0 survives: temperature 0 is a real, useful
@@ -11011,10 +11021,39 @@ class UIManager {
         const curProfile = (rec && rec.ledger && typeof rec.ledger.profile === 'function') ? rec.ledger.profile() : null;
         if (curProfile && rec) {
             curProfile._file = `${rec.matchId || 'match'}-transcripts.jsonl`;
-            const players = (rec.matchMeta && rec.matchMeta.players) || [];
+            const meta = rec.matchMeta || {};
+            curProfile.match = Object.assign({}, curProfile.match || {}, {
+                matchId: meta.matchId || rec.matchId || null,
+                startedAt: meta.startedAt || null,
+                build: meta.build || null,
+                promptVersion: meta.promptVersion || null,
+                mapSeed: meta.mapSeed ?? null,
+                difficulty: meta.difficulty || null,
+                mapSize: meta.mapSize || null,
+                mode: meta.mode || null,
+                turnBased: meta.turnBased ?? null
+            });
+            const contract = mgr && mgr.contract;
+            if (contract && typeof contract === 'object') {
+                curProfile.contract = {
+                    schema: contract.schema || null,
+                    rulesId: contract.rulesId || null,
+                    coreHash: contract.coreHash || null,
+                    harnessHash: contract.harnessHash || null
+                };
+            }
+            const players = meta.players || [];
             for (const s of (curProfile.seats || [])) {
                 const hp = players.find(p => (s.id && p.id === s.id) || (s.name && p.name === s.name));
-                if (hp) s.provider = (hp.settings && hp.settings.provider) || hp.provider || s.provider || null;
+                if (hp) {
+                    const st = hp.settings || {};
+                    s.provider = st.provider || hp.provider || s.provider || null;
+                    if (st.modelVersion) s.modelVersion = st.modelVersion;
+                    if (st.quantization) s.quantization = st.quantization;
+                    if (st.servedBy) s.servedBy = st.servedBy;
+                    if (st.reasoning != null && st.reasoning !== '') s.reasoning = st.reasoning;
+                    if (st.temperature != null) s.temperature = st.temperature;
+                }
             }
         }
         const series = this.game && this.game.arenaSeries;
@@ -11071,19 +11110,24 @@ class UIManager {
         }
         this._lastEvalReport = { report, baseId: bundle.baseId };
 
-        // Auto-save the complete offline HTML report once the single match or final series round finishes
-        // (staggered 450ms after transcript auto-save so browsers don't swallow the 2nd download).
+        // Auto-save the complete offline HTML report AND portable re-poolable JSON archive
+        // once the single match or final series round finishes (staggered after transcript auto-save).
         const series = this.game && this.game.arenaSeries;
         const isFinalRound = !series || !(series.round < series.total);
         const htmlFilename = `war-seat-eval-${bundle.baseId}.html`;
-        let autoSavedFile = (this._lastAutoSavedEvalId === bundle.baseId) ? htmlFilename : null;
+        const autoSavedSummary = `${htmlFilename} + .json`;
+        let autoSavedFile = (this._lastAutoSavedEvalId === bundle.baseId) ? autoSavedSummary : null;
         if (isFinalRound && this.postMatchSurveyEnabled() && this._lastAutoSavedEvalId !== bundle.baseId) {
             this._lastAutoSavedEvalId = bundle.baseId;
-            autoSavedFile = htmlFilename;
+            autoSavedFile = autoSavedSummary;
             setTimeout(() => {
                 try { this.downloadSeatEvalHtml({ auto: true }); }
                 catch (e) { console.warn('[eval-survey] auto-save HTML failed', e); }
             }, 450);
+            setTimeout(() => {
+                try { this.downloadSeatEvalJson({ auto: true }); }
+                catch (e) { console.warn('[eval-survey] auto-save JSON failed', e); }
+            }, 950);
         }
 
         if (card) {
@@ -11138,11 +11182,14 @@ class UIManager {
         if (!(opts && opts.auto)) this.showInfoMessage(t('sum.saveDone'));
     }
 
-    downloadSeatEvalJson() {
-        if (!this._lastEvalReport) { this.showErrorMessage(t('sum.saveNoData')); return; }
+    downloadSeatEvalJson(opts = null) {
+        if (!this._lastEvalReport) {
+            if (!(opts && opts.auto)) this.showErrorMessage(t('sum.saveNoData'));
+            return;
+        }
         const json = JSON.stringify(this._lastEvalReport.report, null, 2);
         this._downloadTextBlob(json, 'application/json;charset=utf-8', `war-seat-eval-${this._lastEvalReport.baseId}.json`);
-        this.showInfoMessage(t('sum.saveDone'));
+        if (!(opts && opts.auto)) this.showInfoMessage(t('sum.saveDone'));
     }
 
     downloadSeatEvalSheets() {

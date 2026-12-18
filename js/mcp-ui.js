@@ -469,6 +469,12 @@
                     <input type="text" value="${e(m.model)}" oninput="game.ui.mcpSetField(${m.id},'model',this.value)" placeholder="${e(t('mcp.fModelPh'))}"></div>
             </div>
             <div class="model-card-top">
+                <div class="arena-field"><label>${t('ar.fModelVersion')}</label>
+                    <input type="text" value="${e(m.modelVersion)}" oninput="game.ui.setModelField(${m.id},'modelVersion',this.value)" placeholder="${e(t('ar.fModelVersionPh'))}" spellcheck="false"></div>
+                <div class="arena-field"><label>${t('ar.fQuantization')}</label>
+                    <input type="text" list="warQuantPresets" value="${e(m.quantization)}" oninput="game.ui.setModelField(${m.id},'quantization',this.value)" placeholder="${e(t('ar.fQuantizationPh'))}" spellcheck="false"></div>
+            </div>
+            <div class="model-card-top">
                 <div class="arena-field"><label>${t('mcp.fHub')}</label>
                     <input type="text" value="${e(this.mcpHub(m))}" onchange="game.ui.mcpSetField(${m.id},'endpoint',this.value)"></div>
                 <div class="arena-field" style="flex:2"><label>${t('mcp.fSeat')}</label>

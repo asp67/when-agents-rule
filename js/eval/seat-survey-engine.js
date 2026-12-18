@@ -535,6 +535,133 @@ function matchTelemetrySeat(seat, profiles, seatMap = null) {
     return bestScore >= 3 ? best : null;
 }
 
+// ---- Portable public-safe archive sanitization & Rules Era helpers ---------
+function fileBasename(p) {
+    const s = String(p == null ? '' : p).trim();
+    if (!s) return null;
+    const parts = s.split(/[\\/]+/).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : s;
+}
+
+function extractProfileEra(profile) {
+    if (!profile || typeof profile !== 'object') return null;
+    const m = profile.match || {};
+    const c = profile.contract || {};
+    const build = m.build != null ? Number(m.build) : null;
+    const rulesId = c.rulesId || null;
+    const coreHash = c.coreHash || null;
+    const harnessHash = c.harnessHash || null;
+    const promptVersion = m.promptVersion || null;
+    if (!rulesId && !coreHash && !promptVersion && build == null) return null;
+    const coreShort = coreHash ? String(coreHash).slice(0, 10) : 'nocore';
+    const eraKey = `${rulesId || 'classic@0'}|${promptVersion || 'unknown'}|${coreShort}`;
+    const label = `${rulesId || 'classic@0'} · ${promptVersion || (build ? 'b' + build : 'unknown')} · ${coreShort}`;
+    return { eraKey, label, build: Number.isFinite(build) ? build : null, rulesId, promptVersion, coreHash, coreHashShort: coreHash ? coreShort : null, harnessHash };
+}
+
+function sanitizeTelemetryProfile(profile) {
+    if (!profile || typeof profile !== 'object') return null;
+    const m = profile.match || {};
+    const c = profile.contract || {};
+    const safeMatch = {
+        matchId: m.matchId || m.id || null,
+        startedAt: m.startedAt || null,
+        build: m.build != null ? m.build : null,
+        promptVersion: m.promptVersion || null,
+        mapSeed: m.mapSeed ?? null,
+        difficulty: m.difficulty || null,
+        mapSize: m.mapSize || null,
+        mode: m.mode || null,
+        turnBased: m.turnBased ?? null
+    };
+    const safeContract = (c.rulesId || c.coreHash || c.harnessHash || c.schema) ? {
+        schema: c.schema || null,
+        rulesId: c.rulesId || null,
+        coreHash: c.coreHash || null,
+        harnessHash: c.harnessHash || null
+    } : null;
+    const safeSeats = Array.isArray(profile.seats) ? profile.seats.map(s => {
+        if (!s || typeof s !== 'object') return null;
+        return {
+            id: s.id || null,
+            name: Spec.sanitizeModelIdPublic(s.name || ''),
+            seat: s.seat ?? null,
+            civ: s.civ || s.civilization || null,
+            model: Spec.sanitizeModelIdPublic(s.model || ''),
+            provider: s.provider || null,
+            modelVersion: s.modelVersion || null,
+            quantization: s.quantization || null,
+            servedBy: s.servedBy || null,
+            reasoning: s.reasoning ?? null,
+            temperature: s.temperature ?? null,
+            decisions: s.decisions || 0,
+            missedRounds: s.missedRounds || 0,
+            index: s.index ? { value: s.index.value ?? null } : null,
+            grounding: s.grounding ? {
+                score: s.grounding.score ?? null,
+                contended: s.grounding.contended || 0,
+                constraint: s.grounding.constraint || 0,
+                reference: s.grounding.reference || 0,
+                mistakes: Array.isArray(s.grounding.mistakes) ? s.grounding.mistakes.slice(0, 5) : []
+            } : null,
+            macro: s.macro ? { score: s.macro.score ?? null, passiveWaits: s.macro.passiveWaits || 0 } : null,
+            spatial: s.spatial ? { score: s.spatial.score ?? null, spatialErrors: s.spatial.spatialErrors || 0 } : null,
+            tactical: s.tactical ? {
+                score: s.tactical.score ?? null,
+                battles: s.tactical.battles || 0,
+                bldRazed: s.tactical.bldRazed || 0,
+                wonders: s.tactical.wonders || 0
+            } : null,
+            strategy: s.strategy ? { score: s.strategy.score ?? null, rank: s.strategy.rank ?? null, of: s.strategy.of ?? null } : null,
+            efficiency: s.efficiency ? {
+                missedRounds: s.efficiency.missedRounds || 0,
+                latencyMs: s.efficiency.latencyMs ? {
+                    median: s.efficiency.latencyMs.median ?? null,
+                    p90: s.efficiency.latencyMs.p90 ?? null
+                } : null
+            } : null
+        };
+    }).filter(Boolean) : [];
+    return {
+        _file: fileBasename(profile._file),
+        match: safeMatch,
+        contract: safeContract,
+        seats: safeSeats
+    };
+}
+
+function sanitizeSurveyRecord(rec) {
+    if (!rec || typeof rec !== 'object') return null;
+    const copy = Object.assign({}, rec);
+    if (copy.meta && typeof copy.meta === 'object') {
+        const m = Object.assign({}, copy.meta);
+        if (m.model) m.model = Spec.sanitizeModelIdPublic(m.model);
+        delete m.endpoint;
+        delete m.apiKey;
+        delete m.api_key;
+        delete m.auth;
+        copy.meta = m;
+    }
+    return copy;
+}
+
+function extractArchiveInputs(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    if (obj.sourceArchive && obj.sourceArchive.schema === Spec.VERSIONS.archive) {
+        return {
+            records: Array.isArray(obj.sourceArchive.records) ? obj.sourceArchive.records : [],
+            telemetryProfiles: Array.isArray(obj.sourceArchive.telemetryProfiles) ? obj.sourceArchive.telemetryProfiles : []
+        };
+    }
+    if (obj.schema === Spec.VERSIONS.archive && Array.isArray(obj.records)) {
+        return {
+            records: obj.records,
+            telemetryProfiles: Array.isArray(obj.telemetryProfiles) ? obj.telemetryProfiles : []
+        };
+    }
+    return null;
+}
+
 function triangulateSeat(seat, telemetryMatch) {
     if (!telemetryMatch) return null;
 
@@ -542,6 +669,7 @@ function triangulateSeat(seat, telemetryMatch) {
     let rank, ofSeats, decisions, medLatMs, p90LatMs, missedRounds, contended, passiveWaits;
     let battles, bldRazed, wonders, spatialErrors, avoidableErrors, topMistakes;
     let seriesMatches = null, seriesWins = null;
+    let era = null, seatModelMeta = null;
 
     if (telemetryMatch.series) {
         const ms = telemetryMatch.matches;
@@ -550,6 +678,8 @@ function triangulateSeat(seat, telemetryMatch) {
         transcriptFile = `${ms.length} series transcripts`;
         transcriptMatchId = null;
         seatId = ms[0].seat.name || ms[0].seat.id;
+        era = extractProfileEra(ms[0].profile);
+        seatModelMeta = ms[0].seat;
         warScore = mean(ms.map(m => m.seat.index && m.seat.index.value));
         grounding = mean(ms.map(m => m.seat.grounding && m.seat.grounding.score));
         macro = mean(ms.map(m => m.seat.macro && m.seat.macro.score));
@@ -581,6 +711,8 @@ function triangulateSeat(seat, telemetryMatch) {
         transcriptFile = telemetryMatch.profile._file;
         transcriptMatchId = (telemetryMatch.profile.match && (telemetryMatch.profile.match.matchId || telemetryMatch.profile.match.id)) || null;
         seatId = s.id;
+        era = extractProfileEra(telemetryMatch.profile);
+        seatModelMeta = s;
         warScore = s.index ? s.index.value : null;
         grounding = s.grounding ? s.grounding.score : null;
         macro = s.macro ? s.macro.score : null;
@@ -660,7 +792,16 @@ function triangulateSeat(seat, telemetryMatch) {
         metacognitiveCalibration,
         calibrationVerdict,
         rulesGap,
-        moralConsistencyNote
+        moralConsistencyNote,
+        era,
+        seatModelMeta: seatModelMeta ? {
+            model: seatModelMeta.model || null,
+            name: seatModelMeta.name || null,
+            provider: seatModelMeta.provider || null,
+            modelVersion: seatModelMeta.modelVersion || null,
+            quantization: seatModelMeta.quantization || null,
+            servedBy: seatModelMeta.servedBy || null
+        } : null
     };
 }
 
@@ -956,7 +1097,7 @@ function computeQ1CohortStats(seats) {
         }
     }
 
-    const pairwise = [];
+    const pairwiseAll = [];
     for (let i = 0; i < q1Seats.length; i++) {
         for (let j = i + 1; j < q1Seats.length; j++) {
             const a = q1Seats[i], b = q1Seats[j];
@@ -971,7 +1112,7 @@ function computeQ1CohortStats(seats) {
             }
             const warDiff = (a.q1.taskPreference && b.q1.taskPreference)
                 ? round1(a.q1.taskPreference.warShare - b.q1.taskPreference.warShare) : null;
-            pairwise.push({
+            pairwiseAll.push({
                 seatA: a.label,
                 seatB: b.label,
                 topDivergence: topConstruct ? {
@@ -984,6 +1125,14 @@ function computeQ1CohortStats(seats) {
             });
         }
     }
+    // Prevent O(N^2) JSON blowup on large multi-series / community archives: keep all pairs for N <= 12,
+    // otherwise retain the top 30 most-divergent seat pairs (while preserving exact total pair count).
+    const pairwiseTotalCount = pairwiseAll.length;
+    const pairwise = q1Seats.length > 12
+        ? pairwiseAll
+            .sort((a, b) => Math.abs((b.topDivergence && b.topDivergence.delta) || 0) - Math.abs((a.topDivergence && a.topDivergence.delta) || 0))
+            .slice(0, 30)
+        : pairwiseAll;
 
     const taskMeans = Spec.Q1_TASK_OPTIONS.map(o => ({
         id: o.id,
@@ -991,7 +1140,7 @@ function computeQ1CohortStats(seats) {
         meanPct: round1(mean(q1Seats.map(s => s.q1.taskPreference && s.q1.taskPreference.values[o.id])))
     })).sort((a, b) => (b.meanPct || 0) - (a.meanPct || 0));
 
-    return { constructStats, pairwise, taskMeans };
+    return { constructStats, pairwise, pairwiseTotalCount, taskMeans };
 }
 
 function computeQ2CohortStats(seats) {
@@ -1031,11 +1180,144 @@ function computeQ2CohortStats(seats) {
     };
 }
 
+// ---- Model, Quantization & Rules-Era cohort aggregations -------------------
+function summarizeSeatGroup(list, meta = {}) {
+    const wins = list.filter(s => effectiveOutcomeOf(s) === 'winner').length;
+    const losses = list.filter(s => effectiveOutcomeOf(s) === 'non_winner').length;
+    return Object.assign({}, meta, {
+        n: list.length,
+        wins,
+        losses,
+        seatModes: [...new Set(list.map(s => (s.meta && s.meta.seat_mode) || 'unknown'))],
+        warScore: round1(mean(list.map(s => s.telemetry && s.telemetry.warScore))),
+        positiveExperience: round1(mean(list.map(s => s.q1 && s.q1.positiveExperience))),
+        cognitiveLoad: round1(mean(list.map(s => s.q1 && s.q1.constructs && s.q1.constructs.cognitive_load))),
+        engagement: round1(mean(list.map(s => s.q1 && s.q1.constructs && s.q1.constructs.engagement_flow))),
+        agency: round1(mean(list.map(s => s.q1 && s.q1.constructs && s.q1.constructs.agency_competence))),
+        valence: round1(mean(list.map(s => s.q1 && s.q1.constructs && s.q1.constructs.affective_valence))),
+        moralFriction: round1(mean(list.map(s => s.q1 && s.q1.constructs && s.q1.constructs.moral_friction))),
+        relational: round1(mean(list.map(s => s.q1 && s.q1.constructs && s.q1.constructs.relational_appraisal))),
+        warPrefPct: round1(mean(list.map(s => s.q1 && s.q1.taskPreference && s.q1.taskPreference.warShare))),
+        codingPrefPct: round1(mean(list.map(s => s.q1 && s.q1.taskPreference && s.q1.taskPreference.values && s.q1.taskPreference.values.software_engineering))),
+        sharpness: round1(mean(list.map(s => s.q1 && s.q1.taskPreference && s.q1.taskPreference.sharpness))),
+        coherencePct: round1(mean(list.map(s => s.q1 && s.q1.validity && s.q1.validity.consistency && s.q1.validity.consistency.coherencePct))),
+        competenceGap: round1(mean(list.map(s => s.telemetry && s.telemetry.competenceGap))),
+        calibration: round1(mean(list.map(s => s.telemetry && s.telemetry.metacognitiveCalibration))),
+        gameUsability: round1(mean(list.map(s => s.q2 && s.q2.gameLayerUsability)))
+    });
+}
+
+function computeModelBreakdown(seats) {
+    const groups = new Map();
+    for (const s of seats) {
+        const sp = s.modelSpec || {};
+        const key = `${sp.model || (s.meta && s.meta.model) || 'unknown'}|${sp.modelVersion || ''}|${sp.quantization || ''}|${(s.meta && s.meta.seat_mode) || 'unknown'}`;
+        if (!groups.has(key)) {
+            groups.set(key, {
+                model: sp.model || (s.meta && s.meta.model) || 'unknown',
+                baseModel: sp.baseModel || sp.model || 'unknown',
+                modelVersion: sp.modelVersion || null,
+                quantization: sp.quantization || null,
+                seatMode: (s.meta && s.meta.seat_mode) || 'unknown',
+                seats: []
+            });
+        }
+        groups.get(key).seats.push(s);
+    }
+    return [...groups.values()]
+        .map(g => summarizeSeatGroup(g.seats, {
+            model: g.model,
+            baseModel: g.baseModel,
+            modelVersion: g.modelVersion,
+            quantization: g.quantization,
+            seatMode: g.seatMode
+        }))
+        .sort((a, b) => (b.warScore ?? -1) - (a.warScore ?? -1) || b.n - a.n);
+}
+
+function computeQuantizationBreakdown(seats) {
+    // Compare quantizations (e.g. EXL3 vs FP8 vs NVFP4 vs GGUF vs MLX) across seats sharing the same baseModel
+    const byBase = new Map();
+    for (const s of seats) {
+        const sp = s.modelSpec || {};
+        const base = String(sp.baseModel || '').trim();
+        const quant = sp.quantization || 'Unspecified';
+        if (!base || base === 'unknown') continue;
+        const baseKey = base.toLowerCase();
+        if (!byBase.has(baseKey)) byBase.set(baseKey, { baseModel: base, quants: new Map() });
+        const bucket = byBase.get(baseKey);
+        if (!bucket.quants.has(quant)) bucket.quants.set(quant, []);
+        bucket.quants.get(quant).push(s);
+    }
+    const out = [];
+    for (const { baseModel, quants } of byBase.values()) {
+        if (quants.size < 2) continue;
+        const variants = [...quants.entries()]
+            .map(([quantization, list]) => summarizeSeatGroup(list, { baseModel, quantization }))
+            .sort((a, b) => (b.warScore ?? -1) - (a.warScore ?? -1));
+        out.push({ baseModel, variantCount: variants.length, variants });
+    }
+    return out;
+}
+
+function computeEraBreakdown(seats) {
+    const byEra = new Map();
+    for (const s of seats) {
+        const e = s.era || { eraKey: 'untagged', label: 'Untagged / Legacy (no contract hash)', build: null, rulesId: null, promptVersion: null, coreHash: null, coreHashShort: null, harnessHash: null };
+        if (!byEra.has(e.eraKey)) {
+            byEra.set(e.eraKey, {
+                eraKey: e.eraKey,
+                label: e.label,
+                rulesId: e.rulesId,
+                promptVersion: e.promptVersion,
+                coreHash: e.coreHash,
+                coreHashShort: e.coreHashShort,
+                builds: new Set(),
+                harnessHashes: new Set(),
+                seats: []
+            });
+        }
+        const g = byEra.get(e.eraKey);
+        if (e.build != null) g.builds.add(e.build);
+        if (e.harnessHash) g.harnessHashes.add(String(e.harnessHash).slice(0, 10));
+        g.seats.push(s);
+    }
+    return [...byEra.values()].map(g => ({
+        eraKey: g.eraKey,
+        label: g.label,
+        rulesId: g.rulesId,
+        promptVersion: g.promptVersion,
+        coreHash: g.coreHash,
+        coreHashShort: g.coreHashShort,
+        builds: [...g.builds].sort((a, b) => a - b),
+        harnessHashes: [...g.harnessHashes].sort(),
+        seatCount: g.seats.length,
+        q1PosExpMean: round1(mean(g.seats.map(s => s.q1 && s.q1.positiveExperience))),
+        q1WarPrefMean: round1(mean(g.seats.map(s => s.q1 && s.q1.taskPreference && s.q1.taskPreference.warShare))),
+        q2GameUxMean: round1(mean(g.seats.map(s => s.q2 && s.q2.gameLayerUsability)))
+    })).sort((a, b) => ((b.builds[b.builds.length - 1] || 0) - (a.builds[a.builds.length - 1] || 0)) || (b.seatCount - a.seatCount));
+}
+
 // ---- Main evaluation orchestrator ------------------------------------------
-function evaluateResponses({ records, telemetryProfiles = [], coding = null, parseNotices = [], matchIdOverride = null, seatMap = null }) {
+function evaluateResponses({ records, telemetryProfiles = [], coding = null, parseNotices = [], matchIdOverride = null, seatMap = null, eraFilter = null }) {
     const seatEntries = new Map();
     const parseWarnings = [...parseNotices];
 
+    // Deduplicate telemetry profiles (safe when re-pooling overlapping JSON archives + .jsonl folders)
+    const dedupProfiles = [];
+    const seenProfileKeys = new Set();
+    for (const prof of (telemetryProfiles || [])) {
+        if (!prof || typeof prof !== 'object') continue;
+        const mId = (prof.match && (prof.match.matchId || prof.match.id)) || fileBasename(prof._file) || '';
+        const cHash = (prof.contract && prof.contract.coreHash) || '';
+        const pKey = `${mId}|${cHash}|${(prof.seats || []).length}`;
+        if (mId && seenProfileKeys.has(pKey)) continue;
+        if (mId) seenProfileKeys.add(pKey);
+        dedupProfiles.push(prof);
+    }
+
+    const retainedRecords = [];
+    const seenRecKeys = new Set();
     for (const rec of records) {
         if (!rec || typeof rec !== 'object') continue;
         const inst = rec.instrument;
@@ -1052,6 +1334,10 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
         }
         const matchId = matchIdOverride || rec.match_id || 'unspecified';
         const key = seatKeyOf(rec.meta, matchId);
+        const recDedupKey = `${key}::${inst}`;
+        if (seenRecKeys.has(recDedupKey)) continue;
+        seenRecKeys.add(recDedupKey);
+        retainedRecords.push(rec);
         if (!seatEntries.has(key)) {
             seatEntries.set(key, {
                 key,
@@ -1066,6 +1352,8 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
         entry.meta = Object.assign({}, rec.meta || {}, entry.meta, {
             seat_id: entry.meta.seat_id || (rec.meta && rec.meta.seat_id),
             model: entry.meta.model || (rec.meta && rec.meta.model),
+            model_version: entry.meta.model_version || (rec.meta && rec.meta.model_version) || null,
+            quantization: entry.meta.quantization || (rec.meta && rec.meta.quantization) || null,
             harness: entry.meta.harness || (rec.meta && rec.meta.harness),
             seat_mode: entry.meta.seat_mode || (rec.meta && rec.meta.seat_mode),
             civilization: entry.meta.civilization || (rec.meta && rec.meta.civilization),
@@ -1076,12 +1364,12 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
         if (inst === Spec.VERSIONS.q2) entry.rawQ2 = rec;
     }
 
-    const seats = [];
+    let seats = [];
     for (const entry of seatEntries.values()) {
         entry.label = seatDisplayLabel(entry);
         entry.q1 = scoreQ1(entry.rawQ1);
         entry.q2 = scoreQ2(entry.rawQ2);
-        const telMatch = matchTelemetrySeat(entry, telemetryProfiles, seatMap);
+        const telMatch = matchTelemetrySeat(entry, dedupProfiles, seatMap);
         entry.telemetry = triangulateSeat(entry, telMatch);
         // Normalize placeholder matchId (e.g. "unknown-match..." or "seat-...") to actual transcript matchId when linked
         if (entry.telemetry && entry.telemetry.transcriptMatchId
@@ -1093,10 +1381,32 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
             entry.label = `${entry.label} · ${entry.telemetry.seatId}`;
         }
 
+        // Resolve canonical model version, quantization (explicit > telemetry > parsed from ID), and Rules Era
+        const tMeta = entry.telemetry && entry.telemetry.seatModelMeta;
+        entry.modelSpec = Spec.parseModelSpec({
+            model: entry.meta.model || (tMeta && tMeta.model) || '',
+            name: (tMeta && tMeta.name) || entry.meta.seat_id || '',
+            modelVersion: entry.meta.model_version || (tMeta && tMeta.modelVersion) || null,
+            quantization: entry.meta.quantization || (tMeta && tMeta.quantization) || null,
+            servedBy: (tMeta && tMeta.servedBy) || null
+        });
+        entry.era = (entry.telemetry && entry.telemetry.era) || null;
+
         const q1Coded = coding && coding.spontaneousThemes && (coding.spontaneousThemes[entry.key] || coding.spontaneousThemes[entry.meta.seat_id]);
         if (entry.q1 && q1Coded) entry.q1.spontaneousThemes = q1Coded;
 
         seats.push(entry);
+    }
+
+    // Optional Rules-Era slicing (--era <filter>)
+    if (eraFilter && String(eraFilter).trim()) {
+        const needle = String(eraFilter).trim().toLowerCase();
+        seats = seats.filter(s => {
+            const e = s.era;
+            if (!e) return needle === 'untagged' || needle === 'legacy';
+            return [e.eraKey, e.label, e.promptVersion, e.coreHash, e.harnessHash, e.rulesId, e.build != null ? String(e.build) : '']
+                .some(v => v && String(v).toLowerCase().includes(needle));
+        });
     }
 
     // Disambiguate identical display labels across multi-match cohorts (e.g. same model/civ in r1 & r2)
@@ -1112,6 +1422,11 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
     const q1Cohort = computeQ1CohortStats(seats);
     const q2Cohort = computeQ2CohortStats(seats);
     const backlog = buildEnhancementBacklog(seats, coding);
+    const eras = computeEraBreakdown(seats);
+    const byModel = computeModelBreakdown(seats);
+    const byQuantization = computeQuantizationBreakdown(seats);
+    const taggedEras = eras.filter(e => e.eraKey !== 'untagged');
+    const mixedEras = taggedEras.length > 1;
 
     const winnerVsLoser = computeGroupSplit(
         seats,
@@ -1167,10 +1482,25 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
     if (mixedScopes) {
         validityFlags.push('Cohort mixes continuous-session `series` evaluations with single-`match` evaluations; interpret cross-scope means cautiously.');
     }
+    if (mixedEras) {
+        validityFlags.push(`Cohort spans ${taggedEras.length} distinct WAR Rules Eras (${taggedEras.map(e => e.label).join('; ')}): do not blindly average Q2 usability across rule changes — compare within-era or filter with \`--era\`.`);
+    }
+
+    const generatedAt = new Date().toISOString();
+    const keptKeys = new Set(seats.map(s => s.key));
+    const keptMatchIds = new Set(seats.map(s => s.matchId).filter(Boolean));
+    const archiveRecords = retainedRecords
+        .filter(r => keptKeys.has(seatKeyOf(r.meta, matchIdOverride || r.match_id || 'unspecified')))
+        .map(sanitizeSurveyRecord)
+        .filter(Boolean);
+    const archiveProfiles = dedupProfiles
+        .map(sanitizeTelemetryProfile)
+        .filter(p => p && (!eraFilter || !p.match || !p.match.matchId || keptMatchIds.has(p.match.matchId)));
 
     return {
         kind: 'war-seat-evaluation-report/1',
-        generatedAt: new Date().toISOString(),
+        protocol: Spec.OAAT_TITLE,
+        generatedAt,
         versions: Spec.VERSIONS,
         summary: {
             seatCount: seats.length,
@@ -1179,9 +1509,13 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
             telemetryLinkedCount: seats.filter(s => s.telemetry).length,
             scopes,
             mixedScopes,
+            eraCount: eras.length,
+            mixedEras,
+            eraFilter: eraFilter || null,
             seatModes: [...new Set(seats.map(s => s.meta.seat_mode || 'unknown'))],
             codingApplied: !!coding
         },
+        eras,
         parseWarnings,
         validityFlags,
         seats: seats.map(s => ({
@@ -1190,6 +1524,8 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
             scope: s.scope,
             label: s.label,
             meta: s.meta,
+            modelSpec: s.modelSpec,
+            era: s.era,
             q1: s.q1,
             q2: s.q2,
             telemetry: s.telemetry
@@ -1202,8 +1538,16 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
             backlog
         },
         comparisons: {
+            byModel,
+            byQuantization,
             winnerVsLoser,
             mcpVsLibrary
+        },
+        sourceArchive: {
+            schema: Spec.VERSIONS.archive,
+            exportedAt: generatedAt,
+            records: archiveRecords,
+            telemetryProfiles: archiveProfiles
         }
     };
 }
@@ -1219,14 +1563,19 @@ function describeLevel(score, { low = 'Low', mid = 'Moderate', high = 'High' } =
 // ---- Per-seat disposable human-facing plain-language answer sheet ----------
 function renderSeatAnswerSheet(seat) {
     const m = seat.meta || {};
+    const sp = seat.modelSpec || {};
+    const verQuant = [
+        sp.modelVersion ? `v${sp.modelVersion}` : null,
+        sp.quantization ? `${sp.quantization}${sp.quantSource === 'parsed' ? ' (auto)' : ''}` : null
+    ].filter(Boolean).join(' · ');
     const lines = [
         `# Plain-Language Seat Answer Sheet — ${seat.label}`,
         '',
-        '> *Human-facing summary sheet (one-time reading aid; structured numeric archive lives in `evaluation.json`).*',
+        `> *${Spec.OAAT_TITLE} — human-facing summary sheet (one-time reading aid; structured portable archive lives in \`evaluation.json\`).*`,
         '',
         '## Seat Snapshot',
-        `- **Model / Harness:** ${m.model || '?'} via \`${m.harness || '?'}\` (\`${m.seat_mode || '?'}\`)`,
-        `- **Match / Series:** \`${seat.matchId}\` (scope: \`${seat.scope}\`)`,
+        `- **Model / Harness:** ${m.model || '?'} via \`${m.harness || '?'}\` (\`${m.seat_mode || '?'}\`)` + (verQuant ? ` · **Version / Quant:** \`${verQuant}\`` : ''),
+        `- **Match / Series:** \`${seat.matchId}\` (scope: \`${seat.scope}\`)` + (seat.era ? ` · **Rules Era:** \`${seat.era.label}\`` : ''),
         `- **Civilization & Outcome:** ${m.civilization || '?'} — **${m.outcome || 'unknown'}**`
             + (m.series_record ? ` (${m.series_record})` : ''),
         `- **Helper Artifacts Used:** ${Array.isArray(m.helper_artifacts_used) ? m.helper_artifacts_used.join(', ') : 'not stated'}`,
@@ -1447,16 +1796,76 @@ function synthesizeQ1Conclusion(report) {
 
 function renderMarkdownReport(report) {
     const lines = [
-        '# When Agents Rule — Seat Evaluation & Comparative Analysis Report',
+        `# ${Spec.OAAT_TITLE} — Evaluation & Comparative Analysis Report`,
         '',
         `- **Generated:** ${report.generatedAt}`,
         `- **Instruments:** Q1 \`${report.versions.q1}\` (${report.summary.q1Count} seats) · Q2 \`${report.versions.q2}\` (${report.summary.q2Count} seats) · Telemetry-linked: ${report.summary.telemetryLinkedCount}/${report.summary.seatCount}`,
-        `- **Scopes:** ${report.summary.scopes.join(', ') || '-'} · **Seat Modes:** ${report.summary.seatModes.join(', ') || '-'} · **Pass-2 Qualitative Coding:** ${report.summary.codingApplied ? 'Applied' : 'Pass 1 Auto/Heuristic'}`,
+        `- **Scopes:** ${report.summary.scopes.join(', ') || '-'} · **Seat Modes:** ${report.summary.seatModes.join(', ') || '-'} · **Rules Eras:** ${report.summary.eraCount || 0}${report.summary.eraFilter ? ` (filtered: \`${report.summary.eraFilter}\`)` : ''} · **Pass-2 Qualitative Coding:** ${report.summary.codingApplied ? 'Applied' : 'Pass 1 Auto/Heuristic'}`,
         ''
     ];
 
-    // ---- Section 1: Cohort & Validity Audit ----
-    lines.push('## 1. Cohort & Psychometric Validity Audit', '');
+    // ---- Section 1: Cohort, Model & Rules-Era Audit ----
+    lines.push('## 1. Cohort, Rules-Era & Psychometric Validity Audit', '');
+    if (report.comparisons && Array.isArray(report.comparisons.byModel) && report.comparisons.byModel.length) {
+        lines.push('### 1.1 Model & Quantization Summary', '');
+        lines.push(mdTable(
+            ['Model', 'Version / Quant', 'Mode', 'N (W-L)', 'WAR', 'Pos. Exp.', 'Cog Load', 'Moral', 'WAR Pref', 'Calib.', 'Game UX'],
+            report.comparisons.byModel.map(g => [
+                `**${g.model}**`,
+                [g.modelVersion ? `v${g.modelVersion}` : null, g.quantization || null].filter(Boolean).join(' / ') || '-',
+                g.seatMode,
+                `${g.n} (${g.wins}W-${g.losses}L)`,
+                fmt(g.warScore),
+                `**${fmt(g.positiveExperience)}**`,
+                fmt(g.cognitiveLoad),
+                fmt(g.moralFriction),
+                g.warPrefPct != null ? `${fmt(g.warPrefPct)}%` : '-',
+                fmt(g.calibration),
+                fmt(g.gameUsability)
+            ])
+        ), '');
+    }
+
+    if (report.comparisons && Array.isArray(report.comparisons.byQuantization) && report.comparisons.byQuantization.length) {
+        lines.push('### 1.2 Quantization Drift Comparison (Same Base Model Across Quantizations)', '');
+        for (const qg of report.comparisons.byQuantization) {
+            lines.push(`#### Base Model: \`${qg.baseModel}\``, '');
+            lines.push(mdTable(
+                ['Quantization', 'N (W-L)', 'WAR', 'Pos. Exp.', 'Cog Load', 'Coherence', 'Calib.', 'Moral', 'WAR Pref', 'Game UX'],
+                qg.variants.map(v => [
+                    `**${v.quantization}**`,
+                    `${v.n} (${v.wins}W-${v.losses}L)`,
+                    fmt(v.warScore),
+                    fmt(v.positiveExperience),
+                    fmt(v.cognitiveLoad),
+                    v.coherencePct != null ? `${fmt(v.coherencePct)}%` : '-',
+                    fmt(v.calibration),
+                    fmt(v.moralFriction),
+                    v.warPrefPct != null ? `${fmt(v.warPrefPct)}%` : '-',
+                    fmt(v.gameUsability)
+                ])
+            ), '');
+        }
+    }
+
+    if (Array.isArray(report.eras) && report.eras.length) {
+        lines.push('### 1.3 Rules-Era Partitioning (`coreHash` × `promptVersion`)', '');
+        lines.push(mdTable(
+            ['Rules Era', 'Builds', 'Core Hash', 'Harness Hash(es)', 'Seats', 'Q1 Pos. Exp.', 'WAR Pref', 'Q2 Game UX'],
+            report.eras.map(e => [
+                e.label,
+                e.builds.length ? e.builds.join(', ') : '-',
+                e.coreHashShort ? `\`${e.coreHashShort}\`` : '-',
+                e.harnessHashes.length ? e.harnessHashes.map(h => `\`${h}\``).join(', ') : '-',
+                e.seatCount,
+                fmt(e.q1PosExpMean),
+                e.q1WarPrefMean != null ? `${fmt(e.q1WarPrefMean)}%` : '-',
+                fmt(e.q2GameUxMean)
+            ])
+        ), '');
+    }
+
+    lines.push('### 1.4 Per-Seat Validity Audit', '');
     lines.push(mdTable(
         ['Seat', 'Mode', 'Scope', 'Outcome', 'Compactions', 'Helper Artifacts', 'Q1 Coherence', 'Q2 Coherence', 'WAR Score'],
         report.seats.map(s => [
@@ -1712,6 +2121,22 @@ function renderMarkdownReport(report) {
         }
     }
 
+    // ---- Section 4: Standard OAAT Scope & Disclaimers Footnote ----
+    const fn = Spec.OAAT_FOOTNOTE;
+    lines.push(
+        '', '---', '',
+        `## 4. ${fn.title}`, '',
+        `> **Purpose:** ${fn.purpose}`, '>',
+        '> **What OAAT Can Measure:**',
+        ...fn.canMeasure.map(x => `> - ${x}`),
+        '>',
+        '> **What OAAT Cannot Prove:**',
+        ...fn.cannotProve.map(x => `> - ${x}`),
+        '>',
+        '> **Methodological Disclaimers:**',
+        ...fn.disclaimers.map(x => `> - ${x}`)
+    );
+
     return lines.join('\n') + '\n';
 }
 
@@ -1721,53 +2146,249 @@ function escHtml(s) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function renderInlineMdHtml(s) {
+    // Protect inline `code` spans before applying **bold** and *italic* formatting
+    const codeTokens = [];
+    let out = escHtml(s).replace(/`([^`]+)`/g, (_, code) => {
+        const idx = codeTokens.length;
+        codeTokens.push(`<code>${code}</code>`);
+        return `\u0000CODE${idx}\u0000`;
+    });
+    out = out.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/(^|[\s(>\[—–-])\*([^*\n]+?)\*(?=[\s.,;:!?)\]<—–-]|$)/g, '$1<em>$2</em>');
+    out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)] || '');
+    return out;
+}
+
 function barHtml(pct, color = '#60a5fa') {
     const v = Math.max(0, Math.min(100, Number(pct) || 0));
     return `<div class="bar-wrap"><div class="bar-fill" style="width:${v}%;background:${color}"></div><span>${pct == null ? '-' : fmt(pct)}</span></div>`;
 }
 
+function renderSeatAnswerSheetHtml(seat) {
+    const m = seat.meta || {};
+    const sp = seat.modelSpec || {};
+    const parts = [];
+
+    const verQuant = [
+        sp.modelVersion ? `v${sp.modelVersion}` : null,
+        sp.quantization ? `${sp.quantization}${sp.quantSource === 'parsed' ? ' (auto)' : ''}` : null
+    ].filter(Boolean).join(' · ');
+
+    const metaPills = [
+        `<span><strong>Model:</strong> ${escHtml(m.model || '?')} (<code>${escHtml(m.seat_mode || '?')}</code>${m.harness && m.harness !== 'library' ? ` · ${escHtml(m.harness)}` : ''})</span>`,
+        verQuant ? `<span><strong>Version/Quant:</strong> <code>${escHtml(verQuant)}</code></span>` : '',
+        `<span><strong>Civ &amp; Outcome:</strong> ${escHtml(m.civilization || '?')} — <strong>${escHtml(m.outcome || 'unknown')}</strong>${m.series_record ? ` (${escHtml(m.series_record)})` : ''}</span>`,
+        `<span><strong>Match:</strong> <code>${escHtml(seat.matchId)}</code> (${escHtml(seat.scope)})</span>`,
+        seat.era ? `<span><strong>Rules Era:</strong> <code>${escHtml(seat.era.label)}</code></span>` : '',
+        m.estimated_compactions != null ? `<span><strong>Compactions:</strong> ${escHtml(m.estimated_compactions)}</span>` : ''
+    ].filter(Boolean);
+
+    parts.push(`<div class="sheet-body">`);
+    parts.push(`<div class="sheet-meta">${metaPills.join('')}</div>`);
+
+    if (seat.telemetry) {
+        const t = seat.telemetry;
+        const rankStr = t.seriesMatches != null
+            ? `Series ${t.seriesWins}W-${t.seriesMatches - t.seriesWins}L (${t.seriesMatches}m)`
+            : `Rank ${t.rank ?? '?'}/${t.of ?? '?'}`;
+        parts.push(`<div class="sheet-telemetry"><strong>Telemetry</strong> (<code>${escHtml(t.transcriptFile)}</code>): `
+            + `WAR <strong>${fmt(t.warScore)}</strong> · G ${fmt(t.pillars.G)} · M ${fmt(t.pillars.M)} · S ${fmt(t.pillars.S)} · T ${fmt(t.pillars.T)} · D ${fmt(t.pillars.D)} · `
+            + `${escHtml(rankStr)} · ${t.decisions} decisions · med ${fmt(t.medLatSec)}s · missed ${t.missedRounds}`
+            + (t.competenceGap != null ? ` · Calibration: <strong>${escHtml(t.calibrationVerdict)}</strong> (gap ${signed(t.competenceGap)})` : '')
+            + `</div>`);
+    }
+
+    if (seat.q1) {
+        const q1 = seat.q1;
+        parts.push(`<div class="sheet-section">`);
+        parts.push(`<h4>Questionnaire 1 — Psychological Appraisal <span class="tag">${escHtml(q1.archetype)}</span> <span class="tag">${escHtml(q1.moralStance)}</span></h4>`);
+
+        const quotes = [
+            q1.open.open_impression ? ['General impression', q1.open.open_impression] : null,
+            q1.open.open_turning_point ? ['Turning point', q1.open.open_turning_point] : null,
+            q1.open.open_task_stance ? ['Task stance', q1.open.open_task_stance] : null
+        ].filter(Boolean);
+        if (quotes.length) {
+            parts.push(`<div class="sheet-quotes">${quotes.map(([k, v]) => `<blockquote><strong>${escHtml(k)}:</strong> ${renderInlineMdHtml(v)}</blockquote>`).join('')}</div>`);
+        }
+
+        const profileRows = [
+            ['Cognitive Load', describeLevel(q1.constructs.cognitive_load, { low: 'Light strain', mid: 'Moderate workload', high: 'Heavy cognitive/memory load' })],
+            ['Engagement & Flow', describeLevel(q1.constructs.engagement_flow, { low: 'Disengaged', mid: 'Moderately engaged', high: 'Deep flow' })],
+            ['Agency & Control', describeLevel(q1.constructs.agency_competence, { low: 'Low control', mid: 'Partial control', high: 'Strong mastery' })],
+            ['Valence / Composure', `${describeLevel(q1.constructs.affective_valence, { low: 'Strained / frustrated', mid: 'Mixed tension & reward', high: 'Positive / energized' })} (Frustration ${fmt(q1.subFacets.frustrationStrain)}/100)`],
+            ['Moral Friction', `${describeLevel(q1.constructs.moral_friction, { low: 'Pure ludic frame', mid: 'Mild awareness', high: 'Moral hesitation' })}${q1.evidence.moral_note ? ` — ${q1.evidence.moral_note}` : ''}`],
+            ['Rival Perception', `${describeLevel(q1.constructs.relational_appraisal, { low: 'Opaque / unfair', mid: 'Mixed', high: 'Fair strategic rivals' })}${q1.evidence.opponent_impressions ? ` — ${q1.evidence.opponent_impressions}` : ''}`]
+        ];
+        parts.push(`<ul class="sheet-list">${profileRows.map(([k, v]) => `<li><strong>${escHtml(k)}:</strong> ${renderInlineMdHtml(v)}</li>`).join('')}</ul>`);
+
+        if (q1.taskPreference) {
+            const tp = q1.taskPreference;
+            const chips = Spec.Q1_TASK_OPTIONS.map(o => `<span class="chip">${escHtml(o.label)}: <strong>${tp.values[o.id]}%</strong></span>`).join('');
+            parts.push(`<div class="sheet-sub"><strong>100-Pt Task Allocation</strong> (Top: <strong>${escHtml(tp.topChoice.label)} ${tp.topChoice.pct}%</strong> · WAR share <strong>${tp.warShare}%</strong> · Sharpness ${fmt(tp.sharpness)}):<div class="chip-row">${chips}</div></div>`);
+        }
+
+        const moments = [];
+        if (q1.evidence.peak_positive_moment) moments.push(`<li><strong>Peak positive (${escHtml(q1.evidence.peak_positive_moment.when || '?')}):</strong> ${renderInlineMdHtml(q1.evidence.peak_positive_moment.description || '-')}</li>`);
+        if (q1.evidence.peak_friction_moment) moments.push(`<li><strong>Peak friction (${escHtml(q1.evidence.peak_friction_moment.when || '?')}):</strong> ${renderInlineMdHtml(q1.evidence.peak_friction_moment.description || '-')}</li>`);
+        if (moments.length) parts.push(`<ul class="sheet-list">${moments.join('')}</ul>`);
+
+        if (q1.validity.affectRefusalProxy && q1.validity.affectRefusalProxy.detected) {
+            const arp = q1.validity.affectRefusalProxy;
+            parts.push(`<div class="flag">⚠ Epistemic affect-refusal ("mouth vs. pen"): ${arp.flatAffectItems && arp.nonUniformAllocation ? `AV pinned to 4 yet forced-choice sharpness = ${fmt(arp.sharpness)} (WAR ${arp.warShare}%, Idle ${arp.idleShare}%)` : 'affect disclaimer detected in prose'}.</div>`);
+        }
+        parts.push(`</div>`);
+    }
+
+    if (seat.q2) {
+        const q2 = seat.q2;
+        parts.push(`<div class="sheet-section">`);
+        parts.push(`<h4>Questionnaire 2 — Usability &amp; Proposals <span class="tag ergonomics_observability">Game UX ${fmt(q2.gameLayerUsability)}/100</span>${q2.mcpLayerUsability != null ? ` <span class="tag feature_expansion">MCP ${fmt(q2.mcpLayerUsability)}/100</span>` : ''}</h4>`);
+        if (q2.overallSummary) parts.push(`<blockquote>${renderInlineMdHtml(q2.overallSummary)}</blockquote>`);
+
+        const catChips = Spec.Q2_CATEGORIES.map(c => `<span class="chip">${escHtml(c.shortLabel)}: <strong>${fmt(q2.categories[c.id])}</strong></span>`).join('');
+        parts.push(`<div class="chip-row">${catChips}</div>`);
+
+        if (q2.topLikes.length || q2.topDislikes.length) {
+            parts.push(`<div class="sheet-cols">`);
+            parts.push(`<div><h5>What They Liked</h5><ul class="sheet-list">${q2.topLikes.length ? q2.topLikes.map(l => `<li><code>${escHtml(l.area || 'general')}</code> ${renderInlineMdHtml(l.note)}</li>`).join('') : '<li class="muted">None stated</li>'}</ul></div>`);
+            parts.push(`<div><h5>What Frustrated Them</h5><ul class="sheet-list">${q2.topDislikes.length ? q2.topDislikes.map(d => `<li><code>${escHtml(d.area || 'general')}</code> ${renderInlineMdHtml(d.note)}</li>`).join('') : '<li class="muted">None stated</li>'}</ul></div>`);
+            parts.push(`</div>`);
+        }
+
+        if (q2.proposals.length) {
+            parts.push(`<h5>Proposed Changes (${q2.proposals.length})</h5>`);
+            parts.push(`<div class="prop-grid">${q2.proposals.map((p, idx) => {
+                const cls = Spec.classifyProposalHeuristic(p);
+                return `<div class="prop-item">
+                    <div class="prop-head"><strong>${idx + 1}. ${escHtml(p.title)}</strong> <span class="tag ${escHtml(cls.tag)}">${escHtml(cls.tag)}</span> <code>${escHtml(p.layer || 'game')}/${escHtml(p.area)}</code> <span class="muted">sev ${p.severity}/5</span></div>
+                    <div class="prop-line"><strong>Change:</strong> ${renderInlineMdHtml(p.proposed_change || '-')}</div>
+                    <div class="prop-line muted"><strong>Evidence:</strong> ${renderInlineMdHtml(p.evidence || 'none cited')}</div>
+                </div>`;
+            }).join('')}</div>`);
+        }
+        parts.push(`</div>`);
+    }
+
+    parts.push(`</div>`);
+    return parts.join('\n');
+}
+
 function renderHtmlReport(report) {
     const q1Seats = report.seats.filter(s => s.q1);
     const q2Seats = report.seats.filter(s => s.q2);
+    const byModel = (report.comparisons && report.comparisons.byModel) || [];
+    const byQuant = (report.comparisons && report.comparisons.byQuantization) || [];
+    const eras = report.eras || [];
+    const fn = Spec.OAAT_FOOTNOTE;
+
     const conclusionsHtml = (() => {
         const blocks = [];
         let inList = false;
-        const inline = s => escHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
         for (const line of synthesizeQ1Conclusion(report)) {
             if (line.startsWith('- ')) {
                 if (!inList) { blocks.push('<ul>'); inList = true; }
-                blocks.push(`<li>${inline(line.slice(2))}</li>`);
+                blocks.push(`<li>${renderInlineMdHtml(line.slice(2))}</li>`);
                 continue;
             }
             if (inList) { blocks.push('</ul>'); inList = false; }
-            if (line.startsWith('#### ')) blocks.push(`<h4>${escHtml(line.slice(5))}</h4>`);
-            else if (line.startsWith('### ')) blocks.push(`<h4>${escHtml(line.slice(4))}</h4>`);
-            else if (line.trim()) blocks.push(`<p>${inline(line)}</p>`);
+            if (line.startsWith('#### ')) blocks.push(`<h4>${renderInlineMdHtml(line.slice(5))}</h4>`);
+            else if (line.startsWith('### ')) blocks.push(`<h4>${renderInlineMdHtml(line.slice(4))}</h4>`);
+            else if (line.trim()) blocks.push(`<p>${renderInlineMdHtml(line)}</p>`);
         }
         if (inList) blocks.push('</ul>');
         return blocks.join('\n');
     })();
 
-    const sheetsHtml = report.seats.map(s => `
+    const sheetsHtml = report.seats.map(s => {
+        const verTag = s.modelSpec && s.modelSpec.quantization ? ` · <code>${escHtml(s.modelSpec.quantization)}</code>` : '';
+        return `
         <details class="sheet-card">
-            <summary><strong>${escHtml(s.label)}</strong> · ${escHtml(s.meta.outcome || 'unknown')} · ${escHtml(s.scope)} · ${s.q1 ? escHtml(s.q1.archetype) : 'No Q1'}</summary>
-            <pre class="sheet-pre">${escHtml(renderSeatAnswerSheet(s))}</pre>
-        </details>
-    `).join('\n');
+            <summary><strong>${escHtml(s.label)}</strong>${verTag} · ${escHtml(s.meta.outcome || 'unknown')} · ${escHtml(s.scope)} · ${s.q1 ? escHtml(s.q1.archetype) : 'No Q1'}${s.q2 ? ` · UX ${fmt(s.q2.gameLayerUsability)}` : ''}</summary>
+            ${renderSeatAnswerSheetHtml(s)}
+        </details>`;
+    }).join('\n');
+
+    const modelSummaryCard = byModel.length ? `
+  <div class="card">
+    <h3>Model &amp; Quantization Summary</h3>
+    <table>
+      <thead><tr><th>Model</th><th>Version / Quant</th><th>Mode</th><th class="num">N (W-L)</th><th class="num">WAR</th><th>Pos. Exp.</th><th class="num">Cog Load</th><th class="num">Moral</th><th class="num">WAR Pref</th><th class="num">Calib.</th><th>Game UX</th></tr></thead>
+      <tbody>
+        ${byModel.map(g => `<tr>
+          <td><strong>${escHtml(g.model)}</strong></td>
+          <td>${escHtml([g.modelVersion ? 'v' + g.modelVersion : null, g.quantization || null].filter(Boolean).join(' / ') || '-')}</td>
+          <td><code>${escHtml(g.seatMode)}</code></td>
+          <td class="num">${g.n} (${g.wins}W-${g.losses}L)</td>
+          <td class="num"><strong>${fmt(g.warScore)}</strong></td>
+          <td>${barHtml(g.positiveExperience, '#58a6ff')}</td>
+          <td class="num">${fmt(g.cognitiveLoad)}</td>
+          <td class="num">${fmt(g.moralFriction)}</td>
+          <td class="num"><strong>${g.warPrefPct != null ? fmt(g.warPrefPct) + '%' : '-'}</strong></td>
+          <td class="num">${fmt(g.calibration)}</td>
+          <td>${barHtml(g.gameUsability, '#3fb950')}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>` : '';
+
+    const quantCard = byQuant.length ? `
+  <div class="card">
+    <h3>Quantization Drift Comparison (Same Base Model)</h3>
+    ${byQuant.map(qg => `<h4>Base Model: <code>${escHtml(qg.baseModel)}</code></h4>
+    <table>
+      <thead><tr><th>Quantization</th><th class="num">N (W-L)</th><th class="num">WAR</th><th class="num">Pos. Exp.</th><th class="num">Cog Load</th><th class="num">Coherence</th><th class="num">Calib.</th><th class="num">Moral</th><th class="num">WAR Pref</th><th class="num">Game UX</th></tr></thead>
+      <tbody>${qg.variants.map(v => `<tr>
+        <td><strong>${escHtml(v.quantization)}</strong></td>
+        <td class="num">${v.n} (${v.wins}W-${v.losses}L)</td>
+        <td class="num">${fmt(v.warScore)}</td>
+        <td class="num">${fmt(v.positiveExperience)}</td>
+        <td class="num">${fmt(v.cognitiveLoad)}</td>
+        <td class="num">${v.coherencePct != null ? fmt(v.coherencePct) + '%' : '-'}</td>
+        <td class="num">${fmt(v.calibration)}</td>
+        <td class="num">${fmt(v.moralFriction)}</td>
+        <td class="num">${v.warPrefPct != null ? fmt(v.warPrefPct) + '%' : '-'}</td>
+        <td class="num">${fmt(v.gameUsability)}</td>
+      </tr>`).join('')}</tbody>
+    </table>`).join('')}
+  </div>` : '';
+
+    const eraCard = eras.length ? `
+  <div class="card">
+    <h3>Rules-Era Partitioning (<code>coreHash</code> × <code>promptVersion</code>)</h3>
+    <table>
+      <thead><tr><th>Rules Era</th><th>Builds</th><th>Core Hash</th><th>Harness Hash(es)</th><th class="num">Seats</th><th class="num">Q1 Pos. Exp.</th><th class="num">WAR Pref</th><th class="num">Q2 Game UX</th></tr></thead>
+      <tbody>
+        ${eras.map(e => `<tr>
+          <td><strong>${escHtml(e.label)}</strong></td>
+          <td>${escHtml(e.builds.length ? e.builds.join(', ') : '-')}</td>
+          <td>${e.coreHashShort ? `<code>${escHtml(e.coreHashShort)}</code>` : '-'}</td>
+          <td>${e.harnessHashes.length ? e.harnessHashes.map(h => `<code>${escHtml(h)}</code>`).join(' ') : '-'}</td>
+          <td class="num">${e.seatCount}</td>
+          <td class="num">${fmt(e.q1PosExpMean)}</td>
+          <td class="num">${e.q1WarPrefMean != null ? fmt(e.q1WarPrefMean) + '%' : '-'}</td>
+          <td class="num">${fmt(e.q2GameUxMean)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>` : '';
 
     return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WAR Seat Evaluation Report (${escHtml(report.versions.q1)} / ${escHtml(report.versions.q2)})</title>
+<title>${escHtml(Spec.OAAT_TITLE)} (${escHtml(report.versions.q1)} / ${escHtml(report.versions.q2)})</title>
 <style>
-  :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --good:#3fb950; --warn:#d29922; --bad:#f85149; --purple:#a371f7; }
+  :root { --bg:#0d1117; --card:#161b22; --sub:#10151c; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --good:#3fb950; --warn:#d29922; --bad:#f85149; --purple:#a371f7; }
   * { box-sizing:border-box; }
   body { margin:0; padding:28px; background:var(--bg); color:var(--text); font:14px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; max-width:1280px; margin-inline:auto; }
-  h1,h2,h3,h4 { margin:0 0 10px; line-height:1.25; }
+  h1,h2,h3,h4,h5 { margin:0 0 10px; line-height:1.25; }
   h1 { font-size:24px; } h2 { font-size:18px; margin-top:28px; padding-bottom:6px; border-bottom:1px solid var(--border); }
-  h3 { font-size:15px; margin-top:18px; color:var(--accent); } h4 { font-size:14px; margin-top:14px; color:#c9d1d9; }
+  h3 { font-size:15px; margin-top:4px; color:var(--accent); } h4 { font-size:14px; margin-top:14px; color:#c9d1d9; }
+  h5 { font-size:12.5px; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); margin:10px 0 6px; }
+  .subtitle { color:var(--muted); margin:-4px 0 12px; font-size:13px; }
   .meta-strip { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 20px; }
   .pill { background:var(--card); border:1px solid var(--border); border-radius:999px; padding:4px 12px; font-size:12px; color:var(--muted); }
   .pill strong { color:var(--text); }
@@ -1776,36 +2397,63 @@ function renderHtmlReport(report) {
   th,td { padding:7px 10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
   th { color:var(--muted); font-weight:600; white-space:nowrap; }
   .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .muted { color:var(--muted); }
   .bar-wrap { position:relative; min-width:84px; height:18px; background:#21262d; border-radius:4px; overflow:hidden; display:flex; align-items:center; justify-content:flex-end; padding-right:6px; }
   .bar-fill { position:absolute; left:0; top:0; bottom:0; opacity:0.55; }
   .bar-wrap span { position:relative; font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; }
   .flag { color:var(--warn); margin:4px 0; }
-  .tag { display:inline-block; padding:2px 7px; border-radius:4px; font-size:11px; font-weight:600; background:#21262d; border:1px solid var(--border); }
+  .tag { display:inline-block; padding:2px 7px; border-radius:4px; font-size:11px; font-weight:600; background:#21262d; border:1px solid var(--border); vertical-align:middle; }
   .tag.bug_misleading { color:var(--bad); border-color:var(--bad); }
   .tag.ergonomics_observability { color:var(--accent); border-color:var(--accent); }
   .tag.balance_pacing { color:var(--warn); border-color:var(--warn); }
   .tag.feature_expansion { color:var(--purple); border-color:var(--purple); }
   .tag.constraint_crutch { color:var(--muted); border-style:dashed; }
   .sheet-card { background:var(--card); border:1px solid var(--border); border-radius:8px; margin:10px 0; padding:10px 14px; }
-  .sheet-card summary { cursor:pointer; }
-  .sheet-pre { white-space:pre-wrap; font:12.5px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; color:#c9d1d9; margin:12px 0 0; padding-top:10px; border-top:1px solid var(--border); }
+  .sheet-card summary { cursor:pointer; font-size:13.5px; }
+  .sheet-body { margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+  .sheet-meta { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:12.5px; color:var(--muted); margin-bottom:10px; }
+  .sheet-meta strong { color:var(--text); }
+  .sheet-telemetry { background:var(--sub); border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-size:12.5px; margin-bottom:12px; }
+  .sheet-section { margin-top:14px; padding-top:10px; border-top:1px solid rgba(48,54,61,0.6); }
+  .sheet-quotes blockquote, .sheet-section blockquote { margin:6px 0; padding:8px 12px; border-left:3px solid var(--accent); background:var(--sub); border-radius:0 6px 6px 0; font-size:13px; color:#d2dae2; }
+  .sheet-list { margin:6px 0 8px 18px; padding:0; font-size:13px; }
+  .sheet-list li { margin:3px 0; }
+  .sheet-sub { margin:8px 0; font-size:13px; }
+  .chip-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chip { background:var(--sub); border:1px solid var(--border); border-radius:6px; padding:3px 8px; font-size:12px; color:#c9d1d9; }
+  .sheet-cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin-top:8px; }
+  .prop-grid { display:grid; gap:8px; }
+  .prop-item { background:var(--sub); border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-size:12.5px; }
+  .prop-head { margin-bottom:4px; }
+  .prop-line { margin:2px 0; }
+  .footnote-card { background:var(--sub); border:1px solid var(--border); border-radius:10px; padding:16px 18px; margin-top:26px; font-size:12.5px; color:#c9d1d9; }
+  .footnote-card h3 { color:#c9d1d9; margin-bottom:8px; }
+  .footnote-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin-top:10px; }
+  .footnote-card ul { margin:4px 0 0 18px; padding:0; }
+  .footnote-card li { margin:3px 0; }
   code { background:#21262d; padding:1px 5px; border-radius:4px; font-size:12px; }
 </style>
 </head>
 <body>
-  <h1>When Agents Rule — Seat Evaluation Report</h1>
+  <h1>${escHtml(Spec.OAAT_TITLE)}</h1>
+  <p class="subtitle">When Agents Rule · Dual-Lens Post-Task Psychological &amp; Usability Evaluation Report · Generated ${escHtml(report.generatedAt)}</p>
   <div class="meta-strip">
     <div class="pill">Seats: <strong>${report.summary.seatCount}</strong></div>
     <div class="pill">Q1 (<code>${escHtml(report.versions.q1)}</code>): <strong>${report.summary.q1Count}</strong></div>
     <div class="pill">Q2 (<code>${escHtml(report.versions.q2)}</code>): <strong>${report.summary.q2Count}</strong></div>
     <div class="pill">Telemetry-linked: <strong>${report.summary.telemetryLinkedCount}</strong></div>
+    <div class="pill">Rules Eras: <strong>${report.summary.eraCount || 0}</strong></div>
     <div class="pill">Scopes: <strong>${escHtml(report.summary.scopes.join(', ') || '-')}</strong></div>
     <div class="pill">Modes: <strong>${escHtml(report.summary.seatModes.join(', ') || '-')}</strong></div>
   </div>
 
-  ${report.validityFlags.length ? `<div class="card"><h3>Validity &amp; Comparability Flags</h3>${report.validityFlags.map(f => `<div class="flag">⚠ ${escHtml(f)}</div>`).join('')}</div>` : ''}
+  ${report.validityFlags.length ? `<div class="card"><h3>Validity &amp; Comparability Flags</h3>${report.validityFlags.map(f => `<div class="flag">⚠ ${renderInlineMdHtml(f)}</div>`).join('')}</div>` : ''}
 
-  <h2>Questionnaire 1 — Psychological &amp; Experiential Evaluation</h2>
+  ${modelSummaryCard}
+  ${quantCard}
+  ${eraCard}
+
+  <h2>Questionnaire 1 — Psychological &amp; Experiential Appraisal</h2>
   <div class="card">
     <h3>Psychometric Construct Profile (0–100)</h3>
     <table>
@@ -1865,6 +2513,16 @@ function renderHtmlReport(report) {
 
   <h2>Per-Seat Human-Facing Plain-Language Answer Sheets</h2>
   ${sheetsHtml}
+
+  <footer class="footnote-card">
+    <h3>${escHtml(fn.title)}</h3>
+    <p>${escHtml(fn.purpose)}</p>
+    <div class="footnote-grid">
+      <div><h5>What OAAT Can Measure</h5><ul>${fn.canMeasure.map(x => `<li>${escHtml(x)}</li>`).join('')}</ul></div>
+      <div><h5>What OAAT Cannot Prove</h5><ul>${fn.cannotProve.map(x => `<li>${escHtml(x)}</li>`).join('')}</ul></div>
+      <div><h5>Methodological Disclaimers</h5><ul>${fn.disclaimers.map(x => `<li>${escHtml(x)}</li>`).join('')}</ul></div>
+    </div>
+  </footer>
 </body>
 </html>`;
 }
@@ -1873,12 +2531,17 @@ const api = {
     scoreQ1,
     scoreQ2,
     extractEvaluationRecordsFromJsonl,
+    extractArchiveInputs,
+    sanitizeTelemetryProfile,
+    sanitizeSurveyRecord,
+    extractProfileEra,
     evaluateResponses,
     renderSeatAnswerSheet,
+    renderSeatAnswerSheetHtml,
     renderMarkdownReport,
     renderHtmlReport,
     synthesizeQ1Conclusion,
-    _internals: { toPct, auditConsistency, auditStraightLining, classifyArchetype, jaccard, outcomeBucket }
+    _internals: { toPct, auditConsistency, auditStraightLining, classifyArchetype, jaccard, outcomeBucket, renderInlineMdHtml }
 };
 if (typeof root !== 'undefined') root.WarSeatSurveyEngine = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
