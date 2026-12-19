@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1447: six texts and numbers that misled a seat (19 December 2026)
+
+**What a model is told changes; nothing plays differently.** The seats' surveys of 16 to 18 December were checked against the code and 17 recorded matches. `docs/PILOT_UX_FINDINGS.md` has the verdict on every finding, the rejected ones included.
+
+- **Battle reports count who was struck.** `involved` held only units that struck or healed, so 53 % of reports listed more units lost than involved. Units and buildings that were struck now count. A seat that was struck and neither hit back nor lost anything sees the battle too.
+- **A site nobody builds has no countdown.** `buildSecondsRemaining` is `null` while no worker or engineer is at the site, on the way to it or fighting on the way. It used to stay at the full number of seconds.
+- **The recap of past turns** writes `underAttackCount`, where it wrote a number under the live list's name, and keeps `owner` and `buildPct` of a rival's Wonder. Seats read the shortened entry as the live one and reported the progress as missing.
+- **"bonuses"** is described as what it is: two multipliers, for gathering and research costs. The prompt called it the civilization's effect, and it is empty for most civilizations.
+- **The victory text** names the rule the match uses: a rival is out once it has no unit that can fight and no way left to get one. It said that destroying Town Centers and military buildings wins. The rule itself is unchanged.
+- **MCP hub 0.3.10:** the closing message comes from `wait_for_turn` only. Every other late call gets a short note.
+- **Hashes:** the rules hash, the harness hash and the prompt version (`agents-rule-v116`) move.
+
+`tests/survey-findings.test.cjs`, `tests/mcp-hub.test.cjs`.
+
 ## Build 1440: demolishing your own building returns part of its price (16 December 2026)
 
 **What changes in a match.** `destroy_building` used to return nothing. Many models demolished buildings anyway, apparently expecting a refund from other strategy games. Now it pays back:

@@ -318,7 +318,7 @@ const initShared = async (port, name) => (await shared(port, 'initialize', { pro
 test('the shared address: a session joins a seat by its code, and keeps it', LIMIT, async t => {
     const { p, port } = await startHub(); t.after(() => p.kill());
     const T = 'seat-token-shar0001';
-    assert.equal((await (await fetch(`http://127.0.0.1:${port}/status`)).json()).version, '0.3.9');
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/status`)).json()).version, '0.3.10');
     const pg = await fakePage(port);
     pg.send({ type: 'arena', seats: [{ token: T, seat: 2 }] });
     await new Promise(r => setTimeout(r, 50));
@@ -494,8 +494,15 @@ test('the end of a match: the closing message reaches the harness, its final wor
     await new Promise(r => setTimeout(r, 50));
     const late = JSON.parse(said(await call(port, T, 'end_turn')));
     assert.equal(late.matchOver, true, 'not "Call join first"');
-    assert.match(late.finalMessage, /THE MATCH HAS ENDED/);
-    assert.match(late.next, /call(ing)? final_word/i);
+    // 0.3.10: four late calls at once brought the whole message four times. It comes from
+    // wait_for_turn, and again if that answer was lost on the way.
+    assert.equal(late.finalMessage, undefined);
+    assert.match(late.next, /call wait_for_turn/);
+    for (const again of [1, 2]) {
+        const end = JSON.parse(said(await call(port, T, 'wait_for_turn')));
+        assert.match(end.finalMessage, /THE MATCH HAS ENDED/, 'call ' + again);
+        assert.match(end.next, /call(ing)? final_word/i);
+    }
     const [answer, got] = await Promise.all([call(port, T, 'final_word', { text: 'I scouted too late.' }), pg.next(m => m.type === 'final_word')]);
     assert.match(said(answer), /recorded/);
     assert.equal(got.text, 'I scouted too late.');

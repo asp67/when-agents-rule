@@ -2916,6 +2916,18 @@ class Game {
             const d = hit[ownerId] || (hit[ownerId] = new Set());
             ids.forEach(id => d.add(id));
         });
+        Object.entries(src.struck || {}).forEach(([ownerId, byType]) =>
+            Object.entries(byType).forEach(([type, ids]) => ids.forEach(id => this._noteStruck(dst, ownerId, type, id))));
+    }
+
+    // Who was struck, per owner and type (b1447). `involved` holds who struck or healed,
+    // and the models' report was made of it alone: a village cut down without a blow back
+    // read "9 workers involved, 24 lost", in half of all reports. The report joins the two
+    // (OpenAIAIManager.battleSideJson). Kept beside the sides, as `hit` is: the chronicle
+    // and the battle rings go on counting a side from its first blow.
+    _noteStruck(battle, ownerId, type, id) {
+        const all = battle.struck || (battle.struck = {}), mine = all[ownerId] || (all[ownerId] = {});
+        (mine[type] || (mine[type] = new Set())).add(id);
     }
 
     _battleEntry(battle, ownerId, type) {
@@ -2934,10 +2946,11 @@ class Game {
         e.ids.add(attacker.id);
         // Who was struck, per owner (b1040): a side's units that died without striking
         // back were in no count, so the chronicle told "lost 3 of 0". Kept beside the
-        // sides, not in them: what the models are told of a battle is unchanged.
+        // sides, not in them. By type as well since b1447, for the models' report.
         if (target.owner != null && target.id != null) {
             const hit = b.hit || (b.hit = {});
             (hit[target.owner] || (hit[target.owner] = new Set())).add(target.id);
+            this._noteStruck(b, target.owner, target.type, target.id);
         }
         // Razing a building is not the same achievement as killing an army, so the
         // two are never summed — infantry hit buildings at 1.5x and ranged at 0.5x,
@@ -2967,6 +2980,7 @@ class Game {
         if (!b) return;
         const side = b.sides[victim.owner] || (b.sides[victim.owner] = { involved: {}, lost: {} });
         side.lost[victim.type] = (side.lost[victim.type] || 0) + 1;
+        if (victim.id != null) this._noteStruck(b, victim.owner, victim.type, victim.id);   // never more lost than involved
     }
 
     // Rolling per-player battle report. Serialized into the LLM game state as

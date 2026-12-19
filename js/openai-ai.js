@@ -3553,29 +3553,18 @@ class OpenAIAIManager {
         // interpreted — "their 2 heavy cavalry dealt 1800 to my 3 archers" IS the
         // counter lesson, and drawing it is the model's job, not the harness's.
         const battleNow = game.simNow();
-        const sideJson = (side) => {
-            const involved = {};
-            Object.entries(side.involved).forEach(([type, e]) => {
-                const o = { n: e.ids.size };
-                if (e.dmgUnits > 0) o.dmgUnits = Math.round(e.dmgUnits);
-                if (e.dmgBuildings > 0) o.dmgBuildings = Math.round(e.dmgBuildings);
-                if (e.healed > 0) o.healed = Math.round(e.healed);
-                involved[type] = o;
-            });
-            // Always said, {} when nothing (b1041): an absent key was the only sign a side
-            // had lost nothing, and a model reading the report could miss it.
-            return { involved, lost: side.lost || {} };
-        };
+        const sideJson = OpenAIAIManager.battleSideJson;
+        const tookPart = b => [...new Set([...Object.keys(b.sides), ...Object.keys(b.struck || {})])];
         const battles = (game._battles || [])
-            .filter(b => b.sides[ai.id])
+            .filter(b => tookPart(b).includes(String(ai.id)))
             .slice(-3)
             .map(b => {
-                const enemy = Object.keys(b.sides)
-                    .filter(oid => oid !== ai.id)
+                const enemy = tookPart(b)
+                    .filter(oid => oid !== String(ai.id))
                     .map(oid => {
                         const foe = (game.aiManager && game.aiManager.aiPlayers.find(a => a.id === oid)) ||
                                     (oid === 'player' ? game.player : null);
-                        return Object.assign({ owner: game.seatLabel(foe || oid) }, sideJson(b.sides[oid]));
+                        return Object.assign({ owner: game.seatLabel(foe || oid) }, sideJson(b, oid));
                     });
                 const quiet = battleNow - b.lastAt;
                 const ongoing = quiet < Game.BATTLE_QUIET_MS;
@@ -3589,7 +3578,7 @@ class OpenAIAIManager {
                     // Stamps are simulated time; what a model is told is real seconds.
                     ...(ongoing ? {} : { endedSecondsAgo: Math.round(game.realSecsSince(b.lastAt)) }),
                     secondsElapsed: Math.max(0, Math.round((game.matchMsAt(b.lastAt) - game.matchMsAt(b.startedAt)) / 1000)),
-                    you: sideJson(b.sides[ai.id]),
+                    you: sideJson(b, ai.id),
                     enemy
                 };
             });
@@ -3804,7 +3793,9 @@ class OpenAIAIManager {
             }
             if (constructing) {
                 obj.buildPct = Math.round(Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000)) * 100);
-                obj.buildSecondsRemaining = this.secsLeft(b.buildProgress, b.buildTime);
+                // No countdown where nobody builds (b1447): a site whose builder fell kept
+                // its full number of seconds, turn after turn, as if it were under way.
+                obj.buildSecondsRemaining = OpenAIAIManager.siteStaffed(ai, b) ? this.secsLeft(b.buildProgress, b.buildTime) : null;
             }
             // Say WHAT the host is busy with and WHEN it frees up, right here — a
             // model asking "when can this Town Center train again" should not have to
@@ -4652,7 +4643,7 @@ class OpenAIAIManager {
     // WAR Bench scenario (review #8, war-scenario-v1) replaces exactly this paragraph
     // with its objective and changes nothing else the model is told.
     static get VICTORY_PARAGRAPH() {
-        return 'You win by either:\nDestroying the Town Centers and military buildings of ALL rivals, or Building your Wonder and holding it for gameStats.wonderRequired seconds.';
+        return 'You win by either:\nEliminating ALL rivals: a rival is out once it has no unit that can fight and no way left to get one, or Building your Wonder and holding it for gameStats.wonderRequired seconds.';
     }
     // `template` is the seat's own prompt when it has one (an edited arena prompt), else
     // the default; either way it must carry the victory paragraph exactly once.
@@ -4683,7 +4674,7 @@ The LAST message carries your CURRENT state as JSON; decide from it and issue on
 - "recentEvents" is the harness telling you what became of your orders since last turn — an attack that found nothing, a node that ran dry under your workers. Read it before repeating an order.
 - "threats" carries "underAttack" (what is being hit right now; "noDefenders": true when nothing of yours is fighting there) and "enemyWonders" — the only warning you get that a rival is going for the Wonder win.
 - "recentLosses" is what you lost since last turn, and to whom.
-- "bonuses" is your civilisation's effect as a number: {"harvest": 1.25} means your workers carry 25% more per trip.
+- "bonuses" holds two multipliers, each only while it is not 1: {"harvest": 1.25} means your workers carry 25% more per trip, "techCostMult" scales what research costs you. No other bonus is listed there.
 - "nodes" holds COUNTS OF NODES, never amounts of resource. "nodes.discovered" counts the ones you have FOUND and not seen emptied; "nodes.totalOnMap" counts every one still standing in the world, found or not. A zero in discovered means unscouted, not absent — the difference between the two is what is still out there to find.
 - Population: each unit occupies a population slot. "population.capacityNow" is what your standing Houses and Town Centers allow and is the limit that binds you today; Houses raise it by 5 and Town Centers by 10, never past "population.capacityCeiling" (${(typeof MAX_POPULATION_CAP !== 'undefined') ? MAX_POPULATION_CAP : 100}).
 - "gameStats.opponents[].defeated" is a public true/false match status, even when "discovered" is false. Defeated rivals remain listed for history but are no longer competitors; do not search for or attack them to win. This status reveals no locations or terrain.
@@ -4865,8 +4856,13 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 buildings: Array.isArray(gs.enemyBuildings) ? gs.enemyBuildings.length : 0
             },
             threats: {
-                underAttack: Array.isArray(th.underAttack) ? th.underAttack.length : 0,
-                enemyWonders: (Array.isArray(th.enemyWonders) ? th.enemyWonders : []).map(w => ({ state: w.state, secondsUntilEnemyWins: w.secondsUntilEnemyWins }))
+                // A count under the live list's own name read as a change of type, and a
+                // Wonder cut down to two keys as one without owner or progress (b1447):
+                // seats reported both as missing from the live state, which has them.
+                underAttackCount: Array.isArray(th.underAttack) ? th.underAttack.length : 0,
+                enemyWonders: (Array.isArray(th.enemyWonders) ? th.enemyWonders : []).map(w => Object.assign(
+                    { owner: w.owner, state: w.state }, w.buildPct != null ? { buildPct: w.buildPct } : {},
+                    { secondsUntilEnemyWins: w.secondsUntilEnemyWins }))
             }
         };
         let s;
@@ -11277,6 +11273,32 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 if (see(r.x, r.z)) ai._knownResIdx.add(idx);
             }
         }
+    }
+
+    // One side of an engagement as the models read it: everyone who struck, healed or was
+    // struck (b1447), with what they dealt. "lost" is always said, {} when nothing (b1041):
+    // an absent key was the only sign a side had lost nothing, and a model could miss it.
+    static battleSideJson(b, ownerId) {
+        const side = b.sides[ownerId] || {}, fought = side.involved || {}, struck = (b.struck && b.struck[ownerId]) || {};
+        const involved = {};
+        for (const type of new Set([...Object.keys(fought), ...Object.keys(struck)])) {
+            const e = fought[type] || { ids: [] };
+            const o = { n: new Set([...e.ids, ...(struck[type] || [])]).size };
+            if (e.dmgUnits > 0) o.dmgUnits = Math.round(e.dmgUnits);
+            if (e.dmgBuildings > 0) o.dmgBuildings = Math.round(e.dmgBuildings);
+            if (e.healed > 0) o.healed = Math.round(e.healed);
+            involved[type] = o;
+        }
+        return { involved, lost: side.lost || {} };
+    }
+
+    // Is anybody building this site: at it, on the way, or fighting off an attacker and
+    // coming back to it (a worker's self-defense, an engineer's job kept through a fight)?
+    static siteStaffed(ai, site) {
+        return (ai.units || []).some(u => u && u.health > 0 && (
+            (u.task === 'building' && u.buildTarget === site)
+            || (u._engineerJob && u._engineerJob.target === site)
+            || (u._selfDefense && u._draftReturn && u._draftReturn.task === 'building' && u._draftReturn.buildTarget === site)));
     }
 
     // An enemy building as a seat sees it: what the state lists, taken at the moment of

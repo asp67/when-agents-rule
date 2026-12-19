@@ -557,7 +557,7 @@ function renderQ2Prompt({ scope = 'match', seatMode = 'mcp', matchId = '<match-o
             : [
                 '',
                 '## Important Note on Rolling History (`pastTurnRecap`)',
-                '- Earlier turns in your conversation history were automatically compressed to compact `pastTurnRecap` summaries to save context tokens. During live play, you received the **full** game-state JSON on every current turn (with full coordinates, `epoch.nextEpochCost`, `research.available`, and structured `threats.underAttack` objects — whereas `pastTurnRecap` condenses `threats.underAttack` into a bare integer count and drops per-entity arrays).',
+                '- Earlier turns in your conversation history were automatically compressed to compact `pastTurnRecap` summaries to save context tokens. During live play, you received the **full** game-state JSON on every current turn (with full coordinates, `epoch.nextEpochCost`, `research.available`, and structured `threats.underAttack` objects — whereas `pastTurnRecap` gives only `threats.underAttackCount`, shortens `threats.enemyWonders` entries and drops per-entity arrays).',
                 '- Do **not** report fields omitted or condensed in `pastTurnRecap` history summaries as missing or type-inconsistent live-turn fields unless they were genuinely absent from the full game state.'
             ]);
     const lines = [

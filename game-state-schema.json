@@ -181,7 +181,7 @@
     },
     "bonuses": {
       "type": "object",
-      "description": "Only NON-DEFAULT multipliers appear (empty object = no active bonuses).",
+      "description": "Two multipliers, each only while it is not 1: what a worker carries per trip (harvest) and what research costs (techCostMult). No other bonus is listed here.",
       "properties": {
         "harvest": {
           "type": "number"
@@ -461,8 +461,15 @@
             "description": "Only while under construction."
           },
           "buildSecondsRemaining": {
-            "type": "integer",
-            "description": "Only while under construction."
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while under construction. null while nobody of yours is building the site or on the way to it."
           },
           "wonder": {
             "type": "boolean",
@@ -1319,7 +1326,7 @@
             "properties": {
               "n": {
                 "type": "integer",
-                "description": "Distinct units of this type that fought or healed."
+                "description": "Distinct units or buildings of this type that struck, healed or were struck: never fewer than were lost."
               },
               "dmgUnits": {
                 "type": "integer",
@@ -1512,16 +1519,24 @@
         "threats": {
           "type": "object",
           "properties": {
-            "underAttack": {
-              "type": "integer"
+            "underAttackCount": {
+              "type": "integer",
+              "description": "How many entries the live threats.underAttack had that turn."
             },
             "enemyWonders": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
+                  "owner": {
+                    "type": "string"
+                  },
                   "state": {
                     "type": "string"
+                  },
+                  "buildPct": {
+                    "type": "integer",
+                    "description": "Only while under construction."
                   },
                   "secondsUntilEnemyWins": {
                     "oneOf": [

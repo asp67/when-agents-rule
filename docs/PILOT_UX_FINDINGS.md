@@ -1,8 +1,31 @@
 # WAR Pilot UX & Bug Findings — Code-Verified Engineering Backlog
 
 - **Source Cohort:** 82 evaluated seats across **4 model families** (`GPT-6.3 Terra`, `Claude Sonnet 5.5`, `DeepSeek-V4.1-Flash-1214`, `Qwen4-35B-A3B`) and **6 harnesses** (`Codex Work Mode`, `claude-code`, `DSH Web GUI`, `Hermes`, `pi`, and WAR's built-in Direct Library connector), collected with OAAT `war-psych-v1` + `war-ux-v1` (Builds 1436–1442, including the 12-match / 48-seat full-rotation series).
-- **Status:** Every item below has been **forensically verified against WAR's source code** and filtered against WAR's design philosophy (no skill crutches, no coaching hints, no fog leaks).
+- **Status:** Reviewed on 19 December 2026, see **Verdicts** below; F1 and F13 did not hold up as written. Every item was first checked against WAR's source code and filtered against WAR's design philosophy (no skill crutches, no coaching hints, no fog leaks).
 - **Intentional Scope Boundary:** This document is a standalone engineering backlog for a dedicated follow-up session so gameplay/prompt/schema changes (`coreHash`, `promptVersion`, `harnessHash`) stay cleanly separated from the seat-evaluation tooling commits.
+
+---
+
+## Verdicts (19 December 2026, Build 1447)
+
+Each finding was checked again against the code and 17 recorded matches (about 6,500 turns). **This table outranks the proposals below it, which are kept as they were written.** The test applied: fix what is untrue or misleads; leave alone what a model could have worked out from what it was given.
+
+| ID | Verdict | Why |
+| :---: | :--- | :--- |
+| F1, text | **Built** (1447), reworded | The old text named the wrong condition. The wording proposed below hints at strategy. |
+| F1, rule | **Open, optional** | The cited match was no deadlock: Yamato held 3,359 food and 1,652 wood throughout, waited about 40 minutes, then built barracks and 17 militia. The real gap occurred in 1 of 17 matches, for about 4 minutes. The proposal also overlooks that demolishing returns resources (Build 1440). |
+| F2 | **Built** (1447) | 53 % of battle reports listed more units lost than involved. |
+| F3 | **Built** (1447), smaller | `buildSecondsRemaining` is `null` while nobody builds. No extra flag, no event. |
+| F4 | **Built** (hub 0.3.10), changed | `wait_for_turn` always brings the full message. "Once only" would lose it with a dropped call. |
+| F5 | Rejected | `wait_for_turn` has always answered after 25 s. A missing series result is the survey's to solve. |
+| F6 | Rejected | 0.8 % of commands. The refusal does not count against the seat and names the attack-move. Redirecting the army would be the harness playing. |
+| F7 | Rejected | The prompt explains `sightedAt` correctly. |
+| F8 | Rejected | 12 % of the state. Trimming it for MCP alone would give those seats other information than library seats. |
+| F9 | **Built** (1447) | `underAttackCount` in the recap. |
+| F10 | **Built** (1447), as text | The prompt's sentence was untrue. The bonus itself is already stated in the prompt. |
+| F11 | Rejected | About 0.6 % of commands. Naming a free direction is playing for the model. |
+| F12 | Rejected | Working out what is left is part of the hunt. |
+| F13 | **The finding is wrong** | All 43 live entries of a Wonder under construction carried `buildPct`, position and owner. The seats quoted the shortened entry of `pastTurnRecap`; that was fixed with F9. No alert was added. |
 
 ---
 

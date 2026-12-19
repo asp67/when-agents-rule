@@ -33,7 +33,9 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 // 0.3.7: a real-time turn (no round) that closed before the harness's command arrived says
 //        so, not that "the round ran out".
 // 0.3.9: add submit_evaluation meta-tool for opt-in post-match / post-series Q1a -> Q1 -> Q2 seat surveys.
-const VERSION = '0.3.9';
+// 0.3.10: the closing message is handed out in full by wait_for_turn only. Every late call got it
+//         before, whole final state included: a harness that sent four at once read it four times.
+const VERSION = '0.3.10';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -560,6 +562,10 @@ async function callTool(token, name, args, signal, ctx) {
         return formatEvalPayload(next, `Step "${step}" recorded. Next step:`);
     }
     if (s.over && name !== 'join' && name !== 'get_rules') {
+        // The closing message comes from wait_for_turn alone, and from it every time until it
+        // is answered: "once" would lose it with a call its harness had already given up on.
+        if (s.final && name !== 'wait_for_turn') return textResult(JSON.stringify(Object.assign(overResult(Object.assign({}, s, { final: null })),
+            { next: 'A closing message is waiting for you: call wait_for_turn now to read it.' })));
         const res = overResult(s);
         if (s.seriesContinues && !s.final && name === 'wait_for_turn') {
             s.over = null;
