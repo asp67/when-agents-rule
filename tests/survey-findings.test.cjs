@@ -78,3 +78,25 @@ test('the prompt says what "bonuses" holds, and what puts a rival out', async ()
     assert.doesNotMatch(prompt, /Destroying the Town Centers/);
     assert.match(prompt, /a rival is out once it has no unit that can fight and no way left to get one/);
 });
+
+// b1448: the state is recorded when the answer is in, long after it was sent. The ledger's own
+// `lost` object was in it, and a transcript held deaths the seat had never read about.
+test('a state stays as it was sent while the battle goes on', async () => {
+    const { m, g, t, mgr } = await board();
+    g.recordBattleDamage(t.raider, t.w1, 5);
+    t.w1.health = 0; g.recordBattleLoss(t.w1);
+    const states = m.controllers.map(c => mgr.buildGameStateJSON(c)), sent = states.map(s => JSON.stringify(s));
+    assert.deepEqual(plain(states[0].battles[0].you.lost), { worker: 1 });
+    g.recordBattleDamage(t.raider, t.w2, 5);
+    t.w2.health = 0; g.recordBattleLoss(t.w2);
+    assert.deepEqual(states.map(s => JSON.stringify(s)), sent);
+    assert.deepEqual(plain(mgr.buildGameStateJSON(m.controllers[0])).battles[0].you.lost, { worker: 2 }, 'the next state has both');
+});
+
+test('the prompt says what "recentLosses" and "unlockedContent" hold', async () => {
+    const { m, state } = await board();
+    const prompt = m.exec('OpenAIAIManager.defaultSystemPrompt()'), s = state(0);
+    assert.match(prompt, /"recentLosses" lists the BUILDINGS you lost in the last two minutes.*Units you lost are counted in "battles"/);
+    assert.match(prompt, /"unlockedContent" lists the BUILDINGS your techs have unlocked; what you may place is "buildings\.buildable"/);
+    assert.ok(s.buildings.buildable.some(b => b.type === 'town_center') && !s.unlockedContent.buildings.includes('town_center'), 'the two lists differ');
+});

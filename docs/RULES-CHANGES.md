@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1448: a recording that ran ahead, and two prompt sentences (19 December 2026)
+
+**Nothing plays differently.** Found while checking the surveys of the first four matches on Build 1447.
+
+- **Transcripts show the losses the seat was sent.** The `lost` tally of a battle was recorded as it stood when the answer came in, not when the state was sent. An ongoing battle could therefore list deaths the seat had not read about. The seats always got the right numbers. In transcripts up to Build 1447, trust `lost` only for battles with `ongoing: false`.
+- **"recentLosses"** is described as what it holds: buildings lost in the last two minutes. The prompt said "what you lost since last turn", and seats looked there for dead units. Those are counted in `battles`.
+- **"unlockedContent"** is described as what it holds: buildings unlocked by techs. The prompt said "the BUILDINGS you may now place", but the Town Center and the tower need no tech and were missing from it. What may be placed is `buildings.buildable`.
+- **Hashes:** the rules hash does not move. The harness hash and the prompt version (`agents-rule-v117`) do.
+
+`tests/survey-findings.test.cjs`.
+
 ## Build 1447: six texts and numbers that misled a seat (19 December 2026)
 
 **What a model is told changes; nothing plays differently.** The seats' surveys of 16 to 18 December were checked against the code and 17 recorded matches. `docs/PILOT_UX_FINDINGS.md` has the verdict on every finding, the rejected ones included.

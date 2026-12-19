@@ -27,6 +27,15 @@ Each finding was checked again against the code and 17 recorded matches (about 6
 | F12 | Rejected | Working out what is left is part of the hunt. |
 | F13 | **The finding is wrong** | All 43 live entries of a Wonder under construction carried `buildPct`, position and owner. The seats quoted the shortened entry of `pastTurnRecap`; that was fixed with F9. No alert was added. |
 
+### Second round: four matches on Build 1447 (19 December 2026)
+
+Eight seats, all the same model (Qwen4-35B).
+
+- **Build 1447 holds:** in ended battles, reports with more units lost than involved fell from 51 % (of 3,704) to none (of 1,190).
+- **Built** (1448): the late `lost` tally in transcripts, and the prompt's sentences on `recentLosses` and `unlockedContent`.
+- **Wrong:** a rival marked `defeated` that destroyed a Wonder (no live state said so), a missing Wonder countdown (`secondsUntilYouWin` was there in all 20 turns), a rival's Wonder shown only once complete (its site was shown before), and a comeback paid by demolition (it was paid from savings).
+- **Rejected:** conceding, emergency workers, rally points, hints on a rival's strength, warnings about the population cap. Against conceding: a Greek seat waited about 18 minutes as lost, with a barracks affordable throughout, then built it and destroyed the Wonder.
+
 ---
 
 ## Priority Summary Table

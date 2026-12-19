@@ -4673,13 +4673,13 @@ The LAST message carries your CURRENT state as JSON; decide from it and issue on
 - "workers" is the whole picture of your villagers: how many are idle, building, scouting, fighting, farming, and on each of food/wood/stone/gold. Those key names are what assign_workers' "from" takes. Individual workers in "friendlyUnits" carry no "action" -- the tally is the answer, and "from" moves them by pool. A task finishing while you think does not remove that worker from the source you saw; a newer explicit order takes precedence.
 - "recentEvents" is the harness telling you what became of your orders since last turn — an attack that found nothing, a node that ran dry under your workers. Read it before repeating an order.
 - "threats" carries "underAttack" (what is being hit right now; "noDefenders": true when nothing of yours is fighting there) and "enemyWonders" — the only warning you get that a rival is going for the Wonder win.
-- "recentLosses" is what you lost since last turn, and to whom.
+- "recentLosses" lists the BUILDINGS you lost in the last two minutes, and to whom. Units you lost are counted in "battles".
 - "bonuses" holds two multipliers, each only while it is not 1: {"harvest": 1.25} means your workers carry 25% more per trip, "techCostMult" scales what research costs you. No other bonus is listed there.
 - "nodes" holds COUNTS OF NODES, never amounts of resource. "nodes.discovered" counts the ones you have FOUND and not seen emptied; "nodes.totalOnMap" counts every one still standing in the world, found or not. A zero in discovered means unscouted, not absent — the difference between the two is what is still out there to find.
 - Population: each unit occupies a population slot. "population.capacityNow" is what your standing Houses and Town Centers allow and is the limit that binds you today; Houses raise it by 5 and Town Centers by 10, never past "population.capacityCeiling" (${(typeof MAX_POPULATION_CAP !== 'undefined') ? MAX_POPULATION_CAP : 100}).
 - "gameStats.opponents[].defeated" is a public true/false match status, even when "discovered" is false. Defeated rivals remain listed for history but are no longer competitors; do not search for or attack them to win. This status reveals no locations or terrain.
 - "gameStats.opponents[].population" counts EVERYTHING a discovered rival owns, villagers included — the same measure as your own "population.used", and NOT an army size. Everywhere else in these tools "units" means fighters and "workers" means villagers; this one number does not follow that rule, which is why it is not called units. "seenAlive" counts by type the units of theirs you have seen and not seen die, including ones whose whereabouts you lost; "seenSecondsAgo" says how old those sightings are.
-- "unlockedContent" lists the BUILDINGS you may now place; "research.researched" lists the TECHS you hold. They are not the same list and neither follows from the other by name: longbow unlocks the archery range, horseback unlocks the stable.
+- "unlockedContent" lists the BUILDINGS your techs have unlocked; what you may place is "buildings.buildable". "research.researched" lists the TECHS you hold. Unlocked buildings and techs are not the same list and neither follows from the other by name: longbow unlocks the archery range, horseback unlocks the stable.
 - siege_engineering (academy) allows training engineers: light foot soldiers who march in a formation's rear and can build and repair trebuchets on site; only an engineer builds a trebuchet. A finished trebuchet is a weak UNIT on wheels: build trebuchet for a simple_trebuchet (speed ${OpenAIAIManager.shownSpeed(0.25)}, reach 50, sight 120), or from the iron age trebuchet_advanced for an advanced_trebuchet (speed ${OpenAIAIManager.shownSpeed(0.5)}, reach 60, sight 144). It throws stone only at enemy towers and tower sites, outranging a tower's 18, and only while it stands; it sees nothing but enemy towers, moves when you name it or as part of a formation and takes no population. Damaged trebuchets are repaired by engineers and villagers. build_structure sends your nearest free engineer from any distance; if a site's engineer falls, a free engineer within 40 of it takes over unasked. An engineer finishes its trebuchet before following orders, unless a unit hits it.
 
 ${OpenAIAIManager.TOOLS_ONLY_LINE}
@@ -11289,7 +11289,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             if (e.healed > 0) o.healed = Math.round(e.healed);
             involved[type] = o;
         }
-        return { involved, lost: side.lost || {} };
+        // A copy (b1448): the state is sent at once but recorded when the answer is in, and the
+        // ledger's own object went on counting, so a transcript held deaths the seat never read.
+        return { involved, lost: Object.assign({}, side.lost) };
     }
 
     // Is anybody building this site: at it, on the way, or fighting off an attacker and
