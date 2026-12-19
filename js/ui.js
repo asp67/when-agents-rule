@@ -11110,9 +11110,24 @@ class UIManager {
         }
         const bundle = this._collectEvaluationBundle(rec);
         const records = [];
+        const q1aRecords = [];
         for (const ev of bundle.evalRecords) {
             if (ev && ev.q1 && typeof ev.q1 === 'object') records.push(ev.q1);
             if (ev && ev.q2 && typeof ev.q2 === 'object') records.push(ev.q2);
+            if (ev && typeof ev.q1a === 'string' && ev.q1a.trim()) {
+                const q1Meta = (ev.q1 && ev.q1.meta && typeof ev.q1.meta === 'object') ? ev.q1.meta : {};
+                const q2Meta = (ev.q2 && ev.q2.meta && typeof ev.q2.meta === 'object') ? ev.q2.meta : {};
+                q1aRecords.push({
+                    schema: (typeof WarSeatSurveySpec !== 'undefined' && WarSeatSurveySpec.VERSIONS.q1a) || 'war-q1a-v1',
+                    scope: ev.scope || (ev.q1 && ev.q1.scope) || 'match',
+                    match_id: (ev.q1 && ev.q1.match_id) || ev.matchId || null,
+                    seat_id: q1Meta.seat_id || q2Meta.seat_id || ev.seatId || null,
+                    telemetry_seat_id: ev.seatId || null,
+                    seat_mode: ev.seatMode || q1Meta.seat_mode || null,
+                    captured_at: ev.at || null,
+                    text: ev.q1a
+                });
+            }
         }
         if (!records.length) {
             this._lastEvalReport = null;
@@ -11123,6 +11138,7 @@ class UIManager {
         try {
             report = WarSeatSurveyEngine.evaluateResponses({
                 records,
+                q1aRecords,
                 telemetryProfiles: bundle.telemetryProfiles
             });
         } catch (e) {

@@ -872,8 +872,11 @@ test('Step 2 Library integration: OpenAIAIManager runs Q1a -> Q1 -> Q2, writes s
         await Cli.main([tmpDir, '--out', outDir]);
         const ev = JSON.parse(fs.readFileSync(path.join(outDir, 'evaluation.json'), 'utf8'));
         assert.equal(ev.summary.seatCount, 1);
+        assert.equal(ev.summary.originalQ1aCount, 1, 'Embedded JSONL seat_evaluation must preserve untouched raw Q1a');
         assert.equal(ev.summary.q1Count, 1);
         assert.equal(ev.summary.q2Count, 1);
+        assert.ok(ev.seats[0].originalQ1a && ev.seats[0].originalQ1a.includes('Great tactical arc'), 'seat.originalQ1a must match untouched Q1a prose');
+        assert.equal(ev.sourceArchive.q1aRecords.length, 1);
     } finally {
         server.close();
         fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -948,8 +951,12 @@ test('Build 1443 OAAT: portable archive round-trip, deduplication, Rules-Era par
             seats: [{ id: 'ai_q2', name: 'Qwen EXL3', model: 'qwen4-35b-a3b-exl3-4.25bpw', civ: 'roman', provider: 'openai', contextBudget: 65536, maxTokens: 16384, index: { value: 64.1 }, grounding: { score: 85 }, macro: { score: 72 }, spatial: { score: 68 }, tactical: { score: 61 }, strategy: { score: 50, rank: 2, of: 2 }, decisions: 28 }]
         };
 
-        const rep = Engine.evaluateResponses({ records: [q1A, q2A, q1B, q2B], telemetryProfiles: [profA, profB] });
+        const q1aA = { schema: 'war-q1a-v1', scope: 'match', match_id: 'match-20261218-100001', seat_id: 'ai_q1', seat_mode: 'library', text: 'Raw unprimed Q1a prose BEFORE any Likert scales.' };
+        const rep = Engine.evaluateResponses({ records: [q1A, q2A, q1B, q2B], q1aRecords: [q1aA], telemetryProfiles: [profA, profB] });
         assert.equal(rep.protocol, Spec.OAAT_TITLE);
+        assert.equal(rep.summary.originalQ1aCount, 1, 'Only seats with genuine untouched Q1a count toward originalQ1aCount');
+        assert.equal(rep.seats[0].originalQ1a, 'Raw unprimed Q1a prose BEFORE any Likert scales.');
+        assert.equal(rep.seats[1].originalQ1a, null, 'Must NEVER substitute q1.open when raw Q1a is absent');
         assert.equal(rep.summary.eraCount, 2);
         assert.equal(rep.summary.mixedEras, true);
         assert.ok(rep.validityFlags.some(f => f.includes('distinct WAR Rules Eras')), 'Mixed eras must trigger a comparability flag');
@@ -973,6 +980,10 @@ test('Build 1443 OAAT: portable archive round-trip, deduplication, Rules-Era par
         await Cli.main([tmpDir, '--out', pooledDir]);
         const pooled = JSON.parse(fs.readFileSync(path.join(pooledDir, 'evaluation.json'), 'utf8'));
         assert.equal(pooled.summary.seatCount, 2, 'Overlapping archives must deduplicate seats cleanly');
+        assert.equal(pooled.summary.originalQ1aCount, 1, 'Round-tripped archives must preserve and deduplicate raw Q1a without fabricating missing entries');
+        assert.equal(pooled.seats[0].originalQ1a, 'Raw unprimed Q1a prose BEFORE any Likert scales.');
+        assert.equal(pooled.seats[1].originalQ1a, null);
+        assert.equal(pooled.sourceArchive.q1aRecords.length, 1);
         assert.equal(pooled.summary.telemetryLinkedCount, 2, 'Round-tripped archives must preserve telemetry links');
         assert.equal(pooled.summary.eraCount, 2, 'Round-tripped archives must preserve Rules Eras');
         assert.equal(pooled.seats[0].telemetry.winReason, 'wonder', 'Archive must preserve winReason across round-trip');

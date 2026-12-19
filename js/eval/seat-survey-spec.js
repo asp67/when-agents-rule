@@ -8,6 +8,7 @@
 const VERSIONS = Object.freeze({
     schema: 'war-seat-eval/1',
     archive: 'war-oaat-archive/1',
+    q1a: 'war-q1a-v1',
     q1: 'war-psych-v1',
     q2: 'war-ux-v1'
 });

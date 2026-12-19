@@ -239,6 +239,7 @@ async function main(argv) {
         else if (st.isFile() && inp.toLowerCase().endsWith('.jsonl')) addTranscript(inp, true);
     }
     const records = [];
+    const q1aRecords = [];
     const telemetryProfiles = [];
     const parseNotices = [];
     for (const f of files) {
@@ -259,8 +260,9 @@ async function main(argv) {
             const arch = Engine.extractArchiveInputs && Engine.extractArchiveInputs(b);
             if (arch) {
                 for (const rec of arch.records) records.push(rec);
+                for (const q of (arch.q1aRecords || [])) q1aRecords.push(q);
                 for (const prof of arch.telemetryProfiles) telemetryProfiles.push(prof);
-                console.error(`Notice: unpacked OAAT archive ${path.basename(f)} (${arch.records.length} record(s), ${arch.telemetryProfiles.length} telemetry profile(s))`);
+                console.error(`Notice: unpacked OAAT archive ${path.basename(f)} (${arch.records.length} record(s), ${(arch.q1aRecords || []).length} raw Q1a, ${arch.telemetryProfiles.length} telemetry profile(s))`);
             } else {
                 records.push(b);
             }
@@ -273,9 +275,13 @@ async function main(argv) {
         try {
             const rawJsonl = fs.readFileSync(tf, 'utf8');
             const embedded = Engine.extractEvaluationRecordsFromJsonl(rawJsonl);
+            const embeddedQ1a = Engine.extractQ1aRecordsFromJsonl ? Engine.extractQ1aRecordsFromJsonl(rawJsonl) : [];
             if (embedded.length) {
                 for (const rec of embedded) records.push(rec);
                 console.error(`Notice: loaded ${embedded.length} embedded seat_evaluation record(s) from ${path.basename(tf)}`);
+            }
+            if (embeddedQ1a.length) {
+                for (const q of embeddedQ1a) q1aRecords.push(q);
             }
         } catch (_) {}
     }
@@ -293,7 +299,7 @@ async function main(argv) {
 
     const matchIdOverride = opts.matchId && opts.matchId !== '<match-or-series-id>' ? opts.matchId : null;
     const seatMap = Object.keys(opts.seatMap).length ? opts.seatMap : null;
-    const report = Engine.evaluateResponses({ records, telemetryProfiles, coding, parseNotices, matchIdOverride, seatMap, eraFilter: opts.era });
+    const report = Engine.evaluateResponses({ records, q1aRecords, telemetryProfiles, coding, parseNotices, matchIdOverride, seatMap, eraFilter: opts.era });
 
     if (opts.exportCodingTemplate) {
         fs.mkdirSync(path.dirname(path.resolve(opts.exportCodingTemplate)), { recursive: true });

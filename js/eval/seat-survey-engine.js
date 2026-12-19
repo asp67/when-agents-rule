@@ -396,6 +396,31 @@ function extractEvaluationRecordsFromJsonl(jsonlText) {
     return records;
 }
 
+function extractQ1aRecordsFromJsonl(jsonlText) {
+    const out = [];
+    for (const raw of String(jsonlText || '').split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || !line.includes('"seat_evaluation"')) continue;
+        let obj;
+        try { obj = JSON.parse(line); } catch (_) { continue; }
+        if (obj && obj.type === 'seat_evaluation' && typeof obj.q1a === 'string' && obj.q1a.trim()) {
+            const q1Meta = (obj.q1 && obj.q1.meta && typeof obj.q1.meta === 'object') ? obj.q1.meta : {};
+            const q2Meta = (obj.q2 && obj.q2.meta && typeof obj.q2.meta === 'object') ? obj.q2.meta : {};
+            out.push({
+                schema: Spec.VERSIONS.q1a,
+                scope: obj.scope || (obj.q1 && obj.q1.scope) || 'match',
+                match_id: (obj.q1 && obj.q1.match_id) || obj.matchId || null,
+                seat_id: q1Meta.seat_id || q2Meta.seat_id || obj.seatId || null,
+                telemetry_seat_id: obj.seatId || obj.playerId || null,
+                seat_mode: obj.seatMode || q1Meta.seat_mode || null,
+                captured_at: obj.at || null,
+                text: obj.q1a
+            });
+        }
+    }
+    return out;
+}
+
 // ---- Transcript telemetry triangulation ------------------------------------
 function seatMatchScore(seat, s, seatMap = null) {
     const meta = seat.meta || {};
@@ -658,17 +683,33 @@ function sanitizeSurveyRecord(rec) {
     return copy;
 }
 
+function sanitizeQ1aRecord(rec) {
+    if (!rec || typeof rec !== 'object' || typeof rec.text !== 'string' || !rec.text.trim()) return null;
+    return {
+        schema: Spec.VERSIONS.q1a,
+        scope: rec.scope || 'match',
+        match_id: rec.match_id || null,
+        seat_id: rec.seat_id || null,
+        telemetry_seat_id: rec.telemetry_seat_id || null,
+        seat_mode: rec.seat_mode || null,
+        captured_at: rec.captured_at ?? null,
+        text: rec.text
+    };
+}
+
 function extractArchiveInputs(obj) {
     if (!obj || typeof obj !== 'object') return null;
     if (obj.sourceArchive && obj.sourceArchive.schema === Spec.VERSIONS.archive) {
         return {
             records: Array.isArray(obj.sourceArchive.records) ? obj.sourceArchive.records : [],
+            q1aRecords: Array.isArray(obj.sourceArchive.q1aRecords) ? obj.sourceArchive.q1aRecords : [],
             telemetryProfiles: Array.isArray(obj.sourceArchive.telemetryProfiles) ? obj.sourceArchive.telemetryProfiles : []
         };
     }
     if (obj.schema === Spec.VERSIONS.archive && Array.isArray(obj.records)) {
         return {
             records: obj.records,
+            q1aRecords: Array.isArray(obj.q1aRecords) ? obj.q1aRecords : [],
             telemetryProfiles: Array.isArray(obj.telemetryProfiles) ? obj.telemetryProfiles : []
         };
     }
@@ -1327,9 +1368,28 @@ function computeEraBreakdown(seats) {
 }
 
 // ---- Main evaluation orchestrator ------------------------------------------
-function evaluateResponses({ records, telemetryProfiles = [], coding = null, parseNotices = [], matchIdOverride = null, seatMap = null, eraFilter = null }) {
+function evaluateResponses({ records, q1aRecords = [], telemetryProfiles = [], coding = null, parseNotices = [], matchIdOverride = null, seatMap = null, eraFilter = null }) {
     const seatEntries = new Map();
     const parseWarnings = [...parseNotices];
+
+    // Deduplicate untouched raw Q1a records (never substitute Q1's later retelling for unprimed Q1a)
+    const dedupQ1a = [];
+    const q1aByKey = new Map();
+    const seenQ1aKeys = new Set();
+    for (const q of (q1aRecords || [])) {
+        const clean = sanitizeQ1aRecord(q);
+        if (!clean) continue;
+        const mId = matchIdOverride || clean.match_id || 'unspecified';
+        const primaryKey = seatKeyOf({ seat_id: clean.seat_id }, mId);
+        if (seenQ1aKeys.has(primaryKey)) continue;
+        seenQ1aKeys.add(primaryKey);
+        dedupQ1a.push(clean);
+        q1aByKey.set(primaryKey, clean);
+        if (clean.telemetry_seat_id && clean.telemetry_seat_id !== clean.seat_id) {
+            const altKey = seatKeyOf({ seat_id: clean.telemetry_seat_id }, mId);
+            if (!q1aByKey.has(altKey)) q1aByKey.set(altKey, clean);
+        }
+    }
 
     // Deduplicate telemetry profiles (safe when re-pooling overlapping JSON archives + .jsonl folders)
     const dedupProfiles = [];
@@ -1419,6 +1479,10 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
             servedBy: (tMeta && tMeta.servedBy) || null
         });
         entry.era = (entry.telemetry && entry.telemetry.era) || null;
+        const q1aHit = q1aByKey.get(entry.key)
+            || (entry.telemetry && entry.telemetry.seatId ? q1aByKey.get(seatKeyOf({ seat_id: entry.telemetry.seatId }, entry.matchId)) : null)
+            || null;
+        entry.originalQ1a = q1aHit ? q1aHit.text : null;
 
         const q1Coded = coding && coding.spontaneousThemes && (coding.spontaneousThemes[entry.key] || coding.spontaneousThemes[entry.meta.seat_id]);
         if (entry.q1 && q1Coded) entry.q1.spontaneousThemes = q1Coded;
@@ -1521,6 +1585,13 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
         .filter(r => keptKeys.has(seatKeyOf(r.meta, matchIdOverride || r.match_id || 'unspecified')))
         .map(sanitizeSurveyRecord)
         .filter(Boolean);
+    const keptTelSeatKeys = new Set(seats.map(s => (s.telemetry && s.telemetry.seatId) ? seatKeyOf({ seat_id: s.telemetry.seatId }, s.matchId) : null).filter(Boolean));
+    const archiveQ1aRecords = dedupQ1a
+        .filter(q => {
+            const mId = matchIdOverride || q.match_id || 'unspecified';
+            return keptKeys.has(seatKeyOf({ seat_id: q.seat_id }, mId))
+                || (q.telemetry_seat_id && keptTelSeatKeys.has(seatKeyOf({ seat_id: q.telemetry_seat_id }, mId)));
+        });
     const archiveProfiles = dedupProfiles
         .map(sanitizeTelemetryProfile)
         .filter(p => p && (!eraFilter || !p.match || !p.match.matchId || keptMatchIds.has(p.match.matchId)));
@@ -1532,6 +1603,7 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
         versions: Spec.VERSIONS,
         summary: {
             seatCount: seats.length,
+            originalQ1aCount: seats.filter(s => typeof s.originalQ1a === 'string' && s.originalQ1a.trim()).length,
             q1Count: seats.filter(s => s.q1).length,
             q2Count: seats.filter(s => s.q2).length,
             telemetryLinkedCount: seats.filter(s => s.telemetry).length,
@@ -1554,6 +1626,7 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
             meta: s.meta,
             modelSpec: s.modelSpec,
             era: s.era,
+            originalQ1a: s.originalQ1a || null,
             q1: s.q1,
             q2: s.q2,
             telemetry: s.telemetry
@@ -1575,6 +1648,7 @@ function evaluateResponses({ records, telemetryProfiles = [], coding = null, par
             schema: Spec.VERSIONS.archive,
             exportedAt: generatedAt,
             records: archiveRecords,
+            q1aRecords: archiveQ1aRecords,
             telemetryProfiles: archiveProfiles
         }
     };
@@ -2559,9 +2633,11 @@ const api = {
     scoreQ1,
     scoreQ2,
     extractEvaluationRecordsFromJsonl,
+    extractQ1aRecordsFromJsonl,
     extractArchiveInputs,
     sanitizeTelemetryProfile,
     sanitizeSurveyRecord,
+    sanitizeQ1aRecord,
     extractProfileEra,
     evaluateResponses,
     renderSeatAnswerSheet,
