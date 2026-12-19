@@ -91,3 +91,28 @@ test('the nearest idle worker takes up an abandoned site, not the first in the l
     assert.equal(h.ws[2].buildTarget, site);
     assert.notEqual(h.ws[1].task, 'building');
 });
+
+// b1455 (asp67): about 12 s of walking, and no further unasked.
+test('an idle worker takes up a site within 150 and leaves one beyond it', async () => {
+    for (const [x, goes] of [[165, true], [175, false]]) {
+        const h = board([[18, 0], [x, 0]]), [builder, idle] = h.ws;
+        h.gather(builder); idle.task = 'scouting';
+        h.order('build_structure', HOUSE);
+        const site = h.site(); idle.task = null;
+        assert.equal(builder.buildTarget, site);
+        const r = h.order('move_units', { unitIds: [builder.handle], targetX: 0, targetZ: -300, mode: 'march' });
+        assert.match(r, goes ? /goes by itself\.$/ : /Nobody is building there now\.$/, r);
+        await h.m.advance(300);
+        assert.equal(idle.buildTarget === site, goes, `idle worker ${x - 20} away`);
+    }
+});
+
+test('a builder that has finished goes on to another site only within 150', () => {
+    for (const [x, goes] of [[140, true], [160, false]]) {
+        const h = board([[0, 0]]), w = h.ws[0];
+        const site = h.m.addBuilding(h.a, 'house', x, 0); site.underConstruction = true;
+        w.task = 'building'; w._formerTask = null;
+        h.m.game.releaseBuilder(w, null);
+        assert.equal(w.buildTarget === site, goes, `site ${x} away`);
+    }
+});

@@ -5478,7 +5478,7 @@ class Game {
 
     // An owner's construction site with NO live worker building it (its builder was
     // killed or deleted, so it would otherwise sit half-built forever). Returns the
-    // one nearest `unit`, or null if every site already has a builder.
+    // one nearest `unit` and within SITE_VICINITY of it, or null if there is none.
     findOrphanedConstruction(owner, unit) {
         if (!owner || !owner.buildings) return null;
         const units = owner.units || [];
@@ -5491,10 +5491,14 @@ class Game {
             if (hasBuilder) continue;
             if (!unit) return b;
             const d = WarMath.hypot(b.x - unit.x, b.z - unit.z);
-            if (d < bestD) { bestD = d; best = b; }
+            if (d <= Game.SITE_VICINITY && d < bestD) { bestD = d; best = b; }
         }
         return best;
     }
+
+    // How far a worker goes unasked to a site nobody builds (b1455, asp67): about 12 s of
+    // walking. Beyond it the site waits for an order. An engineer has ENGINEER_VICINITY.
+    static get SITE_VICINITY() { return 150; }
 
     // The idle worker nearest `site`: who takes it up unasked (b1454). It was whichever
     // idle worker came first in the list, from any distance: in a match of 19 December 2026
@@ -5506,7 +5510,7 @@ class Game {
             if (u.type !== 'worker' || u.health <= 0 || u.task || u.isMoving || u.farmRef) continue;
             if (u.isAttacking || u.attackTarget || u.attackMove) continue;
             const d = WarMath.hypot(u.x - site.x, u.z - site.z);
-            if (d < bestD) { bestD = d; best = u; }
+            if (d <= Game.SITE_VICINITY && d < bestD) { bestD = d; best = u; }
         }
         return best;
     }
@@ -6206,7 +6210,7 @@ class Game {
             if (!unit.task && !unit.isMoving && !unit.farmRef) {
                 const orphanSite = this.findOrphanedConstruction(owner, unit);
                 // The nearest idle hand goes, which need not be this one (b1454).
-                const hand = orphanSite && (this.idleHandFor(owner, orphanSite) || unit);
+                const hand = orphanSite && this.idleHandFor(owner, orphanSite);
                 if (hand) this.assignWorkerToSite(hand, orphanSite);
                 if (hand === unit) return;
                 // Farms need a drop-off to be worth working. Without a finished Town

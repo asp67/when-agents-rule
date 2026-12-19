@@ -6,6 +6,12 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1455: nobody walks far to an abandoned site unasked (20 December 2026)
+
+**A site whose builder is gone is taken up unasked only by a worker within 150 of it**, about 12 seconds of walking, for every player. This holds for the nearest idle worker and for a builder that has just finished another building. Beyond that the site waits for an order (`repair_building` at its coordinates), and the reply that took the builder off says only "Nobody is building there now." Engineers keep their 40. Nothing else changes; do not pool matches from before and after.
+
+**Tests:** `tests/worker-choice.test.cjs`.
+
 ## Build 1454: the harness picks its workers by the same ladder everywhere (20 December 2026)
 
 **Which worker goes changes, wherever the seat leaves that choice open; a worker named by number still goes.** The system prompt is unchanged, so the prompt version stays. One tool text changes, so an MCP hub that is running has to be restarted. Do not pool matches from before and after.
@@ -15,7 +21,7 @@ In a match on Build 1453 (two MCP seats) a tower took worker #2 as its builder, 
 - **`explore` with `unitType: "worker"`** sends an idle worker, the nearest to the tile. Without an idle one it takes the worker whose work is cheapest to interrupt, as `build_structure` does (`Game.pickBuilder`). It was the first in the list, so it could empty a building site while others gathered. A builder goes only when nobody else is left. An explore that names nobody still sends soldiers first.
 - **The tool text says so:** "worker" sends an idle one if you have one. The state counts idle workers and does not say which they are; the seat in that match considered the type, could not tell whom it would send, and guessed a number.
 - **`build_structure` does not take a worker that the same reply sends somewhere by number**, as long as another can build.
-- **An abandoned site is taken up by the nearest idle worker**, for every player. There is still no limit to the distance.
+- **An abandoned site is taken up by the nearest idle worker**, for every player. There was no limit to the distance until Build 1455.
 - **The reply about an abandoned site names that worker:** "Nobody is building there now; your idle worker #13 at (-177, 144) goes by itself."
 
 **Tests:** `tests/worker-choice.test.cjs`.
