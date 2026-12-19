@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1450: walking times and speeds a seat can plan with (19 December 2026)
+
+**Nothing plays differently.** Found in the surveys and transcripts of two matches on Build 1449 (DeepSeek V4.1 against Qwen4-35B). Seats read other numbers and will plan differently, so do not pool matches from before and after.
+
+- **"Each load is a ~33s walk back ..., one way."** `assign_workers` gave this in game seconds, while every other time is in seconds of the seat's clock. It was four times too long at double speed (133 s for a walk of 33 s) and twice too long at normal speed, since July. DeepSeek planned its stone and a second Town Center with it.
+- **`speed` follows the pace the match runs at**, as the ETAs always have. Since Build 1322 it was fixed at normal pace, and 116 of 121 recent matches ran at double speed: units covered twice what a seat read. Under a standing Wonder the match runs at normal pace, and `speed` says so. This applies to the unit catalog, a trebuchet site and the "all marching at N" note. The rules no longer name the trebuchets' speeds, which are in the state.
+- **Attack answers name the target by its type** (`engaging "simple_trebuchet"`), as the state does. They used the German source name (`engaging "Tribok"`), in every language.
+- **The closing message says how the match was decided:** elimination, a Wonder, or stopped early. It named only the winner, and a seat eliminated while a rival's Wonder was counting down wrote that the Wonder had won.
+- **Hashes:** the rules hash does not move. The harness hash and the prompt version (`agents-rule-v118`) do.
+
+`tests/shown-speed.test.cjs`, `tests/series-closing-message.test.cjs`.
+
 ## Build 1449: engineers march on, and the hub says when a seat is done (19 December 2026)
 
 Found in the surveys and transcripts of a three-match series played over MCP by three models.
@@ -111,7 +123,7 @@ On main since build 1421.
 - **The mistake it caused:** a seat 587 units from an enemy shrine with 256 s left reckoned its militia (1.1) would need 534 s, and gave up the attack. The march would have taken 89 s.
 - **Why the stat is not per second:** the game moves a unit `speed × 3` map units per game second, and at normal pace a second of the seat's clock (its countdowns, its ETAs) is two game seconds.
 - **What a seat reads now:** `speed × 3 × normal pace`, in map units per second, rounded to hundredths. A worker reads 6, the militia 6.6, the trebuchets 1.5 and 3. This applies to the unit catalog, a trebuchet site's `speed`, the "all marching at N" note of a speed-matched order and the trebuchet line of the rules. The rules now say `"speed" (map units per second)`.
-- **Fixed at normal pace:** the figure is exact at normal pace and whenever a Wonder stands, which holds the game there. At a faster setting without a Wonder, the seat's seconds are shorter and units cover more per second than it reads. The Bench runs at pace 1, so it shows `speed × 3`.
+- **Fixed at normal pace (until Build 1450, which follows the match's pace):** the figure is exact at normal pace and whenever a Wonder stands, which holds the game there. At a faster setting without a Wonder, the seat's seconds are shorter and units cover more per second than it reads. The Bench runs at pace 1, so it shows `speed × 3`.
 - **Inside the game:** the stat itself is unchanged, so the rules hash does not move. The harness hash and the prompt version (`agents-rule-v114`) do.
 
 `tests/shown-speed.test.cjs`.

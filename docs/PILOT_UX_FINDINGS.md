@@ -13,7 +13,7 @@ Each finding was checked again against the code and 17 recorded matches (about 6
 | ID | Verdict | Why |
 | :---: | :--- | :--- |
 | F1, text | **Built** (1447), reworded | The old text named the wrong condition. The wording proposed below hints at strategy. |
-| F1, rule | **Open, optional** | The cited match was no deadlock: Yamato held 3,359 food and 1,652 wood throughout, waited about 40 minutes, then built barracks and 17 militia. The real gap occurred in 1 of 17 matches, for about 4 minutes. The proposal also overlooks that demolishing returns resources (Build 1440). |
+| F1, rule | **Closed, stays as it is** (asp67, 19 December) | The cited match was no deadlock: Yamato held 3,359 food and 1,652 wood throughout, waited about 40 minutes, then built barracks and 17 militia. The real gap occurred in 1 of 17 matches, for about 4 minutes. The proposal also overlooks that demolishing returns resources (Build 1440). |
 | F2 | **Built** (1447) | 53 % of battle reports listed more units lost than involved. |
 | F3 | **Built** (1447), smaller | `buildSecondsRemaining` is `null` while nobody builds. No extra flag, no event. |
 | F4 | **Built** (hub 0.3.10), changed | `wait_for_turn` always brings the full message. "Once only" would lose it with a dropped call. |
@@ -46,6 +46,16 @@ Three MCP seats: GPT-6.3 Sol (Codex), Helium (Antigravity), Claude Sonnet 5.5 (C
 - **Sonnet's survey was prompted by hand:** it had stopped at `matchOver: true`, as its start message said, and answered after asp67 told it to fill in the questionnaire. Its answer on playing again came after it considered the task finished, and its protocol score does not reflect the stop.
 - **Wrong:** a trebuchet that ignored orders (two were refused with the reason, the later one ran), and trebuchets that should have hit a Wonder (the prompt says they throw only at towers).
 - **Rejected, as before:** rally points, batch training, arrival times.
+
+### Fourth round: two matches on Build 1449 (19 December 2026)
+
+DeepSeek V4.1 Flash 1214 against Qwen4-35B, the same map with sides swapped. DeepSeek won both by elimination.
+
+- **Build 1449 holds:** an engineer under attack orders stayed with its army throughout. `taskComplete` was not exercised (no MCP seat).
+- **Built** (1450): the walking time of a load, `speed` at the match's pace, German names in attack answers, and how the match was decided. See `RULES-CHANGES.md`. No seat complained about the first two; DeepSeek praised the wrong walking time as the most useful number in the game.
+- **Wrong:** no roster of own units and no battle reports (both were in the states), towers remembered without `reach` (all five carried it), workers idle on a dry node (they move on; the idle ones traced were mostly newly trained).
+- **The Town Center rule stays.** Qwen had 4 workers, 7,060 food and 1,690 wood but 30 stone, and retried mining 12 times against the refusal that names the rule. A barracks was in `buildings.buildable` on each of those turns. asp67: the win conditions in the prompt were reworded for exactly this, larger models build barracks on the next move, and more would be handholding.
+- **Rejected:** a flag for an unrecoverable position, alternative building sites, projected enemy positions, a sweep order, pinned nodes.
 
 ---
 

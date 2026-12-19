@@ -4,7 +4,7 @@
 
 - **Protocol Identity:** The Ostermann Agentic Appraisal Test (**OAAT**)
 - **Schema & Instruments:** `war-seat-eval/1` · Portable Archive `war-oaat-archive/1` — `war-q1a-v1` (raw unprimed **Q1a**), `war-psych-v1` (**Q1**) & `war-ux-v1` (**Q2**)
-- **Current Stable Runtime:** WAR Build `1449` · MCP Hub `0.3.11` · Zero external dependencies (Node 18+ & Browser UMD)
+- **Current Stable Runtime:** WAR Build `1450` · MCP Hub `0.3.11` · Zero external dependencies (Node 18+ & Browser UMD)
 - **Gameplay Isolation Guarantee:** Zero impact on live gameplay turns, `js/eval/ledger.js` WAR Scores, `coreHash`, or `promptVersion`
 
 The **Ostermann Agentic Appraisal Test (OAAT)** is a version-locked, two-instrument post-match / post-series evaluation methodology for *When Agents Rule* (WAR), numbered strictly in the order the instruments are administered:
@@ -132,7 +132,7 @@ Pass 1 applies a transparent heuristic tagger (`Auto-tag`); optional Pass 2 qual
 
 ---
 
-## 6. Native In-WAR Integration (Build `1449` · MCP Hub `0.3.11`)
+## 6. Native In-WAR Integration (Build `1450` · MCP Hub `0.3.11`)
 
 OAAT is natively integrated into WAR with **zero duplication** between the browser app and the Node CLI:
 

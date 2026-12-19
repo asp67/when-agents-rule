@@ -1233,20 +1233,21 @@ class OpenAIAIManager {
         const r1 = v => Math.round(v * 10) / 10;
         const sight = g && typeof g.unitVision === 'function' ? g.unitVision(probe) : null;
         return { hp: Math.round(probe.maxHealth), attack: r1(probe.attack), ...OpenAIAIManager.withReach(probe.range),
-            ...(sight != null ? { sight: r1(sight) } : {}), speed: OpenAIAIManager.shownSpeed(probe.speed) };
+            ...(sight != null ? { sight: r1(sight) } : {}), speed: this.shownSpeed(probe.speed) };
     }
 
     // A unit's speed as a seat reads it: map units per second of the countdowns and ETAs it
-    // is given, at normal pace (asp67, 4 Dec 2026). The stat itself is a multiple of a
+    // is given (asp67, 4 Dec 2026). The stat itself is a multiple of a
     // worker's pace: the game loop moves a unit speed * 3 map units per game second, and at
     // normal pace a second of the seat's clock is NORMAL_SIM_SPEED game seconds (realSecs).
     // Shown as the bare stat, a militia's 1.1 read as map units per second: a seat 587 units
-    // from a shrine with 256 s left reckoned 534 s and gave up a march of 89 s. Fixed at
-    // normal pace, not the current one, so the figure does not change with the speed
-    // setting; it is exact at normal pace and whenever a Wonder stands, which holds the game
-    // there. The stat inside the game is unchanged.
-    static shownSpeed(speed) {
-        const pace = (typeof Game !== 'undefined' && Game.NORMAL_SIM_SPEED) || 2;
+    // from a shrine with 256 s left reckoned 534 s and gave up a march of 89 s. At the pace
+    // the match runs at now, as every ETA is (b1450). It was fixed at normal pace until then,
+    // and matches are mostly played at twice that: seats planned with half the real speed.
+    // The stat inside the game is unchanged.
+    shownSpeed(speed) {
+        const g = this.game;
+        const pace = (g && g.effectiveSimSpeed ? g.effectiveSimSpeed() : 0) || (typeof Game !== 'undefined' && Game.NORMAL_SIM_SPEED) || 2;
         return Math.round((speed || 0) * 3 * pace * 100) / 100;
     }
 
@@ -1528,7 +1529,7 @@ class OpenAIAIManager {
         // tell a held march from an ignored parameter, and unable to see that one
         // crossbowman is what its cavalry is waiting for.
         return { applied: true, speed: slow, setter,
-                 note: ` Matched to the slowest: all marching at ${OpenAIAIManager.shownSpeed(slow)} (${(setter && setter.type) || 'unit'} pace) so they arrive together.` };
+                 note: ` Matched to the slowest: all marching at ${this.shownSpeed(slow)} (${(setter && setter.type) || 'unit'} pace) so they arrive together.` };
     }
 
     travelEtaSec(unit, tx, tz) {
@@ -4216,7 +4217,7 @@ class OpenAIAIManager {
             // standing engine for a unit and waited for it to move.
             const treb = typeof isTrebuchetBuilding === 'function' && isTrebuchetBuilding(t) ? trebuchetTierOf(t) : null;
             return { type: t, requiredAge: reqAge, requiresTech: reqTech, cost: costOf(price), blockedBy,
-                ...(treb ? { becomesUnit: treb.unit, speed: OpenAIAIManager.shownSpeed(treb.speed) } : {}), ...OpenAIAIManager.withReach(treb ? treb.range : def.range) };
+                ...(treb ? { becomesUnit: treb.unit, speed: this.shownSpeed(treb.speed) } : {}), ...OpenAIAIManager.withReach(treb ? treb.range : def.range) };
         }).filter(Boolean);
 
         // The Wonder belongs in this list. It was in no vocabulary at all: a model's
@@ -4684,7 +4685,7 @@ The LAST message carries your CURRENT state as JSON; decide from it and issue on
 - "gameStats.opponents[].defeated" is a public true/false match status, even when "discovered" is false. Defeated rivals remain listed for history but are no longer competitors; do not search for or attack them to win. This status reveals no locations or terrain.
 - "gameStats.opponents[].population" counts EVERYTHING a discovered rival owns, villagers included — the same measure as your own "population.used", and NOT an army size. Everywhere else in these tools "units" means fighters and "workers" means villagers; this one number does not follow that rule, which is why it is not called units. "seenAlive" counts by type the units of theirs you have seen and not seen die, including ones whose whereabouts you lost; "seenSecondsAgo" says how old those sightings are.
 - "unlockedContent" lists the BUILDINGS your techs have unlocked; what you may place is "buildings.buildable". "research.researched" lists the TECHS you hold. Unlocked buildings and techs are not the same list and neither follows from the other by name: longbow unlocks the archery range, horseback unlocks the stable.
-- siege_engineering (academy) allows training engineers: light foot soldiers who march in a formation's rear and can build and repair trebuchets on site; only an engineer builds a trebuchet. A finished trebuchet is a weak UNIT on wheels: build trebuchet for a simple_trebuchet (speed ${OpenAIAIManager.shownSpeed(0.25)}, reach 50, sight 120), or from the iron age trebuchet_advanced for an advanced_trebuchet (speed ${OpenAIAIManager.shownSpeed(0.5)}, reach 60, sight 144). It throws stone only at enemy towers and tower sites, outranging a tower's 18, and only while it stands; it sees nothing but enemy towers, moves when you name it or as part of a formation and takes no population. Damaged trebuchets are repaired by engineers and villagers. build_structure sends your nearest free engineer from any distance; if a site's engineer falls, a free engineer within 40 of it takes over unasked. An engineer finishes its trebuchet before following orders, unless a unit hits it.
+- siege_engineering (academy) allows training engineers: light foot soldiers who march in a formation's rear and can build and repair trebuchets on site; only an engineer builds a trebuchet. A finished trebuchet is a weak UNIT on wheels: build trebuchet for a simple_trebuchet (reach 50, sight 120), or from the iron age trebuchet_advanced for an advanced_trebuchet (reach 60, sight 144). It throws stone only at enemy towers and tower sites, outranging a tower's 18, and only while it stands; it sees nothing but enemy towers, moves when you name it or as part of a formation and takes no population. Damaged trebuchets are repaired by engineers and villagers. build_structure sends your nearest free engineer from any distance; if a site's engineer falls, a free engineer within 40 of it takes over unasked. An engineer finishes its trebuchet before following orders, unless a unit hits it.
 
 ${OpenAIAIManager.TOOLS_ONLY_LINE}
 
@@ -7170,6 +7171,19 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             + lines.join('\n');
     }
 
+    // How the match was decided, for the closing message (b1450). It said only who won: a
+    // seat eliminated while a rival's Wonder was counting down wrote that the Wonder had won.
+    howItEnded(extra) {
+        const { reason, won, winner } = extra || {};
+        if (reason === 'wonder') return won ? ' Your Wonder stood for the required time.'
+            : ` ${winner || 'The winner'} held a Wonder for the required time.`;
+        if (reason === 'last_standing') return won ? ' Every rival has been eliminated.'
+            : ' You were eliminated: nothing you had left could fight, build, or train a unit that could.';
+        if (reason === 'mutual_destruction') return ' Nobody was left standing.';
+        if (reason === 'manual') return ' The match was stopped before anyone had met a win condition; the highest power score decided it.';
+        return '';
+    }
+
     async askFinalWord(controller, kind, extra) {
         if (!controller || controller._finalWordAsked) return null;
         controller._finalWordAsked = true;
@@ -7205,7 +7219,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const who = ai.civilization;
         const head = (kind === 'defeated')
             ? `${cont ? roundTag : 'THE MATCH'} IS OVER FOR YOU. You have been defeated as ${who}: nothing you have left can fight, build, or train a unit that could.`
-            : `${cont ? roundTag : 'THE MATCH'} HAS ENDED. ${extra && extra.won ? `You WON as ${who}.` : `You did not win. ${extra && extra.winner ? `${extra.winner} took it.` : ''}`}`;
+            : `${cont ? roundTag : 'THE MATCH'} HAS ENDED. ${extra && extra.won ? `You WON as ${who}.` : `You did not win.${extra && extra.winner ? ` ${extra.winner} took it.` : ''}`}${this.howItEnded(extra)}`;
         // The series words are for a seat a harness plays (b1274): final_word and
         // wait_for_turn are the hub's tools, and its harness stays joined for the next
         // match. A model behind an endpoint has neither, and its next match is a new
@@ -9106,7 +9120,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         if (this.isOwnedByAI(target, ai)) {
             console.log(`[OpenAIAI] ${ai.id}: Refused self-attack on "${target.name || target.type}"`);
             this.outcome('log.out.targetIsOwn', { target: target.name || target.type });
-            return `[ERROR] Target "${target.name || target.type}" is your own ${target.type}.`;
+            return `[ERROR] Target "${target.type}" is your own ${target.type}.`;
         }
 
         // Optional {type:count} detachment closest to the target; no map → the
@@ -9191,12 +9205,14 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // happens (asp67's match of 24 October, 23:14, was told it at 27-35 from the tower).
         if (target.type === 'tower' && (sel.siege || []).some(u => u && u.health > 0)) {
             this.outcome('log.out.attackDispatched', { count: unitsToAttack.length, target: target.name || target.type });
-            return `OK - ${unitsToAttack.length} unit(s) ORDERED against "${target.name || target.type}": they stand off out of its reach while the trebuchets throw, and attack it once the trebuchets have fallen.${sel.note}${form.note}${pace.note}${this.siegeWaitNote(marching, target.x, target.z, pace)}${escortNote}${siegeNote}`;
+            return `OK - ${unitsToAttack.length} unit(s) ORDERED against "${target.type}": they stand off out of its reach while the trebuchets throw, and attack it once the trebuchets have fallen.${sel.note}${form.note}${pace.note}${this.siegeWaitNote(marching, target.x, target.z, pace)}${escortNote}${siegeNote}`;
         }
+        // The type, as the state lists it, not target.name: that is the German source string,
+        // and English seats were told "engaging Tribok" (b1450).
         const inContact = nearest && nearest.d <= 30;
         if (inContact) {
             this.outcome('log.out.attackEngaging', { count: unitsToAttack.length, target: target.name || target.type });
-            return `OK - ${unitsToAttack.length} unit(s) engaging "${target.name || target.type}" — they are already in contact range.${sel.note}${pace.note}${escortNote}${siegeNote}${wonderNote}`;
+            return `OK - ${unitsToAttack.length} unit(s) engaging "${target.type}" — they are already in contact range.${sel.note}${pace.note}${escortNote}${siegeNote}${wonderNote}`;
         }
         // The LAST unit to arrive, not the NEAREST one. Quoting the closest unit's eta
         // for a force spread across the map promises the moment the fight STARTS as
@@ -9207,7 +9223,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // "You will be told when they arrive" outlived the thing that told them, and
         // a promise the harness no longer keeps is worse than no promise. The clock is
         // in "ordersInProgress" now, and it counts down every turn instead of once.
-        return `OK - ${unitsToAttack.length} unit(s) ORDERED to attack "${target.name || target.type}" and now MARCHING there (~${eta}s). They have not fought anything yet.${sel.note}${form.note}${pace.note}${this.siegeWaitNote(marching, target.x, target.z, pace)}${escortNote}${siegeNote}${wonderNote}`;
+        return `OK - ${unitsToAttack.length} unit(s) ORDERED to attack "${target.type}" and now MARCHING there (~${eta}s). They have not fought anything yet.${sel.note}${form.note}${pace.note}${this.siegeWaitNote(marching, target.x, target.z, pace)}${escortNote}${siegeNote}${wonderNote}`;
     }
 
     executeAttackPosition(ai, game, targetX, targetZ, unitsMap, unitIds, matchSpeed, formation) {
@@ -10152,12 +10168,13 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const loaded = u => carrying(u) ? 1 : 0;
         candidates.sort((a, b) => (rank(a) - rank(b)) || (loaded(a) - loaded(b)));
 
-        let moved = 0, deferred = 0, deferSecs = 0;
+        let moved = 0, deferred = 0, deferSecs = 0, walker = null;
         const deferToken = ++this._orderSeq;
         const pulledFrom = {};
         const spilled = {};      // resource -> amount destroyed by pulling a loaded worker
         for (const w of candidates) {
             if (moved >= count) break;
+            walker = w;
             const r = rank(w);
             const label = r === 0 ? 'idle' : r === 5 ? 'repairing' : r === 6 ? 'farming' : r === 7 ? 'scouting' : `from ${w.harvestTarget.type}`;
             pulledFrom[label] = (pulledFrom[label] || 0) + 1;
@@ -10241,7 +10258,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const d = WarMath.hypot(b.x - node.x, b.z - node.z);
             return (!best || d < best.d) ? { b, d } : best;
         }, null);
-        const haul = nearTC ? ` Each load is a ~${Math.max(1, Math.round(nearTC.d / (3 * 1.0)))}s walk back to your nearest Town Center.` : '';
+        // On the seat's clock and at the worker's own speed, like every ETA (b1450). It was
+        // game seconds: "133 s" for a walk of 33 s at the speed most matches are played at.
+        const haul = nearTC ? ` Each load is a ~${this.travelEtaSec({ x: node.x, z: node.z, speed: walker && walker.speed }, nearTC.b.x, nearTC.b.z)}s walk back to your nearest Town Center, one way.` : '';
         this.outcome('log.out.reassigned', { count: moved, res: resourceType, x: Math.round(node.x), z: Math.round(node.z), near: (gaveX || gaveZ) ? 'target' : 'tc', pulled: this.pulledCounts(pulledFrom), deferred });
         return `OK - Reassigned ${moved} worker(s) to harvest ${resourceType} at (${Math.round(node.x)}, ${Math.round(node.z)}) — the node ${nodeNote} — pulled: ${src}.${deferTxt}${spillTxt}${haul}${short}`;
     }

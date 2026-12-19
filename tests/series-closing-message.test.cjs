@@ -37,3 +37,15 @@ test('outside a series nothing changes', async () => {
     assert.match(s.lastSent(), /THE MATCH IS OVER FOR YOU\./);
     assert.match(s.lastSent(), /This is the final message you will receive; the game is closing/);
 });
+
+// b1450: "You did not win. viking took it." left a seat that had been eliminated to guess
+// how. With a rival's Wonder counting down, it wrote that the Wonder had won.
+test('the closing message says how the match was decided', async () => {
+    const said = async extra => { const s = await stubSeat({ reply: SAID }); await s.mgr.askFinalWord(s.c, 'ended', extra); return s.lastSent(); };
+    assert.match(await said({ won: false, winner: 'viking-1', reason: 'last_standing' }), /You did not win\. viking-1 took it\. You were eliminated: nothing you had left could fight/);
+    assert.match(await said({ won: true, winner: 'viking-1', reason: 'last_standing' }), /You WON as \w+\. Every rival has been eliminated\./);
+    assert.match(await said({ won: false, winner: 'viking-1', reason: 'wonder' }), /viking-1 took it\. viking-1 held a Wonder for the required time\./);
+    assert.match(await said({ won: true, winner: 'viking-1', reason: 'wonder' }), /You WON as \w+\. Your Wonder stood for the required time\./);
+    assert.match(await said({ won: false, winner: 'viking-1', reason: 'manual' }), /stopped before anyone had met a win condition/);
+    assert.match(await said({ won: false, winner: null, reason: 'mutual_destruction' }), /HAS ENDED\. You did not win\. Nobody was left standing\. This is the final/);
+});
