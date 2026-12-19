@@ -118,7 +118,7 @@ class OpenAIAIManager {
             ['explore', 'Send a unit to scout a map tile, or up to three in a row.',
              { tile: S('Tile label from map.exploration, e.g. "C5" — column letter, then row number.'),
                then: { type: 'array', items: { type: 'string' }, maxItems: 2, description: 'Up to 2 more tiles, visited in order after "tile". Optional.' },
-               unitType: S('Which unit type to send. Optional.'),
+               unitType: S('Which unit type to send; "worker" sends an idle one if you have one. Optional.'),
                unitIds: { type: 'array', items: { type: 'integer' }, description: 'Exact unit ids to send. Optional.' } }, ['tile']],
             ['move_units', 'Persistent movement order. Nearby combat interrupts march/guard/patrol; survivors regroup and resume. Scout never initiates combat. Incoming damage overrides all modes: fighters retaliate together, towers first; mobile threats obey chase limits. Regroup and resume afterward. A new order replaces it only for the units it names; "ordersInProgress" lists each order once with its unitIds. A formation slows its main body so priests and stragglers can rejoin. With a trebuchet, on any move but a scout (guard and hold until they reach their post), an enemy tower known or in sight that comes within the reach of a trebuchet on the way is besieged first (ordersInProgress shows "besieging"), then the order goes on.',
              Object.assign({mode:{type:'string',enum:['march','scout','guard','hold','patrol'],description:'Default march. Scout: travel without initiating combat; retaliate if attacked. Guard: travel then defend the position, chasing up to 64; there it also goes after whatever damages your units or buildings within 60 of it, trebuchets included, and returns. Hold: travel, then each unit keeps its spot: it attacks only what is within its own reach, and answers whatever attacks it or anything of yours only within 19 of its spot; melee units will not run down archers, so hold under your towers. Patrol: repeat between current group position and destination. New orders replace old ones for selected units.'},
@@ -6646,6 +6646,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // its own count while a batch is running, so this is the only increment.
         if (controller.stats) controller.stats.turnsExecuted++;
         controller._batch = { results: [] };
+        this._namedInReply = OpenAIAIManager.unitsNamedIn(cmds);   // for the builder pick (b1454)
         try {
             for (const c of cmds) {
                 if (this._stopped || controller.defeated) break;
@@ -6680,6 +6681,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             }
             const results = controller._batch.results;
             controller._batch = null;
+            this._namedInReply = null;
             // Numbered, so the model can tell WHICH of its commands failed. An
             // unlabelled list of three answers is a puzzle, not feedback — and the
             // position is the whole point when the second failed because the first
@@ -8632,7 +8634,13 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             }
         }
         const justSent = this.sentToScoutThisTurn(ai);
-        const pick = engineer ? { engineer, restore: false } : game.pickBuilder(ai, { x, z }, { forceBorrow: true, skip: justSent });
+        // Nor one this same reply sends somewhere by number (b1454). The seat cannot know
+        // whom the harness picks: a tower took worker #2, the explore after it named #2, and
+        // the site stood empty. Only when nobody else can build is such a one taken.
+        const named = this._namedInReply || new Set();
+        let pick = engineer ? { engineer, restore: false }
+            : game.pickBuilder(ai, { x, z }, { forceBorrow: true, skip: u => justSent(u) || named.has(Number(u.handle)) });
+        if (pick.error && named.size) pick = game.pickBuilder(ai, { x, z }, { forceBorrow: true, skip: justSent });
         if (pick.error === 'no_workers') {
             this.outcome('log.out.noWorkersBuild', { buildingType });
             return `[ERROR] You have no workers to build ${buildingType}.`;
@@ -8907,9 +8915,21 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         return ai.buildings.filter(b => b.underConstruction && b.health > 0 && OpenAIAIManager.siteStaffed(ai, b));
     }
 
+    // An idle worker goes to such a site by itself, and the note names it (b1454): "nobody is
+    // building there" had a seat spend its next command on a site a worker was walking to.
     leftSitesNote(ai, manned) {
         const left = manned.filter(b => b.underConstruction && b.health > 0 && !OpenAIAIManager.siteStaffed(ai, b));
-        return left.length ? ` This took the builder off: ${left.map(b => `${b.type} at (${Math.round(b.x)}, ${Math.round(b.z)})`).join(', ')}. Nobody is building there now.` : '';
+        if (!left.length) return '';
+        const next = left.find(b => !isTrebuchetBuilding(b.type));   // a trebuchet waits for an engineer
+        const hand = next && this.game.idleHandFor(ai, next);
+        return ` This took the builder off: ${left.map(b => `${b.type} at (${Math.round(b.x)}, ${Math.round(b.z)})`).join(', ')}. Nobody is building there now`
+            + (hand ? `; your idle worker #${hand.handle} at (${Math.round(hand.x)}, ${Math.round(hand.z)}) goes ${left.length > 1 ? `to the ${next.type} ` : ''}by itself.` : '.');
+    }
+
+    // Every unit the commands of one reply name by number.
+    static unitsNamedIn(cmds) {
+        const ids = (cmds || []).flatMap(c => (c && c.params && Array.isArray(c.params.unitIds)) ? c.params.unitIds : []);
+        return new Set(ids.map(Number).filter(Number.isFinite));
     }
 
     // Human-readable tally of a player's non-worker force, for mismatch feedback.
@@ -9547,11 +9567,27 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
     // A unit already sent this turn is therefore not available to the next command. Not
     // the harness choosing: it is refusing to silently undo an order the model has
     // already been told succeeded.
-    pickScout(ai, preferredType = null) {
+    pickScout(ai, preferredType = null, at = null) {
         const turn = this._turnOf(ai);
         const notSentYet = (u) => u._exploreTurn !== turn;
+        // Which worker (b1454): an idle one, the nearest; else the one whose work is cheapest
+        // to interrupt, as for a build (Game.pickBuilder). Neither takes a builder or a
+        // fighter. It was the first in the list, so "worker" could empty a building site
+        // while others gathered.
+        const pickWorker = () => {
+            const to = at || { x: 0, z: 0 };
+            let best = null, bestD = Infinity;
+            for (const u of ai.units) {
+                if (u.type !== 'worker' || u.health <= 0 || !notSentYet(u) || OpenAIAIManager.workerJob(this.game, u) !== 'idle') continue;
+                const d = WarMath.hypot(u.x - to.x, u.z - to.z);
+                if (d < bestD) { bestD = d; best = u; }
+            }
+            return best || this.game.pickBuilder(ai, to, { skip: u => !notSentYet(u) }).worker || null;
+        };
         if (preferredType) {
             const pt = String(preferredType).trim().toLowerCase();
+            const worker = pt === 'worker' ? pickWorker() : null;
+            if (worker) return worker;
             const ofType = ai.units.filter(u =>
                 (u.type || '').toLowerCase() === pt || (u.unitType || '').toLowerCase() === pt);
             const ofTypeFree = ofType.filter(notSentYet);
@@ -9582,10 +9618,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const far = farthest(idleMilitary.filter(u => !u.isMoving)) || farthest(idleMilitary);
         if (far) return far;
 
-        const idleWorker = ai.units.find(u => u.type === 'worker' && this.game.isIdleWorker(u) && notSentYet(u));
-        if (idleWorker) return idleWorker;
-        const freeWorker = ai.units.find(u => u.type === 'worker' && u.task !== 'building' && !u.isBuilding && notSentYet(u));
-        if (freeWorker) return freeWorker;
+        const worker = pickWorker();
+        if (worker) return worker;
 
         return ai.units.find(u => u.unitType !== 'support' && !this.isInCombat(u) && notSentYet(u)) ||
                ai.units.find(u => u.type !== 'worker' && u.unitType !== 'support' && notSentYet(u)) || null;
@@ -10494,7 +10528,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                          + `so nothing was sent. Name another unit with unitIds or another unitType, or send this tile next turn.`;
                 }
             }
-            scout = this.pickScout(ai, preferredType);
+            scout = this.pickScout(ai, preferredType, this.tileCentre(game, t.label || this.tileLabel(t.row, t.col)));
         }
         if (!scout) {
             // Distinguish "you own nothing that can scout" from "the one that could is
@@ -10507,8 +10541,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                   + `command, so nothing was sent. One explore per free unit per turn; name unitIds to choose who goes.`
                 : `[ERROR] No unit available to explore.`;
         }
-        const wasBusy = scout.type === 'worker' && !this.game.isIdleWorker(scout);
+        const wasBusy = scout.type === 'worker' && (!this.game.isIdleWorker(scout) || scout.task === 'repairing');
         const wasDoing = (scout.isBuilding || scout.task === 'building') ? 'building'
+            : scout.task === 'repairing' ? 'repairing'
             : (scout.farmRef || scout.task === 'farm_work') ? 'farming' : 'gathering';
         const manned = this.mannedSites(ai);
         const missedChoice = preferredType && !this.scoutMatchesChoice(scout, preferredType);

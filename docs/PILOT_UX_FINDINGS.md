@@ -82,6 +82,14 @@ The same three seats. Inkling 2 Small won in 14:16 by eliminating both. Both cha
 - **Looked at, left as it is:** 11 soldiers died at a tower while 13 defenders struck them, for 60 damage to units. This is the rule that a group answers a tower first. With soldiers striking whoever is in reach, all 11 still died, and the defenders lost 3 or 6 instead of none.
 - **Rejected:** suggested building spots, standing worker ratios, choosing units by place, automatic fallbacks.
 
+### Eighth round: one match on Build 1453, two MCP seats (20 December 2026)
+
+Gemini 4 Helium in pi against DeepSeek V4.1 Flash 1214 in its own harness. Helium's quota ran out at 22:55, and Qwen4-35B took the seat over from its 39th turn on, won, and answered the questionnaire under Helium's name. Not a result for either model. DeepSeek missed 20 rounds because its server was slow (212 s for a reply of 29 tokens), not because it thought too long. Both seats stopped at `taskComplete` without a nudge.
+
+- **Built** (1454): one way of picking workers wherever the seat leaves the choice open; the nearest idle worker takes up an abandoned site; "worker" in `explore` sends an idle one, and the tool says so. DeepSeek named the first of these, the replay showed the second. See `RULES-CHANGES.md`.
+- **Wrong:** that a trebuchet throws only at towers is said nowhere but in a reply (it is in the rules every seat gets; this one had lost them when its history was shortened).
+- **Rejected:** refusing to send a builder the seat names itself, other names for `targetId`, training queues, a threat warning derived from old sightings, speeding up a decided match.
+
 ---
 
 ## Priority Summary Table

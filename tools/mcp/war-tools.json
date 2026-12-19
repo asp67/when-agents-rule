@@ -179,7 +179,7 @@
           },
           "unitType": {
             "type": "string",
-            "description": "Which unit type to send. Optional."
+            "description": "Which unit type to send; \"worker\" sends an idle one if you have one. Optional."
           },
           "unitIds": {
             "type": "array",

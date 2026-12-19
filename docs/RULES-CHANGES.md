@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1454: the harness picks its workers by the same ladder everywhere (20 December 2026)
+
+**Which worker goes changes, wherever the seat leaves that choice open; a worker named by number still goes.** The system prompt is unchanged, so the prompt version stays. One tool text changes, so an MCP hub that is running has to be restarted. Do not pool matches from before and after.
+
+In a match on Build 1453 (two MCP seats) a tower took worker #2 as its builder, and the explore after it in the same reply named #2. The seat could not know whom the harness had picked, and spent a command of its next turn on the tower. Meanwhile the game sent an idle worker to the site by itself: the first in the list, a scout resting 674 units away beside the enemy's base. It died on the way; another worker stood idle at 189.
+
+- **`explore` with `unitType: "worker"`** sends an idle worker, the nearest to the tile. Without an idle one it takes the worker whose work is cheapest to interrupt, as `build_structure` does (`Game.pickBuilder`). It was the first in the list, so it could empty a building site while others gathered. A builder goes only when nobody else is left. An explore that names nobody still sends soldiers first.
+- **The tool text says so:** "worker" sends an idle one if you have one. The state counts idle workers and does not say which they are; the seat in that match considered the type, could not tell whom it would send, and guessed a number.
+- **`build_structure` does not take a worker that the same reply sends somewhere by number**, as long as another can build.
+- **An abandoned site is taken up by the nearest idle worker**, for every player. There is still no limit to the distance.
+- **The reply about an abandoned site names that worker:** "Nobody is building there now; your idle worker #13 at (-177, 144) goes by itself."
+
+**Tests:** `tests/worker-choice.test.cjs`.
+
 ## Build 1453: the replies say who builds, and when an order takes the builder away (19 December 2026)
 
 **Only replies change.** No order does anything else than before, and the system prompt and the tools are the same.

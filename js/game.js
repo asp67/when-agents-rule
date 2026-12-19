@@ -5496,6 +5496,21 @@ class Game {
         return best;
     }
 
+    // The idle worker nearest `site`: who takes it up unasked (b1454). It was whichever
+    // idle worker came first in the list, from any distance: in a match of 19 December 2026
+    // a scout resting beside the enemy's base walked 674 units for a tower, and died on the
+    // way, while another stood idle at 189.
+    idleHandFor(owner, site) {
+        let best = null, bestD = Infinity;
+        for (const u of (owner && owner.units) || []) {
+            if (u.type !== 'worker' || u.health <= 0 || u.task || u.isMoving || u.farmRef) continue;
+            if (u.isAttacking || u.attackTarget || u.attackMove) continue;
+            const d = WarMath.hypot(u.x - site.x, u.z - site.z);
+            if (d < bestD) { bestD = d; best = u; }
+        }
+        return best;
+    }
+
     // Send a worker to (continue) building a site.
     assignWorkerToSite(unit, site) {
         unit.task = 'building';
@@ -6190,7 +6205,10 @@ class Game {
             // (its builder died/was deleted), then auto-assign to unassigned farms.
             if (!unit.task && !unit.isMoving && !unit.farmRef) {
                 const orphanSite = this.findOrphanedConstruction(owner, unit);
-                if (orphanSite) { this.assignWorkerToSite(unit, orphanSite); return; }
+                // The nearest idle hand goes, which need not be this one (b1454).
+                const hand = orphanSite && (this.idleHandFor(owner, orphanSite) || unit);
+                if (hand) this.assignWorkerToSite(hand, orphanSite);
+                if (hand === unit) return;
                 // Farms need a drop-off to be worth working. Without a finished Town
                 // Center this auto-assign fought the farm branch's release — it
                 // re-hired the very hand that had just walked off the field, so the
