@@ -67,6 +67,12 @@ Three seats: Muse Glimmer 1.5 and Inkling 2 Small (both OpenRouter), Qwen4-35B. 
 - **Read Inkling's result with care:** 114 of its 117 commands were `assign_workers` without a resource, which its own reasoning said it had to name. The cause is the model or the provider, not the tool description: Inkling 2 Mini fills the field in.
 - **Rejected:** an example call in every error, early hints, rally points, production queues.
 
+### Sixth round: one match on Build 1451 (19 December 2026)
+
+The same three seats. Muse Glimmer 1.5 won in 23:46. Inkling 2 Small gave 98.7 % valid commands this time, so the round before was the provider's route, not the model and not the tool description.
+
+- **Built** (1452): `repair_building` finishes an unfinished building and goes to the building named or to none; `research.available` says what each technology does. See `RULES-CHANGES.md`.
+
 ---
 
 ## Priority Summary Table

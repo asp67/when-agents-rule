@@ -6,6 +6,23 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1452: repair_building finishes a site, and research says what it does (19 December 2026)
+
+**What a seat can order and what it is told change; fights and prices do not.** The system prompt is unchanged, so the prompt version stays. Do not pool matches from before and after.
+
+**`repair_building` repairs or finishes.** Seats sent workers to "repair" a building that did not get finished. In the December recordings 23 such orders named an unfinished building of their own: 17 were refused, mostly with a note that sites finish by themselves. That is not so when the builder has died or was sent elsewhere and every other worker is busy.
+- **At the coordinates of an unfinished building, the workers build on at it.** This holds for every kind, Wonders included. Further hands add to the builder already there, so a site goes up faster; they also stand in harm's way while they work (asp67: a fair trade). A trebuchet site still takes engineers only.
+- **The order goes to the building named, or to none.** It went to the nearest *damaged* one within 12: three workers sent to finish a tower went to the academy beside it, which stood at 100 % when rounded. Of 226 orders with coordinates in December, 221 named a building to within 1; the reach is now 3. A trebuchet on wheels keeps 12, as it may have rolled on.
+- **If that building is whole, or gone, the reply says so and nobody is sent.** It lists what is damaged or unfinished.
+- **Without coordinates nothing changes:** the most damaged finished building, never a site.
+- The human player's workers could already do both.
+
+**`research.available` carries `effect`.** It named the price and the building, but not what the technology does, which the human player reads in the menu. Seats guessed: "speed" (Yamato, villagers only) was bought to help "scouts and army", "philosophy" (+10 health) to unlock siege engineering. The text is written from the data the rules apply, for example `workers +20% speed`, `infantry +3 attack` or `unlocks stable`.
+
+**For the evaluation:** the new refusal code `noBuildingThere` is the seat's own error, unless its state still showed a building there. Verdicts on older transcripts do not change.
+
+**Tests:** `tests/repair-or-finish.test.cjs`, `tests/tech-effects.test.cjs`. `tools/mcp/war-tools.json` is rebuilt for the tool's description.
+
 ## Build 1451: soldiers no longer walk past enemies they can strike (19 December 2026)
 
 **A rules change.** Battles go differently, above all for a side defending itself. Do not pool matches from before and after.

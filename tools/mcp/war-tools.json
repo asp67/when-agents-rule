@@ -135,7 +135,7 @@
     },
     {
       "name": "repair_building",
-      "description": "Send workers to repair a damaged building or trebuchet; for a trebuchet free engineers go too. At the coordinates of your trebuchet site, free engineers go to build it. Omit the coordinates to repair the most damaged one.",
+      "description": "Send workers to repair a damaged building or finish an unfinished one, at its coordinates. A damaged trebuchet takes free engineers too; a trebuchet site takes engineers only. Omit the coordinates to repair the most damaged one.",
       "inputSchema": {
         "type": "object",
         "properties": {

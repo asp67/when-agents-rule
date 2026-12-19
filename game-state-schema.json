@@ -995,6 +995,10 @@
               "id": {
                 "type": "string"
               },
+              "effect": {
+                "type": "string",
+                "description": "What the research does, e.g. \"infantry +3 attack\" or \"unlocks stable\" (since build 1452)."
+              },
               "cost": {
                 "$ref": "#/$defs/cost"
               },

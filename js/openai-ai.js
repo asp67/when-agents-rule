@@ -113,7 +113,7 @@ class OpenAIAIManager {
                              count: I('How many. Default 3, max 20; for "farm", every unmanned farm.'),
                              from: S('Any key from "workers" — where to TAKE them. "building" and "fighting" are taken when that ends. Omit to take idle first, then your largest stockpile.'),
                              whenCarrying: S('spillLoad|deliverLoad|skipAssignment — what a chosen worker does if it is carrying. Default spillLoad: move now, the load is lost.') }, XZ), []],
-            ['repair_building', 'Send workers to repair a damaged building or trebuchet; for a trebuchet free engineers go too. At the coordinates of your trebuchet site, free engineers go to build it. Omit the coordinates to repair the most damaged one.',
+            ['repair_building', 'Send workers to repair a damaged building or finish an unfinished one, at its coordinates. A damaged trebuchet takes free engineers too; a trebuchet site takes engineers only. Omit the coordinates to repair the most damaged one.',
              Object.assign({ count: I('How many workers (and engineers, for a trebuchet). Default 1, max 5.') }, XZ), []],
             ['explore', 'Send a unit to scout a map tile, or up to three in a row.',
              { tile: S('Tile label from map.exploration, e.g. "C5" — column letter, then row number.'),
@@ -780,6 +780,9 @@ class OpenAIAIManager {
                 }
                 return true;
             }
+            // The state still showed a building there (b1452): it fell while the seat thought.
+            case 'noBuildingThere':
+                return fb.some(b => b && (b.x - Number(p.targetX)) * (b.x - Number(p.targetX)) + (b.z - Number(p.targetZ)) * (b.z - Number(p.targetZ)) <= 9);
             case 'noMilitaryMove':
             case 'noMilitaryAttack':
                 return combatInState > 0;
@@ -4078,7 +4081,7 @@ class OpenAIAIManager {
                 const blockedBy = [];
                 if (!ai.buildings.some(b => b.type === at && !b.underConstruction)) blockedBy.push('host');
                 if (!ai.resources.hasResources(cost)) blockedBy.push('cost');
-                return { id: tid, cost, researchAt: t.researchAt, blockedBy };
+                return { id: tid, effect: OpenAIAIManager.techEffect(ai.civilization, tid, t), cost, researchAt: t.researchAt, blockedBy };
             });
 
         const researchObj = {
@@ -10265,36 +10268,24 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         return `OK - Reassigned ${moved} worker(s) to harvest ${resourceType} at (${Math.round(node.x)}, ${Math.round(node.z)}) — the node ${nodeNote} — pulled: ${src}.${deferTxt}${spillTxt}${haul}${short}`;
     }
 
-    // Put workers on fixing a damaged own building (free; uses the build task's
-    // machinery — game.assignWorkersToBuilding routes to task 'repairing').
+    // Put workers on a building of their own: mend a damaged one, or build on at an
+    // unfinished one (b1452; asp67: models sent "repair troops" to a site that did not get
+    // finished). Free. game.assignWorkersToBuilding tells the two apart, for the human
+    // player's workers too. Hands add up on both, and stand in harm's way while they do.
     executeRepairBuilding(ai, game, params) {
         // A trebuchet on wheels is mended like a building (b1110).
-        const damaged = ai.buildings.filter(b => !b.underConstruction && b.health > 0 && b.health < b.maxHealth)
-            .concat(ai.units.filter(u => u.unitType === 'siege' && u.health > 0 && u.health < u.maxHealth));
-        // A trebuchet site named by its coordinates takes engineers to build it (b1110,
-        // asp67: "an engineer can be sent to a trebuchet build site with a repair or build
-        // order"). Only when named: the most damaged one is never a site.
-        const sites = (OpenAIAIManager.given(params.targetX) && OpenAIAIManager.given(params.targetZ))
-            ? ai.buildings.filter(b => b.underConstruction && b.health > 0 && typeof isTrebuchetBuilding === 'function' && isTrebuchetBuilding(b.type)) : [];
-        const site = sites.find(b => WarMath.hypot(b.x - Number(params.targetX), b.z - Number(params.targetZ)) <= 12);
-        if (site) {
-            const count = Math.max(1, Math.min(params.count || 1, 5));
-            const engineers = ai.units.filter(u => u.type === 'engineer' && u.health > 0 && !u.isAttacking && !Game.engineerBusy(u))
-                .sort((a, b) => WarMath.hypot(a.x - site.x, a.z - site.z) - WarMath.hypot(b.x - site.x, b.z - site.z)).slice(0, count);
-            if (!engineers.length) {
-                this.outcome('log.out.noEngineer', {});
-                const owned = ai.units.some(u => u.type === 'engineer' && u.health > 0);
-                return `[ERROR] ${site.type} at (${Math.round(site.x)}, ${Math.round(site.z)}) is a site: only engineers build it, and ` + (owned
-                    ? 'none is free (all fighting or on a trebuchet already).' : 'you have none. Train one at the academy.');
-            }
-            engineers.forEach(e => { game.sendEngineer(e, site, 'building'); e._orderToken = ++this._orderSeq; });
-            const pct = Math.round(Math.min(1, (site.buildProgress || 0) / (site.buildTime || 10000)) * 100);
-            return `OK - ${engineers.map(e => 'engineer #' + e.handle).join(', ')} go${engineers.length === 1 ? 'es' : ''} to build your ${site.type} at (${Math.round(site.x)}, ${Math.round(site.z)}), ${pct}% built.`;
-        }
-        if (damaged.length === 0) {
-            this.outcome('log.out.nothingToRepair', {});
-            return `[ERROR] None of your buildings are damaged — nothing to repair. (Construction SITES are finished automatically by the worker build_structure assigned.)`;
-        }
+        const engines = ai.units.filter(u => u.unitType === 'siege' && u.health > 0 && u.health < u.maxHealth);
+        const own = ai.buildings.filter(b => b.health > 0);
+        const damaged = own.filter(b => !b.underConstruction && b.health < b.maxHealth).concat(engines);
+        const trebSite = b => b.underConstruction && typeof isTrebuchetBuilding === 'function' && isTrebuchetBuilding(b.type);
+        const at = b => `${b.type} at (${Math.round(b.x)}, ${Math.round(b.z)})`;
+        const built = b => Math.round(Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000)) * 100);
+        // What an order could go to, for a refusal.
+        const open = () => {
+            const list = damaged.map(b => `${at(b)} ${Math.round(b.health / b.maxHealth * 100)}% HP`)
+                .concat(own.filter(b => b.underConstruction).map(b => `${at(b)} ${built(b)}% built`));
+            return list.length ? ` Damaged or unfinished now: ${list.join('; ')}.` : ' Nothing of yours is damaged or unfinished.';
+        };
         let target;
         const gaveX = OpenAIAIManager.given(params.targetX);
         const gaveZ = OpenAIAIManager.given(params.targetZ);
@@ -10302,21 +10293,48 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const tx = Number(params.targetX), tz = Number(params.targetZ);
             if (!gaveX || !gaveZ || !Number.isFinite(tx) || !Number.isFinite(tz)) {
                 this.outcome('log.out.repairNeedsCoords', {});
-                return `[ERROR] repair_building needs BOTH numeric "targetX" and "targetZ" (of YOUR damaged building), or omit both to repair your most damaged one.`;
+                return `[ERROR] repair_building needs BOTH numeric "targetX" and "targetZ" (of YOUR building), or omit both to repair your most damaged one.`;
             }
-            let best = null, bd = Infinity;
-            damaged.forEach(b => {
-                const d = WarMath.hypot(b.x - tx, b.z - tz);
-                if (d < bd) { bd = d; best = b; }
-            });
-            if (!best || bd > 12) {
-                const list = damaged.map(b => `${b.type} at (${Math.round(b.x)}, ${Math.round(b.z)}) ${Math.round(b.health / b.maxHealth * 100)}% HP`).join('; ');
-                this.outcome('log.out.noDamagedNear', { x: Math.round(tx), z: Math.round(tz) });
-                return `[ERROR] No damaged building of yours near (${Math.round(tx)}, ${Math.round(tz)}). Damaged now: ${list}.`;
+            // The building that stands THERE, damaged, unfinished or whole, and no other
+            // (b1452). It was the nearest damaged one within 12: a seat that named its
+            // unfinished tower had three workers sent to the academy beside it, and one
+            // whose building had just fallen would have had a neighbour mended. Of 226
+            // such orders in December, 221 named a building to within 1. Only a trebuchet
+            // on wheels may have rolled on since the state was read.
+            const near = (list, reach) => list.map(b => ({ b, d: WarMath.hypot(b.x - tx, b.z - tz) }))
+                .filter(e => e.d <= reach).sort((a, b) => a.d - b.d)[0];
+            const hit = near(own, 3) || near(engines, 12);
+            if (!hit) {
+                this.outcome('log.out.noBuildingThere', { x: Math.round(tx), z: Math.round(tz) });
+                return `[ERROR] No building of yours at (${Math.round(tx)}, ${Math.round(tz)}).${open()}`;
             }
-            target = best;
+            target = hit.b;
+            if (!target.underConstruction && target.health >= target.maxHealth) {
+                this.outcome('log.out.noDamagedNear', { x: Math.round(target.x), z: Math.round(target.z) });
+                return `[ERROR] Your ${at(target)} is finished and undamaged.${open()}`;
+            }
+        } else if (damaged.length === 0) {
+            this.outcome('log.out.nothingToRepair', {});
+            return `[ERROR] None of your buildings are damaged — nothing to repair.` + (own.some(b => b.underConstruction)
+                ? ` To finish an unfinished one, give its coordinates.${open()}` : '');
         } else {
             target = damaged.reduce((a, b) => (a.health / a.maxHealth <= b.health / b.maxHealth ? a : b));
+        }
+        // A trebuchet site takes engineers to build it (b1110, asp67: "an engineer can be
+        // sent to a trebuchet build site with a repair or build order").
+        if (trebSite(target)) {
+            const site = target;
+            const count = Math.max(1, Math.min(params.count || 1, 5));
+            const engineers = ai.units.filter(u => u.type === 'engineer' && u.health > 0 && !u.isAttacking && !Game.engineerBusy(u))
+                .sort((a, b) => WarMath.hypot(a.x - site.x, a.z - site.z) - WarMath.hypot(b.x - site.x, b.z - site.z)).slice(0, count);
+            if (!engineers.length) {
+                this.outcome('log.out.noEngineer', {});
+                const owned = ai.units.some(u => u.type === 'engineer' && u.health > 0);
+                return `[ERROR] ${at(site)} is a site: only engineers build it, and ` + (owned
+                    ? 'none is free (all fighting or on a trebuchet already).' : 'you have none. Train one at the academy.');
+            }
+            engineers.forEach(e => { game.sendEngineer(e, site, 'building'); e._orderToken = ++this._orderSeq; });
+            return `OK - ${engineers.map(e => 'engineer #' + e.handle).join(', ')} go${engineers.length === 1 ? 'es' : ''} to build your ${at(site)}, ${built(site)}% built.`;
         }
         const count = Math.max(1, Math.min(params.count || 1, 5));
         // A trebuchet is mended by engineers as well as villagers (b1110).
@@ -10331,8 +10349,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             // Only villagers repair buildings, towers included; engineers mend only
             // trebuchets (b1110). Said, when engineers are all this seat could have sent.
             const engNote = !siegeJob && ai.units.some(u => u.type === 'engineer' && u.health > 0)
-                ? ' Only villagers repair buildings; engineers mend trebuchets only.' : '';
-            return `[ERROR] No workers available to repair (all are constructing).${engNote}`;
+                ? ` Only villagers ${target.underConstruction ? 'build' : 'repair'} buildings; engineers ${target.underConstruction ? 'build' : 'mend'} trebuchets only.` : '';
+            return `[ERROR] No workers available to ${target.underConstruction ? 'build' : 'repair'} (all are constructing).${engNote}`;
         }
         // Counted BEFORE assignWorkersToBuilding retasks them, or they all read as
         // repairers and the idle ones among them would go unnoticed.
@@ -10344,6 +10362,12 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         workers.forEach(w => { w._orderToken = ++this._orderSeq; });
         const mode = game.assignWorkersToBuilding(workers, target);
         if (!mode) { this.outcome('log.out.repairFailed', {}); return `[ERROR] Could not start the repair (the building may have just been destroyed).`; }
+        if (mode === 'building') {
+            this.outcome('log.out.siteManned', { count: workers.length, type: target.type, x: Math.round(target.x), z: Math.round(target.z), pct: built(target) });
+            return `OK - ${workers.length} worker(s) go to build your unfinished ${at(target)}, ${built(target)}% built. ` + (target.type === 'farm'
+                ? 'One stays on as its farmer; any others idle when it is finished.'
+                : 'They idle when it is finished — reassign them to resources afterwards.');
+        }
         const pct = Math.round(target.health / target.maxHealth * 100);
         const barrier = game.repairBarrierMsLeft ? game.repairBarrierMsLeft(target) : 0;
         const barrierNote = barrier > 0
@@ -11326,6 +11350,39 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // A copy (b1448): the state is sent at once but recorded when the answer is in, and the
         // ledger's own object went on counting, so a transcript held deaths the seat never read.
         return { involved, lost: Object.assign({}, side.lost) };
+    }
+
+    // What a research does, for "research.available" (b1452). It carried the price and the
+    // host but not the effect, which the human player reads in the research menu: seats
+    // guessed from the name, and one bought "speed" for its scouts and army (it is the
+    // villagers'). Written from the data the rules apply, in the ids the state uses, so it
+    // cannot say something else than what happens.
+    static techEffect(civId, techId, tech) {
+        const parts = [];
+        const opens = ((tech.unlocks && tech.unlocks.buildings) || []).slice();
+        const units = (typeof getCivilization === 'function' && typeof getUnitDefFor === 'function' && typeof OpenAIAIManager.prototype.trainableUnitsFor === 'function')
+            ? OpenAIAIManager.prototype.trainableUnitsFor(civId).map(u => u.id).filter(id => (getUnitDefFor(civId, id) || {}).requiresTech === techId) : [];
+        for (const id of ((tech.unlocks && tech.unlocks.unitTypes) || []).concat(units)) if (!opens.includes(id)) opens.push(id);
+        if (opens.length) parts.push('unlocks ' + opens.join(', '));
+        const b = tech.bonus;
+        if (b) {
+            const who = { all_military: 'all military units', all_units: 'all units', all_buildings: 'all buildings', worker: 'workers', ranged: 'ranged units' }[tech.appliesTo] || tech.appliesTo;
+            const pc = v => '+' + Math.round(v * 100) + '%';
+            const gains = [];
+            if (b.attack) gains.push('+' + b.attack + ' attack');
+            if (b.health) gains.push('+' + b.health + ' health');
+            if (b.range) gains.push('+' + b.range + ' range');
+            if (b.speed) gains.push(pc(b.speed) + ' speed');
+            if (b.harvestRate) gains.push(pc(b.harvestRate) + ' carried per trip');
+            if (b.buildSpeed) gains.push(pc(b.buildSpeed) + ' building speed');
+            if (b.trainSpeed) gains.push(pc(b.trainSpeed) + ' training speed');
+            if (b.visionRange) gains.push(pc(b.visionRange) + ' sight');
+            if (b.buildingDamage) gains.push(pc(b.buildingDamage) + ' damage to buildings');
+            if (gains.length) parts.push(who + ' ' + gains.join(', '));
+            // Priests heal at 0.8 of the full rate until this is held (Game.updateHealing).
+            if (b.healPower) parts.push('priests heal ' + pc(b.healPower / 0.8) + ' per second');
+        }
+        return parts.join('; ');
     }
 
     // Is anybody building this site: at it, on the way, or fighting off an attacker and

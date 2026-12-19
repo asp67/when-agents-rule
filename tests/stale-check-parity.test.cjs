@@ -44,6 +44,8 @@ const CASES = [
     ['nothing damaged', 'nothingToRepair', 'repair_building', {}, [], s => { s.friendlyBuildings[0].healthPct = 100; }],
     ['damage near the spot', 'noDamagedNear', 'repair_building', { targetX: 10, targetZ: 0 }, [], null],
     ['damage far from the spot', 'noDamagedNear', 'repair_building', { targetX: 500, targetZ: 500 }, [], null],
+    ['a building shown at the spot', 'noBuildingThere', 'repair_building', { targetX: 0, targetZ: 0 }, [], s => { s.friendlyBuildings[0].x = 1; s.friendlyBuildings[0].z = 1; }],
+    ['no building shown at the spot', 'noBuildingThere', 'repair_building', { targetX: 500, targetZ: 500 }, [], null],
     ['damage, no spot given', 'noDamagedNear', 'repair_building', {}, [], null],
     ['fighters in the state', 'noMilitaryMove', 'move_units', { targetX: 5, targetZ: 5 }, [], null],
     ['no fighter in the state', 'noMilitaryMove', 'move_units', { targetX: 5, targetZ: 5 }, [], s => { s.friendlyUnits.shift(); }],

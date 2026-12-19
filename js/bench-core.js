@@ -647,7 +647,7 @@ function resolve(v, tags) {
 const CLASSES = Object.freeze({
     done: ['ageUpStarted', 'assignQueued', 'attackDispatched', 'attackEngaging', 'attackMarching', 'attackMoving',
         'buildStarted', 'deleted', 'destroyed', 'exploreSent', 'moveUnits', 'reassigned', 'repairStarted',
-        'researchStarted', 'trainUnit'],
+        'researchStarted', 'siteManned', 'trainUnit'],
     constraint: ['alreadyResearched', 'alreadyResearching', 'alreadyUpgrading', 'alreadyWonder', 'assignFromBusy', 'commandLimit',
         'assignFromEmpty', 'assignIdleTaken', 'buildNeedsTech', 'buildingCannotTrainTier', 'buildingNeedsAge',
         'buildingUnderConstr', 'cannotAfford', 'exploreAlreadySent', 'farmAllManned', 'farmManned', 'farmUnderConstr',
@@ -662,7 +662,7 @@ const CLASSES = Object.freeze({
     reference: ['assignBadCarry', 'assignBadFrom', 'assignBadSpill', 'assignFromSame', 'assignNeedsCoords',
         'assignNeedsResource', 'attackNeedsCoords', 'attackNoMatch', 'civCannotBuild', 'civCannotTrain',
         'exploreBadTile', 'exploreNeedsTile', 'missingParam', 'exploreRouteTooLong', 'farmNeedsCoords', 'moveBadMode', 'moveNeedsCoords', 'moveNoMatch',
-        'misnamedCoords', 'notAResearchTech', 'notACommand', 'offMap', 'towerNearEnemyTC', 'siegeCannotAttack', 'renamedBuilding', 'repairNeedsCoords', 'targetIsOwn',
+        'misnamedCoords', 'notAResearchTech', 'notACommand', 'offMap', 'towerNearEnemyTC', 'siegeCannotAttack', 'renamedBuilding', 'noBuildingThere', 'repairNeedsCoords', 'targetIsOwn',
         'targetNotFound', 'targetOutOfSight', 'techIsBuilding', 'unknownBuilding', 'unknownTech', 'unknownUnit', 'unparsedCall', 'rawToolMarkup'],
     harness: ['executionFailed'],
     meta: ['healDropped', 'healStripped', 'laneDropped', 'roundMissed'],

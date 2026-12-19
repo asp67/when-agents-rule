@@ -27,7 +27,7 @@
         'exploreBadTile', 'exploreNeedsTile', 'missingParam', 'exploreRouteTooLong', 'farmNeedsCoords',
         'moveBadMode', 'moveNeedsCoords', 'moveNoMatch', 'misnamedCoords', 'notAResearchTech',
         'notACommand', 'offMap', 'towerNearEnemyTC', 'siegeCannotAttack', 'renamedBuilding',
-        'repairNeedsCoords', 'targetIsOwn', 'targetNotFound', 'targetOutOfSight', 'techIsBuilding',
+        'noBuildingThere', 'repairNeedsCoords', 'targetIsOwn', 'targetNotFound', 'targetOutOfSight', 'techIsBuilding',
         'unknownBuilding', 'unknownTech', 'unknownUnit', 'unparsedCall', 'rawToolMarkup'
     ]);
 
@@ -36,7 +36,7 @@
         'targetOutOfSight', 'offMap', 'exploreBadTile', 'exploreNeedsTile', 'exploreRouteTooLong',
         'moveNeedsCoords', 'attackNeedsCoords', 'farmNeedsCoords', 'repairNeedsCoords',
         'misnamedCoords', 'towerNearEnemyTC', 'notDiscovered', 'noTCPlacement', 'targetNotFound',
-        'attackNoMatch', 'moveNoMatch', 'targetIsOwn', 'noDamagedNear'
+        'attackNoMatch', 'moveNoMatch', 'targetIsOwn', 'noDamagedNear', 'noBuildingThere'
     ]);
 
     const TRAINER_BUILDINGS = new Set([
@@ -513,6 +513,9 @@
                         }
                         break;
                     }
+                    case 'noBuildingThere':
+                        isStale = fb.some(b => b && Math.hypot(b.x - Number(p.targetX), b.z - Number(p.targetZ)) <= 3);
+                        break;
                     case 'noMilitaryMove':
                     case 'noMilitaryAttack':
                         isStale = combatInState > 0;
