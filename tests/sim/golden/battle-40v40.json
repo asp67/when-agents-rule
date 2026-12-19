@@ -96,7 +96,7 @@
   }
  },
  {
-  "hash": "3383d18ab791301e",
+  "hash": "190e0df7fd856e4f",
   "summary": {
    "t": 15,
    "seats": [
@@ -116,7 +116,7 @@
       "scout_cavalry": 8,
       "priest": 6
      },
-     "hp": 3125,
+     "hp": 3121,
      "buildings": 1,
      "research": 0
     },
@@ -144,7 +144,7 @@
   }
  },
  {
-  "hash": "0d37742169b2ed7b",
+  "hash": "ba739c85db8a1d91",
   "summary": {
    "t": 20,
    "seats": [
@@ -164,7 +164,7 @@
       "scout_cavalry": 2,
       "priest": 6
      },
-     "hp": 2630,
+     "hp": 2623,
      "buildings": 1,
      "research": 0
     },
@@ -192,7 +192,7 @@
   }
  },
  {
-  "hash": "ed84a3dcad497685",
+  "hash": "22e7d4339f86098f",
   "summary": {
    "t": 25,
    "seats": [
@@ -207,11 +207,11 @@
       50
      ],
      "units": {
-      "warrior": 14,
-      "archer": 8,
+      "warrior": 13,
+      "archer": 10,
       "priest": 6
      },
-     "hp": 2234,
+     "hp": 2251,
      "buildings": 1,
      "research": 0
     },
@@ -231,7 +231,7 @@
       "scout_cavalry": 8,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3310,
      "buildings": 3,
      "research": 0
     }
@@ -239,7 +239,7 @@
   }
  },
  {
-  "hash": "cfae9e2533a34faa",
+  "hash": "b78936fee6cbccc7",
   "summary": {
    "t": 30,
    "seats": [
@@ -254,11 +254,11 @@
       50
      ],
      "units": {
-      "warrior": 5,
-      "archer": 2,
-      "priest": 5
+      "warrior": 4,
+      "archer": 7,
+      "priest": 6
      },
-     "hp": 686,
+     "hp": 787,
      "buildings": 1,
      "research": 0
     },
@@ -275,10 +275,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 8,
+      "scout_cavalry": 7,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3102,
      "buildings": 3,
      "research": 0
     }
@@ -286,7 +286,7 @@
   }
  },
  {
-  "hash": "9234aca6cd28e1da",
+  "hash": "cc679274dd6cb450",
   "summary": {
    "t": 35,
    "seats": [
@@ -300,8 +300,11 @@
       100,
       50
      ],
-     "units": {},
-     "hp": 0,
+     "units": {
+      "archer": 3,
+      "priest": 6
+     },
+     "hp": 451,
      "buildings": 1,
      "research": 0
     },
@@ -318,10 +321,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 8,
+      "scout_cavalry": 6,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3083,
      "buildings": 3,
      "research": 0
     }
@@ -329,7 +332,7 @@
   }
  },
  {
-  "hash": "b26a36e7850c55e8",
+  "hash": "0378ec907ad6d3eb",
   "summary": {
    "t": 40,
    "seats": [
@@ -361,10 +364,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 8,
+      "scout_cavalry": 6,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3213,
      "buildings": 3,
      "research": 0
     }
@@ -372,7 +375,7 @@
   }
  },
  {
-  "hash": "721fb73240563307",
+  "hash": "3d70bb84eec5efab",
   "summary": {
    "t": 45,
    "seats": [
@@ -404,10 +407,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 8,
+      "scout_cavalry": 6,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3232,
      "buildings": 3,
      "research": 0
     }
@@ -415,7 +418,7 @@
   }
  },
  {
-  "hash": "9b6569b948625135",
+  "hash": "e6dd24b3ff1e63e4",
   "summary": {
    "t": 50,
    "seats": [
@@ -447,10 +450,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 8,
+      "scout_cavalry": 6,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3240,
      "buildings": 3,
      "research": 0
     }
@@ -458,7 +461,7 @@
   }
  },
  {
-  "hash": "8fa2085fdb926a56",
+  "hash": "981d2789d3c683b0",
   "summary": {
    "t": 55,
    "seats": [
@@ -490,10 +493,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 8,
+      "scout_cavalry": 6,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3240,
      "buildings": 3,
      "research": 0
     }
@@ -501,7 +504,7 @@
   }
  },
  {
-  "hash": "02ba4bd1562c6833",
+  "hash": "462c0742d3f87e7a",
   "summary": {
    "t": 60,
    "seats": [
@@ -533,10 +536,10 @@
      "units": {
       "warrior": 14,
       "archer": 12,
-      "scout_cavalry": 8,
+      "scout_cavalry": 6,
       "priest": 6
      },
-     "hp": 3440,
+     "hp": 3240,
      "buildings": 3,
      "research": 0
     }

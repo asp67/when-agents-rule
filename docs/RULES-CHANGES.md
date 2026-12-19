@@ -6,6 +6,33 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1451: soldiers no longer walk past enemies they can strike (19 December 2026)
+
+**A rules change.** Battles go differently, above all for a side defending itself. Do not pool matches from before and after.
+
+Soldiers answer whoever hit them, and an army keeps to that one target so that hits from two sides do not make it turn to and fro. But they also walked past everyone else on the way. In a match on Build 1450, 28 defenders ran at an archer behind the enemy's front and passed its 29 comrades without striking one.
+
+- **Now a soldier whose target is out of reach strikes the nearest enemy fighter it can reach.** It stays there while one is in reach and keeps its target, then goes after it again. This holds for every unit on every side: auto-defense, standing orders, rule-based seats and the human player.
+- **Unchanged:**
+  - A target in reach is struck first.
+  - A building, a tower or a Wonder as the target is still gone after without stopping.
+  - So is a unit an order names.
+  - Workers, priests and trebuchets in reach stop nobody, and a worker fights only whoever hit it.
+  - A scout, and an army sent at a Wonder, strike only those who attack them.
+- **Measured** by replaying that battle from the recording (verified up to its start):
+
+  | | Build 1450 | Build 1451 |
+  |---|---|---|
+  | Damage by the 28 defenders | 50 | 1,050 |
+  | Damage by the 29 attackers | 2,062 | 1,858 |
+  | Defenders lost | 24 | 21 |
+  | Attackers lost | 1 | 13 |
+
+  The attackers still win. A battle from another recorded match, 17 attackers against 6 defenders, ended with the same losses on both sides.
+- **Hashes:** the rules hash moves, and recordings from earlier builds re-simulate only on their own build. The harness hash and the prompt version do not move. The golden traces `battle-40v40` and `wonder-siege` are recorded anew.
+
+`tests/strike-in-reach.test.cjs`.
+
 ## Build 1450: walking times and speeds a seat can plan with (19 December 2026)
 
 **Nothing plays differently.** Found in the surveys and transcripts of two matches on Build 1449 (DeepSeek V4.1 against Qwen4-35B). Seats read other numbers and will plan differently, so do not pool matches from before and after.

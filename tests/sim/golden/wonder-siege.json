@@ -141,7 +141,7 @@
   }
  },
  {
-  "hash": "bc1a039f3c6e3404",
+  "hash": "2159117bc53974af",
   "summary": {
    "t": 20,
    "seats": [
@@ -180,7 +180,7 @@
       "heavy_cavalry": 6,
       "priest": 4
      },
-     "hp": 3743,
+     "hp": 3716,
      "buildings": 1,
      "research": 0
     }
@@ -188,7 +188,7 @@
   }
  },
  {
-  "hash": "54535468fc787404",
+  "hash": "0cfd9e7f50f91d17",
   "summary": {
    "t": 25,
    "seats": [
@@ -207,7 +207,7 @@
       "priest": 4,
       "worker": 10
      },
-     "hp": 816,
+     "hp": 668,
      "buildings": 3,
      "research": 0
     },
@@ -223,11 +223,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
+      "crossbowman": 10,
       "heavy_cavalry": 5,
       "priest": 4
      },
-     "hp": 3696,
+     "hp": 3465,
      "buildings": 1,
      "research": 0
     }
@@ -235,7 +235,7 @@
   }
  },
  {
-  "hash": "73da6457b34a185f",
+  "hash": "6c3da82af6e66803",
   "summary": {
    "t": 30,
    "seats": [
@@ -268,11 +268,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
+      "crossbowman": 10,
       "heavy_cavalry": 5,
       "priest": 4
      },
-     "hp": 3734,
+     "hp": 3434,
      "buildings": 1,
      "research": 0
     }
@@ -280,7 +280,7 @@
   }
  },
  {
-  "hash": "28bdb48ff4cf4cac",
+  "hash": "8c7270d00b506678",
   "summary": {
    "t": 35,
    "seats": [
@@ -313,11 +313,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 5,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3494,
+     "hp": 3201,
      "buildings": 1,
      "research": 0
     }
@@ -325,7 +325,7 @@
   }
  },
  {
-  "hash": "ea77d507dbf458e8",
+  "hash": "cb4638b4f2994b19",
   "summary": {
    "t": 40,
    "seats": [
@@ -358,11 +358,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 4,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3306,
+     "hp": 2997,
      "buildings": 1,
      "research": 0
     }
@@ -370,7 +370,7 @@
   }
  },
  {
-  "hash": "0973cee7367d10c5",
+  "hash": "794186e1323a55ae",
   "summary": {
    "t": 45,
    "seats": [
@@ -403,11 +403,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 4,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3401,
+     "hp": 3093,
      "buildings": 1,
      "research": 0
     }
@@ -415,7 +415,7 @@
   }
  },
  {
-  "hash": "062a8be24ec11f72",
+  "hash": "5a3a8c3a646117e9",
   "summary": {
    "t": 50,
    "seats": [
@@ -432,7 +432,7 @@
      "units": {
       "worker": 10
      },
-     "hp": 400,
+     "hp": 364,
      "buildings": 1,
      "research": 0
     },
@@ -448,11 +448,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 4,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3433,
+     "hp": 3167,
      "buildings": 1,
      "research": 0
     }
@@ -460,7 +460,7 @@
   }
  },
  {
-  "hash": "3fbf5fc9f2f4b539",
+  "hash": "53c78ae58997cbec",
   "summary": {
    "t": 55,
    "seats": [
@@ -491,11 +491,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 4,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3446,
+     "hp": 3212,
      "buildings": 1,
      "research": 0
     }
@@ -503,7 +503,7 @@
   }
  },
  {
-  "hash": "14d98190a45f022a",
+  "hash": "dfa16b2dbfa86349",
   "summary": {
    "t": 60,
    "seats": [
@@ -534,11 +534,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 4,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3471,
+     "hp": 3273,
      "buildings": 1,
      "research": 0
     }
@@ -546,7 +546,7 @@
   }
  },
  {
-  "hash": "2725812f88c76782",
+  "hash": "6798fd8cdebf0b4b",
   "summary": {
    "t": 65,
    "seats": [
@@ -577,11 +577,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 4,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3567,
+     "hp": 3369,
      "buildings": 1,
      "research": 0
     }
@@ -589,7 +589,7 @@
   }
  },
  {
-  "hash": "84603d78886c238f",
+  "hash": "cbcb3ddea08dd9b0",
   "summary": {
    "t": 70,
    "seats": [
@@ -620,11 +620,11 @@
      ],
      "units": {
       "champion": 12,
-      "crossbowman": 9,
-      "heavy_cavalry": 4,
+      "crossbowman": 10,
+      "heavy_cavalry": 3,
       "priest": 4
      },
-     "hp": 3636,
+     "hp": 3443,
      "buildings": 1,
      "research": 0
     }

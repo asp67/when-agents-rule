@@ -1562,12 +1562,42 @@ class Game {
             ? Math.min(reach, (typeof BUILDING_DEFS !== 'undefined' && BUILDING_DEFS.tower?.range) || 18) : reach;
     }
 
+    // An enemy fighter this soldier can strike from where it stands while the unit it is
+    // after is out of reach (b1451). Answering whoever hit it keeps an army on one target
+    // (noteRetaliation, updateAutoDefense, StandingOrders.threatFor), but the soldier also
+    // walked past everyone else on the way: in a match of 19 December, 28 defenders ran at
+    // one archer behind the enemy's front and dealt 50 damage to the 29 soldiers they
+    // passed, who dealt them 2062. Its target does not change: once nobody is in reach it
+    // goes after it again, so hits from two sides still cannot make an army turn to and fro.
+    //
+    // Not for a building or a Wonder as the target (an army sent at one keeps going, and a
+    // tower is answered by the whole group), not for the unit an order named, and a worker
+    // fights only whoever hit it. Workers, priests and engines in reach stop nobody. A
+    // scout and an army sent at a Wonder strike only those who attack them.
+    fighterInReach(unit, fighters) {
+        const focus = unit.attackTarget, g = unit._standingOrder;
+        if (!focus.unitType || unit.type === 'worker' || (g && g.target === focus)) return null;
+        const only = g && (g.mode === 'scout' || (g.target && g.target.isWonder)) ? g.threats || [] : null;
+        const reach = this.attackRangeAgainst(unit, focus) + 1e-6;   // the same against any unit
+        let best = null, bestD = reach;
+        for (const e of fighters) {
+            const dx = e.x - unit.x, dz = e.z - unit.z;
+            if (dx > reach || dx < -reach || dz > reach || dz < -reach) continue;
+            if (e.owner === unit.owner || e.health <= 0 || (only && !only.includes(e))) continue;
+            const d = Math.sqrt(dx * dx + dz * dz);
+            if (d <= bestD && (!best || d < bestD)) { best = e; bestD = d; }
+        }
+        return best;
+    }
+
     updateCombat(deltaTime) {
         // Iterate a SNAPSHOT: destroyTarget() splices renderer.units mid-loop, and a
         // live-array forEach then skips the unit that slides into the freed index —
         // after every kill one unit silently missed its combat tick. Units that die
         // during this pass are skipped by the health guard instead.
-        this.getAllUnits().slice().forEach(unit => {
+        const all = this.getAllUnits().slice();
+        const fighters = all.filter(u => u.attack > 0 && u.type !== 'worker' && u.unitType !== 'support' && u.unitType !== 'siege');
+        all.forEach(unit => {
             if (unit.health <= 0) return;
             if(unit._standingOrder?.mode==='scout'&&!unit._standingOrder.threats?.length)return;
             // Skip workers - they don't attack unless explicitly ordered
@@ -1678,7 +1708,7 @@ class Game {
 
             // If unit has an attack target
             if (unit.isAttacking && unit.attackTarget) {
-                const currentTarget = unit.attackTarget;
+                let currentTarget = unit.attackTarget;
                 const dx = currentTarget.x - unit.x;
                 const dz = currentTarget.z - unit.z;
                 const dist = Math.sqrt(dx*dx + dz*dz);
@@ -1690,7 +1720,9 @@ class Game {
                 // burrowed to 1.5 of the monument's CENTER, deep inside the walls.
                 const attackRange = this.attackRangeAgainst(unit, currentTarget);
                 
-                if (dist > attackRange + 1e-6) {
+                const passing = dist > attackRange + 1e-6 ? this.fighterInReach(unit, fighters) : null;
+                if (passing) currentTarget = passing;   // strike it and stay; attackTarget is kept (b1451)
+                else if (dist > attackRange + 1e-6) {
                     // Move towards target — or, while still well short of it, towards
                     // this unit's slot in the marching formation, so an army crosses the
                     // map as a shape instead of as a converging blob. FORM_DROP is where
@@ -1786,8 +1818,11 @@ class Game {
                             // and only then falls back to the re-acquire scan —
                             // otherwise whoever landed the killing blow dropped
                             // out of the ladder and stood down mid-siege.
-                            unit.attackTarget = this.nextRetaliationTarget(unit);
-                            if (!unit.attackTarget) unit._acquireTimer = 150;
+                            // One struck in passing was not the target: go on after that.
+                            if (!passing) {
+                                unit.attackTarget = this.nextRetaliationTarget(unit);
+                                if (!unit.attackTarget) unit._acquireTimer = 150;
+                            }
                         }
                     }
                 }

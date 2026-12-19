@@ -392,7 +392,8 @@ test('an engineer attacked at its site fights back, then goes back to building t
         const site = a.buildings.find(x => x.type === 'trebuchet');
         m.run(9000);   // there, and building
         assert.ok(site.buildProgress > 0, 'work has begun');
-        const raider = m.addUnit(b, 'militia', eng.x + 6, eng.z);
+        // Near the engineer: from further off it meets the warriors first and strikes them (b1451).
+        const raider = m.addUnit(b, 'militia', eng.x + 3, eng.z);
         raider.health = 12; raider.isAttacking = true; raider.attackTarget = eng;
         let fought = false, buildingPose = false;
         for (let t = 0; t < 20000 && raider.health > 0; t += 250) {

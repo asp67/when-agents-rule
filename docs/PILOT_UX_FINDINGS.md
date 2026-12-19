@@ -57,6 +57,16 @@ DeepSeek V4.1 Flash 1214 against Qwen4-35B, the same map with sides swapped. Dee
 - **The Town Center rule stays.** Qwen had 4 workers, 7,060 food and 1,690 wood but 30 stone, and retried mining 12 times against the refusal that names the rule. A barracks was in `buildings.buildable` on each of those turns. asp67: the win conditions in the prompt were reworded for exactly this, larger models build barracks on the next move, and more would be handholding.
 - **Rejected:** a flag for an unrecoverable position, alternative building sites, projected enemy positions, a sweep order, pinned nodes.
 
+### Fifth round: one match on Build 1450 (19 December 2026)
+
+Three seats: Muse Glimmer 1.5 and Inkling 2 Small (both OpenRouter), Qwen4-35B. Muse won by eliminating both.
+
+- **Built** (1451): soldiers strike an enemy in reach while their target is out of reach. No seat named this; it came up while checking Qwen's complaint below. See `RULES-CHANGES.md`.
+- **Wrong:** an attack order that took only 9 of 26 units (the other 17 had died in the 8 seconds before it ran), no unit selection for attacks (`units` and `unitIds` exist), no food per farm (farm entries carry it), workers pulled without a word (the answer names them).
+- **True, minor, open:** an attack order for the whole army does not say that units died since the state, and remembered enemy buildings carry no age.
+- **Read Inkling's result with care:** 114 of its 117 commands were `assign_workers` without a resource, which its own reasoning said it had to name. The cause is the model or the provider, not the tool description: Inkling 2 Mini fills the field in.
+- **Rejected:** an example call in every error, early hints, rally points, production queues.
+
 ---
 
 ## Priority Summary Table
