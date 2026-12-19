@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1453: the replies say who builds, and when an order takes the builder away (19 December 2026)
+
+**Only replies change.** No order does anything else than before, and the system prompt and the tools are the same.
+
+In a match on Build 1452 a seat ordered an archery range and, in the same reply, sent worker #11 to scout. The harness had just picked #11 to build. The build reply did not name the worker, the scouting reply said "no worker was idle, so one was pulled off gathering", and the site stood at 0 % for 40 seconds.
+
+- **`build_structure` names the builder:** "worker #11 was pulled off gathering to build", "idle worker #4 is building it".
+- **`explore`, `move_units` and `delete_unit` say when they leave a site with nobody on it:** "This took the builder off: archery_range at (-276, -140). Nobody is building there now." The order still stands. Nothing is said while another worker builds on.
+- **`explore` says what the unit was taken from** (building, farming or gathering; it always said gathering). "No worker was idle" is said only when the seat left the choice to the harness.
+
+**Tests:** `tests/builder-taken.test.cjs`.
+
 ## Build 1452: repair_building finishes a site, and research says what it does (19 December 2026)
 
 **What a seat can order and what it is told change; fights and prices do not.** The system prompt is unchanged, so the prompt version stays. Do not pool matches from before and after.

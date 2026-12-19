@@ -8693,9 +8693,11 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             : `engineer #${pick.engineer.handle} walks there from (${Math.round(pick.engineer.x)}, ${Math.round(pick.engineer.z)}) to build it (~${secs}s) and stays by the trebuchet after.`;
         if (pick.engineer)
             return `OK - Construction of "${buildingType}" started at (${Math.round(x)}, ${Math.round(z)}); ${who} Its cost is returned if the site is destroyed before the engineer begins.${tail}`;
+        // The builder is named (b1453): a seat sent worker #11 to scout two commands after
+        // the harness had picked #11 to build, and could not know it was the same one.
         return pick.restore
-            ? `OK - Construction of "${buildingType}" started at (${Math.round(x)}, ${Math.round(z)}); a worker was pulled off ${(pick && pick.wasDoing) || 'its task'} to build (~${secs}s) and will return afterwards${pick && pick.wasDoing === 'scouting' ? ' — that scout will NOT reach the tile you sent it to' : ''}.${tail}`
-            : `OK - Construction of "${buildingType}" started at (${Math.round(x)}, ${Math.round(z)}); an idle worker is building it (~${secs}s).${tail}`;
+            ? `OK - Construction of "${buildingType}" started at (${Math.round(x)}, ${Math.round(z)}); worker #${pick.worker.handle} was pulled off ${pick.wasDoing || 'its task'} to build (~${secs}s) and will return afterwards${pick && pick.wasDoing === 'scouting' ? ' — that scout will NOT reach the tile you sent it to' : ''}.${tail}`
+            : `OK - Construction of "${buildingType}" started at (${Math.round(x)}, ${Math.round(z)}); idle worker #${pick.worker.handle} is building it (~${secs}s).${tail}`;
     }
 
     // Placement validation: nudge (x, z) until it keeps a walkable gap to EVERY
@@ -8899,6 +8901,17 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         return `${units.length} unit(s) — ${shown}${rest > 0 ? `, and ${rest} more` : ''}`;
     }
 
+    // An order may take the builder off a site; the order stands, and the reply says which
+    // site nobody builds any more (b1453). mannedSites before the order, the note after it.
+    mannedSites(ai) {
+        return ai.buildings.filter(b => b.underConstruction && b.health > 0 && OpenAIAIManager.siteStaffed(ai, b));
+    }
+
+    leftSitesNote(ai, manned) {
+        const left = manned.filter(b => b.underConstruction && b.health > 0 && !OpenAIAIManager.siteStaffed(ai, b));
+        return left.length ? ` This took the builder off: ${left.map(b => `${b.type} at (${Math.round(b.x)}, ${Math.round(b.z)})`).join(', ')}. Nobody is building there now.` : '';
+    }
+
     // Human-readable tally of a player's non-worker force, for mismatch feedback.
     // Every handle the model named is dead. That is the targetGone situation exactly:
     // the ids WERE in friendlyUnits in the state this seat read, and the units died
@@ -9015,6 +9028,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // old attack report -- but it also made every unit its own group, and the state
         // reported a move of three workers as three marches of one.
         const orderToken = ++this._orderSeq;
+        const manned = this.mannedSites(ai);
         let eta = 0;
         unitsToMove.forEach(unit => {
             if (OpenAIAIManager.engineerOnJob(unit)) { unit._orderToken = orderToken; return; }   // finishes first (b1110)
@@ -9059,7 +9073,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // Naming the units is what makes a wrong pick VISIBLE. Without it the reply for
         // moving the wrong crossbowman and the right one are the same sentence, so a model
         // has no way to notice and simply reissues.
-        return `OK - ${mode}: Moving ${this.describeMoved(unitsToMove)} to (${Math.round(targetX)}, ${Math.round(targetZ)})${sel.note}${form.note}${pace.note}${this.siegeWaitNote(unitsToMove, targetX, targetZ, pace)} — ~${eta}s to arrive.`;
+        return `OK - ${mode}: Moving ${this.describeMoved(unitsToMove)} to (${Math.round(targetX)}, ${Math.round(targetZ)})${sel.note}${form.note}${pace.note}${this.siegeWaitNote(unitsToMove, targetX, targetZ, pace)} — ~${eta}s to arrive.${this.leftSitesNote(ai, manned)}`;
     }
 
     wasShownTarget(ai, targetId) {
@@ -10494,6 +10508,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 : `[ERROR] No unit available to explore.`;
         }
         const wasBusy = scout.type === 'worker' && !this.game.isIdleWorker(scout);
+        const wasDoing = (scout.isBuilding || scout.task === 'building') ? 'building'
+            : (scout.farmRef || scout.task === 'farm_work') ? 'farming' : 'gathering';
+        const manned = this.mannedSites(ai);
         const missedChoice = preferredType && !this.scoutMatchesChoice(scout, preferredType);
 
         // Aim somewhere inside the tile, inset by the scout's own sight radius so it
@@ -10519,14 +10536,16 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const sum = game.explorationSummary ? game.explorationSummary(ai) : null;
         const pct = (sum && sum[t.row] && sum[t.row][t.col]) | 0;
         const label = this.tileLabel(t.row, t.col);
-        const pulled = wasBusy ? ' (no worker was idle, so one was pulled off gathering — give it a job again once it arrives)' : '';
+        // "No worker was idle" answers a seat that left the pick to the harness; one that
+        // named the unit is told only what it was taken from (b1453).
+        const pulled = wasBusy ? ` (${ids ? 'it was pulled off' : 'no worker was idle, so one was pulled off'} ${wasDoing} — give it a job again once it arrives)` : '';
         const choiceNote = missedChoice ? ` (no idle "${preferredType}" was free, so your ${scout.type} was used instead)` : '';
         // WHICH unit went. With several explores in one turn the model has to be able to
         // tell them apart, and the handle is the name it already uses everywhere else.
         const who = scout.handle != null ? ` #${scout.handle}` : '';
         this.outcome('log.out.exploreSent', { tile: label, pct, eta });
         const route = then.length ? `, then ${then.map(s => s.label).join(', then ')}` : '';
-        return `OK - Sent your ${scout.type}${who}${named || ''} to scout tile ${label} (~${eta}s to arrive)${route}. ${label} is ${pct}% explored so far; one pass uncovers only part of a tile, so expect to send scouts there again.${pulled}${choiceNote}`;
+        return `OK - Sent your ${scout.type}${who}${named || ''} to scout tile ${label} (~${eta}s to arrive)${route}. ${label} is ${pct}% explored so far; one pass uncovers only part of a tile, so expect to send scouts there again.${pulled}${choiceNote}${this.leftSitesNote(ai, manned)}`;
     }
 
     executeDeleteUnit(ai, game, params) {
@@ -10561,6 +10580,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             return sa - sb;
         });
 
+        const manned = this.mannedSites(ai);
         let removed = 0;
         const removedTypes = {};
         for (let i = 0; i < pool.length && removed < count; i++) {
@@ -10570,7 +10590,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         }
         const what = Object.entries(removedTypes).map(([t, n]) => `${n} ${t}`).join(', ');
         this.outcome('log.out.deleted', { what });
-        return `OK - Deleted ${what}, freeing population.`;
+        return `OK - Deleted ${what}, freeing population.${this.leftSitesNote(ai, manned)}`;
     }
 
     executeDestroyBuilding(ai, game, buildingType, targetX, targetZ) {

@@ -73,6 +73,15 @@ The same three seats. Muse Glimmer 1.5 won in 23:46. Inkling 2 Small gave 98.7 %
 
 - **Built** (1452): `repair_building` finishes an unfinished building and goes to the building named or to none; `research.available` says what each technology does. See `RULES-CHANGES.md`.
 
+### Seventh round: one match on Build 1452 (19 December 2026)
+
+The same three seats. Inkling 2 Small won in 14:16 by eliminating both. Both changes of Build 1452 were used, and all 31 research orders gave a reason that fits the effect.
+
+- **Built** (1453): the replies name the builder and say when an order leaves a site with nobody on it. No seat named this; it came up while checking why a site stood still. See `RULES-CHANGES.md`.
+- **Wrong:** towers without a reach (they carry it once seen), `recentEvents` always empty (filled in 28 of that seat's 66 turns), workers always idle after a build (they go back to their work; those without any stay idle), the lost load undocumented (it is in the description of `assign_workers`).
+- **Looked at, left as it is:** 11 soldiers died at a tower while 13 defenders struck them, for 60 damage to units. This is the rule that a group answers a tower first. With soldiers striking whoever is in reach, all 11 still died, and the defenders lost 3 or 6 instead of none.
+- **Rejected:** suggested building spots, standing worker ratios, choosing units by place, automatic fallbacks.
+
 ---
 
 ## Priority Summary Table
