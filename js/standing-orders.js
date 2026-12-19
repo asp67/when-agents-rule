@@ -127,6 +127,13 @@ class StandingOrders {
     // target ended the search. A tower nearer the engines than the one they make for is
     // besieged first, and the order goes back to that one after (siegeResume, a stack).
     static get SIEGE_NOTICE() { return 6; }
+    // Where the order goes, a tower besieged on the way left aside, and whether a building
+    // stands there: within 40 of it, as an attack order to a point picks its first target.
+    static get GOAL_RADIUS() { return 40; }
+    atGoal(g,e){
+        const end=g.siegeResume?.length?g.siegeResume[0]:g.to;
+        return !!end&&WarMath.hypot(e.x-end.x,e.z-end.z)<=StandingOrders.GOAL_RADIUS;
+    }
     guardTower(g,see){
         if(!g||!this.withSiege(g))return null;
         const travelling=g.mode==='march'||((g.mode==='guard'||g.mode==='hold'||g.mode==='patrol')&&!g.atPost);
@@ -631,6 +638,11 @@ class StandingOrders {
                 // with it anyway. Until b1102 any tower within 48 of the route drew the group.
                 if(e.type==='tower')return false;
                 if(wonderRun)return false;
+                // Nor is a building on an engineer's way (b1449, asp67): it razes a barracks in
+                // ten minutes and its trebuchets stand waiting for it, so an order to march on
+                // looked ignored. It fights what attacks it, the order's target, and what stands
+                // where the order goes; soldiers raze what is beside the route as before.
+                if(u&&u.type==='engineer'&&!e.unitType&&!this.atGoal(g,e))return false;
                 return !g.blocked.get(u)?.has(e)&&withinLeash(e);
             };
             const candidates=(g.attack?enemies.concat(this.game.getAllBuildings()):enemies).filter(e=>eligible(null,e));

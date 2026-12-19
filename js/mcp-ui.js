@@ -152,32 +152,29 @@
         mcpKickoff(m) {
             const n = this.mcpServerName(m);
             const series = typeof this.setupSeriesCount === 'function' ? this.setupSeriesCount() : 1;
-            const until = series > 1
-                ? `wait_for_turn returns matchOver: true after all ${series} matches (between matches wait_for_turn returns roundOver: true with matchOver: false and seriesContinues: true — answer final_word if asked and then IMMEDIATELY call wait_for_turn for the next match; DO NOT STOP between matches)`
-                : 'wait_for_turn reports that the match is over';
             return `You are playing a seat in the strategy game WAR through the MCP server ${n}. Your seat code is ${m.mcpToken}. You decide every move yourself.\n`
-                + `First call its join tool with the code ${m.mcpToken}. Then play this loop until ${until}:\n`
+                + `First call its join tool with the code ${m.mcpToken}. Then play this loop${series > 1 ? ` through all ${series} matches of the series` : ''}:\n`
                 + `1. Call wait_for_turn. When it is your turn it returns the game state (the first time of each match also the rules). While it answers "waiting", call it again at once.\n`
                 + `2. Give up to 3 game commands with its game tools (train_unit, build_structure, assign_workers, move_units, attack_target, ...). The plan tool is free.\n`
                 + `3. Call end_turn. Then go back to step 1.\n`
-                + `Do not stop to explain or to ask me anything: keep calling the tools until ${series > 1 ? 'wait_for_turn returns matchOver: true at the end of the series' : 'the match is over'}.`;
+                + `Do not stop to explain or to ask me anything. ${this.mcpUntilDone()}`;
         },
         // What to tell the harness once the seat waits for it. Short: the hub hands every
         // harness the loop itself (its instructions, join's answer), and "play WAR" was all
         // asp67 ever typed. It names the server, so a harness with several WAR seats picks
         // the right one; where the harness has /goal, the goal keeps it playing to the end.
+        // When it is done is for the hub to say (0.3.11), never for this text: it sends
+        // taskComplete once nothing of the match or series is left to answer. "Until the
+        // match is over" had Claude Code stop before the evaluation that followed (19 Dec).
+        mcpUntilDone() {
+            return 'Keep doing what its tools ask until one of them answers taskComplete: true. Nothing else means you are done, not even the end of a match.';
+        },
         mcpPlayLine(m) {
             const n = this.mcpServerName(m);
             const h = HARNESSES.find(x => x.id === m.harness);
             const series = typeof this.setupSeriesCount === 'function' ? this.setupSeriesCount() : 1;
-            if (series > 1) {
-                return h && h.goal
-                    ? `/goal play a ${series}-match WAR series with the MCP server ${n}, seat code ${m.mcpToken}: call its join tool with that code, then keep playing all ${series} matches (between matches wait_for_turn returns roundOver with matchOver: false and seriesContinues: true — call final_word if asked and immediately call wait_for_turn for the next match) and stop ONLY when wait_for_turn returns matchOver: true`
-                    : `play a ${series}-match WAR series with the MCP server ${n}, seat code ${m.mcpToken}: call its join tool with that code, keep calling wait_for_turn between matches whenever seriesContinues is true (matchOver will be false between rounds), and stop ONLY when wait_for_turn returns matchOver: true after all ${series} matches`;
-            }
-            return h && h.goal
-                ? `/goal play WAR with the MCP server ${n}, seat code ${m.mcpToken}: call its join tool with that code, then keep playing until wait_for_turn reports that the match is over`
-                : `play WAR with the MCP server ${n}, seat code ${m.mcpToken}: call its join tool with that code`;
+            const what = series > 1 ? `play a ${series}-match WAR series` : 'play WAR';
+            return `${h && h.goal ? '/goal ' : ''}${what} with the MCP server ${n}, seat code ${m.mcpToken}: call its join tool with that code. ${this.mcpUntilDone()}`;
         },
         mcpStartLine(m) {
             // Claude Code: start the session with our tools allowed, so no permission prompt
@@ -334,8 +331,13 @@
             if (a.link) a.link.unwatchHub();
             if (a.dlg.open) a.dlg.close();
         },
-        // A hub from before the assistant has no check_connection: it must be started anew.
-        mcpHubCurrent(v) { const [maj, min] = String(v || '0').split('.').map(Number); return maj > 0 || min >= 2; },
+        // A hub from before 0.3.11 never sends the taskComplete the start message waits for: it
+        // must be started anew.
+        mcpHubCurrent(v) {
+            const have = String(v || '0').split('.').map(Number), need = [0, 3, 11];
+            for (let i = 0; i < 3; i++) if ((have[i] || 0) !== need[i]) return (have[i] || 0) > need[i];
+            return true;
+        },
         async mcpAssistTick() {
             const a = this._mcpAs;
             if (!a) return;

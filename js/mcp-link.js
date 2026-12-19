@@ -298,7 +298,7 @@ class WarMcpLink {
     }
 
     // Close the post-match evaluation session for an MCP seat cleanly (releasing any pending tool call).
-    finishEvaluation(token, message = 'Thank you: your post-match evaluation is recorded. The match is over: stop playing.') {
+    finishEvaluation(token, message = 'Thank you: your post-match evaluation is recorded.') {
         const prev = this.evalAnswers.get(token);
         if (prev) { this.evalAnswers.delete(token); prev(null); }
         this._send({ type: 'eval_done', token, message: String(message || '') });

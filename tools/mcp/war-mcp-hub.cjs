@@ -35,7 +35,11 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 // 0.3.9: add submit_evaluation meta-tool for opt-in post-match / post-series Q1a -> Q1 -> Q2 seat surveys.
 // 0.3.10: the closing message is handed out in full by wait_for_turn only. Every late call got it
 //         before, whole final state included: a harness that sent four at once read it four times.
-const VERSION = '0.3.10';
+// 0.3.11: "taskComplete": true is the one thing that tells a harness it is done (asp67, 19 Dec:
+//         Claude Code stopped at matchOver, as it was told to, with the evaluation still to
+//         come). Every answer before it names the next call, and an evaluation step can be
+//         read again with wait_for_turn. An empty final_word is asked for once more.
+const VERSION = '0.3.11';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -48,6 +52,7 @@ const PORT = Number(arg('port', process.env.WAR_MCP_PORT || 8765));
 // under the 30 s tool timeouts harnesses default to).
 const WAIT_MS = Number(arg('wait-ms', 25000));
 const ACTION_MS = Number(arg('action-ms', 30000));
+const EVAL_MS = Number(arg('eval-ms', 30000));   // how long the page may take to hand over an evaluation step
 // Pages allowed to drive seats: WAR's public site and local servers. A web page from any
 // other origin could otherwise open /page and pose as the arena (DNS rebinding).
 const ALLOWED_ORIGINS = [/^https:\/\/asp67\.github\.io$/, /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/]
@@ -70,9 +75,9 @@ const LOOP = [
 ].join('\n');
 const KICKOFF = [
     'You are playing a seat in WAR ("When Agents Rule"), a real-time strategy game, against other players. You decide every move yourself.',
-    'First call join, with your seat code if the message that told you to play gave one. Then play this loop until wait_for_turn reports that the match is over:',
+    'First call join, with your seat code if the message that told you to play gave one. Then play this loop:',
     LOOP,
-    'Do not stop to explain or to ask the user anything: keep calling the tools until the match is over.'
+    'Do not stop to explain or to ask the user anything. Keep doing what the tools ask until one of them answers taskComplete: true: nothing else means you are done, not even the end of a match.'
 ].join('\n');
 const NEXT_WAIT = 'Your next action: call wait_for_turn now.';
 
@@ -85,7 +90,7 @@ const META_TOOLS = [
         + '{"waiting": true} if it is not yet (call again), '
         + '{"roundOver": true, "matchOver": false, "seriesContinues": true} between matches of a multi-match series '
         + '(DO NOT STOP — call final_word if asked, then immediately call wait_for_turn for the next match), '
-        + 'or {"matchOver": true} ONLY when the entire match or series has ended. '
+        + 'or {"matchOver": true} when the entire match or series has ended. You are done only when it says taskComplete: true; until then do what its "next" asks. '
         + 'Calling it while your turn is open ends that turn.',
       inputSchema: { type: 'object', properties: {}, required: [] } },
     { name: 'end_turn', description: `End your turn. Up to ${GAME.maxCommandsPerTurn} game commands per turn; plan does not count.`,
@@ -133,7 +138,8 @@ function seat(token) {
     if (!s) seats.set(token, s = { token, listed: false, seat: null, name: '', rules: '',
         seen: false, joined: false, pendingTurn: null, turn: null, commands: 0, waiters: [], over: null,
         listers: new Set(), player: null, lost: null,
-        expectSurvey: false, evalStep: null, pendingEval: null, evalWaiter: null });
+        expectSurvey: false, evalStep: null, pendingEval: null, evalWaiter: null,
+        evalOpen: null, evalSince: 0, emptyWord: false, owed: false });
     return s;
 }
 // Who holds a seat (0.3.5). `listers` are the pages whose arena lists the seat; `player` the
@@ -256,6 +262,7 @@ function fromPage(msg, pg) {
             // msLeft/roundMs: how much of the round is left as the page sends the turn. Kept
             // against the hub's own clock (`at`), so the time told is what is left on delivery
             // -- a turn waiting here while its harness sleeps is running out all the same.
+            clearEnd(s);
             s.pendingTurn = { turn: msg.turn, state: typeof msg.state === 'string' ? msg.state : JSON.stringify(msg.state),
                 msLeft: Number.isFinite(msg.msLeft) ? msg.msLeft : null, roundMs: Number.isFinite(msg.roundMs) ? msg.roundMs : null, at: Date.now() };
             // Only to a wait still listening: one its harness gave up on is gone already.
@@ -296,7 +303,10 @@ function fromPage(msg, pg) {
             s.series = msg.series || null;
             s.expectSurvey = !!(msg.expectSurvey && !s.seriesContinues);
             s.evalStep = null;
-            s.pendingEval = null;
+            s.pendingEval = s.evalOpen = null;
+            s.evalSince = 0;
+            s.emptyWord = false;
+            s.owed = !s.seriesContinues;
             s.turn = s.pendingTurn = null;
             for (const w of s.waiters.splice(0)) if (w.alive()) w(textResult(JSON.stringify(overResult(s))));
             if (!s.seriesContinues && !s.expectSurvey) s.joined = false;
@@ -306,9 +316,12 @@ function fromPage(msg, pg) {
         case 'eval_prompt': {       // post-match evaluation step (q1a -> q1 -> q2) pushed by WAR page
             const s = seats.get(msg.token);
             if (!s) return;
+            // Given up on (EVAL_MS) and the harness told it is done: not taken back.
+            if (!s.expectSurvey && !s.owed) { log(s.token, 'evaluation prompt came too late'); return; }
             s.expectSurvey = true;
             s.evalStep = String(msg.step || 'q1a');
             const payload = { kind: 'prompt', step: s.evalStep, prompt: String(msg.prompt || ''), prefix: String(msg.prefix || '') };
+            s.evalOpen = null;
             if (s.evalWaiter) {
                 const w = s.evalWaiter; s.evalWaiter = null;
                 w(payload);
@@ -321,16 +334,9 @@ function fromPage(msg, pg) {
         case 'eval_done': {         // post-match evaluation finished or skipped
             const s = seats.get(msg.token);
             if (!s) return;
-            s.expectSurvey = false;
-            s.evalStep = null;
-            s.joined = false;
-            const payload = { kind: 'done', message: String(msg.message || 'Thank you: evaluation complete. The match is over: stop playing.') };
-            if (s.evalWaiter) {
-                const w = s.evalWaiter; s.evalWaiter = null;
-                w(payload);
-            } else {
-                s.pendingEval = payload;
-            }
+            endEval(s);
+            const payload = { kind: 'done', message: String(msg.message || 'Thank you: evaluation complete.') };
+            if (s.evalWaiter) { const w = s.evalWaiter; s.evalWaiter = null; w(payload); }
             log(s.token, 'evaluation finished');
             break;
         }
@@ -341,9 +347,9 @@ function fromPage(msg, pg) {
             s.seriesContinues = !!msg.seriesContinues;
             s.series = msg.series || null;
             s.turn = s.pendingTurn = null;
-            const payload = overResult(s);
+            s.owed = !s.seriesContinues;
             let delivered = false;
-            for (const w of s.waiters.splice(0)) if (w.alive()) { w(textResult(JSON.stringify(payload))); delivered = true; }
+            for (const w of s.waiters.splice(0)) if (w.alive()) { w(textResult(JSON.stringify(overResult(s)))); delivered = true; }
             if (s.seriesContinues) {
                 // Keep joined for the next match in the series; once delivered without a pending final_word,
                 // clear s.over so the harness's next wait_for_turn enters the wait queue for the next match.
@@ -361,12 +367,9 @@ function fromPage(msg, pg) {
             const s = seats.get(msg.token);
             if (!s) return;
             s.over = null;
-            s.final = null;
+            clearEnd(s);
             s.seriesContinues = false;
             s.series = msg.series || null;
-            s.expectSurvey = false;
-            s.evalStep = null;
-            s.pendingEval = null;
             if (s.evalWaiter) { const w = s.evalWaiter; s.evalWaiter = null; w({ kind: 'done', message: 'Next series match starting.' }); }
             s.turn = null;
             s.pendingTurn = null;
@@ -392,6 +395,16 @@ function fromPage(msg, pg) {
     }
 }
 
+// What a match leaves open for its harness: the closing message, then (if the page asks for
+// one) the evaluation's steps. `owed`: it has not yet been told that it is done.
+function endEval(s) { s.expectSurvey = false; s.evalStep = null; s.evalOpen = s.pendingEval = null; s.joined = false; }
+function clearEnd(s) { s.final = null; s.expectSurvey = false; s.evalStep = null; s.evalOpen = s.pendingEval = null; s.evalSince = 0; s.emptyWord = false; s.owed = false; }
+// The one stop signal (0.3.11). Whether a harness is done is decided here and nowhere else:
+// a start message that says "until the match is over" had to be wrong as soon as anything
+// followed the match.
+const DONE = 'taskComplete: true. Nothing is left to do for this seat: you can stop now.';
+const done = s => { s.owed = false; return DONE; };
+
 // The end of a match (or one round of a multi-match Arena Series).
 // CRITICAL: When `s.seriesContinues` is true, emit `roundOver: true, matchOver: false`
 // (NEVER `matchOver: true`!) so harnesses without /goal (like OpenCode, Codex, ChatGPT)
@@ -399,23 +412,18 @@ function fromPage(msg, pg) {
 const overResult = s => {
     const ser = s.seriesContinues && s.series ? s.series : null;
     const tag = ser ? `Match ${ser.round}/${ser.total} ended; Match ${ser.nextRound || (ser.round + 1)}/${ser.total} starts next (rotated seat & civilization).` : 'This match ended; the next match in the series starts next.';
+    const state = s.seriesContinues ? { roundOver: true, matchOver: false, seriesContinues: true, series: s.series || null } : { matchOver: true };
     if (s.final) {
-        return {
-            ...(s.seriesContinues ? { roundOver: true, matchOver: false, seriesContinues: true, series: s.series || null } : { matchOver: true }),
-            result: s.over,
+        return { ...state, taskComplete: false, result: s.over,
             finalMessage: s.final + '\n\nANSWER BY CALLING final_word WITH YOUR TEXT. The game cannot read a reply in the chat.',
             next: s.seriesContinues
                 ? `${tag} Answer this closing message by calling final_word, then DO NOT STOP — immediately call wait_for_turn for the next match.`
-                : 'This is your final message. Answer it by calling final_word with your thoughts; nothing will be executed. Then stop playing.'
+                : 'The match is over, your task is not complete yet. Answer this closing message by calling final_word with your thoughts (no game command runs any more), then do what its answer says.'
         };
     }
-    return {
-        ...(s.seriesContinues ? { roundOver: true, matchOver: false, seriesContinues: true, series: s.series || null } : { matchOver: true }),
-        result: s.over,
-        next: s.seriesContinues
-            ? `${tag} DO NOT STOP — call wait_for_turn now to play the next match.`
-            : 'The match is over. Stop playing: there is nothing more to do.'
-    };
+    if (s.seriesContinues) return { ...state, taskComplete: false, result: s.over, next: `${tag} DO NOT STOP — call wait_for_turn now to play the next match.` };
+    done(s);
+    return { ...state, taskComplete: true, result: s.over, next: 'Nothing is left to do for this seat: you can stop now.' };
 };
 // A page let go of the seat (closed, reloaded, or a new arena without it). Its harness stays
 // joined, still in its wait_for_turn loop: when a page lists the seat again it is ready at once.
@@ -476,14 +484,18 @@ async function callTool(token, name, args, signal, ctx) {
             + 'If the seat\'s address was changed in your MCP settings, you are still connected with the old one: the harness must reload or restart to use the new one. '
             + 'Otherwise the user picks this seat in the WAR arena setup. Then call join again.', true);
         s.joined = true;
+        if (!s.over) clearEnd(s);      // joined for a new match: nothing of the last one is left open
         toPage({ type: 'join', token, client: s.client || '' });
         const seriesNote = s.seriesTotal > 1
-            ? ` for a ${s.seriesTotal}-match series. Play ALL ${s.seriesTotal} matches without stopping: between matches wait_for_turn returns roundOver (with matchOver: false, seriesContinues: true) — call final_word if asked, then immediately call wait_for_turn for the next match. Stop ONLY when wait_for_turn returns matchOver: true.\n`
-            : `. This is how you play, until the match is over:\n`;
+            ? ` for a ${s.seriesTotal}-match series. Play ALL ${s.seriesTotal} matches without stopping: between matches wait_for_turn returns roundOver (with matchOver: false, seriesContinues: true) — call final_word if asked, then immediately call wait_for_turn for the next match.\n`
+            : `. This is how you play:\n`;
         return textResult((s.rules ? s.rules + '\n\n' : '')
             + `You have joined as seat ${s.seat != null ? s.seat : '?'}${seriesNote}`
-            + LOOP + '\nDo not stop to explain or to ask: keep calling the tools. ' + NEXT_WAIT);
+            + LOOP + '\nDo not stop to explain or to ask: keep doing what the tools ask until one of them answers taskComplete: true. Nothing else means you are done. ' + NEXT_WAIT);
     }
+    // Ended for good, whatever is still open; and nothing open any more.
+    const ended = () => !s.seriesContinues && !!(s.over || s.final != null || s.expectSurvey || s.owed);
+    const allDone = () => s.final == null && !s.expectSurvey;
     // After the end every call hears it, joined or not: a harness busy when the match
     // ended got "Call join first" for its end_turn and rejoined to find out (asp67, 26 Oct).
     // Answered in every state, and in a match it says plainly what it is not: a model that
@@ -494,78 +506,81 @@ async function callTool(token, name, args, signal, ctx) {
         log(token, 'connection checked');
         const what = 'check_connection only confirms the connection while setting up: it is not a game command, changed nothing'
             + (s.turn ? ' and did not use one of your commands' : '') + '.';
-        if (s.over) return textResult(`Connected. ${what} The match is over: stop playing.`);
+        if (ended()) return textResult(`Connected. ${what} ` + (allDone() ? `The match is over. ${done(s)}` : `The match is over, but your task is not complete yet. ${NEXT_WAIT}`));
         if (s.turn) return textResult(`Connected. ${what} It is still your turn: give your game commands, then call end_turn.`);
         if (s.joined && !s.listed) return textResult(`Connected, but no WAR page has your seat right now (the page was closed or reloaded). ${what} Call wait_for_turn: it hands you the next turn as soon as a page has your seat again.`);
         if (s.joined) return textResult(`Connected. ${what} ${NEXT_WAIT}`);
         return textResult('Connected: WAR reaches this harness, and its tools work. Nothing more to do now: stop here. '
             + 'When the user starts a match, they will send you the message to play; until then, call no other WAR tool.');
     }
-    // Helper: await the next eval_prompt or eval_done pushed by the WAR page (bounded so harnesses never hang)
-    const waitEvalNext = (s, fallbackDone) => new Promise(resolve => {
-        if (s.pendingEval) {
-            const p = s.pendingEval; s.pendingEval = null;
-            resolve(p);
-            return;
-        }
-        const timer = setTimeout(() => {
-            if (s.evalWaiter === done) s.evalWaiter = null;
-            s.expectSurvey = false;
-            s.evalStep = null;
-            s.joined = false;
-            resolve({ kind: 'done', message: fallbackDone });
-        }, 30000);
-        const done = payload => { clearTimeout(timer); resolve(payload); };
-        s.evalWaiter = done;
-        if (signal) {
-            signal.addEventListener('abort', () => {
-                if (s.evalWaiter === done) { clearTimeout(timer); s.evalWaiter = null; resolve({ kind: 'done', message: fallbackDone }); }
-            }, { once: true });
-        }
+    // The next evaluation step, or the end of the evaluation, as the page sends it: within
+    // EVAL_MS of the harness's last answer, after which the page is taken to be gone and the
+    // seat is done. A call its harness gave up on takes nothing with it: wait_for_turn goes
+    // on where it stopped.
+    const nextEval = () => new Promise(resolve => {
+        if (s.pendingEval) { const p = s.pendingEval; s.pendingEval = null; return resolve(p); }
+        if (!s.evalSince) s.evalSince = Date.now();
+        if (s.evalWaiter) s.evalWaiter({ kind: 'again' });   // an older call of the same harness
+        const give = payload => { clearTimeout(timer); if (s.evalWaiter === give) s.evalWaiter = null; resolve(payload); };
+        const timer = setTimeout(() => { log(token, 'no evaluation step came: the seat is done'); endEval(s); give({ kind: 'done', message: '' }); },
+            Math.max(0, s.evalSince + EVAL_MS - Date.now()));
+        s.evalWaiter = give;
+        if (signal) signal.addEventListener('abort', () => { if (s.evalWaiter === give) give(null); }, { once: true });
     });
-    const formatEvalPayload = (payload, ackLine) => {
-        if (!payload || payload.kind === 'done') {
-            return textResult(payload && payload.message ? payload.message : ackLine);
-        }
-        const head = payload.prefix || ackLine;
-        return textResult(`${head}\n\n${payload.prompt}`);
+    const evalResult = (payload, thanks) => {
+        if (!payload) return null;                           // nobody reads this answer
+        if (payload.kind === 'again') return textResult('Another call is already waiting for the next step. ' + NEXT_WAIT);
+        if (payload.kind === 'done') return textResult([payload.message || thanks, done(s)].filter(Boolean).join(' '));
+        s.evalOpen = payload;
+        return textResult(`${payload.prefix || thanks}\n\n${payload.prompt}`);
     };
+    const nextMatch = 'Call wait_for_turn for the next match.';
 
     if (name === 'final_word') {
-        if (s.final == null) return textResult('There is no final message to answer.' + (s.over ? (s.seriesContinues ? ' Call wait_for_turn for the next match.' : ' The match is over: stop playing.') : ''));
-        toPage({ type: 'final_word', token, text: String((args && args.text) || '') });
+        if (s.final == null) return textResult('There is no final message to answer. '
+            + (s.over && s.seriesContinues ? nextMatch : ended() && allDone() ? done(s) : NEXT_WAIT));
+        // Antigravity's final word of 19 Dec came empty: once more, then nothing is an answer too.
+        const word = String((args && args.text) || '').trim();
+        if (!word && !s.emptyWord) {
+            s.emptyWord = true;
+            return textResult('Your final_word arrived empty: nothing was recorded. Call final_word again with your words in its argument "text". If you have nothing to say, call it empty once more.', true);
+        }
+        toPage({ type: 'final_word', token, text: word });
         s.final = null;
-        log(token, 'final word given');
+        s.emptyWord = false;
+        log(token, word ? 'final word given' : 'final word given, empty');
+        const thanks = word ? 'Thank you: your final word is recorded with the match.' : 'Noted: no final word.';
         if (s.seriesContinues) {
             const ser = s.series;
             s.over = null;
             s.seriesContinues = false;
             const nextLabel = ser ? `Match ${ser.nextRound || (ser.round + 1)}/${ser.total}` : 'the next match';
-            return textResult(`Thank you: your final word is recorded. ${nextLabel} of the series starts next — DO NOT STOP. ${NEXT_WAIT}`);
+            return textResult(`${thanks} ${nextLabel} of the series starts next — DO NOT STOP. ${NEXT_WAIT}`);
         }
-        if (s.expectSurvey) {
-            const next = await waitEvalNext(s, 'Thank you: your final word is recorded with the match. The match is over: stop playing.');
-            return formatEvalPayload(next, 'Thank you: your final word is recorded. A brief 3-step post-match evaluation follows (call submit_evaluation for each step):');
-        }
-        return textResult('Thank you: your final word is recorded with the match. The match is over: stop playing.');
+        if (s.expectSurvey) { s.evalSince = Date.now(); return evalResult(await nextEval(), thanks); }
+        return textResult(`${thanks} ${done(s)}`);
     }
     if (name === 'submit_evaluation') {
-        if (!s.expectSurvey) {
-            return textResult('No post-match evaluation is currently active for your seat.' + (s.over ? ' The match is over: stop playing.' : ''), true);
-        }
+        if (!s.expectSurvey) return textResult('No post-match evaluation is currently active for your seat.'
+            + (ended() && allDone() ? ' ' + done(s) : ended() ? ' ' + NEXT_WAIT : ''), true);
+        if (s.final != null || !s.evalOpen) return textResult('No evaluation step is open for this answer, so it was not recorded. ' + NEXT_WAIT, true);
         const step = String((args && args.step) || s.evalStep || '').toLowerCase();
         const rawResp = args ? args.response : '';
         const responseText = (typeof rawResp === 'string') ? rawResp : JSON.stringify(rawResp);
+        s.evalOpen = null;
+        s.evalSince = Date.now();
         toPage({ type: 'eval_answer', token, step, response: responseText });
         log(token, `evaluation answer submitted (${step})`);
-        const next = await waitEvalNext(s, 'Thank you: your evaluation response is recorded. The match is over: stop playing.');
-        return formatEvalPayload(next, `Step "${step}" recorded. Next step:`);
+        return evalResult(await nextEval(), `Thank you: step "${step}" is recorded.`);
     }
-    if (s.over && name !== 'join' && name !== 'get_rules') {
+    if (ended() || s.over) {
         // The closing message comes from wait_for_turn alone, and from it every time until it
         // is answered: "once" would lose it with a call its harness had already given up on.
-        if (s.final && name !== 'wait_for_turn') return textResult(JSON.stringify(Object.assign(overResult(Object.assign({}, s, { final: null })),
-            { next: 'A closing message is waiting for you: call wait_for_turn now to read it.' })));
+        // The same for an evaluation step.
+        if (name !== 'wait_for_turn' && (s.final || (ended() && !allDone()))) return textResult(JSON.stringify({
+            ...(s.seriesContinues ? { roundOver: true, matchOver: false, seriesContinues: true } : { matchOver: true }), taskComplete: false,
+            next: `The match is over and this was not run. A ${s.final ? 'closing message' : 'question'} is waiting for you: call wait_for_turn now to read it.` }));
+        if (s.final == null && s.expectSurvey) return evalResult(s.evalOpen || await nextEval(), 'The next step:');
         const res = overResult(s);
         if (s.seriesContinues && !s.final && name === 'wait_for_turn') {
             s.over = null;
@@ -575,7 +590,6 @@ async function callTool(token, name, args, signal, ctx) {
     }
     if (!s.joined) return textResult('Call join first.', true);
     if (name === 'wait_for_turn') {
-        if (s.over) return textResult(JSON.stringify(overResult(s)));
         if (s.turn) { toPage({ type: 'end_turn', token, turn: s.turn.turn }); s.turn = null; }
         if (s.pendingTurn) return deliverTurn(s);
         // A harness may give up on the call before the hub answers (its own timeout

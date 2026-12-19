@@ -521,10 +521,10 @@ test('UIManager.rotateSeriesSetup shifts all seats & civs across rounds and mcpP
     fakeUi._setupMode = 'arena';
     fakeUi._arenaConfig = { seriesCount: 1 };
     const singlePrompt = fakeUi.mcpPlayLine({ harness: 'claude-code', mcpToken: 'seat-aaa11111' });
-    assert.ok(singlePrompt.includes('/goal play WAR'), 'single match keeps concise single-match /goal prompt');
+    assert.match(singlePrompt, /^\/goal play WAR with .*until one of them answers taskComplete: true\./, 'single match keeps concise single-match /goal prompt');
     fakeUi._arenaConfig = { seriesCount: 4 };
     const seriesPrompt = fakeUi.mcpPlayLine({ harness: 'claude-code', mcpToken: 'seat-aaa11111' });
-    assert.ok(seriesPrompt.includes('4-match WAR series') && seriesPrompt.includes('seriesContinues'), '4-match series instructs harness to keep playing across matches');
+    assert.match(seriesPrompt, /^\/goal play a 4-match WAR series .*until one of them answers taskComplete: true\. Nothing else means you are done, not even the end of a match\.$/, '4-match series instructs harness to keep playing across matches');
 });
 
 // ---------------------------------------------------------------------------
@@ -719,4 +719,39 @@ test('Every comparison, summary, series and season table carries localized toolt
     const figRows = [...boardHtml.matchAll(/<div class="bb-row bb-fig[^"]*"[^>]*>/g)].map(m => m[0]);
     assert.ok(figRows.length >= 16, 'series comparison board renders all pooled figure rows');
     for (const rowTag of figRows) assert.match(rowTag, /\btitle="[^"]+"/, `series board row has tooltip: ${rowTag}`);
+});
+
+// The survey of 19 December (b1449): Sol had won two of three matches and was handed "1W-2L",
+// Helium one and "0W-3L". The ledger writes `winner`; the record read `won`, and by name.
+test('the series record handed to a seat is the one it played, equal names included', () => {
+    for (const names of [['Sol', 'Helium', 'Sonnet'], ['Qwen', 'Qwen', 'Qwen']]) {
+        const baseSetup = names.map((name, i) => ({ type: 'llm', civ: ['viking', 'persian', 'yamato'][i], connection: { name, model: name, endpoint: 'http://x' } }));
+        const winners = [0, 1, 0];   // by player: Sol, Helium, Sol
+        const series = { total: 3, round: 1, baseSetup, matches: [] };
+        const ui = Object.create(UIManager.prototype), prior = [uiSb.WarSeason, aiSb.UIManager];
+        ui.publicResults = () => []; ui.evalLedger = () => null;
+        aiSb.UIManager = UIManager;
+        try {
+            const records = live => {
+                const game = ui.game, setup = game.arenaSpec.setup;
+                return baseSetup.map((b, player) => {
+                    const seat = setup.findIndex(s => s.seriesKey === UIManager.seriesKeyOf(b, player));
+                    const me = { game }, ctl = { model: { name: b.connection.name }, aiPlayer: { seat, civilization: setup[seat].civ } };
+                    const r = OpenAIAIManager.prototype._seriesMetaForSeat.call(me, ctl, live === player ? 'won' : 'lost');
+                    return [r.record, r.outcome, r.civList.split(', ').length];
+                });
+            };
+            for (let round = 1; round <= 3; round++) {
+                series.round = round;
+                const setup = UIManager.rotateSeriesSetup(baseSetup, round - 1);
+                ui.game = { arenaSpec: { setup, seed: 's' }, arenaSeries: series };
+                const want = [['2W-1L', 'series_won', 3], ['1W-2L', 'series_lost', 3], ['0W-3L', 'series_lost', 3]];
+                if (round === 3) assert.deepEqual(records(winners[2]), want, names[0] + ': before the last round is filed');
+                const keyOf = p => UIManager.seriesKeyOf(baseSetup[p], p);
+                ui.recordSeriesMatch({ reports: setup.map((s, seat) => ({ ai: { seat, civilization: s.civ }, model: s.connection.name, isLLM: true,
+                    isWinner: s.seriesKey === keyOf(winners[round - 1]) })) });
+                if (round === 3) assert.deepEqual(records(winners[2]), want, names[0] + ': and after');
+            }
+        } finally { [uiSb.WarSeason, aiSb.UIManager] = prior; }
+    }
 });

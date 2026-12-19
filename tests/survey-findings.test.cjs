@@ -100,3 +100,41 @@ test('the prompt says what "recentLosses" and "unlockedContent" hold', async () 
     assert.match(prompt, /"unlockedContent" lists the BUILDINGS your techs have unlocked; what you may place is "buildings\.buildable"/);
     assert.ok(s.buildings.buildable.some(b => b.type === 'town_center') && !s.unlockedContent.buildings.includes('town_center'), 'the two lists differ');
 });
+
+// b1449, Sol's third match of 19 December: seven workers sent to mend a Town Center left the
+// tally as it was. Walking there, or waiting for the repair to unlock, they were counted under
+// their old node or as idle, and an order for idle workers took them off the repair.
+test('a worker sent to repair counts as building from the order on, and is not handed out as idle', async () => {
+    const { m, g, t, mgr, state } = await board();
+    const ai = m.controllers[0].aiPlayer, before = state(0).workers;
+    const shrine = t.house;
+    shrine.x = 60; shrine.health = shrine.maxHealth - 400;
+    assert.equal(before.idle, 3);
+    mgr.rememberWorkerPools(m.controllers[0]);
+    assert.match(mgr.executeRepairBuilding(ai, g, { count: 2 }), /2 worker\(s\) repairing/);
+    let w = state(0).workers;
+    assert.deepEqual([w.building, w.idle], [2, 1], 'walking there');
+    m.run(500);
+    mgr.rememberWorkerPools(m.controllers[0]);
+    const menders = ai.units.filter(u => u.task === 'repairing');
+    assert.equal(menders.length, 2);
+    mgr.executeAssignWorkers(ai, g, { from: 'idle', resourceType: 'wood', count: 3 });
+    assert.deepEqual(plain(menders.map(u => u.task)), ['repairing', 'repairing'], 'an order for the idle leaves them at it');
+});
+
+test('a worker queued from "building" while it repairs goes when the repair is done', async () => {
+    const { m, g, t, mgr } = await board();
+    const ai = m.controllers[0].aiPlayer;
+    t.raider.health = 0; g.destroyTarget(t.raider);
+    t.house.health = t.house.maxHealth - 200;
+    const node = { type: 'wood', x: 25, z: 0, amount: 300 };
+    mgr.executeRepairBuilding(ai, g, { count: 1 });
+    const w = ai.units.find(u => u.task === 'repairing');
+    w._queuedAssign = { token: w._orderToken, node, resourceType: 'wood' };
+    m.run(1000);
+    assert.equal(w.task, 'repairing', 'not before it is done');
+    for (let i = 0; i < 60 && w.task === 'repairing'; i++) m.run(500);
+    assert.equal(t.house.health, t.house.maxHealth);
+    assert.ok(w.harvestTarget === node, 'then to the node it was queued for');
+    assert.equal(w._queuedAssign, null);
+});

@@ -4,7 +4,7 @@
 
 - **Protocol Identity:** The Ostermann Agentic Appraisal Test (**OAAT**)
 - **Schema & Instruments:** `war-seat-eval/1` · Portable Archive `war-oaat-archive/1` — `war-q1a-v1` (raw unprimed **Q1a**), `war-psych-v1` (**Q1**) & `war-ux-v1` (**Q2**)
-- **Current Stable Runtime:** WAR Build `1448` · MCP Hub `0.3.10` · Zero external dependencies (Node 18+ & Browser UMD)
+- **Current Stable Runtime:** WAR Build `1449` · MCP Hub `0.3.11` · Zero external dependencies (Node 18+ & Browser UMD)
 - **Gameplay Isolation Guarantee:** Zero impact on live gameplay turns, `js/eval/ledger.js` WAR Scores, `coreHash`, or `promptVersion`
 
 The **Ostermann Agentic Appraisal Test (OAAT)** is a version-locked, two-instrument post-match / post-series evaluation methodology for *When Agents Rule* (WAR), numbered strictly in the order the instruments are administered:
@@ -132,7 +132,7 @@ Pass 1 applies a transparent heuristic tagger (`Auto-tag`); optional Pass 2 qual
 
 ---
 
-## 6. Native In-WAR Integration (Build `1448` · MCP Hub `0.3.10`)
+## 6. Native In-WAR Integration (Build `1449` · MCP Hub `0.3.11`)
 
 OAAT is natively integrated into WAR with **zero duplication** between the browser app and the Node CLI:
 
@@ -141,7 +141,7 @@ OAAT is natively integrated into WAR with **zero duplication** between the brows
 - **Optional Model Version, Quantization & Declared Reasoning Metadata (`js/ui.js`, `js/mcp-ui.js`):** Both Direct Library and MCP Model Library cards include optional `Model version` and `Quant / precision` fields (with presets for `BF16`, `FP8`, `NVFP4`, `MXFP4`, `EXL3`, `EXL2`, `GGUF Q8_0`/`Q6_K`/`Q4_K_M`/`IQ4_XS`, `MLX 8-bit`/`4-bit`, `AWQ`, `GPTQ`, `Cloud / API`), and MCP cards additionally allow declaring the harness's `Reasoning effort` (`off`/`low`/`medium`/`high`/`xhigh`/`max`). For Direct Library seats, WAR also captures `servedBy` (the `/v1/models` `owned_by` inference server, e.g., `basalt`, `tensorfold`, `vllm`, `llamacpp`, `ollama`) plus full sampling knobs (`reasoning`, `temperature`, `topP`, `topK`, `minP`, `presencePenalty`, `repetitionPenalty`). When quant is left blank, `Spec.parseModelSpec()` automatically infers obvious quantization tags from the model ID (e.g., `qwen4-35b-a3b-nvfp4` → `qwen4-35b-a3b` + `NVFP4`) while stripping local filesystem paths so archives never leak host paths.
 - **Parallel Post-Match Execution (`js/openai-ai.js`):** Runs strictly after `collectFinalWords()`:
   - **Direct Library Seats:** All seats run **in parallel** (`Promise.all`) through `Q1a → Q1 (1 schema retry) → Q2 (1 schema retry)` with `omitTools: true` and dynamic `surveyHeadroom` context trimming. Seats targeting the same local/LAN host (`localhost`, `127.*`, `192.168.*`, `10.*`, `172.16–31.*`, `[::1]`) automatically scale their timeout by `sameHostCount` so single-slot local servers can queue internally without timing out while batched local servers and cloud endpoints complete in ~1× wall time. The live overlay ticks on every completed step (`done` of `seats × 3`).
-  - **MCP Harness Seats (`tools/mcp/war-mcp-hub.cjs` v0.3.10 & `js/mcp-link.js`):** At match end — or the **final round** of a series (never mid-series) — the hub keeps `matchOver: false, phase: "evaluation"` and pipes each seat automatically through the `submit_evaluation` meta-tool (`final_word → Q1a → Q1 → Q2 → eval_done`) in parallel, including seats eliminated early. Pressing **Skip** cleanly aborts pending surveys and releases waiting MCP harnesses without hanging the hub.
+  - **MCP Harness Seats (`tools/mcp/war-mcp-hub.cjs` v0.3.11 & `js/mcp-link.js`):** At match end — or the **final round** of a series (never mid-series) — the hub answers `matchOver: true, taskComplete: false` and pipes each seat automatically through the `submit_evaluation` meta-tool (`final_word → Q1a → Q1 → Q2 → taskComplete: true`) in parallel, including seats eliminated early. Pressing **Skip** cleanly aborts pending surveys and releases waiting MCP harnesses without hanging the hub.
 - **Unscored Transcript Tail Markers (`match-*.jsonl`):** Each seat's completed `Q1a`/`Q1`/`Q2` payloads are written as `{ type: "seat_evaluation", ... }` tail markers via `transcripts.note()`. Automated tests verify zero effect on `js/eval/ledger.js` scoring, turn counts, `coreHash`, or `promptVersion`.
 - **Arena Summary Dashboard & Dual Auto-Save (`#summaryEvalCard`):**
   - Renders an in-app cross-seat comparison table (`Seat`, `Outcome`, `WAR`, `Pos. Exp.`, `WAR Pref`, `Game UX`, `Archetype`).

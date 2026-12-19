@@ -6,6 +6,28 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1449: engineers march on, and the hub says when a seat is done (19 December 2026)
+
+Found in the surveys and transcripts of a three-match series played over MCP by three models.
+
+**What changes in a match.**
+
+- **An engineer no longer razes buildings on its way.** Under an attack order it used to pick any building within reach of the route, as soldiers do. It needs about ten minutes for a barracks, and the trebuchets in its order stood waiting. A new order looked ignored: the engineer dropped the building and picked it again a second later. Now it attacks the order's target, what stands within 40 of where the order goes, and whatever attacks it. Soldiers raze what is beside the route, as before.
+- **Workers sent to repair count as `building`** in the `workers` tally from the order on. While walking there, or waiting for the 10 s after the last hit, they were counted under their old resource or as `idle`, and `assign_workers` from that pool took them off the repair. `from: "building"` now takes them when the repair is done.
+
+**What a harness seat is told (MCP hub 0.3.11; restart the hub).**
+
+- **`taskComplete: true` is the only stop signal.** The start message, the hub's instructions and the closing message all said to stop at the end of the match, and the survey came after that: Claude Code stopped with "task completed" and answered the survey only when told to. `matchOver` is now plain information. Every answer before `taskComplete` names the next call, and `wait_for_turn` leads back to whatever is still open.
+- **The signal always comes:** with no survey, a skipped one, or one whose page was closed. A page closed during a match is still a wait.
+- **An empty `final_word`** is asked for once more. A second empty one is recorded as none.
+- **The closing message** no longer tells a harness seat that it is the final message it will receive.
+
+**Surveys.** The series record handed to a seat counted every earlier win as a loss (a 2W-1L seat was told 1W-2L), and lost whole rounds for players with equal names. Only surveys of a series are affected, which only MCP seats get.
+
+**Hashes:** the rules hash and the harness hash move. The prompt version does not.
+
+`tests/mcp-task-complete.test.cjs`, `tests/trebuchet.test.cjs`, `tests/survey-findings.test.cjs`, `tests/eval-v41-series.test.cjs`.
+
 ## Build 1448: a recording that ran ahead, and two prompt sentences (19 December 2026)
 
 **Nothing plays differently.** Found while checking the surveys of the first four matches on Build 1447.

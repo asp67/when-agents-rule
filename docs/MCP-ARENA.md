@@ -139,16 +139,24 @@ the agent answers the closing message with `final_word` if it was given one, and
 civilization. `{"matchOver": true}` comes only when the single match, or the whole series,
 has ended.
 
+**When a harness is done** (hub 0.3.11 and later). Only `taskComplete: true` says so. After
+the last match a seat may still have its closing message to answer (`final_word`) and, if the
+arena asks for one, an evaluation (`submit_evaluation`, up to three steps). Until then every
+answer carries `"taskComplete": false` or the next thing to answer, and `wait_for_turn` always
+leads back to what is open. The hub sends `taskComplete: true` in every case in the end: no
+evaluation, a skipped one, or a WAR page that was closed (after 30 s without its next step).
+An empty `final_word` is asked for once more. A page closed during a match does not end it:
+the seat keeps waiting.
+
 MCP prompt `play`: the kickoff text, so harnesses that list MCP prompts show it as a command
 (Claude Code: `/mcp__war__play`). Where they do not (DeepSeek Harness has no MCP prompts),
 the start message is the text to paste.
 
 The start message is in the seat's row of the arena setup, with a copy button. It says, in
 short: play WAR with the MCP server war, seat code seat-…; call join with that code, then
-loop wait_for_turn, up to three actions, end_turn, until wait_for_turn reports the match (or
-the series) over; do not stop. For harnesses with a `/goal` command (Claude Code, Hermes,
-OpenClaw) it is given as a goal, "keep playing until wait_for_turn reports that the match is
-over": without it Hermes stopped at its tool-call limit and Claude Code stopped to ask.
+keep doing what its tools ask until one of them answers `taskComplete: true`. For harnesses
+with a `/goal` command (Claude Code, Hermes, OpenClaw) it is given as a goal: without it
+Hermes stopped at its tool-call limit and Claude Code stopped to ask.
 
 ## Supported harnesses (all confirmed calling MCP tools, 26 October 2026)
 

@@ -5983,6 +5983,7 @@ class Game {
                     unit.isMoving = false; // same reason as releaseBuilder: don't leak the walk flag into State 1
                     unit.task = null;
                     unit.repairTarget = null;
+                    this.applyQueuedAssign(unit);   // ordered onward while it was mending (b1449)
                     return;
                 }
                 const dx = b.x - unit.x;
@@ -6015,6 +6016,7 @@ class Game {
                     unit.isBuilding = false;
                     unit.task = null;
                     unit.repairTarget = null;
+                    this.applyQueuedAssign(unit);
                 }
                 return;
             }

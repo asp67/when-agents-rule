@@ -36,6 +36,17 @@ Eight seats, all the same model (Qwen4-35B).
 - **Wrong:** a rival marked `defeated` that destroyed a Wonder (no live state said so), a missing Wonder countdown (`secondsUntilYouWin` was there in all 20 turns), a rival's Wonder shown only once complete (its site was shown before), and a comeback paid by demolition (it was paid from savings).
 - **Rejected:** conceding, emergency workers, rally points, hints on a rival's strength, warnings about the population cap. Against conceding: a Greek seat waited about 18 minutes as lost, with a barracks affordable throughout, then built it and destroyed the Wonder.
 
+### Third round: a three-match series on Build 1448 (19 December 2026)
+
+Three MCP seats: GPT-6.3 Sol (Codex), Helium (Antigravity), Claude Sonnet 5.5 (Claude Code).
+
+- **Build 1448 holds:** no battle side in 3,187 lists more units lost than involved.
+- **Built** (1449): the series record, workers on a repair in the tally, an engineer razing buildings on the march, `taskComplete` as the one stop signal, and the empty final word. See `RULES-CHANGES.md`.
+- **Read this series with care:** all three seats were handed a wrong record. Sol (2W-1L) was told 1W-2L, Helium (1W-2L) 0W-3L; Sonnet's 0W-3L was right. The report therefore counts Sol among the losers.
+- **Sonnet's survey was prompted by hand:** it had stopped at `matchOver: true`, as its start message said, and answered after asp67 told it to fill in the questionnaire. Its answer on playing again came after it considered the task finished, and its protocol score does not reflect the stop.
+- **Wrong:** a trebuchet that ignored orders (two were refused with the reason, the later one ran), and trebuchets that should have hit a Wonder (the prompt says they throw only at towers).
+- **Rejected, as before:** rally points, batch training, arrival times.
+
 ---
 
 ## Priority Summary Table

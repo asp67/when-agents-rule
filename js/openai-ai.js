@@ -455,7 +455,11 @@ class OpenAIAIManager {
     //   'building' 'scouting' 'farm' 'food' 'wood' 'stone' 'gold' 'idle' 'moving'
     static workerJob(game, u) {
         if (!u || u.type !== 'worker') return null;
-        if (u.task === 'building' || u.isBuilding) return 'building';
+        // A repairer is a builder here from the order on (b1449). Only one hammering was, by
+        // isBuilding: walking to the wall, or waiting out the repair barrier, it was counted
+        // under its old node or as idle -- seven sent to mend a Town Center left the tally as
+        // it was, and "from" took them off the repair as idle hands.
+        if (u.task === 'building' || u.task === 'repairing' || u.isBuilding) return 'building';
         // Before every gathering test, and in the same order the candidate filter
         // in executeAssignWorkers rejects them: builders, then fighters. A worker
         // hitting back has no task, so isIdleWorker() -- which looks at no combat
@@ -7213,7 +7217,10 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 `No game command from this message will execute for ${roundTag.toLowerCase()}.`,
                 `Briefly share your thoughts on ${roundTag.toLowerCase()} via final_word — what worked, what beat you, what you will adjust — and then immediately call wait_for_turn to play ${nextTag}.`].join(' ')
             : [head,
-                'This is the final message you will receive; the game is closing and NOTHING you reply will be executed.',
+                // A harness may still be handed something after it (an evaluation), and one
+                // told "the final message" took its job as done there (b1449, asp67).
+                (OpenAIAIManager.resolveProvider(model) === 'mcp' ? 'The' : 'This is the final message you will receive; the')
+                    + ' game is closing and NOTHING you reply will be executed.',
                 'No action is expected and none will be carried out. There is nothing to play for and nothing to score.',
                 'If you have anything to say about how this went — what you were trying to do, what beat you, what you would',
                 'do differently — say it now, in your own words. Answer however you like.'].join(' ');
@@ -7371,7 +7378,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const m = c && c.model;
             if (m && OpenAIAIManager.resolveProvider(m) === 'mcp' && m.mcpToken && c._evalActive) {
                 c._evalActive = false;
-                try { this.mcpLink(m.endpoint).finishEvaluation(m.mcpToken, 'Post-match evaluation skipped. The match is over: stop playing.'); }
+                try { this.mcpLink(m.endpoint).finishEvaluation(m.mcpToken, 'Post-match evaluation skipped.'); }
                 catch (e) { /* hub gone */ }
             }
         }
@@ -7407,17 +7414,25 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
     _seriesMetaForSeat(controller, currentOutcome) {
         const ser = this.game && this.game.arenaSeries;
         if (!ser || !(ser.total > 1)) return null;
+        // The participant, as recordSeriesMatch files it: by its series key, not by its name.
+        // Names are not unique (equal ones are filed as "name · #2"), and seats change every
+        // round. Until b1449 the winner was read from a field the ledger does not have, so
+        // every earlier win was handed to the seat as a loss: a 2W-1L seat was told 1W-2L.
+        const seat = controller && controller.aiPlayer ? controller.aiPlayer.seat : null;
+        const setup = (this.game.arenaSpec && this.game.arenaSpec.setup) || [];
+        const key = (seat != null && setup[seat] && typeof UIManager !== 'undefined') ? UIManager.seriesKeyOf(setup[seat], seat) : null;
         const name = (controller && controller.model && (controller.model.name || controller.model.model)) || '';
         const civs = [];
-        let wins = 0, losses = 0;
+        let wins = 0, losses = 0, current = false;
         for (const r of (ser.matches || [])) {
-            const seatRec = (r.seats || []).find(s => s && s.name === name);
+            const seatRec = (r.seats || []).find(s => s && (key && s.seriesKey ? s.seriesKey === key : s.name === name));
             if (!seatRec) continue;
+            if (r.round === ser.round) current = true;
             if (seatRec.civ) civs.push(seatRec.civ);
-            if (seatRec.won) wins++; else losses++;
+            if (seatRec.winner) wins++; else losses++;
         }
         // Include the current (just-finished) final round if not yet recorded into ser.matches
-        if (civs.length < ser.round) {
+        if (!current) {
             const curCiv = controller && controller.aiPlayer && controller.aiPlayer.civilization;
             if (curCiv) civs.push(curCiv);
             if (currentOutcome === 'won') wins++; else losses++;
@@ -7560,7 +7575,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 if (d2.blocks.length) { q2Obj = d2.blocks[0]; q2Valid = !!v2.valid; }
                 notifyStep('q2');
 
-                link.finishEvaluation(model.mcpToken, 'Thank you: all 3 post-match evaluation steps are recorded. The match is completely over — stop playing.');
+                link.finishEvaluation(model.mcpToken, 'Thank you: all 3 post-match evaluation steps are recorded.');
             } else {
                 const auth = model.auth || (model.apiKey ? { type: 'bearer', key: model.apiKey } : { type: 'none' });
                 let headers;
@@ -7620,7 +7635,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         } catch (e) {
             error = (e && e.name === 'AbortError') ? 'evaluation timed out or skipped' : String(e && e.message || e);
             if (isMcp && link) {
-                try { link.finishEvaluation(model.mcpToken, 'Post-match evaluation ended. The match is over: stop playing.'); } catch (_) {}
+                try { link.finishEvaluation(model.mcpToken, 'Post-match evaluation ended.'); } catch (_) {}
             }
         } finally {
             clearTimeout(totalTimer);
@@ -9721,7 +9736,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const waiting = take.filter(w => w._queuedAssign).length;
             const when = !waiting ? ' Their previous task has finished, so they go now.' : (from === 'building' && secs > 0)
                 ? ` They finish building in ~${secs}s and go then.`
-                : ` They go when the ${from === 'building' ? 'build' : 'fight'} ends.`;
+                : ` They go when the ${from === 'building' ? (take.some(w => w.task === 'repairing') ? 'repair' : 'build') : 'fight'} ends.`;
             this.outcome('log.out.assignQueued', { count: take.length, res: 'farm', from, secs: secs || 0 });
             return `OK - ${take.length} worker(s) queued for a farm at ${take.map((w, i) => `(${Math.round(open[i].x)}, ${Math.round(open[i].z)})`).join(', ')}.${when}`;
         }
@@ -9968,7 +9983,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const waiting = take.filter(w => w._queuedAssign).length;
             const when = !waiting ? ' Their previous task has finished, so they go now.' : (from === 'building' && secs > 0)
                 ? ` They finish building in ~${secs}s and go then.`
-                : ` They go when the ${from === 'building' ? 'build' : 'fight'} ends.`;
+                : ` They go when the ${from === 'building' ? (take.some(w => w.task === 'repairing') ? 'repair' : 'build') : 'fight'} ends.`;
             this.outcome('log.out.assignQueued',
                          { count: take.length, res: resourceType, from, secs: secs || 0 });
             return `OK - ${take.length} worker(s) queued for ${resourceType} at `

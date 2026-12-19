@@ -7324,7 +7324,7 @@ class UIManager {
             // Listening if joined and polled within the last 40s (wait_for_turn polls every ~25s)
             const listening = !!(st.hub && st.joined && (q == null || q < 40000));
             const nextRound = Math.min(series.total, series.round + 1);
-            const resumePrompt = `Continue playing our WAR series (Match ${nextRound}/${series.total}) with the MCP server war, seat code ${c.mcpToken}: call wait_for_turn now (or join with ${c.mcpToken} first if asked), and keep playing until wait_for_turn returns matchOver: true.`;
+            const resumePrompt = `Continue playing our WAR series (Match ${nextRound}/${series.total}) with the MCP server war, seat code ${c.mcpToken}: call wait_for_turn now (or join with ${c.mcpToken} first if asked), and keep doing what its tools ask until one of them answers taskComplete: true.`;
             out.push({ name: c.name || c.mcpToken, token: c.mcpToken, listening, joined: !!st.joined, hub: !!st.hub, quietMs: q, resumePrompt });
         }
         return out;

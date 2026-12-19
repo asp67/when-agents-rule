@@ -1191,3 +1191,51 @@ test('a formation standing for its trebuchet forms up once, without flickering b
         assert.ok(army.every(u => u._formWait), shape + ': and all stand for the trebuchet');
     }
 });
+
+// b1449, Helium's second match of 19 December: ordered to the enemy's Wonder with two
+// trebuchets, its only engineer razed a barracks, a stable and a Town Center on the way, over
+// 200 s in all, and the trebuchets stood waiting for it (asp67: "Should the attack order
+// supersede?"). The order did; the march itself picked the building again a second later.
+test('an engineer on an attack order razes nothing on its way; soldiers do, and at the goal so does it', () => {
+    const march = (soldiers, order) => {
+        const { m, a, b, g } = board();
+        a.age = 'iron'; b.age = 'iron';
+        const mgr = g.openAIAIManager;
+        mgr.wasShownTarget = () => true;
+        const e = m.addUnit(a, 'engineer', 0, 0);
+        const trebs = [-4, 4].map(z => m.addUnit(a, 'advanced_trebuchet', -8, z));
+        const men = Array.from({ length: soldiers }, (_, i) => m.addUnit(a, 'warrior', -3, (i - soldiers / 2) * 2));
+        const barracks = m.addBuilding(b, 'barracks', 14, 0), goal = m.addBuilding(b, 'house', 0, -160);
+        m.run(500);
+        mgr.executeAttackPosition(a, g, 14, 0, undefined, [e.handle]);
+        m.run(4000);
+        assert.ok(e.attackTarget === barracks, 'sent at the barracks, it fights the barracks');
+        const hp = barracks.health, ids = [e, ...trebs, ...men].map(u => u.handle);
+        const said = order === 'point' ? mgr.executeAttackPosition(a, g, 0, -160, undefined, ids) : mgr.executeAttackTarget(a, g, goal.id, undefined, ids);
+        assert.match(said, /^OK/);
+        m.run(20000);
+        return { m, e, trebs, barracks, goal, hp };
+    };
+    for (const order of ['point', 'target']) {
+        const { m, e, trebs, barracks, goal, hp } = march(0, order);
+        assert.equal(barracks.health, hp, order + ': the barracks beside the route is left alone');
+        assert.ok(e.z < -40, order + ': the engineer is on its way: ' + e.z.toFixed(0));
+        assert.ok(trebs.every(u => u.z < -15), order + ': and its trebuchets with it');
+        m.run(70000);
+        assert.ok(!(goal.health >= goal.maxHealth), order + ': what stands at the goal it does attack');
+    }
+    const { barracks, hp } = march(8, 'point');
+    assert.ok(barracks.health < hp - 800, 'soldiers raze it as before: ' + Math.round(hp - barracks.health));
+});
+
+test('an engineer on the march still answers what attacks it', () => {
+    const { m, a, b, g } = board();
+    const e = m.addUnit(a, 'engineer', 0, 0), t = m.addUnit(a, 'simple_trebuchet', -4, 0);
+    m.run(500);
+    g.openAIAIManager.executeAttackPosition(a, g, 0, -200, undefined, [e.handle, t.handle]);
+    const foe = m.addUnit(b, 'warrior', 2, -6);
+    foe.attackTarget = e; foe.isAttacking = true;
+    let answered = false;
+    for (let i = 0; i < 40 && !answered && e.health > 0; i++) { m.run(250); answered = e.attackTarget === foe; }
+    assert.ok(answered);
+});

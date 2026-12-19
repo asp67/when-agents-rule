@@ -106,7 +106,7 @@ test('a turn: join, wait, three commands and a plan, a fourth refused, end_turn;
     // The match ends.
     pg.send({ type: 'over', token: T, result: { winner: 'greek' } });
     const over = JSON.parse(said(await call(port, T, 'wait_for_turn')));
-    assert.equal(over.matchOver, true); assert.deepEqual(over.result, { winner: 'greek' }); assert.match(over.next, /Stop playing/);
+    assert.equal(over.matchOver, true); assert.deepEqual(over.result, { winner: 'greek' }); assert.equal(over.taskComplete, true, 'nothing left to answer: the one stop signal');
     const status = await (await fetch(`http://127.0.0.1:${port}/status`)).json();
     assert.equal(status.page, true);
     assert.deepEqual(status.seats, [{ seat: 1, harness: true, joined: false }], 'told to stop, the harness is no longer joined');
@@ -318,7 +318,7 @@ const initShared = async (port, name) => (await shared(port, 'initialize', { pro
 test('the shared address: a session joins a seat by its code, and keeps it', LIMIT, async t => {
     const { p, port } = await startHub(); t.after(() => p.kill());
     const T = 'seat-token-shar0001';
-    assert.equal((await (await fetch(`http://127.0.0.1:${port}/status`)).json()).version, '0.3.10');
+    assert.equal((await (await fetch(`http://127.0.0.1:${port}/status`)).json()).version, '0.3.11');
     const pg = await fakePage(port);
     pg.send({ type: 'arena', seats: [{ token: T, seat: 2 }] });
     await new Promise(r => setTimeout(r, 50));
@@ -504,10 +504,10 @@ test('the end of a match: the closing message reaches the harness, its final wor
         assert.match(end.next, /call(ing)? final_word/i);
     }
     const [answer, got] = await Promise.all([call(port, T, 'final_word', { text: 'I scouted too late.' }), pg.next(m => m.type === 'final_word')]);
-    assert.match(said(answer), /recorded/);
+    assert.match(said(answer), /recorded[\s\S]*taskComplete: true/, 'no evaluation follows: done with the final word');
     assert.equal(got.text, 'I scouted too late.');
     const after = JSON.parse(said(await call(port, T, 'wait_for_turn')));
-    assert.equal(after.matchOver, true); assert.equal(after.finalMessage, undefined, 'answered once');
+    assert.equal(after.matchOver, true); assert.equal(after.taskComplete, true); assert.equal(after.finalMessage, undefined, 'answered once');
     pg.ws.close();
 });
 
@@ -526,6 +526,7 @@ test('multi-match Arena Series: harness stays joined across matches without re-j
     assert.equal(end1.roundOver, true);
     assert.equal(end1.matchOver, false);
     assert.equal(end1.seriesContinues, true);
+    assert.equal(end1.taskComplete, false, 'between two matches the task goes on');
     assert.match(end1.next, /DO NOT STOP/);
 
     // Harness gives final_word and is told to call wait_for_turn for Match 2
@@ -546,6 +547,6 @@ test('multi-match Arena Series: harness stays joined across matches without re-j
     const end2 = JSON.parse(said(await call(port, T, 'wait_for_turn')));
     assert.equal(end2.matchOver, true);
     assert.equal(end2.seriesContinues, undefined);
-    assert.match(end2.next, /Stop playing/);
+    assert.equal(end2.taskComplete, true);
     pg.ws.close();
 });
