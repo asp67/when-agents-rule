@@ -407,9 +407,9 @@
         for(const side of [-1,1]){
             const handBone=cart?'':'rider';
             const path=cart ?
-                [[side*.107,1.432,1.036],[side*.238,1.333,.692],[side*.30,1.26,.42],
+                [[side*.107,1.466,1.013],[side*.238,1.333,.692],[side*.30,1.26,.42],
                  [side*.35,1.23,-.33],[side*.25,1.19,-1.03],[-.20,1.10,AXLE_Z+.27]] :
-                [[side*.107,1.432,1.036],[side*.238,1.333,.692],[side*.22,1.345,.438],[side*.16,1.384,.279],[-.29,1.40,.25]];
+                [[side*.107,1.466,1.013],[side*.238,1.333,.692],[side*.22,1.345,.438],[side*.16,1.384,.279],[-.29,1.40,.25]];
             for(let k=1;k<path.length;k++) {
                 // Both ends of the crossing segment stay attached as the
                 // bridle and the hand move independently.
