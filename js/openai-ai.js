@@ -870,6 +870,12 @@ class OpenAIAIManager {
         // What this same reply gave up itself was not lost to anyone.
         if (prior.some(c => c && c.ok !== false && (c.action === 'delete_unit' || c.action === 'destroy_building'))) return '';
         const say = what => ` The state you read still showed ${what}, lost before this order landed. This does not count against you.`;
+        // A repair for what fell since (b1459). Not a trebuchet: one gone from its site may be
+        // finished and on its wheels.
+        if (code === 'noBuildingThere') {
+            const b = (st.friendlyBuildings || []).find(e => e && WarMath.hypot(e.x - Number(params.targetX), e.z - Number(params.targetZ)) <= 3);
+            return b && !/trebuchet/.test(b.type) ? say(`your ${b.type} there`) : '';
+        }
         const bld = code === 'unitBuildingNotBuilt' ? requiredBuilding : /^noTC(Train|Workers)$/.test(code) ? 'town_center' : null;
         if (bld) {
             return (st.friendlyBuildings || []).some(b => b && b.type === bld && (!b.state || b.state === 'complete'))
@@ -1139,20 +1145,6 @@ class OpenAIAIManager {
         list.forEach(u => { (byHost[u.at] = byHost[u.at] || []).push(u.id); });
         const parts = Object.entries(byHost).map(([host, ids]) => `at ${host} — ${ids.join(', ')}`);
         return `Your civilization can train: ${parts.join('; ')}.`;
-    }
-
-    // Earliest age at which a unit can be trained (scans the train tiers). Lets us
-    // tell the model to ADVANCE when a unit is gated to a later epoch.
-    minAgeForUnit(unitType) {
-        if (typeof BUILDING_TRAIN_TIERS === 'undefined') return null;
-        const order = ['stone', 'neolithic', 'bronze', 'iron'];
-        for (const bld of Object.keys(BUILDING_TRAIN_TIERS)) {
-            const tiers = BUILDING_TRAIN_TIERS[bld];
-            for (const age of order) {
-                if (tiers[age] && tiers[age].includes(unitType)) return age;
-            }
-        }
-        return null;
     }
 
     // True if a finished building of the right type/age can produce this unit.
@@ -7967,6 +7959,16 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // Validation follows the advancement chain so the message always points at
         // the EARLIEST unmet step: Research → Build → Advance → Population → Resources.
         if (reqB) {
+            // What this civilization's building trains, and from which age. The age came from a
+            // table without the units of the civilizations, so a samurai asked for too early was
+            // "cannot be trained at your current tier", with no age named; and so was Rome's
+            // "cavalry", which no age brings: it fields equites (b1459). A seat asked five times.
+            const atHost = this.trainableUnitsFor(ai.civilization).filter(u => u.at === reqB);
+            const own = atHost.find(u => u.id === unitType);
+            if (!own && atHost.length) {
+                this.outcome('log.out.buildingCannotTrainTier', { building: reqB, unitType });
+                return `[ERROR] Your civilization does not train ${unitType}, in any age. Its ${reqB} trains: ${atHost.map(u => `${u.id} (${u.age})`).join(', ')}.`;
+            }
             const finishedOfType = ai.buildings.filter(b => rightType(b) && !b.underConstruction);
 
             // 1) RESEARCH / BUILD: no finished building of the right type yet.
@@ -8002,7 +8004,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
 
             // 2) ADVANCE: the building exists but the unit is gated to a later epoch.
             if (!this.buildingTrains(finishedOfType[0], unitType, ai.age, ai.civilization)) {
-                const minAge = this.minAgeForUnit(unitType);
+                const minAge = own && own.age;
                 if (minAge && ageOrder.indexOf(minAge) > ageOrder.indexOf(ai.age)) {
                     this.outcome('log.out.unitNeedsAge', { unitType, minAge, age: ai.age });
                     return `[ERROR] ${unitType}: requires ${minAge} age. Current age: ${ai.age}.`;

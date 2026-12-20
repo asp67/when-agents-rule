@@ -5649,8 +5649,15 @@ class Game {
             const key = wantType + '@' + Math.round(node.x) + ',' + Math.round(node.z);
             if (!owner._dryNodesTold.has(key)) {
                 owner._dryNodesTold.add(key);
+                // Who emptied it decides what there is to say (b1459). Another seat's crew, out
+                // of sight: the seat's memory was behind the world, and its workers found out.
+                // Its own crew: nothing was "already" empty, yet that is what it was told, and
+                // in five matches replayed all 208 such reports were of this kind. DeepSeek
+                // asked in its survey why its orders went to dead nodes; they had been full.
+                const how = node.emptiedBy === unit.owner ? 'is used up: your own workers took the last of it'
+                    : 'was already exhausted when your workers reached it';
                 this.logPlayerEvent(owner, `The ${wantType} at (${Math.round(node.x)}, ${Math.round(node.z)}) `
-                    + `was already exhausted when your workers reached it — they are moving on to the nearest `
+                    + `${how} — they are moving on to the nearest `
                     + `${wantType} you have discovered, or going idle if you have none left.`);
             }
         }
@@ -5836,6 +5843,7 @@ class Game {
                         // node (mesh removed; node kept in place so fog indices hold).
                         unit.harvestTarget.amount = Math.max(0, unit.harvestTarget.amount - amount);
                         if (unit.harvestTarget.amount <= 0 && this.terrain) {
+                            unit.harvestTarget.emptiedBy = unit.owner;   // for retargetDepletedWorker's report
                             this.terrain.depleteResourceNode(unit.harvestTarget);
                             // The crew that emptied it KNOWS. A seat's belief about a node
                             // is otherwise refreshed only by having something standing near

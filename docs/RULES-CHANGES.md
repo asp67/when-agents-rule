@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1459: three replies that misled say what is the case (20 December 2026)
+
+**No rule changes, and no score.** Models read different words, so matches from here on are not quite comparable with earlier ones.
+
+- **A resource spot the seat's own workers have mined out** is now "is used up: your own workers took the last of it". It was "was already exhausted when your workers reached it", as if the order had gone to an empty spot. That sentence was written for a spot another seat had emptied out of sight, and stays for that. In five matches replayed, all 208 of these reports were of the first kind.
+- **A unit asked for too early** names the age it needs, also for the units of one civilization (samurai, legionary, jaguar warrior and others). It was "cannot train samurai at your current tier".
+- **A unit the civilization never has** is refused as such, with what the building does train. Rome has equites and no "cavalry"; one seat had asked for it five times in a match.
+- **A repair for a building that fell while the model was thinking** says so, and that it does not count against the seat, as other orders have since build 1456.
+
+**Tests:** `tests/used-up-node.test.cjs`, `tests/unit-refusals.test.cjs`, `tests/lost-since-shown.test.cjs`.
+
 ## Build 1458: the survey after a match keeps the whole match, and a missing one is named (20 December 2026)
 
 **Nothing in a match changes, and no score.** Only the opt-in survey after it does. Surveys of long matches are not quite comparable with earlier ones: some seats answered without the opening of their match.

@@ -90,3 +90,22 @@ test('what the same reply gave up itself was not lost to anyone', () => {
     assert.match(r, /You have no workers to build house\.\s*$/, r);
     assert.equal(h.ca.stats.actionsRejected, 1);
 });
+
+// b1459: "No building of yours at (-120, -440)", twice in the match of 20 December 16:05,
+// for a barracks at 46 % and a tower that fell while the seat thought.
+test('a repair for a building that fell since says so', () => {
+    const h = board(); h.barracks.health = h.barracks.maxHealth * 0.46; h.see(); h.raze(h.barracks);
+    const r = h.order('repair_building', { targetX: -120, targetZ: 0 });
+    assert.match(r, /^\[ERROR\] No building of yours at \(-120, 0\)\. Nothing of yours is damaged or unfinished\. The state/, r);
+    assert.equal(what(r), 'your barracks there', r);
+    assert.equal(h.ca.stats.actionsRejected, 0); assert.equal(h.ca.stats.actionsContended, 1);
+    const g = board(); g.see();
+    const own = g.order('repair_building', { targetX: 40, targetZ: 40 });
+    assert.equal(what(own), null, own); assert.equal(g.ca.stats.actionsRejected, 1);
+});
+
+test('a trebuchet gone from its site may be on its wheels: not called lost', () => {
+    const { OpenAIAIManager } = (() => { const { m } = board(); return { OpenAIAIManager: m.game.openAIAIManager.constructor }; })();
+    const say = type => OpenAIAIManager.lostSinceShown({ friendlyBuildings: [{ type, x: 10, z: 10 }] }, { buildings: [], units: [] }, { targetX: 10, targetZ: 11 }, 'noBuildingThere');
+    assert.match(say('tower'), /your tower there, lost/); assert.equal(say('trebuchet'), ''); assert.equal(say('trebuchet_advanced'), '');
+});

@@ -315,7 +315,7 @@ class TranscriptAnalyzer {
     //
     // But the file is not silent any more. recentEvents reports emptied nodes BY
     // COORDINATE ("The wood at (13, -306) was already exhausted when your workers
-    // reached it"), which is a fact with a timestamp rather than an inference from
+    // reached it", and since b1459 "is used up" where they emptied it), which is a fact with a timestamp rather than an inference from
     // a gap. Those retire a node at a known second, and a scrub past that second
     // stops drawing a forest that is not there.
     //
@@ -326,7 +326,7 @@ class TranscriptAnalyzer {
     // 112 emptied-node reports name a node the board had drawn; the other 16 were
     // never inside anyone's nearest-N window, so there was nothing to retire.
     static get NODE_GONE_RE() {
-        return /^(?:(\d+)s ago:\s*)?The (\w+) at \((-?\d+),\s*(-?\d+)\) was already exhausted/;
+        return /^(?:(\d+)s ago:\s*)?The (\w+) at \((-?\d+),\s*(-?\d+)\) (?:was already exhausted|is used up)/;
     }
 
     _indexNodes() {
