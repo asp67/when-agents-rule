@@ -1378,7 +1378,8 @@
         add('rotation',w[8],panel.querySelector('.wr-evidence'));
         add('rounds',w[9],panel.querySelector('.wr-roundlog'));
         add('totals',w[12],totals);
-        add('metrics',w[10],board?.querySelector('.bb'),...(summary?.querySelectorAll('#summaryProfile > :is(.bench-head,.bm,.bench-evidence,.summary-profile-note,.summary-board-btn)') || []));
+        const standaloneMetrics=section.parentNode?.querySelector?.(':scope > :is(.bb,.wr-metrics)');
+        add('metrics',w[10],board?.querySelector('.bb') || standaloneMetrics,...(summary?.querySelectorAll('#summaryProfile > :is(.bench-head,.bm,.bench-evidence,.summary-profile-note,.summary-board-btn)') || []));
         if (summary) add('share',w[13],summary.querySelector('#summaryProfile > .bf-share'));
         const shared=new Set(['overview','timing','orders','pressure','rotation','rounds']);
         const pick=duel.querySelector('.wr-pick');
@@ -1606,7 +1607,7 @@
                 '<small>'+w[7]+' · '+(c?.rated ? esc(c.okNonWait)+' / '+esc(c.rated):'—')+'</small></div>';
         }).join('')+'</div><p>'+w[21]+'</p></div></section>';
     }
-    const api = {mount,remember,categoryScores,categoryLabels:()=>lang().axes,match,advancement,retries,html,series,paired,seriesModels,rotationEvidence,groupResults};
+    const api = {mount,remember,installViews,categoryScores,categoryLabels:()=>lang().axes,match,advancement,retries,html,series,paired,seriesModels,rotationEvidence,groupResults};
     if (typeof module !== 'undefined' && module.exports) module.exports=api;
     else root.WarRecap=api;
 })(globalThis);

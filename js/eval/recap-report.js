@@ -28,7 +28,7 @@
             let out='';
             for (const rule of rules) {
                 if (rule.selectorText) {
-                    if (/\.(war-recap|wr-)/.test(rule.selectorText)) out+=rule.cssText+'\n';
+                    if (/\.(war-recap|wr-|bb\b|bb-|bg-chart|bt-|bf-kind|bm\b|bm-|bench-head|summary-profile-note|team-dot)/.test(rule.selectorText)) out+=rule.cssText+'\n';
                 } else if (rule.cssRules && /^@(media|container)\b/.test(rule.cssText)) {
                     const inner=collect(rule.cssRules);
                     if (inner) out+=rule.cssText.split('{',1)[0]+'{'+inner+'}\n';
@@ -43,7 +43,7 @@
 
     const layout=`
         *{box-sizing:border-box}
-        body{max-width:1180px;padding:clamp(12px,3vw,36px);margin:auto;background:#18211e;color:#f3ecdc;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+        body{max-width:1280px;padding:clamp(12px,3vw,36px);margin:auto;background:#18211e;color:#f3ecdc;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
         header{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid #536259;padding:0 0 14px;color:#b9c9bf;font-size:13px}
         header strong{color:#efcc8d;letter-spacing:2px;text-transform:uppercase}
         .war-recap h3{margin:5px 0 14px}
@@ -53,13 +53,18 @@
         .wr-scroll{overflow:auto}
         .wr-scope{font-weight:600;display:inline-block;padding:4px 12px;color:#b7e5cd;background:#263f35;border-radius:4px;margin:6px 0 12px}
         .wr-tooltip{position:fixed;max-width:min(355px,90vw);background:#101b19;color:#fff4db;padding:12px;z-index:10;pointer-events:none}
+        main > .bb,main > .wr-metrics{margin-top:10px;font-size:13px;overflow-x:auto}
+        .bb-head span.team-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;flex:none}
+        .bt-strip i,.wr-metrics .bm-cell{cursor:default}
+        .wr-metrics .bm th[scope="row"]{width:150px}
+        .wr-metrics .bm :is(th,td){min-width:120px}
         footer{border-top:1px solid #536259;margin:12px 0;padding-top:12px;color:#b9c9bf;font-size:13px}
-        @media screen{.war-recap [data-wr-away]{display:none!important}}
+        @media screen{[data-wr-away]{display:none!important}}
         @media print{
             body{max-width:none;padding:0}
             body,body *{background:white!important;color:#111!important;box-shadow:none!important;text-decoration:none!important}
-            .wr-axis,.wr-pressure article,.wr-highlights,tr{break-inside:avoid}
-            .wr-scroll{overflow:visible}
+            .wr-axis,.wr-pressure article,.wr-highlights,.bb-row,tr{break-inside:avoid}
+            .wr-scroll,main > .bb{overflow:visible}
             .wr-scroll table,.wr-scroll table :is(th,td){min-width:0!important;font-size:10px}
             .wr-tooltip{display:none}
             .wr-pick{position:static}
@@ -67,7 +72,28 @@
 
     // Rebuild from a small set of display elements. In particular do not
     // serialize data-models, replay coordinates, event handlers or native selects.
-    const tags=new Set('section div p small h3 h4 strong label span b i em article time ol li details summary table thead tbody tr th td meter br'.split(' '));
+    const tags=new Set('section div p small h3 h4 strong label span b i em u article time ol li details summary table thead tbody tr th td meter br'.split(' '));
+    const svgTags=new Set('svg g path circle line rect polygon polyline'.split(' '));
+    const htmlAttrs=['class','scope','open','min','max','value','tabindex','aria-description','aria-hidden','role','title','data-wr-help'];
+    const svgAttrs=['class','viewBox','preserveAspectRatio','aria-hidden','width','height','d','fill','stroke','stroke-width','stroke-dasharray','stroke-linejoin','stroke-linecap','vector-effect','cx','cy','r','x','y','x1','y1','x2','y2','points','rx','ry'];
+    const safeColor=/^(?:#[0-9a-f]{3,8}|rgba?\(\s*[\d.\s,%\/]+\))$/i;
+    const safeLen=/^[\d.]+(?:%|px)$/;
+    function copySafeStyles(source, el) {
+        const s=source.style;
+        if (!s) return;
+        if (typeof s.getPropertyValue==='function') {
+            const n=s.getPropertyValue('--n').trim();
+            if (/^\d+$/.test(n)) el.style.setProperty('--n',n);
+            const civ=s.getPropertyValue('--civ').trim();
+            if (safeColor.test(civ)) el.style.setProperty('--civ',civ);
+        }
+        for (const prop of ['width','height','left']) {
+            if (safeLen.test(s[prop])) el.style[prop]=s[prop];
+        }
+        if (safeColor.test(s.backgroundColor)) el.style.backgroundColor=s.backgroundColor;
+        else if (safeColor.test(s.background)) el.style.background=s.background;
+        if (safeColor.test(s.color)) el.style.color=s.color;
+    }
     function snapshot(source, doc, turn) {
         if (source.nodeType===3) return doc.createTextNode(source.data);
         if (source.nodeType!==1 || source.matches('.wr-save,.wr-levels,.wr-filter,select')) return null;
@@ -77,17 +103,40 @@
             ref.textContent=source.closest('.wr-pressure') ? turn+' '+source.dataset.turn : source.textContent;
             return ref;
         }
-        if (!tags.has(source.localName)) return null;
-        const el=doc.createElement(source.localName);
-        for (const attr of ['class','scope','open','min','max','value','tabindex','aria-description','role','data-wr-help']) {
+        const isSvg=svgTags.has(source.localName);
+        if (!isSvg && !tags.has(source.localName)) return null;
+        const el=isSvg && doc.createElementNS
+            ? doc.createElementNS('http://www.w3.org/2000/svg',source.localName)
+            : doc.createElement(source.localName);
+        for (const attr of (isSvg ? svgAttrs : htmlAttrs)) {
             if (source.hasAttribute(attr)) el.setAttribute(attr,source.getAttribute(attr));
         }
-        if (el.localName==='i' && /^[\d.]+%$/.test(source.style.width)) el.style.width=source.style.width;
+        copySafeStyles(source,el);
         for (const node of source.childNodes) {
             const child=snapshot(node,doc,turn);
             if (child) el.append(child);
         }
         return el;
+    }
+
+    function snapshotMetrics(section, doc, turn) {
+        const board=section.closest('.bf-body');
+        const bb=board?.querySelector('.bb');
+        if (bb) {
+            const snapped=snapshot(bb,doc,turn);
+            return snapped ? snapped.outerHTML : '';
+        }
+        const sum=section.closest('#summaryProfile');
+        if (!sum) return '';
+        const parts=Array.from(sum.querySelectorAll(':scope > :is(.bench-head,.bm,.summary-profile-note)'));
+        if (!parts.length) return '';
+        const wrap=doc.createElement('div');
+        wrap.className='wr-metrics';
+        for (const node of parts) {
+            const snapped=snapshot(node,doc,turn);
+            if (snapped) wrap.append(snapped);
+        }
+        return wrap.childNodes.length ? wrap.outerHTML : '';
     }
 
     function report(section, {lang, turn, pressure, installHelp, installViews}) {
@@ -97,6 +146,7 @@
         const context=section.querySelector('.wr-download').dataset.context;
         const level=duel.querySelector('.wr-levels [aria-pressed=true],.wr-filter option:checked');
         const copy=snapshot(section,doc,turn);
+        const metricsHtml=snapshotMetrics(section,doc,turn);
         const timing=copy.querySelector('.wr-timing');
         if (timing) timing.id='upgrade-timing';
         const retries=copy.querySelector('.wr-retries');
@@ -116,7 +166,7 @@
             '<meta name="viewport" content="width=device-width,initial-scale=1">'+
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'; style-src \'unsafe-inline\'; script-src \'nonce-'+token+'\'">'+
             '<title>'+esc(title)+' · When Agents Rule</title><style>'+css+layout+'</style></head>'+
-            '<body><header><strong>When Agents Rule</strong><span>'+esc(context)+'</span></header><main>'+copy.outerHTML+
+            '<body><header><strong>When Agents Rule</strong><span>'+esc(context)+'</span></header><main>'+copy.outerHTML+metricsHtml+
             '</main><footer>'+text[locale][1]+(series?'':' '+text[locale][2])+'</footer>'+
             '<script nonce="'+token+'">('+installHelp.toString()+')(document);'+
             '('+installViews.toString()+')(document.querySelector(".war-recap"),document.documentElement.lang);<\/script></body></html>';

@@ -389,3 +389,244 @@ test('single match recap surfaces a callout when the natural winner had a lower 
     const html=recap.html({escapeHtml:String},ledger);
     assert.match(html,/wr-callout.*Qwen won on the board despite a lower Match Profile \(51\.3 vs 52\.4\)/);
 });
+
+test('saved comparison HTML includes Scores & costs board (SVGs, styles, safe attrs) and wires its tab',()=>{
+    const reportMod=require('../js/eval/recap-report.js');
+    // Minimal DOM stub sufficient to exercise snapshot(), recapCSS(), report() and installViews()
+    const escAttr=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+    const escText=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const camelToKebab=k=>k.replace(/[A-Z]/g,m=>'-'+m.toLowerCase());
+    class StyleStub {
+        constructor(init={}){
+            this._vars=new Map();
+            this._props=new Map();
+            for (const [k,v] of Object.entries(init)) {
+                if (k.startsWith('--')) this._vars.set(k,String(v));
+                else this._props.set(k,String(v));
+            }
+            return new Proxy(this,{
+                get:(t,p)=>p in t ? t[p] : (t._props.get(String(p)) || ''),
+                set:(t,p,v)=>{ if (p in t) t[p]=v; else t._props.set(String(p),String(v)); return true; }
+            });
+        }
+        getPropertyValue(k){ return this._vars.get(k) || ''; }
+        setProperty(k,v){ this._vars.set(k,String(v)); }
+        toCss(){
+            const out=[];
+            for (const [k,v] of this._vars) out.push(`${k}:${v}`);
+            for (const [k,v] of this._props) out.push(`${camelToKebab(k)}:${v}`);
+            return out.join(';');
+        }
+    }
+    class TextStub {
+        constructor(data){ this.nodeType=3; this.data=String(data); }
+        get outerHTML(){ return escText(this.data); }
+        get textContent(){ return this.data; }
+    }
+    class ElStub {
+        constructor(tag,attrs={},style={},ns=null){
+            this.nodeType=1;
+            this.localName=tag.toLowerCase();
+            this.ns=ns;
+            this.attrs=new Map(Object.entries(attrs).map(([k,v])=>[k,String(v)]));
+            this.style=new StyleStub(style);
+            this.childNodes=[];
+            this.parentNode=null;
+            this.ownerDocument=null;
+            this.dataset=new Proxy({},{
+                get:(_,p)=>this.attrs.get('data-'+camelToKebab(String(p))),
+                set:(_,p,v)=>{ this.attrs.set('data-'+camelToKebab(String(p)),String(v)); return true; }
+            });
+        }
+        get className(){ return this.attrs.get('class') || ''; }
+        set className(v){ this.attrs.set('class',String(v)); }
+        get id(){ return this.attrs.get('id') || ''; }
+        set id(v){ this.attrs.set('id',String(v)); }
+        get textContent(){ return this.childNodes.map(c=>c.textContent).join(''); }
+        set textContent(v){ this.childNodes=[new TextStub(v)]; }
+        getAttribute(k){ return this.attrs.has(k) ? this.attrs.get(k) : null; }
+        setAttribute(k,v){ this.attrs.set(k,String(v)); }
+        hasAttribute(k){ return this.attrs.has(k); }
+        toggleAttribute(k,force){
+            const on=force===undefined ? !this.attrs.has(k) : !!force;
+            if (on) this.attrs.set(k,''); else this.attrs.delete(k);
+            return on;
+        }
+        append(...nodes){ for (const n of nodes){ n.parentNode=this; n.ownerDocument=this.ownerDocument; this.childNodes.push(n); } }
+        prepend(...nodes){ for (const n of nodes.reverse()){ n.parentNode=this; n.ownerDocument=this.ownerDocument; this.childNodes.unshift(n); } }
+        before(node){
+            const i=this.parentNode.childNodes.indexOf(this);
+            node.parentNode=this.parentNode; node.ownerDocument=this.ownerDocument;
+            this.parentNode.childNodes.splice(i,0,node);
+        }
+        remove(){
+            if (!this.parentNode) return;
+            const i=this.parentNode.childNodes.indexOf(this);
+            if (i>=0) this.parentNode.childNodes.splice(i,1);
+        }
+        matches(sel){
+            sel=sel.trim();
+            if (sel.startsWith(':scope > ')) sel=sel.slice(9).trim();
+            const isMatch=sel.match(/^:is\((.+)\)$/);
+            if (isMatch) return isMatch[1].split(',').some(sub=>this.matches(sub.trim()));
+            return sel.split(',').some(part=>{
+                part=part.trim();
+                if (!part) return false;
+                if (part==='button[data-turn]') return this.localName==='button' && this.hasAttribute('data-turn');
+                if (part.startsWith('#')) return this.id===part.slice(1);
+                if (part.startsWith('.')) return this.className.split(/\s+/).includes(part.slice(1));
+                return this.localName===part;
+            });
+        }
+        closest(sel){
+            let cur=this;
+            while (cur) { if (cur.nodeType===1 && cur.matches(sel)) return cur; cur=cur.parentNode; }
+            return null;
+        }
+        querySelectorAll(sel){
+            if (sel.startsWith(':scope > ')) {
+                const sub=sel.slice(9).trim();
+                return this.childNodes.filter(c=>c.nodeType===1 && c.matches(sub));
+            }
+            const out=[];
+            const walk=n=>{ for (const c of n.childNodes){ if (c.nodeType===1){ if (c.matches(sel)) out.push(c); walk(c); } } };
+            walk(this);
+            return out;
+        }
+        querySelector(sel){ return this.querySelectorAll(sel)[0] || null; }
+        get outerHTML(){
+            const attrs=[];
+            for (const [k,v] of this.attrs) attrs.push(`${k}="${escAttr(v)}"`);
+            const css=this.style.toCss();
+            if (css) attrs.push(`style="${escAttr(css)}"`);
+            const open=`<${this.localName}${attrs.length?' '+attrs.join(' '):''}>`;
+            return `${open}${this.childNodes.map(c=>c.outerHTML).join('')}</${this.localName}>`;
+        }
+    }
+    const doc={
+        location:{hash:''},
+        styleSheets:[{
+            href:'http://localhost:8080/css/styles.css?v=1461',
+            cssRules:[
+                {selectorText:'.bb',cssText:'.bb { display: flex; flex-direction: column; }'},
+                {selectorText:'.bg-chart.bb-game',cssText:'.bg-chart.bb-game { height: 108px; }'},
+                {selectorText:'.bb-err-chip.is-bad',cssText:'.bb-err-chip.is-bad { color: #ff9aa8; }'},
+                {selectorText:'.unrelated-rule',cssText:'.unrelated-rule { display: none; }'}
+            ]
+        }],
+        createTextNode:s=>new TextStub(s),
+        createElement:tag=>{ const e=new ElStub(tag); e.ownerDocument=doc; return e; },
+        createElementNS:(ns,tag)=>{ const e=new ElStub(tag,{},{},ns); e.ownerDocument=doc; return e; }
+    };
+    const mk=(tag,attrs,style,children=[],ns=null)=>{
+        const e=new ElStub(tag,attrs,style,ns);
+        e.ownerDocument=doc;
+        for (const c of children) e.append(typeof c==='string'?new TextStub(c):c);
+        return e;
+    };
+
+    // Build a .bf-body containing .war-recap + hidden .bb (simulating Save clicked while on Standings tab)
+    const section=mk('section',{class:'war-recap'},{},[
+        mk('div',{class:'wr-save'},{},[mk('button',{class:'wr-download','data-context':'Series · 4/4 matches'})]),
+        mk('h3',{}, {},['Series recap']),
+        mk('div',{class:'wr-duel','data-series':'1'},{},[
+            mk('div',{class:'wr-overview'},{},['Standings']),
+            mk('div',{class:'wr-pick'},{},[
+                mk('span',{class:'wr-choice'},{},['Alpha']),
+                mk('span',{class:'wr-choice'},{},['Beta'])
+            ]),
+            mk('div',{class:'wr-panel'},{},[mk('div',{class:'wr-scores'},{},['Overview'])])
+        ])
+    ]);
+    const bb=mk('div',{class:'bb','data-wr-away':''},{'--n':'2'},[
+        mk('div',{class:'bb-row bb-head'},{},[
+            mk('div',{class:'bb-lab'}),
+            mk('div',{class:'bb-col'},{'--civ':'#4ecdc4'},[
+                mk('span',{class:'team-dot'},{backgroundColor:'#4ecdc4'}),
+                mk('svg',{class:'team-dot',viewBox:'0 0 24 24',fill:'#4ecdc4'},{width:'24px',height:'24px'},[
+                    mk('path',{d:'M12 2L22 12L12 22Z'},{},[],'http://www.w3.org/2000/svg')
+                ],'http://www.w3.org/2000/svg'),
+                mk('span',{}, {},['Alpha']),
+                mk('em',{class:'bf-kind is-raw'},{},['Raw model'])
+            ])
+        ]),
+        mk('div',{class:'bb-row bb-graph'},{},[
+            mk('div',{class:'bb-lab'},{},[mk('span',{class:'bb-keys'},{},[mk('i',{},{backgroundColor:'#f3d27a'}),'WAR Score'])]),
+            mk('div',{class:'bb-col'},{'--civ':'#4ecdc4'},[
+                mk('svg',{class:'bg-chart bb-game',viewBox:'0 0 320 108',preserveAspectRatio:'none','aria-hidden':'true'},{},[
+                    mk('path',{d:'M10 80L310 20',fill:'none',stroke:'#4ecdc4','stroke-width':'2','vector-effect':'non-scaling-stroke'},{},[],'http://www.w3.org/2000/svg'),
+                    mk('circle',{cx:'10',cy:'80',r:'2.4',fill:'#4ecdc4'},{},[],'http://www.w3.org/2000/svg')
+                ],'http://www.w3.org/2000/svg'),
+                mk('div',{class:'bt-strip'},{},[
+                    mk('i',{class:'is-loop',title:'Loop turn 12',onclick:'alert(1)'},{left:'25.0%',width:'4.0%'})
+                ])
+            ])
+        ])
+    ]);
+    const board=mk('div',{class:'bf-body'},{},[section,bb]);
+
+    const {html,filename}=reportMod.report(section,{
+        lang:'en', turn:'Turn', pressure:'Pressure',
+        installHelp:()=>{},
+        installViews:recap.installViews
+    });
+    assert.equal(filename,'war-series-Alpha-Beta.html');
+    assert.match(html,/\.bb \{ display: flex/);
+    assert.match(html,/\.bg-chart\.bb-game \{ height: 108px/);
+    assert.match(html,/\.bb-err-chip\.is-bad/);
+    assert.doesNotMatch(html,/unrelated-rule/);
+    const mainHtml=html.match(/<main>[\s\S]*<\/main>/)[0];
+    assert.match(mainHtml,/<div class="bb" style="--n:2">/);
+    assert.doesNotMatch(mainHtml,/data-wr-away/);
+    assert.match(html,/style="--civ:#4ecdc4"/);
+    assert.match(html,/class="team-dot" style="background-color:#4ecdc4"/);
+    assert.match(html,/<svg class="team-dot" viewBox="0 0 24 24" fill="#4ecdc4" style="width:24px;height:24px">/);
+    assert.match(html,/<svg class="bg-chart bb-game" viewBox="0 0 320 108" preserveAspectRatio="none" aria-hidden="true">/);
+    assert.match(html,/<path d="M10 80L310 20" fill="none" stroke="#4ecdc4" stroke-width="2" vector-effect="non-scaling-stroke">/);
+    assert.match(mainHtml,/<circle fill="#4ecdc4" cx="10" cy="80" r="2\.4">/);
+    assert.match(mainHtml,/<i class="is-loop" title="Loop turn 12" style="width:4\.0%;left:25\.0%">/);
+    assert.doesNotMatch(mainHtml,/onclick|alert\(1\)/);
+
+    // Verify standalone installViews discovers sibling .bb under <main> and toggles Scores & costs tab
+    const main=mk('main',{}, {},[
+        mk('section',{class:'war-recap'},{},[
+            mk('h3',{}, {},['Series recap']),
+            mk('div',{class:'wr-duel','data-series':'1'},{},[
+                mk('div',{class:'wr-overview'},{},['Standings']),
+                mk('div',{class:'wr-panel'},{},[mk('div',{class:'wr-scores'},{},['Overview'])])
+            ])
+        ]),
+        mk('div',{class:'bb'},{'--n':'2'},['Metrics board'])
+    ]);
+    const stSection=main.childNodes[0], stBb=main.childNodes[1];
+    recap.installViews(stSection,'en');
+    const navButtons=stSection.querySelector('.wr-nav').childNodes;
+    const metricsBtn=navButtons.find(b=>b.dataset.view==='metrics');
+    assert.ok(metricsBtn,'Scores & costs tab should exist in standalone HTML');
+    assert.equal(metricsBtn.textContent,'Scores & costs');
+    assert.equal(stBb.hasAttribute('data-wr-away'),true,'Scores & costs hidden while Standings active');
+    metricsBtn.getBoundingClientRect=()=>({top:0});
+    stSection.querySelector('.wr-nav').getBoundingClientRect=()=>({top:0});
+    metricsBtn.onclick();
+    assert.equal(stBb.hasAttribute('data-wr-away'),false,'Scores & costs visible when selected');
+    assert.equal(stSection.querySelector('.wr-duel').hasAttribute('data-wr-away'),true);
+
+    // Verify Match Summary (#summaryProfile) also captures .bench-head + .bm into .wr-metrics
+    const sumSec=mk('section',{class:'war-recap'},{},[
+        mk('div',{class:'wr-save'},{},[mk('button',{class:'wr-download','data-context':'Match 1'})]),
+        mk('div',{class:'wr-duel','data-series':'0'},{},[
+            mk('div',{class:'wr-pick'},{},[mk('span',{class:'wr-choice'},{},['A']),mk('span',{class:'wr-choice'},{},['B'])]),
+            mk('div',{class:'wr-panel'},{},[mk('div',{class:'wr-scores'},{},['Overview'])])
+        ])
+    ]);
+    const sumWrap=mk('div',{id:'summaryProfile'},{},[
+        sumSec,
+        mk('div',{class:'bench-head'},{},['Match Profile']),
+        mk('table',{class:'bm'},{},[mk('tbody',{}, {},[mk('tr',{}, {},[mk('td',{class:'bm-cell',onclick:'bad()'},{},[mk('i',{class:'bm-bar'},{},[mk('u',{},{width:'75%',backgroundColor:'#4ecdc4'})])])])])]),
+        mk('p',{class:'summary-profile-note'},{},['Note'])
+    ]);
+    const sumOut=reportMod.report(sumSec,{lang:'de',turn:'Zug',pressure:'Druck',installHelp:()=>{},installViews:recap.installViews});
+    const sumMain=sumOut.html.match(/<main>[\s\S]*<\/main>/)[0];
+    assert.match(sumMain,/<div class="wr-metrics">.*class="bench-head".*class="bm".*width:75%;background-color:#4ecdc4.*class="summary-profile-note"/);
+    assert.doesNotMatch(sumMain,/onclick|bad\(\)/);
+});
