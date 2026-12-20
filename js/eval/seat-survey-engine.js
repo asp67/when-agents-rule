@@ -421,6 +421,55 @@ function extractQ1aRecordsFromJsonl(jsonlText) {
     return out;
 }
 
+// A seat that was asked and whose questionnaires are not all there (b1458), from its
+// seat_evaluation record; null when they are. A refused survey used to leave the report one
+// seat short without a word.
+function missingSurveyOf(ev) {
+    if (!ev || typeof ev !== 'object') return null;
+    const missing = [];
+    if (!(typeof ev.q1a === 'string' && ev.q1a.trim())) missing.push('Q1a');
+    if (!(ev.q1 && typeof ev.q1 === 'object')) missing.push('Q1');
+    if (!(ev.q2 && typeof ev.q2 === 'object')) missing.push('Q2');
+    if (!missing.includes('Q1') && !missing.includes('Q2')) return null;
+    return {
+        match_id: ev.matchId || null,
+        seat_id: ev.seatId || ev.playerId || null,
+        scope: ev.scope || 'match',
+        seat_mode: ev.seatMode || null,
+        model: ev.model || ev.seatName || ev.name || null,
+        civilization: ev.civilization || ev.civ || null,
+        outcome: ev.outcome || null,
+        missing,
+        error: ev.error || null
+    };
+}
+
+function sanitizeMissingSurvey(m) {
+    if (!m || typeof m !== 'object' || !Array.isArray(m.missing) || !m.missing.length) return null;
+    return Object.assign(missingSurveyOf({
+        matchId: m.match_id, seatId: m.seat_id, scope: m.scope, seatMode: m.seat_mode,
+        model: m.model ? Spec.sanitizeModelIdPublic(m.model) : null, civilization: m.civilization, outcome: m.outcome
+    }), {
+        missing: m.missing.filter(x => ['Q1a', 'Q1', 'Q2'].includes(x)),
+        // A report is shared: no addresses in it.
+        error: m.error ? String(m.error).replace(/\bhttps?:\/\/\S+/gi, '<address>').replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '<address>').slice(0, 500) : null
+    });
+}
+
+function extractMissingSurveysFromJsonl(jsonlText) {
+    const out = [];
+    for (const raw of String(jsonlText || '').split(/\r?\n/)) {
+        if (!raw.includes('"seat_evaluation"')) continue;
+        let obj;
+        try { obj = JSON.parse(raw); } catch (_) { continue; }
+        const m = obj && obj.type === 'seat_evaluation' ? missingSurveyOf(obj) : null;
+        if (m) out.push(m);
+    }
+    return out;
+}
+
+const missingSurveyLine = m => `${m.label}: no ${m.missing.join(', ')} — ${m.error || 'no readable answer'}`;
+
 // ---- Transcript telemetry triangulation ------------------------------------
 function seatMatchScore(seat, s, seatMap = null) {
     const meta = seat.meta || {};
@@ -703,6 +752,7 @@ function extractArchiveInputs(obj) {
         return {
             records: Array.isArray(obj.sourceArchive.records) ? obj.sourceArchive.records : [],
             q1aRecords: Array.isArray(obj.sourceArchive.q1aRecords) ? obj.sourceArchive.q1aRecords : [],
+            missingSurveys: Array.isArray(obj.sourceArchive.missingSurveys) ? obj.sourceArchive.missingSurveys : [],
             telemetryProfiles: Array.isArray(obj.sourceArchive.telemetryProfiles) ? obj.sourceArchive.telemetryProfiles : []
         };
     }
@@ -710,6 +760,7 @@ function extractArchiveInputs(obj) {
         return {
             records: obj.records,
             q1aRecords: Array.isArray(obj.q1aRecords) ? obj.q1aRecords : [],
+            missingSurveys: Array.isArray(obj.missingSurveys) ? obj.missingSurveys : [],
             telemetryProfiles: Array.isArray(obj.telemetryProfiles) ? obj.telemetryProfiles : []
         };
     }
@@ -1368,7 +1419,7 @@ function computeEraBreakdown(seats) {
 }
 
 // ---- Main evaluation orchestrator ------------------------------------------
-function evaluateResponses({ records, q1aRecords = [], telemetryProfiles = [], coding = null, parseNotices = [], matchIdOverride = null, seatMap = null, eraFilter = null }) {
+function evaluateResponses({ records, q1aRecords = [], missingSurveys = [], telemetryProfiles = [], coding = null, parseNotices = [], matchIdOverride = null, seatMap = null, eraFilter = null }) {
     const seatEntries = new Map();
     const parseWarnings = [...parseNotices];
 
@@ -1578,6 +1629,24 @@ function evaluateResponses({ records, q1aRecords = [], telemetryProfiles = [], c
         validityFlags.push(`Cohort spans ${taggedEras.length} distinct WAR Rules Eras (${taggedEras.map(e => e.label).join('; ')}): do not blindly average Q2 usability across rule changes — compare within-era or filter with \`--era\`.`);
     }
 
+    // Asked, and not all answered. One whose answers are here after all, collected later or
+    // from another file, is not missing any more.
+    const missingList = [];
+    const seenMissing = new Set();
+    for (const raw of (missingSurveys || [])) {
+        const m = sanitizeMissingSurvey(raw);
+        if (!m) continue;
+        const key = seatKeyOf({ seat_id: m.seat_id, model: m.model }, matchIdOverride || m.match_id || 'unspecified');
+        const entry = seatEntries.get(key);
+        if (entry && entry.rawQ1) m.missing = m.missing.filter(x => x !== 'Q1');
+        if (entry && entry.rawQ2) m.missing = m.missing.filter(x => x !== 'Q2');
+        if (seenMissing.has(key) || !m.missing.some(x => x !== 'Q1a')) continue;
+        if (eraFilter && !seats.some(s => s.matchId === m.match_id)) continue;
+        seenMissing.add(key);
+        m.label = seatDisplayLabel({ meta: m }) + (m.seat_id ? ` · ${m.seat_id}` : '');
+        missingList.push(m);
+    }
+
     const generatedAt = new Date().toISOString();
     const keptKeys = new Set(seats.map(s => s.key));
     const keptMatchIds = new Set(seats.map(s => s.matchId).filter(Boolean));
@@ -1607,6 +1676,7 @@ function evaluateResponses({ records, q1aRecords = [], telemetryProfiles = [], c
             q1Count: seats.filter(s => s.q1).length,
             q2Count: seats.filter(s => s.q2).length,
             telemetryLinkedCount: seats.filter(s => s.telemetry).length,
+            missingSurveyCount: missingList.length,
             scopes,
             mixedScopes,
             eraCount: eras.length,
@@ -1618,6 +1688,7 @@ function evaluateResponses({ records, q1aRecords = [], telemetryProfiles = [], c
         eras,
         parseWarnings,
         validityFlags,
+        missingSurveys: missingList,
         seats: seats.map(s => ({
             key: s.key,
             matchId: s.matchId,
@@ -1649,6 +1720,7 @@ function evaluateResponses({ records, q1aRecords = [], telemetryProfiles = [], c
             exportedAt: generatedAt,
             records: archiveRecords,
             q1aRecords: archiveQ1aRecords,
+            missingSurveys: missingList.map(sanitizeMissingSurvey),
             telemetryProfiles: archiveProfiles
         }
     };
@@ -1983,6 +2055,10 @@ function renderMarkdownReport(report) {
         ])
     ));
 
+    if (report.missingSurveys && report.missingSurveys.length) {
+        lines.push('', '### Missing Surveys', '', 'These seats played and were asked. They are in none of the numbers of this report.', '');
+        for (const m of report.missingSurveys) lines.push(`- ⚠️ ${missingSurveyLine(m)}`);
+    }
     if (report.parseWarnings && report.parseWarnings.length) {
         lines.push('', '### Parse & Repair Notices');
         for (const w of report.parseWarnings) lines.push(`- ℹ️ ${w}`);
@@ -2549,6 +2625,8 @@ function renderHtmlReport(report) {
     <div class="pill">Modes: <strong>${escHtml(report.summary.seatModes.join(', ') || '-')}</strong></div>
   </div>
 
+  ${(report.missingSurveys || []).length ? `<div class="card"><h3>Missing Surveys</h3><p class="muted">These seats played and were asked. They are in none of the numbers of this report.</p>${report.missingSurveys.map(m => `<div class="flag">⚠ ${escHtml(missingSurveyLine(m))}</div>`).join('')}</div>` : ''}
+
   ${report.validityFlags.length ? `<div class="card"><h3>Validity &amp; Comparability Flags</h3>${report.validityFlags.map(f => `<div class="flag">⚠ ${renderInlineMdHtml(f)}</div>`).join('')}</div>` : ''}
 
   ${modelSummaryCard}
@@ -2634,6 +2712,8 @@ const api = {
     scoreQ2,
     extractEvaluationRecordsFromJsonl,
     extractQ1aRecordsFromJsonl,
+    extractMissingSurveysFromJsonl,
+    missingSurveyOf,
     extractArchiveInputs,
     sanitizeTelemetryProfile,
     sanitizeSurveyRecord,

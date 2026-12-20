@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1458: the survey after a match keeps the whole match, and a missing one is named (20 December 2026)
+
+**Nothing in a match changes, and no score.** Only the opt-in survey after it does. Surveys of long matches are not quite comparable with earlier ones: some seats answered without the opening of their match.
+
+In a match of four models the report had three and did not mention the fourth. Mistral's survey had been refused.
+
+- **The seat's whole conversation goes with the questions.** The size was read from a setting that does not exist, so every seat was held to 65,536 tokens, whatever its context size. In that match DeepSeek answered without the first 68 of its 292 messages, and Muse without 86 of 327.
+- **Where it has to be shortened, whole turns go.** Messages went in pairs, and a turn has three or more, so the history could begin with the result of a call that was no longer in it. Mistral answers that with HTTP 400; the other models read it without complaint.
+- **A refused survey is recorded in the provider's words**, not only as a number.
+- **The report names a seat whose survey is missing**, and why.
+
+**Tests:** `tests/survey-missing.test.cjs`, `tests/eval-survey.test.cjs`.
+
 ## Build 1457: enemy buildings are remembered as last seen, and two refusals say what is true (20 December 2026)
 
 **What a model is told changes.** No unit behaves differently, and no score changes. The prompt and the tool texts are unchanged, so the prompt version stays and a running MCP hub need not be restarted.

@@ -838,7 +838,7 @@ test('Step 2 Library integration: OpenAIAIManager runs Q1a -> Q1 -> Q2, writes s
             id: 'ai_lib1',
             aiPlayer: ai,
             turnLog: [],
-            model: { provider: 'openai', endpoint: `http://127.0.0.1:${port}/v1`, model: 'mock-lib', name: 'Mock Lib', language: 'en', contextBudget: 65536, maxTokens: 4096 }
+            model: { provider: 'openai', endpoint: `http://127.0.0.1:${port}/v1`, model: 'mock-lib', name: 'Mock Lib', language: 'en', contextSize: 65536, maxTokens: 4096 }
         };
         mgr.aiControllers = [controller];
 

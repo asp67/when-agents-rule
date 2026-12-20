@@ -2068,6 +2068,7 @@ body.spectator-mode #unitInfo.spectator-card {
 }
 .summary-eval-actions button:hover { background: rgba(51, 65, 85, 0.95); }
 .summary-eval-saved { font-size: 0.78rem; color: #7ee787; margin: 0 0 8px; }
+.summary-eval-missing { font-size: 0.82rem; color: #e3b341; margin: 0 0 8px; }
 .summary-eval-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .summary-eval-table th, .summary-eval-table td {
     padding: 5px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left;

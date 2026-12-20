@@ -5361,12 +5361,16 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // JSON, where every quote in the state is escaped and counts twice. The two drifted
         // apart with every quote the state gained, and the units' stats of b1136 put a
         // seat's request over its budget (tests/history-window).
-        // A replayed turn carries its calls as toolCalls, their answers as a tool turn's results.
-        const textOf = m => (typeof m.content === 'string' ? m.content : (m.content == null ? '' : JSON.stringify(m.content)))
-            + (m.toolCalls ? JSON.stringify(m.toolCalls) : '') + (m.results ? JSON.stringify(m.results) : '');
         const rawEst = (String(systemPrompt).length + (toolSeat ? JSON.stringify(OpenAIAIManager.TOOLS).length : 0)
-            + turns.reduce((n, m) => n + textOf(m).length, 0)) / 3;
+            + turns.reduce((n, m) => n + OpenAIAIManager.turnText(m).length, 0)) / 3;
         return { systemPrompt, turns, provider, advice, request, rawEst };
+    }
+
+    // The text one message of a conversation sends. A replayed turn carries its calls as
+    // toolCalls, their answers as a tool turn's results.
+    static turnText(m) {
+        return (typeof m.content === 'string' ? m.content : (m.content == null ? '' : JSON.stringify(m.content)))
+            + (m.toolCalls ? JSON.stringify(m.toolCalls) : '') + (m.results ? JSON.stringify(m.results) : '');
     }
 
     // Tokens per estimated token, learned from the seat's own server (b1110). A context
@@ -7496,30 +7500,64 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         };
     }
 
-    _trimTurnsForSurvey(systemPrompt, baseTurns, model) {
-        const contextBudget = Number(model && model.contextBudget) || 65536;
+    // The seat's own conversation, shortened only where the questionnaires would not fit
+    // beside it in the model's context. Until b1458 this read "contextBudget", which a seat's
+    // model does not have (it is contextSize): every seat was held to 65,536 tokens, and the
+    // history of a long match was cut for no reason.
+    _trimTurnsForSurvey(systemPrompt, baseTurns, model, tokRatio = 1) {
+        const hardMax = (model && model.maxContext >= 512) ? Number(model.maxContext) : Infinity;
+        const contextBudget = Math.min(hardMax, (model && model.contextSize >= 512) ? Number(model.contextSize) : 65536);
         const maxTokens = Number(model && model.maxTokens) || 8192;
-        const est = s => Math.ceil(String(typeof s === 'string' ? s : JSON.stringify(s || '')).length / 3);
+        const est = s => Math.ceil(String(s || '').length / 3 * (tokRatio || 1));
         const surveyHeadroom = Math.min(
             Math.floor(contextBudget * 0.35),
             Math.max(12000, Math.min(maxTokens, 16384) + 6000)
         );
         const target = Math.max(2500, Math.floor((contextBudget - surveyHeadroom) * 0.85) - est(systemPrompt));
         const turns = baseTurns.slice();
-        let total = turns.reduce((n, m) => n + est(m.content), 0);
-        // Keep at least the final user+assistant closing exchange; drop oldest pairs first.
-        while (total > target && turns.length > 4) {
-            const removed = turns.splice(0, 2);
-            total -= removed.reduce((n, m) => n + est(m.content), 0);
+        const cost = list => list.reduce((n, m) => n + est(OpenAIAIManager.turnText(m)), 0);
+        let total = cost(turns);
+        // Whole turns go, the oldest first: up to the next message of the user's. A turn is a
+        // state, the calls and their results, so taking messages in pairs left a history
+        // that began with a result nobody had asked for. Mistral refuses that (HTTP 400,
+        // "Unexpected role 'tool' after role 'system'"); the others read it in silence.
+        // What ends the match stays.
+        while (total > target) {
+            const next = turns.findIndex((m, i) => i > 0 && m.role === 'user');
+            if (next < 0) break;
+            total -= cost(turns.splice(0, next));
         }
         return turns;
+    }
+
+    // Why an endpoint refused a request, in one line for the record (b1458): "HTTP 400" was
+    // all a refused survey left behind. A gateway wraps the provider's own words, which say
+    // the most, so those win. Only the words: an answer's other fields can name the account.
+    static refusalText(status, body) {
+        const line = s => String(s).replace(/\s+/g, ' ').trim().slice(0, 400);
+        const parse = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+        const words = o => {
+            if (!o || typeof o !== 'object') return typeof o === 'string' ? o : '';
+            const inner = o.error && typeof o.error === 'object' ? o.error : o;
+            const raw = inner.metadata && inner.metadata.raw;
+            const below = typeof raw === 'string' ? (words(parse(raw)) || raw) : words(raw);
+            return below || [inner.message, o.error, o.message, o.detail].find(v => typeof v === 'string' && v.trim()) || '';
+        };
+        const data = parse(body);
+        const by = data && data.error && data.error.metadata && data.error.metadata.provider_name;
+        const said = line(data ? words(data) : (/<html|<!doctype/i.test(body || '') ? '' : body || ''));
+        return `HTTP ${status}${by ? ` (${line(by)})` : ''}${said ? `: ${said}` : ''}`;
     }
 
     async _sendSurveyChatTurn(model, provider, headers, systemPrompt, turns, signal) {
         const reqOpts = Object.assign({}, this.requestOptions(model), { omitTools: true });
         const req = OpenAIAIManager.buildChatRequest(provider, model.endpoint, model.model || 'default', systemPrompt, turns, reqOpts);
         const res = await fetch(req.url, { method: 'POST', headers, body: JSON.stringify(req.body), signal });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+            let body = '';
+            try { body = await res.text(); } catch (e) { /* the status alone, then */ }
+            throw new Error(OpenAIAIManager.refusalText(res.status, body));
+        }
         const data = await res.json();
         const bodyErr = OpenAIAIManager.providerErrorIn(data);
         if (bodyErr) throw new Error(`provider error (${bodyErr.code ?? '?'}): ${bodyErr.message}`);
@@ -7634,7 +7672,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 catch (e) { headers = { 'Content-Type': 'application/json' }; }
 
                 const ctx = controller._finalWordContext || { systemPrompt: this.buildSystemPrompt(ai), turns: [], outcome };
-                const baseTurns = this._trimTurnsForSurvey(ctx.systemPrompt, ctx.turns, model);
+                const baseTurns = this._trimTurnsForSurvey(ctx.systemPrompt, ctx.turns, model, controller._tokRatio);
                 // Append the seat's final_word reply so the survey cleanly follows the closing exchange
                 if (baseTurns.length && baseTurns[baseTurns.length - 1].role === 'user') {
                     baseTurns.push({
@@ -7712,6 +7750,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             matchId: effectiveMatchId,
             seatId,
             seatName: model.name || model.model || ai.id,
+            model: model.model || model.name || null,
             modelVersion: model.modelVersion ? String(model.modelVersion).trim() : null,
             quantization: model.quantization ? String(model.quantization).trim() : null,
             civilization: effectiveCiv,

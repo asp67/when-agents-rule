@@ -240,6 +240,7 @@ async function main(argv) {
     }
     const records = [];
     const q1aRecords = [];
+    const missingSurveys = [];
     const telemetryProfiles = [];
     const parseNotices = [];
     for (const f of files) {
@@ -261,6 +262,7 @@ async function main(argv) {
             if (arch) {
                 for (const rec of arch.records) records.push(rec);
                 for (const q of (arch.q1aRecords || [])) q1aRecords.push(q);
+                for (const m of (arch.missingSurveys || [])) missingSurveys.push(m);
                 for (const prof of arch.telemetryProfiles) telemetryProfiles.push(prof);
                 console.error(`Notice: unpacked OAAT archive ${path.basename(f)} (${arch.records.length} record(s), ${(arch.q1aRecords || []).length} raw Q1a, ${arch.telemetryProfiles.length} telemetry profile(s))`);
             } else {
@@ -280,6 +282,7 @@ async function main(argv) {
                 for (const rec of embedded) records.push(rec);
                 console.error(`Notice: loaded ${embedded.length} embedded seat_evaluation record(s) from ${path.basename(tf)}`);
             }
+            for (const m of Engine.extractMissingSurveysFromJsonl(rawJsonl)) missingSurveys.push(m);
             if (embeddedQ1a.length) {
                 for (const q of embeddedQ1a) q1aRecords.push(q);
             }
@@ -299,7 +302,7 @@ async function main(argv) {
 
     const matchIdOverride = opts.matchId && opts.matchId !== '<match-or-series-id>' ? opts.matchId : null;
     const seatMap = Object.keys(opts.seatMap).length ? opts.seatMap : null;
-    const report = Engine.evaluateResponses({ records, q1aRecords, telemetryProfiles, coding, parseNotices, matchIdOverride, seatMap, eraFilter: opts.era });
+    const report = Engine.evaluateResponses({ records, q1aRecords, missingSurveys, telemetryProfiles, coding, parseNotices, matchIdOverride, seatMap, eraFilter: opts.era });
 
     if (opts.exportCodingTemplate) {
         fs.mkdirSync(path.dirname(path.resolve(opts.exportCodingTemplate)), { recursive: true });
@@ -316,6 +319,7 @@ async function main(argv) {
         if (!opts.noHtml) {
             fs.writeFileSync(path.join(outDir, 'report.html'), Engine.renderHtmlReport(report), 'utf8');
         }
+        for (const m of report.missingSurveys) console.error(`Warning: no survey from ${m.label} (${m.missing.join(', ')}): ${m.error || 'no readable answer'}`);
         const usedSlugs = new Set();
         for (const seat of report.seats) {
             let slug = safeSlug(seat.meta.seat_id || seat.label);

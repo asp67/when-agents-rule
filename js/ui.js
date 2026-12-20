@@ -11111,6 +11111,10 @@ class UIManager {
         const bundle = this._collectEvaluationBundle(rec);
         const records = [];
         const q1aRecords = [];
+        const missingSurveys = bundle.evalRecords.map(ev => WarSeatSurveyEngine.missingSurveyOf(ev)).filter(Boolean);
+        // Named in the card too (b1458): a refused survey left the table one seat short.
+        const missingHtml = list => list.map(m => `<p class="summary-eval-missing">${this.escapeHtml(t('sum.evalMissing', {
+            seat: m.label || m.model || m.seat_id || '?', parts: m.missing.join(', '), why: m.error || t('sum.evalNoAnswer') }))}</p>`).join('');
         for (const ev of bundle.evalRecords) {
             if (ev && ev.q1 && typeof ev.q1 === 'object') records.push(ev.q1);
             if (ev && ev.q2 && typeof ev.q2 === 'object') records.push(ev.q2);
@@ -11131,7 +11135,11 @@ class UIManager {
         }
         if (!records.length) {
             this._lastEvalReport = null;
-            if (card) card.style.display = 'none';
+            if (card) {
+                card.innerHTML = missingSurveys.length
+                    ? `<div class="summary-eval-head"><strong>${this.escapeHtml(t('sum.evalCardTitle'))}</strong></div>${missingHtml(missingSurveys)}` : '';
+                card.style.display = missingSurveys.length ? '' : 'none';
+            }
             return;
         }
         let report;
@@ -11139,6 +11147,7 @@ class UIManager {
             report = WarSeatSurveyEngine.evaluateResponses({
                 records,
                 q1aRecords,
+                missingSurveys,
                 telemetryProfiles: bundle.telemetryProfiles
             });
         } catch (e) {
@@ -11191,6 +11200,7 @@ class UIManager {
                 + `<button type="button" title="${esc(t('sum.evalDownloadSheetsTip'))}" onclick="game.ui.downloadSeatEvalSheets()">${esc(t('sum.evalDownloadSheets'))}</button>`
                 + `</div></div>`
                 + savedNote
+                + missingHtml(report.missingSurveys || [])
                 + `<table class="summary-eval-table"><thead><tr><th>Seat</th><th>Outcome</th><th class="num">WAR</th>`
                 + `<th class="num">Pos. Exp.</th><th class="num">WAR Pref</th><th class="num">Game UX</th><th>Archetype</th></tr></thead>`
                 + `<tbody>${rows}</tbody></table>`;
