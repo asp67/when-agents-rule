@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1462: workers on their way to a new job count there, and the rules say what a Town Center is for (20 December 2026)
+
+**No unit behaves differently, and no score changes.** What a model reads changes, and so does the prompt: the version is now `agents-rule-v119`, so do not pool matches from before and after. The rules hash does not move. The tool texts do not change, so a running MCP hub (0.3.11) need not be restarted.
+
+Both come from a four-match series on Build 1459 (DeepSeek V4.1, GLM-5.4, Mistral 5 Flash and Muse, four seats each).
+
+- **A worker carrying its last load home after an order with `"whenCarrying": "deliverLoad"` counts under its new job.** It counted under the old one until the load was banked. One seat sent 33 workers off food and wood to stone and gold that way; a round later the state still showed 11 on food and 6 on wood, so it sent "the remaining" food workers to gold, which took four off the stone it had just ordered, and its wood order was answered "all 6 are constructing or fighting" when nobody was. Such a worker is now in the new pool for the state, for `"from"`, for "pulled: … from" in the reply, and for which workers an order may take. A farm whose farmer is still delivering counts as manned.
+- **A source whose workers went over to the resource asked for while the seat was thinking** is answered "all 6 are on stone by now", not "constructing or fighting".
+- **The rules now say that gathered goods, farm food included, are banked only at a finished Town Center.** Seats learnt it from the refusal after losing their last one: 15 times in the series, and five surveys complained of it. It states the rule and gives no advice.
+
+**Tests:** `tests/queued-worker-job.test.cjs`, `tests/prompt-version.test.cjs`.
+
 ## Build 1459: three replies that misled say what is the case (20 December 2026)
 
 **No rule changes, and no score.** Models read different words, so matches from here on are not quite comparable with earlier ones.

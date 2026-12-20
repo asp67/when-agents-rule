@@ -453,6 +453,18 @@ class OpenAIAIManager {
     //
     // The gate is the load, never the label. Returns exactly one of:
     //   'building' 'scouting' 'farm' 'food' 'wood' 'stone' 'gold' 'idle' 'moving'
+    // The job a worker takes up once the load in its hands is delivered (assign_workers
+    // "deliverLoad"), or null. The order is given and only waits for the drop-off, so that
+    // is its job already (b1462). Counted under the old one, 17 of a seat's 40 workers stood
+    // under food and wood a round after they had been sent to stone and gold: it sent "the
+    // rest" of them again, which took four off the stone it had just ordered.
+    static queuedJob(u) {
+        const q = u && u._queuedAssign;
+        if (!q || q.token !== u._orderToken || !(u.carryingResource || u.task === 'carrying')) return null;
+        if (q.farm) return q.farm.health > 0 && !q.farm.underConstruction ? 'farm' : null;
+        return q.node && q.node.amount > 0 ? q.node.type : null;   // run dry: it goes back to the old job
+    }
+
     static workerJob(game, u) {
         if (!u || u.type !== 'worker') return null;
         // A repairer is a builder here from the order on (b1449). Only one hammering was, by
@@ -469,6 +481,8 @@ class OpenAIAIManager {
         // all: that its villagers are under attack.
         if (u.isAttacking || u.attackTarget || u.attackMove) return 'fighting';
         if (u.task === 'scouting') return 'scouting';
+        const next = OpenAIAIManager.queuedJob(u);
+        if (next) return next;
         if (u.task === 'farm_work' || u.farmRef) return 'farm';
         const carrying = !!(u.carryingResource || u.task === 'carrying');
         if (carrying || u.task === 'harvesting' || u.isHarvesting || u.harvestTarget) {
@@ -4700,6 +4714,7 @@ The LAST message carries your CURRENT state as JSON; decide from it and issue on
 - "reach", wherever a unit, tower or trebuchet carries it, is how far it shoots (a priest: heals), in map units. A rival's unit carries its type's reach. Entries in "units" also carry what a unit of that type trained now would have: "hp", "attack", "sight" (map units) and "speed" (map units per second).
 - "enemyBuildings" lists every rival building you have found. "visible": true is in sight now; "visible": false is remembered as you last saw it, and its health, or whether it still stands, may have changed since. A building still being built carries "state": "under_construction" and "buildPct".
 - Resource nodes hold a finite amount and disappear when emptied.
+- What workers gather, farm food included, is yours only once they deliver it to a finished Town Center. Without one, nothing gathered is banked.
 - "nearestNodes" lists the 10 nearest food/wood per Town Center and every stone/gold node — of the ones you have DISCOVERED. A type missing from it is one you have not scouted, not one the map lacks.
 - "workers" is the whole picture of your villagers: how many are idle, building, scouting, fighting, farming, and on each of food/wood/stone/gold. Those key names are what assign_workers' "from" takes. Individual workers in "friendlyUnits" carry no "action" -- the tally is the answer, and "from" moves them by pool. A task finishing while you think does not remove that worker from the source you saw; a newer explicit order takes precedence.
 - "recentEvents" is the harness telling you what became of your orders since last turn — an attack that found nothing, a node that ran dry under your workers. Read it before repeating an order.
@@ -9833,7 +9848,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 ? `[ERROR] Your farm is still under construction — the worker building it stays on as its farmer once it finishes. Nothing to staff yet.`
                 : `[ERROR] You own no finished farms. Build one with build_structure {"buildingType":"farm"} (needs the "farm" research); its builder stays on as the farmer. Farms regrow food indefinitely — berry bushes do not.`;
         }
-        const open = farms.filter(f => !game.farmFarmer(f));
+        // A farm whose farmer is still delivering its last load has one (b1462).
+        const coming = new Set(ai.units.filter(u => u.health > 0 && OpenAIAIManager.queuedJob(u) === 'farm').map(u => u._queuedAssign.farm));
+        const open = farms.filter(f => !game.farmFarmer(f) && !coming.has(f));
         if (open.length === 0) {
             this.outcome('log.out.farmAllManned', { count: farms.length });
             return `OK - All ${farms.length} of your farm(s) are already manned; nothing to do. A farm only regrows food while its worker stands on it.`;
@@ -9889,7 +9906,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const justSent = this.sentToScoutThisTurn(ai);
         const free = ai.units.filter(u =>
             u.type === 'worker' && u.health > 0 &&
-            u.task !== 'building' && !u.isBuilding && !isFighting(u) && !u.farmRef && !justSent(u));
+            u.task !== 'building' && !u.isBuilding && !isFighting(u) && !u.farmRef && !justSent(u)
+            && OpenAIAIManager.queuedJob(u) !== 'farm');
         const candidates = from === null ? free : free.filter(u => this.workerSourceMatches(ai, u, from));
         // Nobody in the pool the seat named, while others could go: that, and not "the rest
         // already man farms" (b1457). A seat asked for "farm" workers with thirteen gathering
@@ -9934,7 +9952,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const w = chosen[manned];
             if (!w) break;
             const r = rank(w);
-            const label = r === 0 ? 'idle' : r === 5 ? 'repairing' : r === 6 ? 'farming'
+            const next = OpenAIAIManager.queuedJob(w);
+            const label = next ? `from ${next}` : r === 0 ? 'idle' : r === 5 ? 'repairing' : r === 6 ? 'farming'
                 : r === 7 ? 'scouting'
                 : (w.harvestTarget ? `from ${w.harvestTarget.type}` : 'spare');
             pulledFrom[label] = (pulledFrom[label] || 0) + 1;
@@ -10158,8 +10177,12 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // or fighting". Letting the guard through without this was fixing the lock
         // and leaving the door.
         const isFighting = u => u.isAttacking || u.attackTarget || u.attackMove;
-        const onSameRes = u => (u.task === 'harvesting' || u.task === 'carrying')
-            && u.harvestTarget && u.harvestTarget.type === resourceType;
+        const onSameRes = u => {
+            const next = OpenAIAIManager.queuedJob(u);
+            if (next) return next === resourceType;
+            return (u.task === 'harvesting' || u.task === 'carrying')
+                && u.harvestTarget && u.harvestTarget.type === resourceType;
+        };
         const sameNodeMove = relocating && from !== null && from === resourceType;
         const justSent = this.sentToScoutThisTurn(ai);
         let candidates = ai.units.filter(u =>
@@ -10184,7 +10207,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         if (from !== null) {
             const pool = candidates.filter(u => this.workerSourceMatches(ai, u, from));
             if (!pool.length) {
-                const onIt = ai.units.filter(u => u.type === 'worker' && u.health > 0 && this.workerSourceMatches(ai, u, from)).length;
+                const there = ai.units.filter(u => u.type === 'worker' && u.health > 0 && this.workerSourceMatches(ai, u, from));
+                const onIt = there.length;
                 // A table used to live here translating the source name into the state
                 // field that reports it -- food into onFood, farm into onFarms -- because
                 // the two had different names. They have one name now, so "workers." and
@@ -10258,8 +10282,17 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     this.outcome('log.out.assignFromEmpty', { from, field: from });
                     return `[ERROR] assign_workers "${from}": empty (workers.${from} is 0).`;
                 }
+                // They can also have gone over to the resource asked for while the seat was
+                // thinking. That was reported as constructing or fighting too (b1462).
+                const already = sameNodeMove ? 0 : there.filter(onSameRes).length;
+                if (already === onIt) {
+                    this.outcome('log.out.noWorkersReassign', { already, res: resourceType, building: 0, fighting: 0 });
+                    return `[ERROR] assign_workers "${from}": all ${onIt} are on ${resourceType} by now.`;
+                }
                 this.outcome('log.out.assignFromBusy', { from, n: onIt });
-                return `[ERROR] assign_workers "${from}": all ${onIt} are constructing or fighting.`;
+                return already
+                    ? `[ERROR] assign_workers "${from}": ${already} are on ${resourceType} by now, the other ${onIt - already} are constructing or fighting.`
+                    : `[ERROR] assign_workers "${from}": all ${onIt} are constructing or fighting.`;
             }
             candidates = pool;   // STRICT: an explicit source is not quietly widened
         }
@@ -10313,7 +10346,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             if (moved >= count) break;
             walker = w;
             const r = rank(w);
-            const label = r === 0 ? 'idle' : r === 5 ? 'repairing' : r === 6 ? 'farming' : r === 7 ? 'scouting' : `from ${w.harvestTarget.type}`;
+            const next = OpenAIAIManager.queuedJob(w);
+            const label = next ? (next === 'farm' ? 'farming' : `from ${next}`)
+                : r === 0 ? 'idle' : r === 5 ? 'repairing' : r === 6 ? 'farming' : r === 7 ? 'scouting' : `from ${w.harvestTarget.type}`;
             pulledFrom[label] = (pulledFrom[label] || 0) + 1;
             // deliverLoad: this one keeps walking to the drop-off and takes the new job
             // the moment the load is banked. The order is held on the unit and fires at
