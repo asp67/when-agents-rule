@@ -478,3 +478,18 @@ test('landing shifts the structural collapse contact without stretching or trans
     assert.ok(Math.abs(voice.source.buffer.duration-s.buffers.wonderLost[0].duration-.46)<.0001);
     assert.ok(Math.abs(s.duckUntil-s.ctx.currentTime-voice.source.buffer.duration-.2)<.0001);
 });
+test('a building falling in a full battle is heard, and takes the place of the quietest hit',async()=>{
+    // asp67, b1464: the collapse went missing when arrow and building hits had used up the budget.
+    const h=harness();await h.sound.setEnabled(true);
+    for(let i=0;i<500;i++)h.sound.emit('impact',{x:(i%7)*10-30,z:Math.floor(i/7)%7*10-30},.5);
+    const before=[...h.sound.voices];assert.ok(before.length>=12,'the battle fills the voices');
+    assert.equal(h.sound.emit('impact',{x:40,z:40},.5),false,'an ordinary hit is still refused');
+    const quietest=before.slice().sort((a,b)=>a.gain.gain.value-b.gain.gain.value)[0];
+    for(const kind of ['collapse','frame']){
+        assert.equal(h.sound.emit(kind,{x:kind==='frame'?-60:60,z:0},.4),true,kind+' plays');
+        assert.ok([...h.sound.voices].some(v=>v.falling),kind+' is playing');
+        assert.ok(h.sound.voices.size<=12,'the bound holds');
+    }
+    assert.equal(h.sound.voices.has(quietest),false,'the quietest hit made room');
+    assert.equal(h.sound.diagnostics.yielded,2);
+});

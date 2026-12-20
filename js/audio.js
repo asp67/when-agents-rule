@@ -869,9 +869,23 @@ class WarAudio {
             : kind==='chop' || kind==='mine' ? .5 : kind==='harvest' ? 1.6 : kind==='build' ? 1.25 : kind==='heal' ? 1.8 : ['built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(group) ? 1 : .11;
         if (now-(this.cells.get(cell) ?? -Infinity)<spacing) return false;
         this.recent=this.recent.filter(t=>now-t<1);
-        if(this.recent.length>=18 || [...this.voices].filter(v=>!v.notice).length>=12) return this.suppressed('worldBudget');
+        // A building falling always gets through (asp67, b1464): a missing collapse is heard at
+        // once, a missing arrow or hit among dozens is not. When the voices are full it takes the
+        // place of the quietest ordinary sound, which fades out, so the bound still holds.
+        const ordinary=[...this.voices].filter(v=>!v.notice);
+        if(['collapse','wonderLost'].includes(group)){
+            if(ordinary.length>=12)this.yieldVoice(ordinary);
+        } else if(this.recent.length>=18 || ordinary.length>=12) return this.suppressed('worldBudget');
         this.cells.set(cell,now);this.recent.push(now);
         return true;
+    }
+    // The quietest playing sound that is not itself a fall fades out quickly and stops.
+    yieldVoice(ordinary) {
+        const victim=ordinary.filter(v=>!v.falling&&!v.yielding).sort((a,b)=>a.gain.gain.value-b.gain.gain.value)[0];
+        if(!victim)return;
+        victim.yielding=true;this.diagnostics.yielded=(this.diagnostics.yielded||0)+1;
+        this.ramp(victim.gain.gain,0,.015);
+        try{victim.source.stop(this.ctx.currentTime+.06);}catch(_){}
     }
     suppressed(reason) { this.diagnostics.suppressed[reason]=(this.diagnostics.suppressed[reason]||0)+1; return false; }
     emit(kind,entity,volume=.35) {
@@ -904,7 +918,7 @@ class WarAudio {
         source.connect(gain);gain.connect(pan);
         pan.connect(['chop','harvest','mine','build'].includes(kind)?(this.workBus||this.ambience)
             :['crackle','heal'].includes(kind)?this.ambience:moving?(this.moveBus||this.effects):this.effects);
-        const voice={source,gain,pan,entity,volume};this.voices.add(voice);
+        const voice={source,gain,pan,entity,volume,falling};this.voices.add(voice);
         source.onended=()=>{source.disconnect();gain.disconnect();pan.disconnect();this.voices.delete(voice);};
         source.start();this.diagnostics.played++;return true;
     }
