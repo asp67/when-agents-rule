@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1463: each turn records which provider served it (20 December 2026)
+
+**Nothing in a match changes, and no score.** The transcript gains one field.
+
+- **`upstreamProvider`** on a turn is the provider a router names in its reply: OpenRouter's `"provider"`, for example `"Novita"`. One model id can be served by several providers, and they need not behave alike. In a match on Build 1462 one provider of GLM-5.4 left `resourceType` out of 45 of its 46 `assign_workers` orders, while the two others serving it left it out of none of 423; the transcript could tell them apart only by the price per token. The field is absent when the endpoint names no provider. It is not the seat setting `servedBy`, which is the endpoint's owner from its model list.
+
+**Tests:** `tests/upstream-provider.test.cjs`.
+
 ## Build 1462: workers on their way to a new job count there, and the rules say what a Town Center is for (20 December 2026)
 
 **No unit behaves differently, and no score changes.** What a model reads changes, and so does the prompt: the version is now `agents-rule-v119`, so do not pool matches from before and after. The rules hash does not move. The tool texts do not change, so a running MCP hub (0.3.11) need not be restarted.

@@ -2609,6 +2609,17 @@ class OpenAIAIManager {
     // prompt/completion pair, which drops reasoning-token accounting and anything
     // provider-specific — exactly the fields wanted when a reply stops far short of
     // the cap that was asked for.
+    // Who actually served this answer, where a router says so: OpenRouter puts the
+    // provider's name in every reply ("provider": "Novita"). One model id can be served by
+    // several, and they do not behave alike (b1463): one provider of GLM-5.4 dropped
+    // assign_workers' resourceType in 45 of 46 orders where two others dropped it in none
+    // of 423, and the transcript could tell them apart only by the price per token.
+    // A name, never an object; absent when the endpoint does not say.
+    static upstreamProviderOf(data) {
+        const p = data && data.provider;
+        return (typeof p === 'string' && p.trim()) ? p.trim().slice(0, 80) : null;
+    }
+
     static rawUsage(provider, data) {
         if (!data) return null;
         if (provider === 'ollama') {
@@ -5761,6 +5772,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                         // (the endpoint needs it), the RECORD of it does not.
                         request: { maxTokens: askedMax, provider, model: OpenAIAIManager.publicModelId(model.model) || 'default' },
                         usageRaw: OpenAIAIManager.rawUsage(provider, data),
+                        ...(OpenAIAIManager.upstreamProviderOf(data) ? { upstreamProvider: OpenAIAIManager.upstreamProviderOf(data) } : {}),
                         contentChars: ((norm && norm.content) || '').length,
                         // Which channel actually carried the move. Makes "does this
                         // model use the tools at this provider" a column instead of a
