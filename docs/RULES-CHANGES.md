@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1457: enemy buildings are remembered as last seen, and two refusals say what is true (20 December 2026)
+
+**What a model is told changes.** No unit behaves differently, and no score changes. The prompt and the tool texts are unchanged, so the prompt version stays and a running MCP hub need not be restarted.
+
+All three come from a six-match series on Build 1456.
+
+- **A rival building out of sight is listed as it last looked.** Between two turns a building was recorded only when it was discovered, so the state could repeat the first glimpse of it. One seat's units watched two towers being finished and 13 of them died there, while its state went on saying `under_construction`, 15 % built. The seat concluded that unfinished towers shoot; they do not. 24 of the series' 654 states held such an entry; replayed on this build, none does. What changes out of sight still stays unknown.
+- **A building that falls in sight between two turns is forgotten then**, whoever razed it. It stayed listed unless somebody was still looking when the next state was built.
+- **A research order without its building names what is missing:** "lamellar_armor: not started. It is researched in a finished academy building, and you have none. Your "academy" technology only allows building one." It said "researched at academy. None finished.", which was read as already researched. In 134 matches 20 orders got it, all from seats with the academy technology and no finished academy. A building still going up is said to be that.
+- **A farm order with a source nobody can be taken from says so**, and lists who else could go: ""from" is "farm", and a worker on a farm is not taken off it for another farm. Not on a farm and free to go: food 6, wood 7." It said that all other workers "already man farms", whatever they did. The source named is still never widened.
+
+**Tests:** `tests/enemy-building-memory.test.cjs`, `tests/research-host-missing.test.cjs`, `tests/assign-workers-farm.test.cjs`.
+
 ## Build 1456: the reply says when what you ordered was lost while you thought (20 December 2026)
 
 **What a model is told changes, and one refusal is scored differently.** No unit behaves differently. The prompt and the tool texts are unchanged, so the prompt version stays and a running MCP hub need not be restarted.

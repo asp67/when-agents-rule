@@ -98,3 +98,73 @@ test('a battle is reported for two minutes of match time, whatever the speed', a
     m.run(70000);
     assert.ok(!shown(), 'gone after two minutes of match time');
 });
+
+// asp67's series of 20 December 2026 (b1457): the memory kept the first glimpse, not the last
+// look. Thirteen of Muse's units died to two towers they had watched being finished between
+// two turns, and its state went on calling them "under_construction", 15% built. It concluded
+// that unfinished towers shoot.
+test('what the units see of a known building between two turns is remembered', async () => {
+    const { m, mgr, look, eye, house } = await board();
+    Object.assign(house, { underConstruction: true, buildTime: 10000, buildProgress: 1500 });
+    assert.deepEqual([look().state, look().buildPct], ['under_construction', 15]);
+    house.underConstruction = false; house.health = house.maxHealth * 0.6;
+    mgr.observeStep();                               // a simulation step, no state built
+    eye.x = -200;
+    house.health = house.maxHealth * 0.2;            // burns on, unseen
+    mgr.observeStep();
+    const seen = look();
+    assert.equal(seen.visible, false);
+    assert.equal(seen.state, undefined, 'finished before their eyes');
+    assert.equal(seen.healthPct, 60, 'the last look: neither the first glimpse nor the live 20');
+});
+
+test('a site that grows out of sight keeps the progress it was seen with', async () => {
+    const { mgr, look, eye, house } = await board();
+    Object.assign(house, { underConstruction: true, buildTime: 10000, buildProgress: 1500 });
+    look();
+    house.buildProgress = 4000; mgr.observeStep();
+    eye.x = -200;
+    house.buildProgress = 9000; mgr.observeStep();
+    house.underConstruction = false; mgr.observeStep();
+    const seen = look();
+    assert.deepEqual([seen.visible, seen.state, seen.buildPct], [false, 'under_construction', 40]);
+});
+
+test('a building that falls in sight between two turns is forgotten, whoever razed it', async () => {
+    const { m, mgr, look, eye, house } = await board();
+    look();
+    house.health = 0;                                // not this seat's doing
+    const p = m.seats[1]; p.buildings.splice(p.buildings.indexOf(house), 1);
+    m.game.renderer.removeBuilding(house);
+    mgr.observeStep();
+    eye.x = -200;
+    assert.equal(look(), null, 'seen to fall');
+});
+
+test('what is seen anew while a state is out survives its commit', async () => {
+    const { m, mgr, c, look, eye, house } = await board();
+    look();
+    const { pending } = mgr.observe(c);
+    house.health = house.maxHealth * 0.5;
+    mgr.observeStep();
+    mgr.commitObservation(c, pending);
+    eye.x = -200;
+    assert.equal(look().healthPct, 50);
+});
+
+// Discovery runs on every simulation step. Asking what a seat sees costs an index of all its
+// eyes, so it is built only when a known building has changed.
+test('an unchanged known building asks for no look', async () => {
+    const { m, mgr, look, eye } = await board();
+    eye.x = 0; look(); mgr.observeStep();
+    const far = m.seats[1].buildings.find(b => b.type === 'town_center');
+    m.seats[0]._knownEnemyBuildings.add(far); m.seats[0]._enemyBuildingSeen.set(far, mgr.constructor.buildingSighting(far, m.game));
+    // Seat 2 has not found seat 1's Town Center and keeps looking for it, so ask about seat 1 only.
+    const asked = [], real = mgr.visionTestFor;
+    mgr.visionTestFor = function (ai, g) { asked.push(ai.id); return real.call(this, ai, g); };
+    mgr.updateEnemyBuildingDiscovery();
+    assert.ok(!asked.includes(m.seats[0].id), 'nothing changed');
+    far.health *= 0.5;
+    mgr.updateEnemyBuildingDiscovery();
+    assert.ok(asked.includes(m.seats[0].id), 'changed: looked at');
+});

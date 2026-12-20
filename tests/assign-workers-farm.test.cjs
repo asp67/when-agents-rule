@@ -103,3 +103,19 @@ test('the description says what the count means for a farm, and the error names 
     assert.match(tool.params.count.description, /Default 3, max 20; for "farm", every unmanned farm\./);
     assert.match(assign({ targetX: 5 }), /one of your farms in "friendlyBuildings"/);
 });
+
+// asp67's series of 20 December 2026 (b1457): asked for "from": "farm", the reply said "the
+// rest already man farms" while thirteen workers were gathering.
+test('a named source with nobody to take is not answered with "the rest already man farms"', () => {
+    const { m, farms, free, carrier, assign } = village();
+    free(); assign({ count: 1 });                    // one farm manned, one open
+    const c = carrier(), idle = free();
+    const said = assign({ from: 'farm' });
+    assert.match(said, /^\[ERROR\] No worker sent to your 1 unmanned farm\(s\): "from" is "farm", and a worker on a farm is not taken off it for another farm\. Not on a farm and free to go: idle 1, wood 1\.$/);
+    assert.equal(c.farmRef || null, null); assert.equal(idle.farmRef || null, null, 'the source named is not widened');
+    const gold = assign({ from: 'gold' });
+    assert.match(gold, /"from" is "gold", and no worker there can be taken\. Not on a farm and free to go: idle 1, wood 1\./);
+    assert.match(assign({}), /^OK - Sent 1 worker\(s\) to man 1 farm\(s\)/, 'without a source, one goes');
+    const full = village(); full.free(); full.assign({ count: 1 });
+    assert.match(full.assign({ from: 'farm' }), /and the rest already man farms\./, 'true when nobody else is there');
+});

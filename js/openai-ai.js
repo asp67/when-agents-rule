@@ -3341,10 +3341,12 @@ class OpenAIAIManager {
         ai._lastNodeCounts = p.lastNodeCounts;
         ai._knownEnemyBuildings = p.knownEnemyBuildings;
         if (p.unitMemory) ai._unitMemory = game.mergeUnitMemory(p.unitMemory, ai._unitMemory, p.unitMemoryAt);
-        // Discovered since this state was built (updateEnemyBuildingDiscovery) is kept;
-        // what the build dropped stays dropped -- it only drops buildings already gone.
+        // Seen since this state was built (updateEnemyBuildingDiscovery), for the first time
+        // or anew, is kept; what the build dropped stays dropped -- it only drops buildings
+        // already gone.
         if (p.enemyBuildingSeen) {
-            for (const [bld, snap] of ai._enemyBuildingSeen || []) if (!p.enemyBuildingSeen.has(bld) && bld.health > 0) p.enemyBuildingSeen.set(bld, snap);
+            const before = p.enemyBuildingSeenBefore || new Map();
+            for (const [bld, snap] of ai._enemyBuildingSeen || []) if (bld.health > 0 && (!p.enemyBuildingSeen.has(bld) || before.get(bld) !== snap)) p.enemyBuildingSeen.set(bld, snap);
             ai._enemyBuildingSeen = p.enemyBuildingSeen;
         }
         controller._sentIdle = p.sentIdle;
@@ -3884,6 +3886,7 @@ class OpenAIAIManager {
         // health, and one destroyed out of sight simply vanished: both are things the
         // seat had not seen. It is listed as last seen until its spot is seen again.
         const lastSeen = pending.enemyBuildingSeen = new Map(ai._enemyBuildingSeen || []);
+        pending.enemyBuildingSeenBefore = new Map(lastSeen);   // to tell what was seen anew since (commitObservation)
         const listed = new Set();
         const enemyBuildings = [];
         const enemyWonders = [];
@@ -8148,12 +8151,14 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const hostType = tech.researchAt || 'town_center';
         if (!ai.buildings.some(b => b.type === hostType && !b.underConstruction)) {
             console.log(`[OpenAIAI] ${ai.id}: Need a finished ${hostType} to research "${techId}"`);
-            if (hostType === 'academy') {
-                this.outcome('log.out.researchedElsewhere', { techName: tech.name, hostName: (getBuildingDef(hostType) || {}).name || hostType });
-                return `[ERROR] ${techId}: researched at ${hostType}. None finished.`;
-            }
             this.outcome('log.out.researchedElsewhere', { techName: tech.name, hostName: (getBuildingDef(hostType) || {}).name || hostType });
-            return `[ERROR] ${techId}: researched at ${hostType}. None finished.`;
+            // "researched at academy. None finished." was read as "already researched", by
+            // seats that had the academy TECHNOLOGY and no academy (b1457). So it names the
+            // building as what is missing, and what the technology of that kind does.
+            const unlock = (getBuildingDef(hostType) || {}).requiresTech;
+            return `[ERROR] ${techId}: not started. It is researched in a finished ${hostType} building, and `
+                + (ai.buildings.some(b => b.type === hostType) ? 'yours is still under construction.'
+                    : 'you have none.' + (unlock && ai.researchedTechs[unlock] ? ` Your "${unlock}" technology only allows building one.` : ''));
         }
 
         const costMultiplier = ai.techCostMultiplier || 1;
@@ -9841,10 +9846,21 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // fighter — the same exclusions the resource path applies.
         const isFighting = u => u.isAttacking || u.attackTarget || u.attackMove;
         const justSent = this.sentToScoutThisTurn(ai);
-        const candidates = ai.units.filter(u =>
+        const free = ai.units.filter(u =>
             u.type === 'worker' && u.health > 0 &&
-            u.task !== 'building' && !u.isBuilding && !isFighting(u) && !u.farmRef && !justSent(u)
-            && (from === null || this.workerSourceMatches(ai, u, from)));
+            u.task !== 'building' && !u.isBuilding && !isFighting(u) && !u.farmRef && !justSent(u));
+        const candidates = from === null ? free : free.filter(u => this.workerSourceMatches(ai, u, from));
+        // Nobody in the pool the seat named, while others could go: that, and not "the rest
+        // already man farms" (b1457). A seat asked for "farm" workers with thirteen gathering
+        // and was told every other hand was on a farm. A source named is never widened.
+        if (candidates.length === 0 && from !== null && free.length) {
+            const jobs = {};
+            free.forEach(u => { const j = OpenAIAIManager.workerJob(game, u); jobs[j] = (jobs[j] || 0) + 1; });
+            this.outcome('log.out.noWorkersForFarms', { open: open.length });
+            return `[ERROR] No worker sent to your ${open.length} unmanned farm(s): "from" is "${from}", and `
+                + (from === 'farm' ? 'a worker on a farm is not taken off it for another farm.' : 'no worker there can be taken.')
+                + ` Not on a farm and free to go: ${Object.keys(jobs).sort().map(j => `${j} ${jobs[j]}`).join(', ')}.`;
+        }
         if (candidates.length === 0) {
             const kept = ai.units.filter(u => u.type === 'worker' && u.health > 0 && justSent(u)).length;
             if (kept) {
@@ -11490,9 +11506,17 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                      buildPct: Math.round(Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000)) * 100) } : {}) };
     }
 
-    // Persistently remember every ENEMY BUILDING a model has seen (buildings are
-    // static, so a discovered base should stay known even after your units look
-    // away — just like resources). Enemy UNITS are deliberately NOT remembered:
+    // Does what is remembered of a building still hold, in the two things that change?
+    static sightingStands(snap, b) {
+        if (!snap || snap.healthPct !== Math.round((b.health / b.maxHealth) * 100)) return false;
+        if (!b.underConstruction) return snap.state !== 'under_construction';
+        return snap.state === 'under_construction'
+            && snap.buildPct === Math.round(Math.min(1, (b.buildProgress || 0) / (b.buildTime || 10000)) * 100);
+    }
+
+    // Persistently remember every ENEMY BUILDING a model has seen, as it last looked
+    // (buildings are static, so a discovered base should stay known even after your
+    // units look away — just like resources). Enemy UNITS are deliberately NOT remembered:
     // they move, so a stale position would mislead. Runs every frame; drops a
     // remembered building once it is destroyed/removed.
     updateEnemyBuildingDiscovery() {
@@ -11501,11 +11525,17 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const ai = controller.aiPlayer;
             if (!ai) continue;
             if (!ai._knownEnemyBuildings) ai._knownEnemyBuildings = new Set();
-            let see = null;   // built only if some enemy building is still unknown
+            let see = null;   // built only if there is something to ask it
+            const seen = ai._enemyBuildingSeen;
             for (const b of all) {
                 if (ai.buildings.includes(b)) continue;            // own building
                 if (b.health <= 0) { ai._knownEnemyBuildings.delete(b); continue; } // gone
-                if (ai._knownEnemyBuildings.has(b)) continue;      // already known
+                // Known, and still as remembered: nothing to look at. One that has changed
+                // is remembered anew if it is in sight (b1457): two towers were watched
+                // being finished between turns, and the state kept calling them 15% built.
+                // A Wonder is public: every state shows it as it is.
+                if (ai._knownEnemyBuildings.has(b)
+                    && (b.isWonder || OpenAIAIManager.sightingStands(seen && seen.get(b), b))) continue;
                 if ((typeof Game !== 'undefined' && Game.hiddenSite && Game.hiddenSite(b))) continue;   // an unstarted trebuchet site (b1110)
                 if (b.isWonder || (see || (see = this.visionTestFor(ai, this.game)))(b.x, b.z)) {
                     ai._knownEnemyBuildings.add(b);
@@ -11514,6 +11544,11 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     if (!ai._enemyBuildingSeen) ai._enemyBuildingSeen = new Map();
                     ai._enemyBuildingSeen.set(b, OpenAIAIManager.buildingSighting(b, this.game));
                 }
+            }
+            // Fallen, with its spot in sight: forgotten then, not only if a state happens
+            // to be built while somebody still stands there (b1457).
+            if (seen) for (const [b, snap] of seen) {
+                if (b.health <= 0 && (see || (see = this.visionTestFor(ai, this.game)))(snap.x, snap.z)) seen.delete(b);
             }
         }
     }
