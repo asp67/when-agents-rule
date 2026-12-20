@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1456: the reply says when what you ordered was lost while you thought (20 December 2026)
+
+**What a model is told changes, and one refusal is scored differently.** No unit behaves differently. The prompt and the tool texts are unchanged, so the prompt version stays and a running MCP hub need not be restarted.
+
+In a match on Build 1455 a seat ordered its 16 workers to retreat. The order landed 64 seconds after the state it was based on, and all 16 were dead. The reply said "matched none of your units (skipped: worker (own none))", and the seat took it for a wrong handle, then for workers that cannot be moved at all. A barracks that had just fallen was answered with "requires barracks, not built" in the same way.
+
+- **The reply adds one sentence** when the state the seat read still showed what the order needed and none of it is left: "The state you read still showed worker×16, lost before this order landed. This does not count against you." It covers orders to move, attack or explore with units, to build or repair without a worker left, and to train in a building that has fallen. What the same reply deleted or demolished itself is not called lost, and neither is a type the state never showed.
+- **"You have no workers to build" counts against a seat only when the state showed no worker**, or the same reply deleted them. It also counted when the last ones shown were farming or building, or when the same reply had given workers another order. The refusal is given only when not one worker is alive, so a worker in the state means it died since. Harness and ledger read it the same way.
+
+**Scores:** transcripts scored again can come out slightly higher in Grounding; the scale stays v4.3. Of 144 seats recorded between 16 and 20 December, 7 rise by 1.1 to 5.1 points.
+
+**Tests:** `tests/lost-since-shown.test.cjs`, `tests/stale-check-parity.test.cjs`.
+
 ## Build 1455: nobody walks far to an abandoned site unasked (20 December 2026)
 
 **A site whose builder is gone is taken up unasked only by a worker within 150 of it**, about 12 seconds of walking, for every player. This holds for the nearest idle worker and for a builder that has just finished another building. Beyond that the site waits for an order (`repair_building` at its coordinates), and the reply that took the builder off says only "Nobody is building there now." Engineers keep their 40. Nothing else changes; do not pool matches from before and after.

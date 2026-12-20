@@ -819,7 +819,12 @@ class OpenAIAIManager {
                 const bt = p.buildingType ? String(p.buildingType) : null;
                 return !!(bt && fb.some(b => b && b.type === bt));
             }
+            // Refused only when not one worker is left alive (b1456), so a worker in the state
+            // means they died since -- whatever their job was, unless this reply deleted them.
             case 'noWorkersBuild':
+                return totalWorkers > prior.filter(c => c && c.action === 'delete_unit' && c.ok !== false
+                    && String((c.params && c.params.unitType) || 'worker').trim().toLowerCase() === 'worker')
+                    .reduce((n, c) => n + Math.max(1, Number(c.params && c.params.count) || 1), 0);
             case 'noWorkersRepair':
             case 'noWorkersReassign':
             case 'noWorkersForFarms': {
@@ -858,6 +863,29 @@ class OpenAIAIManager {
                 return false;
         }
     }
+    // What the order needed stood in the state the seat read and is gone now: the sentence
+    // that says so, or '' (b1456). "matched none of your units (own none)" and "requires
+    // barracks, not built" told a seat whose base had just fallen that it had the name wrong.
+    static lostSinceShown(st, ai, params, code, prior = [], requiredBuilding = null) {
+        // What this same reply gave up itself was not lost to anyone.
+        if (prior.some(c => c && c.ok !== false && (c.action === 'delete_unit' || c.action === 'destroy_building'))) return '';
+        const say = what => ` The state you read still showed ${what}, lost before this order landed. This does not count against you.`;
+        const bld = code === 'unitBuildingNotBuilt' ? requiredBuilding : /^noTC(Train|Workers)$/.test(code) ? 'town_center' : null;
+        if (bld) {
+            return (st.friendlyBuildings || []).some(b => b && b.type === bld && (!b.state || b.state === 'complete'))
+                && !(ai.buildings || []).some(b => b.type === bld && b.health > 0) ? say(`a finished ${bld}`) : '';
+        }
+        const shown = {};
+        (st.friendlyUnits || []).forEach(u => { if (u && u.type) shown[u.type] = (shown[u.type] || 0) + 1; });
+        const named = params.units && typeof params.units === 'object' ? Object.keys(params.units)
+            : code === 'noUnitExplore' && params.unitType ? [params.unitType] : null;
+        const types = /^noWorkers/.test(code) ? ['worker']
+            : named && named.length ? named.map(t => String(t).trim().toLowerCase())
+            : /^noMilitary/.test(code) ? Object.keys(shown).filter(t => t !== 'worker') : [];
+        const lost = types.filter(t => shown[t] && !(ai.units || []).some(u => u.type === t && u.health > 0));
+        return lost.length ? say(lost.map(t => `${t}×${shown[t]}`).join(', ')) : '';
+    }
+
     static hasAnyShownFriendlyHandle(st, unitIds) {
         if (!st || !Array.isArray(st.friendlyUnits) || !Array.isArray(unitIds) || !unitIds.length) return true;
         const handles = new Set();
@@ -7039,6 +7067,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 if (OpenAIAIManager.isStaleAgainstSnapshot(snap, action, params || {}, code, prior, actionResult, reqBld)) {
                     verdict = 'contended';
                     stale = true;
+                    actionResult += OpenAIAIManager.lostSinceShown(snap, ai, params || {}, code, prior, reqBld);
                 }
             } else if (verdict === 'contended' && code === 'orderedUnitsGone' && snap
                 && params && Array.isArray(params.unitIds) && params.unitIds.length

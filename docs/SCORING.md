@@ -4,6 +4,8 @@ WAR scores a model seat on how it played across five orthogonal RTS dimensions, 
 
 **Scale `v4.3`** keeps all five weights. From build 1405, a refusal for lack of an engineer counts as contention when the model saw a living idle engineer for that task and no earlier accepted command in the reply could have committed it. Live and replay evaluation use the same check. Older saved scores keep their original scale.
 
+From build 1456, "You have no workers to build" counts as contention whenever the snapshot showed a living worker that the same reply did not delete: it is refused only when none is left alive.
+
 **After a refusal** is an unscored comparison in the single-match recap. It covers worker group refusals and documented shortages for construction or research. It matches the same requested location and resource or building type, or the same research ID. The first matching retry within three subsequent decisions by that seat can show a changed worker source, later acceptance or the same obstacle. A response cut off before any call does not consume a decision in this window. A gap or ambiguous outcome prevents linking across it. Changes in stock, missing retries and accepted orders cannot establish intent, learning or completion. The separate error-code statistic measures how often an error code was absent in the previous two decisions.
 
 **Scale `v4.2`** introduced the following evidence rules in build 1401.

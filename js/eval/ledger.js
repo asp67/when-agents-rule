@@ -553,6 +553,10 @@
                         break;
                     }
                     case 'noWorkersBuild':
+                        isStale = totalWorkers > prior.filter(c => c.action === 'delete_unit' && c.ok !== false
+                            && String((c.params && c.params.unitType) || 'worker').trim().toLowerCase() === 'worker')
+                            .reduce((n, c) => n + Math.max(1, Number(c.params && c.params.count) || 1), 0);
+                        break;
                     case 'noWorkersRepair':
                     case 'noWorkersReassign':
                     case 'noWorkersForFarms': {
