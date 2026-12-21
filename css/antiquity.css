@@ -558,7 +558,11 @@ body.broadcast-mode .arena-lineup.floating { bottom:calc(128px * var(--ui-scale,
     color:var(--muted); cursor:pointer;
 }
 .mm-eye-btn:hover, .mm-lens-btn:hover { color:var(--gold-2); border-color:var(--gold); }
+/* Three settings, three looks (b1468): off is the plain button, heat lights gold,
+   gaps lights silver, so a lit button says which layer is on. */
 .mm-lens-btn.on { background:#3d4935; color:var(--gold-2); border-color:var(--gold); }
+.mm-lens-btn.on[data-mode="heat"] { background:var(--gold); color:#171a18; border-color:var(--gold-2); }
+.mm-lens-btn.on[data-mode="gaps"] { background:#b8bdc3; color:#171a18; border-color:#e8ebee; }
 .mm-eye-btn.on {
     background:var(--seat-bg, #3d4935); color:var(--seat-ink, #171a18);
     border-color:rgba(255,255,255,.72);
