@@ -148,6 +148,8 @@ class UIManager {
         document.getElementById(screenId).classList.add('active');
         this.applyViewPreferences();
         this.renderCameraControls();
+        if (typeof this.msCloseHelp === 'function') this.msCloseHelp();
+        if (typeof this.msSyncNav === 'function') this.msSyncNav(screenId);
     }
 
     // Called by setUiLang() after static [data-i18n] elements are re-translated.
@@ -201,6 +203,7 @@ class UIManager {
         if (this._sampleIndex) this.anFillSamplePicker(this._sampleIndex);
         this.renderCameraControls();
         if (active('analyzeScreen')) this.anRender();
+        if (typeof this.msOnLanguageChanged === 'function') this.msOnLanguageChanged();
     }
 
     // Presentation settings stay separate from model settings and match exports.
@@ -696,6 +699,7 @@ class UIManager {
         set('setupStartBtn', campaign ? 'cmp.start' : 'ar.start');
         const quick = document.getElementById('quickMatchBtn');
         if (quick) quick.style.display = campaign ? 'none' : '';
+        if (typeof this.msSyncNav === 'function') this.msSyncNav('arenaSetupScreen');
     }
 
     // Render the setup options row: a participant/opponent count picker for both
@@ -776,11 +780,13 @@ class UIManager {
         const ls = document.getElementById('setupLockstep');
         if (ls) ls.value = String(this.lockstepSliceMs() || '');
         this.syncRoundTimeoutEnabled();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     setTurnBased(on) {
         if (this._arenaConfig) { this._arenaConfig.turnBased = !!on; this.saveSetup(); }
         this.syncRoundTimeoutEnabled();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     turnBasedEnabled() { return !!(this._arenaConfig && this._arenaConfig.turnBased); }
@@ -794,6 +800,7 @@ class UIManager {
         if (!this._arenaConfig) return;
         this._arenaConfig.lockstepSliceMs = Number(v) > 0 ? Number(v) : null;
         this.saveSetup();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     // The deadline is only meaningful in turn-based mode, so the input follows the
@@ -815,8 +822,10 @@ class UIManager {
     // seconds because that is the unit on screen and in clock.secondsToAnswer; the one
     // conversion to ms lives in roundTimeoutMs() so the number the model is told and
     // the number that is enforced cannot drift apart.
+    static get ARENA_TIMEOUT_DEFAULT_SEC() { return 120; }
+
     roundTimeoutSeconds() {
-        const def = OpenAIAIManager.ROUND_TIMEOUT_DEFAULT_MS / 1000;
+        const def = UIManager.ARENA_TIMEOUT_DEFAULT_SEC;
         const n = parseInt(this._arenaConfig && this._arenaConfig.roundTimeoutSec, 10);
         return (n && n > 0) ? n : def;
     }
@@ -825,15 +834,14 @@ class UIManager {
 
     setRoundTimeout(v) {
         if (!this._arenaConfig) return;
-        const lo = OpenAIAIManager.ROUND_TIMEOUT_MIN_MS / 1000;
-        const hi = OpenAIAIManager.ROUND_TIMEOUT_MAX_MS / 1000;
+        const lo = (typeof OpenAIAIManager !== 'undefined' ? OpenAIAIManager.ROUND_TIMEOUT_MIN_MS / 1000 : 10);
+        const hi = (typeof OpenAIAIManager !== 'undefined' ? OpenAIAIManager.ROUND_TIMEOUT_MAX_MS / 1000 : 900);
         const n = parseInt(v, 10);
-        // Clamp rather than reject: a typed "5" should become the floor, not silently
-        // fall back to 90 and leave the field showing something it is not using.
         this._arenaConfig.roundTimeoutSec = isFinite(n) && n > 0
             ? Math.min(hi, Math.max(lo, n))
-            : OpenAIAIManager.ROUND_TIMEOUT_DEFAULT_MS / 1000;
+            : UIManager.ARENA_TIMEOUT_DEFAULT_SEC;
         this.saveSetup();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     commitRoundTimeout(el) {
@@ -856,6 +864,7 @@ class UIManager {
         const cfg = this._setupMode === 'campaign' ? this._campaignConfig : this._arenaConfig;
         if (cfg) { cfg.seed = String(v || '').trim(); this.saveSetup(); }
         this.renderSeriesPlan();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     // The active mode's map seed, or null for a random map.
@@ -965,6 +974,7 @@ class UIManager {
         this.saveSetup();
         // Also refresh the MCP prompts and hub registration with the new total.
         this.renderArenaSlots();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     // Keep each slot's chosen civilization across blocks. Slots set to 'random'
@@ -1089,6 +1099,7 @@ class UIManager {
         if (!this._arenaConfig) return;
         this._arenaConfig.autoSaveTranscripts = !!on;
         this.saveSetup();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     // Opt-in post-match / post-series seat evaluation surveys (Q1 war-psych-v1 + Q2 war-ux-v1).
@@ -1101,6 +1112,7 @@ class UIManager {
         if (!this._arenaConfig) return;
         this._arenaConfig.postMatchSurvey = !!on;
         this.saveSetup();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
 
     setCampaignPlayerCiv(v) { if (this._campaignConfig) { this._campaignConfig.playerCiv = v; this.saveSetup(); } }
@@ -1149,9 +1161,11 @@ class UIManager {
     // Reflect the model count on the arena setup screen's library summary.
     updateLibrarySummary() {
         const el = document.getElementById('libSummaryCount');
-        if (!el || !this._arenaConfig) return;
-        const n = this._arenaConfig.models.length;
-        el.textContent = t('ar.libCount', { n });
+        if (el && this._arenaConfig) {
+            const n = this._arenaConfig.models.length;
+            el.textContent = t('ar.libCount', { n });
+        }
+        if (typeof this.msSyncNav === 'function') this.msSyncNav();
     }
 
     // Get default system prompt for Arena players
@@ -1205,11 +1219,33 @@ class UIManager {
     // results -- still finds it after the list changes or travels in an export.
     static newModelUid() { return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
+    static get MODEL_COMPANIES() {
+        return ['Anthropic', 'DeepSeek', 'Google', 'Meta', 'Mistral', 'OpenAI', 'Qwen', 'xAI', 'Zhipu / GLM', 'Independent (Derivative)', 'Agent Harnesses'];
+    }
+    static inferModelCompany(m) {
+        if (!m) return 'Independent (Derivative)';
+        if (m.company && String(m.company).trim()) return String(m.company).trim();
+        if (m.provider === 'mcp') return 'Agent Harnesses';
+        const s = `${m.model || ''} ${m.name || ''} ${m.endpoint || ''}`.toLowerCase();
+        if (m.provider === 'anthropic' || /claude|anthropic/.test(s)) return 'Anthropic';
+        if (/deepseek|r1\b|v3\b|v4\b/.test(s)) return 'DeepSeek';
+        if (m.provider === 'google' || /gemini|gemma|google/.test(s)) return 'Google';
+        if (/qwen|qwq/.test(s)) return 'Qwen';
+        if (/llama|meta\b/.test(s)) return 'Meta';
+        if (/mistral|mixtral|ministral|codestral|devstral|magistral/.test(s)) return 'Mistral';
+        if (/glm|zhipu|chatglm/.test(s)) return 'Zhipu / GLM';
+        if (/grok|\bxai\b/.test(s)) return 'xAI';
+        if (/gpt-|o1\b|o3\b|o4\b|openai/.test(s)) return 'OpenAI';
+        return 'Independent (Derivative)';
+    }
+
     makeArenaModel(opts = {}) {
         return {
             id: this.nextArenaModelId(),
             uid: UIManager.newModelUid(),
             name: opts.name || '',
+            company: opts.company || '',
+            pinned: !!opts.pinned,
             endpoint: opts.endpoint || '',
             model: opts.model || '',
             modelVersion: opts.modelVersion || '',
@@ -1407,7 +1443,8 @@ class UIManager {
         }
         if (m.maxTokens == null) m.maxTokens = '';
         ['temperature', 'topP', 'topK', 'minP', 'presencePenalty', 'repetitionPenalty',
-         'reasoning', 'extraBody', 'modelVersion', 'quantization'].forEach(k => { if (m[k] == null) m[k] = ''; });
+         'reasoning', 'extraBody', 'modelVersion', 'quantization', 'company'].forEach(k => { if (m[k] == null) m[k] = ''; });
+        m.pinned = !!m.pinned;
         if (!m.rejectedParams || typeof m.rejectedParams !== 'object') m.rejectedParams = {};
         if (m.contextSize == null) m.contextSize = '';
         m.minimizeTokens = !!m.minimizeTokens;
@@ -1438,12 +1475,19 @@ class UIManager {
 
         if (!cfg || !Array.isArray(cfg.models)) {
             // First run: start with one empty model card ready to be configured.
-            // (The old models.json seeding is gone along with that legacy file.)
+            // Default Arena mode: single match, turn-based ON, 120s answer time, Lockstep OFF.
             const models = [this.makeArenaModel({})];
             cfg = {
                 models,
                 slots: UIManager.civIds().slice(0, 4).map((civ, i) => ({ civ, control: models[i] ? models[i].id : 'ki' })),
-                prompt: this.getArenaDefaultPrompt()
+                prompt: this.getArenaDefaultPrompt(),
+                turnBased: true,
+                roundTimeoutSec: UIManager.ARENA_TIMEOUT_DEFAULT_SEC,
+                lockstepSliceMs: null,
+                seriesMode: '1',
+                seriesMaps: 1,
+                seriesCount: 1,
+                seriesFull: false
             };
         } else {
             // Re-key ids deterministically and normalize; the way back is kept for the
@@ -1602,6 +1646,41 @@ class UIManager {
         }
     }
 
+    // Export a shareable copy with all API keys, passwords, tokens, header values, and MCP seat codes redacted.
+    exportRedactedCatalog() {
+        if (!this._arenaConfig) return;
+        try {
+            const cfg = this.serializeArenaConfig();
+            (cfg.models || []).forEach(m => {
+                delete m.rejectedParams;
+                if (m.mcpToken) m.mcpToken = 'seat-redacted';
+                if (m.auth) {
+                    if (m.auth.key) m.auth.key = '';
+                    if (m.auth.password) m.auth.password = '';
+                    if (m.auth.accessToken) m.auth.accessToken = '';
+                    if (m.auth.refreshToken) m.auth.refreshToken = '';
+                    m.auth.tokenExp = 0;
+                    if (Array.isArray(m.auth.headers)) {
+                        m.auth.headers = m.auth.headers.map(h => ({ name: h.name || '', value: '' }));
+                    }
+                }
+            });
+            const payload = Object.assign({ app: 'When Agents Rule', kind: 'model-catalog', version: 2, redacted: true }, cfg);
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'when-agents-rule-models-redacted.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            this.showInfoMessage(t('ms.exportRedactedDone'));
+        } catch (e) {
+            this.showErrorMessage(t('ar.exportFailed'));
+        }
+    }
+
     // Open a file picker and load a catalogue JSON, replacing the current one.
     importModelCatalog() {
         const input = document.createElement('input');
@@ -1687,12 +1766,16 @@ class UIManager {
     // rather than in _arenaConfig because the config is what export writes to a file:
     // a colleague importing your catalog should get your models, not your sort order.
     libSortMode() {
-        try { return localStorage.getItem('libSort') === 'name' ? 'name' : 'added'; }
-        catch (e) { return 'added'; }
+        try {
+            const v = localStorage.getItem('libSort');
+            if (v === 'company' || v === 'name' || v === 'added' || v === 'ready') return v;
+            return 'company';
+        } catch (e) { return 'company'; }
     }
 
     setLibSort(mode) {
-        try { localStorage.setItem('libSort', mode === 'name' ? 'name' : 'added'); }
+        const clean = (mode === 'company' || mode === 'name' || mode === 'added' || mode === 'ready') ? mode : 'company';
+        try { localStorage.setItem('libSort', clean); }
         catch (e) { /* private browsing: the choice still applies to this session */ }
         this.renderArenaLibrary();
         this.renderArenaSlots();   // the seat pickers follow the same order
@@ -1706,34 +1789,44 @@ class UIManager {
         const btn = (key, label) => `<button class="lib-sort-btn${mode === key ? ' on' : ''}" `
             + `onclick="game.ui.setLibSort('${key}')">${this.escapeHtml(label)}</button>`;
         return `<span class="lib-sort-label">${this.escapeHtml(t('ar.sortBy'))}</span>`
-             + btn('added', t('ar.sortAdded')) + btn('name', t('ar.sortName'));
+             + btn('company', t('ms.sortCompany'))
+             + btn('name', t('ar.sortName'))
+             + btn('added', t('ar.sortAdded'))
+             + btn('ready', t('ms.sortReady'));
     }
 
-    // Every model, in the order the user has asked to see models in, each carrying
-    // the ordinal it was created with.
-    //
-    // The ordinal is taken BEFORE sorting and carried alongside. "Unnamed 3" is the
-    // third model this catalog ever gained, not the third row on screen — otherwise
-    // switching the sort would rename the very models that have no name to keep, and
-    // two of them would swap identities in front of the user.
-    //
-    // ONE list for the library and for the seat pickers in arena setup. They used to
-    // order themselves independently, so a model added while the library was sorted by
-    // name sat in one place there and somewhere else in the dropdown that actually
-    // assigns it to a seat — and the list you pick a seat from is the one where being
-    // wrong costs something.
     orderedModels() {
         const rows = (this._arenaConfig.models || []).map((m, i) => ({ m, n: i + 1 }));
-        if (this.libSortMode() === 'name') {
-            // numeric, so "Unnamed 9" precedes "Unnamed 10" rather than following it.
-            rows.sort((a, b) => this.modelDisplayName(a.m, a.n).localeCompare(
-                this.modelDisplayName(b.m, b.n), undefined, { sensitivity: 'base', numeric: true }));
+        const mode = this.libSortMode();
+        const byName = (a, b) => this.modelDisplayName(a.m, a.n).localeCompare(
+            this.modelDisplayName(b.m, b.n), undefined, { sensitivity: 'base', numeric: true });
+        if (mode === 'name') {
+            rows.sort(byName);
+        } else if (mode === 'company') {
+            rows.sort((a, b) => UIManager.inferModelCompany(a.m).localeCompare(UIManager.inferModelCompany(b.m), undefined, { sensitivity: 'base' }) || byName(a, b));
+        } else if (mode === 'ready') {
+            const rank = m => {
+                if (m.provider === 'mcp') {
+                    if (typeof WarMcpLink === 'function' && m.mcpToken) {
+                        const st = WarMcpLink.shared(this.mcpHub ? this.mcpHub(m) : m.endpoint).status(m.mcpToken);
+                        if (st.joined) return 0;
+                        if (st.hub) return 1;
+                    }
+                    return 2;
+                }
+                if (m._check && m._check.ok) return 0;
+                if (m._status && m._status.cls === 'ok') return 1;
+                if (m._status && m._status.cls === 'err') return 3;
+                return (m.endpoint && m.model) ? 2 : 4;
+            };
+            rows.sort((a, b) => (rank(a.m) - rank(b.m)) || byName(a, b));
         }
         return rows;
     }
 
     // --- Rendering ---
     renderArenaLibrary() {
+        if (typeof this.msRenderArenaLibrary === 'function') return this.msRenderArenaLibrary();
         const list = document.getElementById('modelLibraryList');
         if (!list) return;
         // The way back names where it leads.
@@ -2122,6 +2215,7 @@ class UIManager {
     }
 
     renderArenaSlots() {
+        if (typeof this.msRenderArenaSlots === 'function') return this.msRenderArenaSlots();
         this.renderSeriesPlan();
         const list = document.getElementById('arenaSlotsList');
         if (!list) return;
@@ -2617,11 +2711,27 @@ class UIManager {
     }
 
     addArenaModel(presetKey) {
+        if (presetKey === 'mcp') {
+            const m = this.makeArenaModel({ name: 'MCP Seat', endpoint: 'http://127.0.0.1:8765', provider: 'mcp', company: 'Agent Harnesses' });
+            m.harness = 'claude-code';
+            if (typeof this.mcpNewToken === 'function') m.mcpToken = this.mcpNewToken();
+            m._expanded = true;
+            this._arenaConfig.models.push(m);
+            this._msSelectedModelId = m.id;
+            this._msEditing = true;
+            this.saveArenaConfig();
+            this.renderArenaLibrary();
+            this.renderArenaSlots();
+            this.updateLibrarySummary();
+            return;
+        }
         const P = UIManager.MODEL_PRESETS, preset = presetKey ? P.local.concat(P.cloud).find(p => p.key === presetKey) : null;
         const m = this.makeArenaModel(preset ? { name: preset.name, endpoint: preset.endpoint, provider: preset.provider } : {});
         if (preset && preset.auth) m.auth.type = preset.auth;
         m._expanded = true; // open the new one so it can be configured right away
         this._arenaConfig.models.push(m);
+        this._msSelectedModelId = m.id;
+        this._msEditing = true;
         this.saveArenaConfig();
         this.renderArenaLibrary();
         this.renderArenaSlots();
@@ -2633,6 +2743,30 @@ class UIManager {
             this.showInfoMessage(t('ar.presetTesting', { name: preset.name }));
             this.testArenaModel(m.id);
         } else this.showInfoMessage(t(preset.auth === 'oauth' ? 'ar.presetLogin' : 'ar.presetKey', { name: preset.name }));
+    }
+
+    duplicateArenaModel(id) {
+        const src = this.getArenaModel(id);
+        if (!src || !this._arenaConfig) return null;
+        const copy = JSON.parse(JSON.stringify(src));
+        copy.id = this.nextArenaModelId();
+        copy.uid = UIManager.newModelUid();
+        copy.name = ((src.name && src.name.trim()) ? src.name.trim() : this.modelDisplayName(src)) + ' (Copy)';
+        copy.pinned = false;
+        copy._status = null;
+        copy._check = null;
+        copy._expanded = true;
+        copy.availableModelContext = {};
+        if (copy.auth) { delete copy.auth._token; delete copy.auth._tokenExp; }
+        if (copy.provider === 'mcp' && typeof this.mcpNewToken === 'function') copy.mcpToken = this.mcpNewToken();
+        this._arenaConfig.models.push(copy);
+        this._msSelectedModelId = copy.id;
+        this.saveArenaConfig();
+        this.renderArenaLibrary();
+        this.renderArenaSlots();
+        this.updateLibrarySummary();
+        this.showInfoMessage(t(copy.provider === 'mcp' ? 'ms.duplicatedMcp' : 'ms.duplicated', { name: copy.name }));
+        return copy;
     }
 
     // Ask before deleting a model (guards against an accidental ✕ misclick).
@@ -2740,13 +2874,15 @@ class UIManager {
                 if (x >= 0 && x < ops.length) show[x] = true;
             }
         });
-        let html = '', gap = false;
+        let added = 0, removed = 0;
+        ops.forEach(o => { if (o.t === 'add') added++; else if (o.t === 'del') removed++; });
+        let html = `<div class="ms-diff-head"><span>${this.escapeHtml(t('ms.diffSummary'))}</span><span><strong style="color:var(--ms-green,#8ad697)">+${added}</strong> / <strong style="color:var(--ms-danger,#ee8878)">−${removed}</strong></span></div>`, gap = false;
         ops.forEach((o, k) => {
             if (!show[k]) { gap = true; return; }
             if (gap) { html += `<div class="diff-sep">⋯</div>`; gap = false; }
             const cls = o.t === 'add' ? 'diff-add' : o.t === 'del' ? 'diff-del' : 'diff-ctx';
             const sign = o.t === 'add' ? '+' : o.t === 'del' ? '−' : '&nbsp;';
-            html += `<div class="${cls}">${sign} ${esc(o.s) || '&nbsp;'}</div>`;
+            html += `<div class="${cls}"><span>${sign}</span><span>${esc(o.s) || '&nbsp;'}</span></div>`;
         });
         return html;
     }
@@ -2836,6 +2972,7 @@ class UIManager {
             }
         }
         this.refreshDerivedSlotBadges();
+        if (typeof this.msSyncPromptAlerts === 'function') this.msSyncPromptAlerts();
     }
 
     toggleTemplateDiff() { this._tmplDiffOpen = !this._tmplDiffOpen; this.renderTemplateDiff(); }
@@ -2908,6 +3045,7 @@ class UIManager {
         const el = statusEl();
         if (el) { el.className = 'test-status ' + (r.ok ? 'ok' : 'err'); el.textContent = text; el.title = r.detail || ''; }
         if (!r.ok) this.showErrorMessage(text);
+        if (typeof this.msRenderArenaLibrary === 'function') this.msRenderArenaLibrary(true);
         return r;
     }
 

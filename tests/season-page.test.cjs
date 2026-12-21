@@ -142,7 +142,7 @@ test('every string of the page is keyed in all four languages, and it opens and 
     for (const lang of ['en', 'de', 'es', 'zh']) for (const k of keys) assert.ok(k in context.I[lang], lang + ' lacks ' + k);
     assert.doesNotMatch(fs.readFileSync(path.join(root, 'js/season-page.js'), 'utf8').replace(/\/\/.*$/gm, ''), />[A-Z][a-z]+ [a-z]+ [a-z]+</);
     // A screen beside Benchmark: reached from the menu, with the scripts it stands on loaded before it.
-    assert.match(html, /<button class="menu-btn" onclick="game\.ui\.benchPage\(\)\.open\(\)"[^>]*>[^<]*<\/button>\s*<button class="menu-btn" onclick="game\.ui\.seasonPage\(\)\.open\(\)" data-i18n="season\.menu">/);
+    assert.match(html, /<button[^>]*onclick="game\.ui\.benchPage\(\)\.open\(\)"[\s\S]*?<\/button>\s*<button[^>]*onclick="game\.ui\.seasonPage\(\)\.open\(\)"[\s\S]*?data-i18n="season\.menu"/);
     assert.match(html, /<div id="seasonScreen" class="screen">[\s\S]*<div id="seasonBody"><\/div>/);
     const at = f => html.indexOf('src="' + f + '?');
     assert.ok(at('js/conditions.js') > 0 && at('js/eval/ledger.js') > 0 && at('js/eval/season.js') > at('js/eval/ledger.js') && at('js/season-page.js') > at('js/eval/season.js') && at('js/season-page.js') > at('js/ui.js'));

@@ -6,8 +6,9 @@
     <title>When Agents Rule</title>
     <link rel="icon" href="favicon.ico?v=793" sizes="16x16 32x32 48x48 64x64 256x256">
     <link rel="icon" href="favicon.svg?v=793" type="image/svg+xml" sizes="any">
-    <link rel="stylesheet" href="css/styles.css?v=1469">
-    <link rel="stylesheet" href="css/antiquity.css?v=1468">
+    <link rel="stylesheet" href="css/styles.css?v=1471">
+    <link rel="stylesheet" href="css/antiquity.css?v=1471">
+    <link rel="stylesheet" href="css/menu-studio.css?v=1471">
     <!-- ?diag=1 -- the console, on the page.
 
          A tablet has no devtools worth the name, so a report from one can only ever be
@@ -118,6 +119,11 @@
     </script>
 </head>
 <body>
+    <!-- Global Persistent Menu Navigation, Display/Sound Prefs Popover & Floating Help Frame -->
+    <header id="warGlobalNav" hidden></header>
+    <div id="warPrefsPop" hidden></div>
+    <div id="warFloatingHelp" role="dialog" aria-modal="false" hidden></div>
+
     <!-- Start Screen -->
     <!-- Dismissible viewing advice on narrow screens; tablets support gestures. -->
     <div id="smallScreen" class="small-screen">
@@ -132,41 +138,80 @@
     </div>
 
     <div id="startScreen" class="screen active">
-        <div class="start-content">
-            <p class="start-kicker" data-i18n="art.kicker">An arena for autonomous minds</p>
-            <h1 class="game-title">WHEN<br>AGENTS RULE</h1>
-            <p class="subtitle" data-i18n="start.subtitle">Wo Sprachmodelle in der Antike um die Krone kämpfen</p>
-            <div class="menu-buttons">
-                <button class="menu-btn showcase-launch" onclick="game.startVisualShowcase()" data-i18n="art.enter">Explore civilizations</button>
-                <button class="menu-btn" onclick="game.showGameModeSelection()" data-i18n="common.play">Spielen</button>
-                <button class="menu-btn" onclick="game.ui.anOpen()" data-i18n="art.analyze">Analyze a match</button>
-                <button class="menu-btn" onclick="game.ui.benchPage().open()" data-i18n="bench.menu">Benchmark a model</button>
-                <button class="menu-btn" onclick="game.ui.seasonPage().open()" data-i18n="season.menu">Season table</button>
-                <button class="menu-btn" onclick="game.showTutorial()" data-i18n="common.tutorial">Tutorial</button>
+        <div class="ms-home">
+            <section class="ms-home-hero">
+                <svg class="ms-hero-scene" viewBox="0 0 300 135" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" stroke="currentColor" stroke-width="1" fill="none">
+                    <circle cx="240" cy="48" r="24" fill="currentColor" fill-opacity=".26"/>
+                    <path d="M160 22h52m46 0h34" opacity=".3"/>
+                    <path d="M170 32h46m43 0h34" opacity=".3"/>
+                    <path d="M180 42h40m40 0h34" opacity=".3"/>
+                    <path d="M190 52h34m37 0h34" opacity=".3"/>
+                    <polygon points="0,122 52,94 78,100 120,71 148,80 189,43 214,74 238,61 262,78 302,44 306,141 0,141" fill="currentColor" fill-opacity="0.07" stroke-opacity=".42"/>
+                    <polygon points="0,127 85,111 117,92 132,97 170,76 199,89 221,84 254,103 306,75 306,141 0,141" fill="currentColor" fill-opacity="0.11" stroke-opacity=".42"/>
+                    <polygon points="0,126 92,119 150,111 186,115 235,95 256,99 304,78 306,141 0,141" fill="currentColor" fill-opacity="0.15" stroke-opacity=".42"/>
+                    <g transform="translate(178 49)" fill="currentColor" fill-opacity=".12" stroke-width="1">
+                        <path d="M-5 65h110v4H-5zm6-4h97v4H1zM0 21 50 0l50 21ZM3 22h94v5H3Z"/>
+                        <path fill="none" d="m15 17 35-13 35 13Z"/>
+                        <path d="M8 28h6v31h-6zm-1 0h8m-8 32h8"/>
+                        <path d="M21 28h6v31h-6zm-1 0h8m-8 32h8"/>
+                        <path d="M34 28h6v31h-6zm-1 0h8m-8 32h8"/>
+                        <path d="M47 28h6v31h-6zm-1 0h8m-8 32h8"/>
+                        <path d="M60 28h6v31h-6zm-1 0h8m-8 32h8"/>
+                        <path d="M73 28h6v31h-6zm-1 0h8m-8 32h8"/>
+                        <path d="M86 28h6v31h-6zm-1 0h8m-8 32h8"/>
+                    </g>
+                </svg>
+                <p class="start-kicker" data-i18n="art.kicker">An arena for autonomous minds</p>
+                <h1 class="game-title">When<br>Agents Rule</h1>
+                <div class="ms-home-ctas">
+                    <button type="button" class="ms-btn primary" onclick="game.showArenaSetup()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v18l15-9Z"/></svg>
+                        <span data-i18n="ms.nav.arena">Arena</span>
+                        <span class="ms-pill on-primary" id="msHomeArenaReady">4/4 ready</span>
+                    </button>
+                    <button type="button" class="ms-btn" onclick="game.showCampaignSetup()" data-i18n="mode.campaign">Campaign</button>
+                    <button type="button" class="ms-btn" onclick="game.ui.showModelLibrary()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+                        <span data-i18n="ar.step1.h">Model library</span>
+                        <span class="ms-pill gold" id="msHomeModelCount">0 · 0 ready</span>
+                    </button>
+                </div>
+            </section>
+
+            <div class="ms-shelves">
+                <section class="ms-shelf">
+                    <h2 data-i18n="ms.shelf.review">Review &amp; measure</h2>
+                    <button type="button" class="ms-shelf-link" onclick="game.ui.anOpen()"><span data-i18n="art.analyze">Analyze a match</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+                    <button type="button" class="ms-shelf-link" onclick="game.ui.benchPage().open()"><span data-i18n="bench.menu">Scenario benchmarks</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+                    <button type="button" class="ms-shelf-link" onclick="game.ui.seasonPage().open()"><span data-i18n="season.menu">Season table</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+                </section>
+                <section class="ms-shelf">
+                    <h2 data-i18n="ms.shelf.explore">Explore &amp; learn</h2>
+                    <button type="button" class="ms-shelf-link showcase-launch" onclick="game.startVisualShowcase()"><span data-i18n="art.enter">Explore civilizations</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+                    <button type="button" class="ms-shelf-link" onclick="game.showTutorial()"><span data-i18n="common.tutorial">Tutorial</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+                </section>
+                <section class="ms-shelf ms-shelf-prefs">
+                    <h2 data-i18n="ms.shelf.prefs">Preferences</h2>
+                    <button type="button" class="ms-shelf-link" data-ms-do="togglePrefs"><span data-i18n="ms.prefs.title">Display &amp; sound</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+                    <div class="ms-field">
+                        <span class="ms-field-label" data-i18n="ms.prefs.theme">Color theme</span>
+                        <div id="msHomeThemeHost"></div>
+                    </div>
+                    <div class="build-stamp">
+                        <details id="updateNotice" class="update-notice" hidden>
+                            <summary><span data-i18n="update.available">Update available</span> · <span data-i18n="start.build">Build</span> <b id="updateBuild"></b></summary>
+                            <p data-i18n="update.instructions">On the computer hosting WAR, open a terminal in the repository folder (the folder containing index.html and package.json), then run:</p>
+                            <input id="updateCommand" aria-label="Git update command" readonly value="git pull --ff-only">
+                            <div class="update-actions"><button id="copyUpdateCommand" type="button" data-i18n="update.copy">Copy command</button><a href="https://github.com/asp67/when-agents-rule/commits/main/" target="_blank" rel="noopener noreferrer" data-i18n="update.changes">View changes</a></div>
+                            <p data-i18n="update.refresh">After the pull finishes, refresh with Ctrl+F5 (Mac: Cmd+Shift+R). ZIP download? Download the latest ZIP from GitHub instead.</p>
+                            <span id="updateCopyStatus" role="status"></span>
+                        </details>
+                        <span data-i18n="start.build">Build</span> <b id="stampBuild">–</b>
+                        <span class="build-stamp-dot">·</span>
+                        <span data-i18n="start.prompt">Prompt</span> <b id="stampPrompt">–</b>
+                    </div>
+                </section>
             </div>
-            <div class="lang-picker">
-                <span class="lang-globe">🌐</span>
-                <select class="lang-select" data-i18n-lang onchange="setUiLang(this.value)" aria-label="Language">
-                    <option value="en">English</option>
-                    <option value="de">Deutsch</option>
-                    <option value="es">Español</option>
-                    <option value="zh">中文</option>
-                </select>
-            </div>
-        </div>
-        <div class="start-inscription" aria-hidden="true"><span>Ι</span><span>ΙΙ</span><span>ΙΙΙ</span><span>ΙV</span></div>
-        <div class="build-stamp">
-            <details id="updateNotice" class="update-notice" hidden>
-                <summary><span data-i18n="update.available">Update available</span> · <span data-i18n="start.build">Build</span> <b id="updateBuild"></b></summary>
-                <p data-i18n="update.instructions">On the computer hosting WAR, open a terminal in the repository folder (the folder containing index.html and package.json), then run:</p>
-                <input id="updateCommand" aria-label="Git update command" readonly value="git pull --ff-only">
-                <div class="update-actions"><button id="copyUpdateCommand" type="button" data-i18n="update.copy">Copy command</button><a href="https://github.com/asp67/when-agents-rule/commits/main/" target="_blank" rel="noopener noreferrer" data-i18n="update.changes">View changes</a></div>
-                <p data-i18n="update.refresh">After the pull finishes, refresh with Ctrl+F5 (Mac: Cmd+Shift+R). ZIP download? Download the latest ZIP from GitHub instead.</p>
-                <span id="updateCopyStatus" role="status"></span>
-            </details>
-            <span data-i18n="start.build">Build</span> <b id="stampBuild">–</b>
-            <span class="build-stamp-dot">·</span>
-            <span data-i18n="start.prompt">Prompt</span> <b id="stampPrompt">–</b>
         </div>
     </div>
 
@@ -487,208 +532,208 @@
         </div>
     </div>
 
-    <!-- Arena Setup Screen -->
+    <!-- Arena & Campaign Setup Screen (2-Column Split Workspace + Foldable Rail + Sticky Runbar) -->
     <div id="arenaSetupScreen" class="screen">
-        <div class="arena-setup-content">
-            <div class="setup-topbar">
-                <div class="setup-topbar-title">
-                    <h2 id="setupTitle" data-i18n="ar.title">Arena — Konfiguration</h2>
-                    <p id="setupSubtitle" class="arena-setup-subtitle" data-i18n="ar.subtitle">Verbinde beliebig viele Modelle und lass 2–4 davon gegeneinander antreten.</p>
-                </div>
-                <div class="setup-topbar-actions">
-                    <button id="quickMatchBtn" class="menu-btn quick-match-btn" onclick="game.ui.quickMatch()" data-i18n="ar.quick" data-i18n-title="ar.quickTip" title="">⚡ Schnelles Spiel</button>
-                    <div class="lang-picker lang-picker-inline">
-                        <span class="lang-globe">🌐</span>
-                        <select class="lang-select" data-i18n-lang onchange="setUiLang(this.value)" aria-label="Language">
-                            <option value="en">English</option>
-                            <option value="de">Deutsch</option>
-                            <option value="es">Español</option>
-                            <option value="zh">中文</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Section 1: Compact Model Library bar -->
-            <div class="arena-section arena-section-compact">
-                <div class="lib-bar">
-                    <div class="lib-bar-left">
-                        <span class="arena-step">1</span>
-                        <h3 data-i18n="ar.step1.h">Modell-Bibliothek</h3>
-                        <span id="libSummaryCount" class="lib-summary-count">0 Modelle konfiguriert</span>
-                    </div>
-                    <button class="lib-open-btn" onclick="game.ui.showModelLibrary()" data-i18n="ar.libOpen">Bibliothek verwalten →</button>
-                </div>
-            </div>
-
-            <!-- Section 2: Match settings + Arena participants -->
-            <div class="arena-section">
-                <div class="arena-section-head">
-                    <span class="arena-step">2</span>
+        <div class="ms-shell">
+            <div class="ms-setup-wrap">
+                <div class="ms-setup-head">
                     <div>
-                        <h3 id="setupStep2H" data-i18n="ar.step2.h">Arena-Teilnehmer</h3>
-                        <p id="setupStep2P" data-i18n="ar.step2.p">Wähle für jeden Platz eine Zivilisation und ein Modell (oder die regelbasierte KI).</p>
+                        <h2 id="setupTitle" data-i18n="ar.title">Arena — Configuration</h2>
+                        <p id="setupSubtitle" class="arena-setup-subtitle" data-i18n="ar.subtitle">Connect any number of models and pit 2–4 of them against each other.</p>
+                    </div>
+                    <div class="ms-row ms-wrap" style="gap:8px">
+                        <button type="button" id="msCompareArenaTop" class="ms-btn small" data-ms-do="compareArena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="8" height="18" rx="1"/><rect x="14" y="3" width="8" height="18" rx="1"/></svg><span data-i18n="ms.cmp.btn">Compare A/B</span></button>
+                        <button type="button" id="quickMatchBtn" class="ms-btn small flat" onclick="game.ui.quickMatch()" data-i18n="ar.quick" data-i18n-title="ar.quickTip" title="">⚡ Quick match</button>
+                        <button type="button" class="ms-btn small" onclick="game.ui.showModelLibrary()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span data-i18n="ar.step1.h">Model library</span></button>
                     </div>
                 </div>
-                <div id="arenaPresets" class="arena-presets" hidden>
-                    <div class="preset-actions">
-                        <strong data-i18n="ar.presets">Benchmark</strong>
-                        <button type="button" data-i18n="ar.presetMaps" onclick="game.ui.applyArenaPreset('2x2')">2×2 (2 Stufen)</button>
-                        <button type="button" data-i18n="ar.presetFull" onclick="game.ui.applyArenaPreset('full')">Voll 2×2×2</button>
-                        <button type="button" id="undoArenaPreset" data-i18n="ar.presetUndo" onclick="game.ui.applyArenaPreset('undo')" hidden>Rückgängig</button>
-                    </div>
-                    <span data-i18n="ar.presetHint"></span>
-                </div>
-                <!-- Compact 2-row Match Settings card (hints live on hover tooltips to keep layout crisp) -->
-                <div id="campaignSetupRow" class="campaign-setup-row is-clean" style="display:none;">
-                    <div class="arena-field f-you" id="playerCivField" data-i18n-title="cmp.youHint">
-                        <label><span id="playerCivDot"></span><span data-i18n="cmp.you">Du spielst</span></label>
-                        <select id="campaignPlayerCiv" onchange="game.ui.setCampaignPlayerCiv(this.value)"></select>
-                    </div>
-                    <div class="arena-field f-count" data-i18n-title="ar.countHint">
-                        <label id="setupCountLabel" data-i18n="cmp.count">Gegner</label>
-                        <select id="setupCount" onchange="game.ui.setSetupCount(this.value)"></select>
-                        <span id="setupCountHint" hidden></span>
-                    </div>
-                    <div class="arena-field f-map">
-                        <label for="setupDifficulty" data-i18n="ar.fDifficulty">Schwierigkeit</label>
-                        <select id="setupDifficulty" data-i18n-diff onchange="setDifficulty(this.value); game.ui.renderDifficultyTable(); game.ui.renderSeriesPlan()">
-                            <option value="easy" data-i18n="diff.easy">🌞 Summer Valley (Easy)</option>
-                            <option value="medium" data-i18n="diff.medium">❄️ Winter Valley (Medium)</option>
-                            <option value="hard" data-i18n="diff.hard">🏜️ Desert (Hard)</option>
-                        </select>
-                        <div class="arena-hint diff-table" id="setupDifficultyTable"></div>
-                    </div>
-                    <div class="arena-field f-mapsize" data-i18n-title="ar.mapSizeHint">
-                        <label for="setupMapSize" data-i18n="ar.fMapSize">Kartengröße</label>
-                        <select id="setupMapSize" onchange="game.ui.setSetupMapSize(this.value)">
-                            <option value="1200" data-i18n="ar.mapLarge" selected>Groß – 1200, 11 × 11 Felder</option>
-                            <option value="800" data-i18n="ar.mapStandard">Standard – 800, 7 × 7 Felder</option>
-                        </select>
-                    </div>
-                    <div class="arena-field f-series" data-i18n-title="ar.seriesHint">
-                        <label for="setupSeriesCount" data-i18n="ar.fSeries">Serien-Partien</label>
-                        <select id="setupSeriesCount" onchange="game.ui.setSetupSeriesCount(this.value)">
-                            <option value="1" selected>1 · Einzelpartie</option>
-                            <option value="swap">2 · Platztausch</option>
-                            <option value="2x2">4 · 2×2 (2 Stufen)</option>
-                            <option value="full">6 · Voll 2×2×2</option>
-                        </select>
-                    </div>
-                    <div class="setup-row-divider"></div>
-                    <div class="arena-field f-turnbased">
-                        <div class="tb-split">
-                            <div class="tb-main" data-i18n-title="ar.fTurnBasedHint">
-                                <label for="setupTurnBased" data-i18n="ar.fTurnBased">Rundenbasiert</label>
-                                <label class="arena-check">
-                                    <input type="checkbox" id="setupTurnBased" onchange="game.ui.setTurnBased(this.checked)">
-                                    <span data-i18n="ar.turnBasedOn">aktiv</span>
-                                </label>
-                            </div>
-                            <div class="arena-subfield" data-i18n-title="ar.fRoundTimeoutHint">
-                                <label for="setupRoundTimeout" data-i18n="ar.fRoundTimeout">Antwortzeit (s)</label>
-                                <input type="number" id="setupRoundTimeout" min="10" max="900" step="10" value="90"
-                                       onchange="game.ui.commitRoundTimeout(this)">
-                            </div>
-                            <div class="arena-subfield" data-i18n-title="ar.fLockstepHint">
-                                <label for="setupLockstep" data-i18n="ar.fLockstep">Lockstep</label>
-                                <select id="setupLockstep" onchange="game.ui.setLockstep(this.value)">
-                                    <option value="" data-i18n="ar.lockstepOff">Aus – die Welt läuft weiter</option>
-                                    <option value="1000">1 s</option><option value="2000">2 s</option><option value="5000">5 s</option>
-                                    <option value="10000">10 s</option><option value="20000">20 s</option>
-                                    <option value="30000">30 s</option><option value="45000">45 s</option><option value="60000">60 s</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="arena-field f-seed" data-i18n-title="ar.seedHint">
-                        <label for="setupSeed" data-i18n="ar.fSeed">Karten-Seed</label>
-                        <input type="text" id="setupSeed" data-i18n-ph="ar.seedPh" placeholder="zufällig" oninput="game.ui.setSetupSeed(this.value)">
-                    </div>
-                    <div class="arena-field f-autosave" data-i18n-title="ar.autoSaveHint">
-                        <label for="setupAutoSave" data-i18n="ar.fAutoSave">Transkripte</label>
-                        <label class="arena-check">
-                            <input type="checkbox" id="setupAutoSave" checked onchange="game.ui.setAutoSaveTranscripts(this.checked)">
-                            <span data-i18n="ar.autoSaveOn">Auto-Speichern</span>
-                        </label>
-                    </div>
-                    <div class="arena-field f-evalsurvey" data-i18n-title="ar.evalSurveyHint">
-                        <label for="setupEvalSurvey" data-i18n="ar.fEvalSurvey">Evaluation</label>
-                        <label class="arena-check">
-                            <input type="checkbox" id="setupEvalSurvey" onchange="game.ui.setPostMatchSurvey(this.checked)">
-                            <span data-i18n="ar.evalSurveyOn">Nach-Spiel-Umfrage (Q1+Q2)</span>
-                        </label>
+
+                <!-- Hidden legacy compatibility hooks for external helpers -->
+                <div hidden>
+                    <span id="libSummaryCount"></span>
+                    <span id="setupStep2H"></span><span id="setupStep2P"></span>
+                    <div id="arenaPresets"><button type="button" id="undoArenaPreset"></button></div>
+                    <div id="campaignSetupRow">
+                        <div id="playerCivField"><span id="playerCivDot"></span><select id="campaignPlayerCiv"></select></div>
+                        <span id="setupCountLabel"></span><select id="setupCount"></select><span id="setupCountHint"></span>
+                        <select id="setupDifficulty" data-i18n-diff><option value="easy">easy</option><option value="medium">medium</option><option value="hard">hard</option></select>
+                        <select id="setupMapSize"><option value="1200">1200</option><option value="800">800</option></select>
                     </div>
                 </div>
-                <div id="arenaSeriesPlan" class="series-plan" hidden></div>
-                <div id="arenaSlotsList" class="arena-slots"></div>
+
+                <div class="ms-setup-grid">
+                    <!-- Left Column: Essential Controls + Format Strip + Starting Lineup + MCP Hub Strip -->
+                    <section class="ms-roster">
+                        <div id="msSetupEssential" class="ms-essential"></div>
+                        <div id="msPresetStrip" class="ms-preset-strip"></div>
+                        <div id="arenaSlotsList" class="arena-slots ms-seats"></div>
+                    </section>
+
+                    <!-- Right Column: Foldable Settings Rail -->
+                    <aside class="ms-setup-rail">
+                        <details class="ms-fold" id="msFoldTiming" data-ms-fold="setup:timing" open>
+                            <summary>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+                                <span class="ms-sum"><strong data-i18n="ms.rail.timing">Timing &amp; turn mode</strong><small id="msSumTiming"></small></span>
+                                <svg class="ms-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                            </summary>
+                            <div class="ms-inside">
+                                <div class="ms-row" data-help-group="turnBased" style="gap:6px">
+                                    <label class="ms-check">
+                                        <input type="checkbox" id="setupTurnBased" checked onchange="game.ui.setTurnBased(this.checked)">
+                                        <span data-i18n="ar.fTurnBased">Turn-based rounds</span>
+                                    </label>
+                                    <span data-ms-help-slot="turnBased"></span>
+                                </div>
+                                <div class="ms-g2">
+                                    <div class="ms-field arena-subfield" data-help-group="timeout">
+                                        <span class="ms-field-label"><label for="setupRoundTimeout" data-i18n="ar.fRoundTimeout">Answer time (s)</label><span data-ms-help-slot="timeout"></span></span>
+                                        <input type="number" class="ms-input" id="setupRoundTimeout" min="10" max="900" step="10" value="120" onchange="game.ui.commitRoundTimeout(this)">
+                                    </div>
+                                    <div class="ms-field arena-subfield" data-help-group="lockstep">
+                                        <span class="ms-field-label"><label for="setupLockstep" data-i18n="ar.fLockstep">Lockstep</label><span data-ms-help-slot="lockstep"></span></span>
+                                        <select class="ms-select" id="setupLockstep" onchange="game.ui.setLockstep(this.value)">
+                                            <option value="" data-i18n="ar.lockstepOff">Off – world keeps running</option>
+                                            <option value="1000">1 s</option><option value="2000">2 s</option><option value="5000">5 s</option>
+                                            <option value="10000">10 s</option><option value="20000">20 s</option>
+                                            <option value="30000">30 s</option><option value="45000">45 s</option><option value="60000">60 s</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <details class="ms-fold" id="msFoldMap" data-ms-fold="setup:map" open>
+                            <summary>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6zM9 4v14M15 6v14"/></svg>
+                                <span class="ms-sum"><strong data-i18n="ms.rail.map">Map &amp; terrain</strong><small id="msSumMap"></small></span>
+                                <svg class="ms-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                            </summary>
+                            <div class="ms-inside">
+                                <div class="ms-field" data-help-group="seed">
+                                    <span class="ms-field-label"><label for="setupSeed" data-i18n="ar.fSeed">Map seed</label><span data-ms-help-slot="seed"></span></span>
+                                    <input type="text" class="ms-input mono" id="setupSeed" data-i18n-ph="ar.seedPh" placeholder="random" oninput="game.ui.setSetupSeed(this.value)">
+                                </div>
+                                <div class="diff-table" id="setupDifficultyTable"></div>
+                            </div>
+                        </details>
+
+                        <details class="ms-fold" id="msFoldSeries" data-ms-fold="setup:series">
+                            <summary>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M4 7h12l-2.5-2.5M20 17H8l2.5 2.5M4 12h16"/></svg>
+                                <span class="ms-sum"><strong data-i18n="ar.fSeries">Series schedule</strong><small id="msSumSeries"></small></span>
+                                <svg class="ms-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                            </summary>
+                            <div class="ms-inside">
+                                <div class="ms-field f-series">
+                                    <label class="ms-field-label" for="setupSeriesCount" data-i18n="ar.fSeries">Series matches</label>
+                                    <select class="ms-select" id="setupSeriesCount" onchange="game.ui.setSetupSeriesCount(this.value)">
+                                        <option value="1" selected>1 · Single match</option>
+                                        <option value="swap">2 · Seat swap</option>
+                                        <option value="2x2">4 · 2×2 (2 levels)</option>
+                                        <option value="full">6 · Full 2×2×2</option>
+                                    </select>
+                                </div>
+                                <div id="arenaSeriesPlan" class="series-plan" hidden></div>
+                            </div>
+                        </details>
+
+                        <details class="ms-fold" id="msFoldRecord" data-ms-fold="setup:record">
+                            <summary>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+                                <span class="ms-sum"><strong data-i18n="ms.rail.record">Recording &amp; evaluation</strong><small id="msSumRecord"></small></span>
+                                <svg class="ms-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                            </summary>
+                            <div class="ms-inside">
+                                <div class="ms-row" data-help-group="autosave" style="gap:6px">
+                                    <label class="ms-check">
+                                        <input type="checkbox" id="setupAutoSave" checked onchange="game.ui.setAutoSaveTranscripts(this.checked)">
+                                        <span data-i18n="ar.autoSaveOn">Auto-save transcripts</span>
+                                    </label>
+                                    <span data-ms-help-slot="autosave"></span>
+                                </div>
+                                <div class="ms-row" data-help-group="survey" style="gap:6px">
+                                    <label class="ms-check">
+                                        <input type="checkbox" id="setupEvalSurvey" onchange="game.ui.setPostMatchSurvey(this.checked)">
+                                        <span data-i18n="ar.evalSurveyOn">Post-match survey (Q1+Q2)</span>
+                                    </label>
+                                    <span data-ms-help-slot="survey"></span>
+                                </div>
+                            </div>
+                        </details>
+
+                        <details class="ms-fold" id="msFoldPrompts" data-ms-fold="setup:prompts">
+                            <summary>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M5 4h14v13H9l-4 3V4z"/><path d="M8.5 9h7M8.5 12.5h4.5"/></svg>
+                                <span class="ms-sum"><strong data-i18n="ar.step3.h">System prompts</strong><small id="msSumPrompts"></small></span>
+                                <span class="slot-prompt-badge" id="tmplPromptBadge" data-i18n-title="ar.tmplEditedTitle" style="display:none">✎ <span data-i18n="ar.tmplEdited">edited</span></span>
+                                <svg class="ms-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                            </summary>
+                            <div class="ms-inside">
+                                <div id="msPromptAlertBox" class="ms-notice err" hidden></div>
+                                <p class="ms-sub" style="margin:0" data-i18n="ar.step3.p">Template for LLM seats. Each seat can also set its own custom override.</p>
+                                <div class="ms-row ms-wrap" style="gap:6px">
+                                    <button type="button" class="ms-btn small" id="tmplDiffBtn" style="display:none" data-ms-do="openTmplDiff" data-i18n="ar.slotDiffShow">Show diff</button>
+                                    <button type="button" class="ms-btn small" id="tmplResetBtn" style="display:none" onclick="game.ui.resetTemplatePrompt()" data-i18n="ar.tmplReset">↺ Restore default</button>
+                                </div>
+                                <textarea id="arenaSharedPrompt" rows="7" class="ms-textarea mono" oninput="game.ui.onTemplatePromptInput(this.value)"></textarea>
+                                <div class="slot-diff" id="tmplDiff" style="display:none"></div>
+                                <div class="ms-row ms-wrap" style="gap:6px">
+                                    <button type="button" class="ms-btn small" onclick="game.ui.applyTemplateToAllSlots()" data-i18n="ar.applyAll">Apply to all LLM seats</button>
+                                    <button type="button" class="ms-btn small" onclick="game.ui.resetArenaPrompts()" data-i18n="ar.resetPrompt">↺ Reset all prompts</button>
+                                </div>
+                            </div>
+                        </details>
+                    </aside>
+                </div>
             </div>
 
-            <!-- Section 3: Collapsible System-prompt template -->
-            <details class="arena-section arena-prompt-fold">
-                <summary class="arena-prompt-summary">
-                    <span class="arena-step">3</span>
-                    <span class="arena-prompt-title" data-i18n="ar.step3.h">Standard System-Prompt (Vorlage)</span>
-                    <span class="slot-prompt-badge" id="tmplPromptBadge" data-i18n-title="ar.tmplEditedTitle" style="display:none">✎ <span data-i18n="ar.tmplEdited">geändert</span></span>
-                    <span class="arena-prompt-caret">▾</span>
-                </summary>
-                <div class="arena-prompt-body">
-                    <p class="arena-prompt-desc" data-i18n="ar.step3.p">Vorlage für neue LLM-Spieler. Jeder Spieler kann darunter (Schritt 2) seinen eigenen Prompt erhalten — z.B. aggressiv für das eine, defensiv für das andere Modell. Platzhalter {{civilization}} und {{bonus}} werden je Volk ersetzt.</p>
-                    <div class="tmpl-prompt-bar">
-                        <button class="hdr-add-btn" id="tmplDiffBtn" style="display:none" onclick="game.ui.toggleTemplateDiff()">🔍 Änderungen anzeigen</button>
-                        <button class="hdr-add-btn" id="tmplResetBtn" style="display:none" onclick="game.ui.resetTemplatePrompt()" data-i18n="ar.tmplReset">↺ Standard wiederherstellen</button>
+            <!-- Sticky Bottom Runbar -->
+            <footer class="ms-runbar">
+                <div class="ms-runbar-inner">
+                    <div id="msRunbarSummary" class="ms-runbar-summary"></div>
+                    <div class="ms-runbar-actions">
+                        <button type="button" id="setupStartBtn" class="ms-btn primary" onclick="game.startFromSetup()" data-i18n="ar.start">⚔️ Start Arena</button>
                     </div>
-                    <textarea id="arenaSharedPrompt" rows="7" class="arena-prompt-textarea" oninput="game.ui.onTemplatePromptInput(this.value)"></textarea>
-                    <div class="slot-diff" id="tmplDiff" style="display:none"></div>
-                    <button class="hdr-add-btn" style="margin-top:10px" onclick="game.ui.applyTemplateToAllSlots()" data-i18n="ar.applyAll">⇩ Auf alle LLM-Spieler anwenden</button>
                 </div>
-            </details>
-
-
-            <div class="arena-setup-buttons">
-                <button id="setupStartBtn" class="menu-btn" onclick="game.startFromSetup()" data-i18n="ar.start">⚔️ Arena Starten</button>
-                <button class="menu-btn back-btn" onclick="game.ui.resetArenaPrompts()" data-i18n="ar.resetPrompt">↺ Standard-Prompt</button>
-                <button class="menu-btn back-btn" onclick="game.showGameModeSelection()" data-i18n="common.back">Zurück</button>
-            </div>
+            </footer>
         </div>
     </div>
 
-    <!-- Model Library Screen (managed separately from arena setup) -->
+    <!-- Model Library Screen (3-Way Directory + 5-Fold Live Inspector) -->
     <div id="modelLibraryScreen" class="screen">
-        <div class="arena-setup-content">
-            <h2 data-i18n="ar.libTitle">Modell-Bibliothek</h2>
-            <p class="arena-setup-subtitle" data-i18n="ar.libSub">Füge beliebig viele OpenAI-kompatible Modelle hinzu, teste die Verbindung und wähle das Modell. Alle Authentifizierungsarten werden unterstützt.</p>
-            <div class="lang-picker lang-picker-inline">
-                <span class="lang-globe">🌐</span>
-                <select class="lang-select" data-i18n-lang onchange="setUiLang(this.value)" aria-label="Language">
-                    <option value="en">English</option>
-                    <option value="de">Deutsch</option>
-                    <option value="es">Español</option>
-                    <option value="zh">中文</option>
-                </select>
-                <div id="libSortBar" class="lib-sortbar"></div>
-            </div>
-            <div id="modelLibraryList" class="model-library"></div>
-            <datalist id="warQuantPresets">
-                <option value="BF16"></option><option value="FP8"></option><option value="NVFP4"></option><option value="MXFP4"></option>
-                <option value="EXL3 4.25bpw"></option><option value="EXL2 4.5bpw"></option>
-                <option value="GGUF Q8_0"></option><option value="GGUF Q6_K"></option><option value="GGUF Q4_K_M"></option><option value="GGUF IQ4_XS"></option>
-                <option value="MLX 8-bit"></option><option value="MLX 4-bit"></option><option value="AWQ"></option><option value="GPTQ"></option><option value="Cloud / API"></option>
-            </datalist>
-            <datalist id="warReasoningPresets">
-                <option value="off"></option><option value="minimal"></option><option value="low"></option>
-                <option value="medium"></option><option value="high"></option><option value="xhigh"></option>
-                <option value="max"></option><option value="on"></option>
-            </datalist>
-            <div class="lib-actions">
-                <button class="lib-add-btn" onclick="game.ui.addArenaModel()" data-i18n="ar.addModel">＋ Modell hinzufügen</button>
-                <select class="lib-preset" id="libPresetPicker" aria-label="Preset" onchange="if(this.value){game.ui.addArenaModel(this.value);this.value='';}"></select>
-                <button class="lib-io-btn" onclick="game.ui.exportModelCatalog()" data-i18n="ar.export">⤓ Exportieren</button>
-                <button class="lib-io-btn" onclick="game.ui.importModelCatalog()" data-i18n="ar.import">⤒ Importieren</button>
-            </div>
-            <p class="auth-hint" data-i18n="ar.ioHint">Sichere deinen Modellkatalog in eine Datei. Achtung: Die Datei enthält API-Schlüssel im Klartext.</p>
-            <div class="arena-setup-buttons">
-                <button class="menu-btn" id="libBackBtn" onclick="game.ui.leaveModelLibrary()" data-i18n="ar.backToArena">← Zurück zur Arena-Konfiguration</button>
+        <div class="ms-shell">
+            <div class="ms-lib-wrap">
+                <div class="ms-setup-head">
+                    <div>
+                        <h2 data-i18n="ar.libTitle">Model Library</h2>
+                        <p class="arena-setup-subtitle" data-i18n="ar.libSub">Add local, cloud, or MCP agent profiles, test connectivity &amp; tool calling, and audit parity.</p>
+                    </div>
+                </div>
+                <div id="modelLibraryList" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px"></div>
+                <datalist id="warCompanyPresets">
+                    <option value="Anthropic"></option><option value="DeepSeek"></option><option value="Google"></option>
+                    <option value="Meta"></option><option value="Mistral"></option><option value="OpenAI"></option>
+                    <option value="Qwen"></option><option value="xAI"></option><option value="Zhipu / GLM"></option>
+                    <option value="Independent (Derivative)"></option><option value="Agent Harnesses"></option>
+                </datalist>
+                <datalist id="warQuantPresets">
+                    <option value="BF16"></option><option value="FP8"></option><option value="NVFP4"></option><option value="MXFP4"></option>
+                    <option value="EXL3 4.25bpw"></option><option value="EXL2 4.5bpw"></option>
+                    <option value="GGUF Q8_0"></option><option value="GGUF Q6_K"></option><option value="GGUF Q4_K_M"></option><option value="GGUF IQ4_XS"></option>
+                    <option value="MLX 8-bit"></option><option value="MLX 4-bit"></option><option value="AWQ"></option><option value="GPTQ"></option><option value="Cloud / API"></option>
+                </datalist>
+                <datalist id="warReasoningPresets">
+                    <option value="off"></option><option value="minimal"></option><option value="low"></option>
+                    <option value="medium"></option><option value="high"></option><option value="xhigh"></option>
+                    <option value="max"></option><option value="on"></option>
+                </datalist>
+                <!-- Hidden compatibility hooks for legacy helpers -->
+                <div hidden>
+                    <div id="libSortBar"></div>
+                    <select id="libPresetPicker" aria-label="Preset"></select>
+                    <button type="button" id="libBackBtn" onclick="game.ui.leaveModelLibrary()"></button>
+                </div>
             </div>
         </div>
     </div>
@@ -812,7 +857,7 @@
     <script src="js/engine/fx.js?v=1410"></script>
     <script src="js/engine/perf.js?v=1202"></script>
     <script src="js/engine/gamerenderer.js?v=1438"></script>
-    <script src="js/i18n.js?v=1469"></script>
+    <script src="js/i18n.js?v=1471"></script>
     <script src="js/civilizations.js?v=1467"></script>
     <script src="js/identity.js?v=962"></script>
     <script src="js/buildings.js?v=1417"></script>
@@ -840,7 +885,7 @@
     <script src="js/chronicle.js?v=1233"></script>
     <script src="js/intent-layer.js?v=1385"></script>
     <script src="js/strategic-layer.js?v=973"></script>
-    <script src="js/ui.js?v=1469"></script>
+    <script src="js/ui.js?v=1471"></script>
     <script src="js/eval/recap-report.js?v=1465"></script>
     <script src="js/eval/seat-survey-spec.js?v=1447"></script>
     <script src="js/eval/seat-survey-engine.js?v=1458"></script>
@@ -854,8 +899,9 @@
     <script src="js/eval/season.js?v=1432"></script>
     <script src="js/eval/share.js?v=1412"></script>
     <script src="js/season-page.js?v=1432"></script>
-    <script src="js/mcp-ui.js?v=1449"></script>
-    <script src="js/game.js?v=1470"></script>
+    <script src="js/mcp-ui.js?v=1471"></script>
+    <script src="js/menu-studio.js?v=1471"></script>
+    <script src="js/game.js?v=1471"></script>
     <script src="js/boot.js?v=1149"></script>
     <script src="js/standing-orders.js?v=1449"></script>
     <script src="js/showcase.js?v=1417"></script>

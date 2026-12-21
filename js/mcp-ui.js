@@ -624,6 +624,7 @@
                 btn.classList.toggle('blocked', blocked.length > 0);
                 btn.title = blocked.length ? t('ar.startBlocked', { seats: blocked.join(', ') }) : '';
             }
+            if (typeof this.msSyncRunbar === 'function') this.msSyncRunbar();
         },
         // The seats that are not green; the arena starts only when this is empty.
         arenaStartBlocked() {
