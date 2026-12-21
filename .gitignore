@@ -44,6 +44,8 @@ arenaConfig*.json
 output/
 paired-*.jsonl
 Screenshots/Screenshot *.png
+# Local scratch (generated reference sheets, side-by-side copies for checks).
+tmp/
 docs/BENCHMARK_PROPOSAL.md
 docs/FULL_MATCH_UPLOAD_COPY.md
 docs/overhaul/

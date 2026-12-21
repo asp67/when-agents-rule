@@ -37,8 +37,8 @@ Persians and Egyptians in the desert, Vikings in winter.
 | ComparisonBoard.png | the same match | The Scores & costs tab |
 | ShareChart.png | the same match | The Performance chart as the game exports it |
 | SeriesStandings.png | The nine turn-based Episode 27 matches, from `samples/season.json` | Three models, one seed, every seat on all three terrains, loaded into the series board. They were single matches played in this rotation, not one automatic series |
-| ArenaSetup.png | Fresh browser profile | The "3 difficulties" preset with four seats |
-| ModelLibrary.png | Fresh browser profile | Connection controls, no private endpoints or credentials |
+| ArenaSetup.png | Fresh headless Chrome profile, build 1475 (21 Dec 2026) | Four demo models in their seats and the Full 2×2×2 format with its twelve-match plan. The seats' readiness checks were answered by a stub and every request beyond this computer was blocked, so the green dots show the interface, not a live connection |
+| ModelLibrary.png | Fresh headless Chrome profile, build 1475 (21 Dec 2026) | Four demo entries grouped by company, one selected with its connection settings; no private endpoints or credentials, never tested |
 
 The recap, the comparison board and the share chart are from build 1413, which labels rounds without
 a lockstep slice as turn-based. The others are from build 1412.
@@ -48,7 +48,6 @@ a lockstep slice as turn-based. The others are from build 1412.
 | Asset | Source | Content |
 | --- | --- | --- |
 | ArcherRaid.jpg | Episode 10, OBS 0:25:42, unchanged full frame | DeepSeek V4.1's Yamato archers raze GLM 5.3's Egyptian base, with both models' notes |
-| ArenaPoster.png | Four-model match of 9 September 2026, 1:57:30 in the recording | Wonder assault still, not linked from the README |
 
 ## Live broadcast with overlays (build 1233)
 
@@ -57,16 +56,6 @@ A capture from a live four-seat match on 23 November 2026 (`DGX DeepSeek V4.1` a
 | Asset | Source | Content |
 | --- | --- | --- |
 | BenchBroadcast.jpg | Screenshot, 23 Nov 22:01 (1920 x 1093 JPEG from 2287 x 1302 PNG) | Live Broadcast Mode (`15:57`) showing the Comparison Board, top-right mini card, bottom-left Strategy Bradley-Terry comparison strip, and bottom-right Race chart + minimap |
-
-## Report card (build 1228)
-
-A Windows screenshot after a live three-model arena match on 22 November 2026 (DeepSeek V4.1,
-nemotron-3-ultra, qwen3.8-flash; 62:36, Wonder held). Unedited PNG, not linked from the README
-since the results screen changed.
-
-| Asset | Source | Content |
-| --- | --- | --- |
-| ReportCard.png | Screenshot, 23:10, after the match | The report card on the results screen with the chart to share |
 
 ## Rules illustrations
 
@@ -85,7 +74,7 @@ a fresh browser profile and no credentials. No gameplay objects were edited.
 
 | Asset | Content |
 | --- | --- |
-| McpLibrary.png | An MCP entry in the model library (Hermes Agent), down to step 1 of its manual setup. The download lines show the public site, as a visitor sees them. |
+| McpLibrary.png | Retaken 21 Dec 2026 (build 1475), fresh profile, a local hub running: an MCP entry (Hermes Agent) waiting for its harness, down to step 1 of its manual setup. The download lines show the public site, as a visitor sees them. |
 | McpAssistant.png | The setup assistant at step 3: a harness has reached a local test hub and is named. |
-| McpArenaSeats.png | The arena setup: one MCP seat joined (green), one waiting for its harness, two rule-based seats, and the start note below. |
+| McpArenaSeats.png | Retaken 21 Dec 2026 (build 1475), fresh profile: one MCP seat really joined by a Claude Code session (green), one waiting for its harness, two rule-based seats, and the start note below. No match was started. |
 | AnalyzeMode.jpg / BroadcastMode.jpg | The same moment of a five-minute match, with and without the operator's panels. The four seats are stand-ins: a scripted endpoint answering with ordinary tool calls and reasons, under invented model names. They show the interface, not any model's play. |

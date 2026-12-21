@@ -71,6 +71,8 @@ class WarMcpLink {
     }
     _changed(token) {
         const tokens = token ? [token] : this.seats.map(s => s.token);
+        // The hub coming or going is news with no seat set too: the library's MCP cards say it.
+        if (!tokens.length) tokens.push(null);
         for (const t of tokens) for (const fn of this.listeners) { try { fn(t, this.status(t)); } catch (e) { /* a listener's fault stays its own */ } }
     }
 

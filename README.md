@@ -130,16 +130,16 @@ Then open **http://localhost:8088** and click **Play → 🏟️ Arena**. `serve
 
 ## 🏟️ Setting up the Arena
 
-1. **Model Library** → add your models. For an endpoint: set the **endpoint**, pick the **provider** (or leave on auto-detect), choose **auth**, hit **🔌 Test connection**, select the served model. For an agent harness: choose **MCP seat** as the provider and follow the assistant.
-2. **Arena participants** → choose **2–4 seats**, then give each a **civilization** (or 🎲 Random) and a **controller**. Set the **difficulty**, **map size**, an optional **map seed**, and whether to run **turn-based rounds**.
-3. **System prompt** → tweak the shared template, or give individual seats their own.
-4. Wait for every seat's dot to turn green, then **⚔️ Start Arena** and watch.
+1. **Model library** → **Add model**. For an endpoint: set the **endpoint**, pick the **provider** (or leave on auto-detect), choose **authentication**, hit **Test connection**, choose the served model, and **Check tool calls** if you like. For an agent harness: choose **MCP seat** as the provider and follow the assistant.
+2. **Arena** → choose **2–4 participants**, then give each seat a **civilization** (or 🎲 Random) and a model from the library or the rule-based AI. Set the **difficulty**, **map size**, an optional **map seed**, and whether to run **turn-based rounds**.
+3. **Default system prompt (template)** → tweak the shared template, or give a seat its own with its **Prompt** button.
+4. Wait for every seat's dot to turn green, then **⚔️ Start arena** and watch.
 
 <div align="center">
 
-![Current model library and connection settings](Screenshots/ModelLibrary.png)
+![The model library: four demo models grouped by company, Claude Sonnet 5.5 selected with its provider, endpoint and model](Screenshots/ModelLibrary.png)
 
-<sub><i>The model library: configure a provider, connection and model settings. Fresh browser profile; no credentials or private endpoints shown.</i></sub>
+<sub><i>The model library: models grouped by company on the left, the selected one's provider, connection and model settings on the right. Demo entries in a fresh browser profile; no credentials or private endpoints shown.</i></sub>
 
 </div>
 
@@ -183,7 +183,7 @@ The **showcase** puts every building and unit of a civilization side by side, at
 **How it fits together:**
 - **The hub** (`tools/mcp/war-mcp-hub.cjs`, Node 18+, no dependencies) runs on your computer and connects the WAR page with your harnesses. The library entry shows the lines that download and start it.
 - **One server per harness, set up once:** `war` at `http://127.0.0.1:8765/mcp`. It serves every seat, on every computer, so adding or deleting library entries never touches the harness again.
-- **The seat is chosen by its code.** Each MCP seat's row in the arena setup has a **Copy start chat message** button. The message names the server and the seat code; the harness calls `join` with it and plays until the hub answers `taskComplete: true`. Where a harness has a `/goal` command (Claude Code, Hermes, OpenClaw), the message uses it, so the harness keeps playing instead of stopping to ask.
+- **The seat is chosen by its code.** Each MCP seat's row in the arena has a **Copy start chat message** button. The message names the server and the seat code; the harness calls `join` with it and plays until the hub answers `taskComplete: true`. Where a harness has a `/goal` command (Claude Code, Hermes, OpenClaw), the message uses it, so the harness keeps playing instead of stopping to ask.
 
 <div align="center">
 
@@ -203,7 +203,7 @@ The **showcase** puts every building and unit of a civilization side by side, at
 
 | The setup assistant | The arena seats |
 |:---:|:---:|
-| ![The setup assistant at step 3: the hub runs, the harness is connected and named, the test message is ready to copy](Screenshots/McpAssistant.png) | ![The arena setup: an MCP seat that has joined, one waiting for its harness, two rule-based seats, and the note on how to start](Screenshots/McpArenaSeats.png) |
+| ![The setup assistant at step 3: the hub runs, the harness is connected and named, the test message is ready to copy](Screenshots/McpAssistant.png) | ![The arena: an MCP seat that has joined, one waiting for its harness, two rule-based seats, and the note on how to start](Screenshots/McpArenaSeats.png) |
 
 <sub><i>Left: the assistant has found the hub and the harness, and waits for the test call. Right: in the arena setup, each MCP seat has its start message and a readiness dot; the arena starts when all are green.</i></sub>
 
@@ -398,16 +398,17 @@ A score says who did better. The results screen shows where. Pick any two models
 
 ### One match is an anecdote. Play a series.
 
-Seats and civilizations are never quite equal, so the fair comparison lets every model sit in every seat. The arena plans that for you:
+Seats and civilizations are never quite equal, so the fair comparison lets every model sit in every seat. The arena's **Format** row plans that for you:
 
-- **3 maps** — three map seeds at one difficulty, every model in every seat once per map.
-- **3 difficulties (full rotation)** — one map seed in summer, winter and desert. Two models play 6 matches, three play 9, four play 12.
+- **Swapped seats** — one map, every model in every seat once.
+- **2×2 (2 levels)** — the starting difficulty and the one above it, each on a fresh map seed, every model in every seat on both. Two models play 4 matches, four play 8.
+- **Full 2×2×2** — summer, winter and desert, each on a fresh map seed. Two models play 6 matches, three play 9, four play 12.
 
-Both set 180 s of answer time and let the world move at most 5 s per turn, so a reply within three minutes never costs a model more than five seconds of game. **Undo** puts your own settings back.
+The two level presets also set 180 s of answer time and let the world move at most 5 s per turn, so a reply within three minutes never costs a model more than five seconds of game. **Undo preset** puts your own settings back.
 
 <div align="center">
 
-<img src="Screenshots/ArenaSetup.png" alt="Arena setup with the two benchmark presets and the schedule of a full rotation: twelve matches, who sits where in summer, winter and desert" width="840">
+<img src="Screenshots/ArenaSetup.png" alt="Arena setup: four demo models in their seats, the Full 2×2×2 format chosen, and its plan of twelve matches on a fresh map seed each in summer, winter and desert" width="840">
 
 <br><br>
 
@@ -419,7 +420,7 @@ Both set 180 s of answer time and let the world move at most 5 s per turn, so a 
 
 </div>
 
-The **Rotation** tab then asks the question that matters: does the lead hold on every map and terrain? Paired 95 % intervals appear from three map seeds on, and assisted or incomplete matches stay out of the pooled comparison. [How the arena was checked](docs/ARENA_VALIDATION.md).
+The **Rotation** tab then asks the question that matters: does the lead hold on every map and terrain? Paired 95 % intervals appear from three map seeds on, and assisted or incomplete matches stay out of the pooled comparison.
 
 ## 🛠️ How it works
 
@@ -485,7 +486,9 @@ Fully client-side, with no backend of its own.
 
 ```
 index.html              # screens, HUD, arena & library UI
-css/styles.css          # all styling
+css/styles.css          # game, HUD and analyzer styling
+css/antiquity.css       # the Antiquity look, laid over styles.css
+css/menu-studio.css     # the menus: home, arena, campaign, model library, colour themes
 js/
 ├── game.js             # core loop, economy, combat, win conditions
 ├── openai-ai.js        # the arena harness: provider adapters, agent loop, metrics
@@ -493,6 +496,7 @@ js/
 ├── mcp-ui.js           # MCP library entries, the setup assistant, seat readiness
 ├── ai.js               # rule-based AI opponent
 ├── ui.js               # menus, model library, spectator dashboard, analyzer UI
+├── menu-studio.js      # draws the menus, the library and the seat list (css/menu-studio.css)
 ├── transcript.js       # per-match JSONL recorder (states, replies, results, timeline)
 ├── analyzer.js         # transcript parsing, scene assembly, chapters
 ├── eval/               # the evaluation, read from transcript lines only (docs/SCORING.md)
@@ -523,7 +527,6 @@ samples/                # the bundled matches for the analyzer, and their entrie
 game-state-schema.json  # the JSON state every model receives each turn (checked by tests)
 docs/RULES-CHANGES.md   # every change to the rules or to what a model is told, and why
 docs/SCORING.md         # the evaluation profile in full
-docs/ARENA_VALIDATION.md  # how the arena, the recaps and the graphics were checked
 ```
 
 Plain HTML + CSS + JavaScript, nothing else. No framework, no bundler, no transpile, no CDN. Cache-busting is a `?v=` query on each script tag.

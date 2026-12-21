@@ -1201,6 +1201,33 @@
             }
             this.msSyncNav();
             if (!(this.game && this.game.gameStarted) && typeof this.refreshSeatReadiness === 'function') this.refreshSeatReadiness();
+            this.msWatchMcpStatus();
+        },
+
+        // An MCP card's status is read when the library is drawn, and the hub answers a
+        // moment after the page loads: a library opened at once said "hub not running" until
+        // something else redrew it. It redraws when what its MCP cards say has changed, never
+        // while the user is typing in it.
+        msMcpStatusSig() {
+            return (this._arenaConfig.models || []).filter(m => m.provider === 'mcp')
+                .map(m => m.id + ':' + this.msModelStatusTuple(m)[1]).join('|');
+        },
+        msWatchMcpStatus() {
+            if (typeof WarMcpLink !== 'function' || !this._arenaConfig) return;
+            this._msMcpSig = this.msMcpStatusSig();
+            for (const m of (this._arenaConfig.models || [])) {
+                if (m.provider !== 'mcp' || !m.mcpToken) continue;
+                const link = WarMcpLink.shared(this.mcpHub(m));
+                if (link._libWatch) continue;
+                link._libWatch = link.onChange(() => {
+                    const screen = document.getElementById('modelLibraryScreen');
+                    if (!screen || !screen.classList.contains('active')) return;
+                    if (this.msMcpStatusSig() === this._msMcpSig) return;
+                    const f = document.activeElement;
+                    if (f && screen.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return;
+                    this.msRenderArenaLibrary(true);
+                });
+            }
         },
 
         msModelStatusTuple(m) {

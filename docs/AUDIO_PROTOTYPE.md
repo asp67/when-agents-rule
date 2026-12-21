@@ -26,4 +26,4 @@ Audio does not consume gameplay randomness or change simulation state. Transcrip
 
 Automated checks cover finite bounded waveforms, timing, cadence, visibility, voice limits, notification priority, completion hooks and mute behavior. User listening passes tune the sound; automated checks do not establish subjective quality or replace long-match performance testing.
 
-For debugging, `game.sound.diagnostics` reports played and suppressed attempts without credentials or transcript content. `AUDIO_EVENT_AUDIT.md` preserves the historical build-852 audit, not the current feature inventory.
+For debugging, `game.sound.diagnostics` reports played and suppressed attempts without credentials or transcript content.
