@@ -293,6 +293,22 @@ const CIVILIZATIONS = {
                 bonus: { buildingDamage: 0.3 },
                 appliesTo: 'ranged'
             },
+            // === Eisenzeit - an der Akademie: Spurenlesen (every civilization, b1467) ===
+            // asp67: a late, costly buy for a seat that wants to find the last stragglers
+            // on a map it has long since mapped. Every scout (scout_cavalry, the Maya's
+            // walking scout) then sees 50, flat: in place of its own sight and of any other
+            // sight research (Farsight, Runestones), so it is the same 50 for everyone.
+            track_reading: {
+                name: 'Spurenlesen',
+                cost: { food: 500, wood: 0, stone: 100, gold: 300 },
+                researchAt: 'academy',
+                requiredAge: 'iron',
+                requires: [],
+                description: 'Späher sehen 50 weit',
+                researchTime: 30000,  // 30 seconds
+                bonus: { scoutSight: 50 },
+                appliesTo: 'scouts'
+            },
             // === Bronzezeit - an der Akademie: Belagerungsbau (every civilization, b1110) ===
             // Allows training engineers, who build the trebuchet: the answer to towers.
             siege_engineering: {
@@ -524,6 +540,22 @@ const CIVILIZATIONS = {
                 researchTime: 30000,  // 30 seconds
                 bonus: { buildingDamage: 0.3 },
                 appliesTo: 'ranged'
+            },
+            // === Eisenzeit - an der Akademie: Spurenlesen (every civilization, b1467) ===
+            // asp67: a late, costly buy for a seat that wants to find the last stragglers
+            // on a map it has long since mapped. Every scout (scout_cavalry, the Maya's
+            // walking scout) then sees 50, flat: in place of its own sight and of any other
+            // sight research (Farsight, Runestones), so it is the same 50 for everyone.
+            track_reading: {
+                name: 'Spurenlesen',
+                cost: { food: 500, wood: 0, stone: 100, gold: 300 },
+                researchAt: 'academy',
+                requiredAge: 'iron',
+                requires: [],
+                description: 'Späher sehen 50 weit',
+                researchTime: 30000,  // 30 seconds
+                bonus: { scoutSight: 50 },
+                appliesTo: 'scouts'
             },
             // === Bronzezeit - an der Akademie: Belagerungsbau (every civilization, b1110) ===
             // Allows training engineers, who build the trebuchet: the answer to towers.
@@ -780,6 +812,22 @@ const CIVILIZATIONS = {
                 bonus: { buildingDamage: 0.3 },
                 appliesTo: 'ranged'
             },
+            // === Eisenzeit - an der Akademie: Spurenlesen (every civilization, b1467) ===
+            // asp67: a late, costly buy for a seat that wants to find the last stragglers
+            // on a map it has long since mapped. Every scout (scout_cavalry, the Maya's
+            // walking scout) then sees 50, flat: in place of its own sight and of any other
+            // sight research (Farsight, Runestones), so it is the same 50 for everyone.
+            track_reading: {
+                name: 'Spurenlesen',
+                cost: { food: 500, wood: 0, stone: 100, gold: 300 },
+                researchAt: 'academy',
+                requiredAge: 'iron',
+                requires: [],
+                description: 'Späher sehen 50 weit',
+                researchTime: 30000,  // 30 seconds
+                bonus: { scoutSight: 50 },
+                appliesTo: 'scouts'
+            },
             // === Bronzezeit - an der Akademie: Belagerungsbau (every civilization, b1110) ===
             // Allows training engineers, who build the trebuchet: the answer to towers.
             siege_engineering: {
@@ -992,6 +1040,22 @@ const CIVILIZATIONS = {
                 researchTime: 30000,  // 30 seconds
                 bonus: { buildingDamage: 0.3 },
                 appliesTo: 'ranged'
+            },
+            // === Eisenzeit - an der Akademie: Spurenlesen (every civilization, b1467) ===
+            // asp67: a late, costly buy for a seat that wants to find the last stragglers
+            // on a map it has long since mapped. Every scout (scout_cavalry, the Maya's
+            // walking scout) then sees 50, flat: in place of its own sight and of any other
+            // sight research (Farsight, Runestones), so it is the same 50 for everyone.
+            track_reading: {
+                name: 'Spurenlesen',
+                cost: { food: 500, wood: 0, stone: 100, gold: 300 },
+                researchAt: 'academy',
+                requiredAge: 'iron',
+                requires: [],
+                description: 'Späher sehen 50 weit',
+                researchTime: 30000,  // 30 seconds
+                bonus: { scoutSight: 50 },
+                appliesTo: 'scouts'
             },
             // === Bronzezeit - an der Akademie: Belagerungsbau (every civilization, b1110) ===
             // Allows training engineers, who build the trebuchet: the answer to towers.
@@ -1207,6 +1271,22 @@ const CIVILIZATIONS = {
                 bonus: { buildingDamage: 0.3 },
                 appliesTo: 'ranged'
             },
+            // === Eisenzeit - an der Akademie: Spurenlesen (every civilization, b1467) ===
+            // asp67: a late, costly buy for a seat that wants to find the last stragglers
+            // on a map it has long since mapped. Every scout (scout_cavalry, the Maya's
+            // walking scout) then sees 50, flat: in place of its own sight and of any other
+            // sight research (Farsight, Runestones), so it is the same 50 for everyone.
+            track_reading: {
+                name: 'Spurenlesen',
+                cost: { food: 500, wood: 0, stone: 100, gold: 300 },
+                researchAt: 'academy',
+                requiredAge: 'iron',
+                requires: [],
+                description: 'Späher sehen 50 weit',
+                researchTime: 30000,  // 30 seconds
+                bonus: { scoutSight: 50 },
+                appliesTo: 'scouts'
+            },
             // === Bronzezeit - an der Akademie: Belagerungsbau (every civilization, b1110) ===
             // Allows training engineers, who build the trebuchet: the answer to towers.
             siege_engineering: {
@@ -1416,6 +1496,22 @@ const CIVILIZATIONS = {
                 researchTime: 30000,
                 bonus: { buildingDamage: 0.3 },
                 appliesTo: 'ranged'
+            },
+            // === Eisenzeit - an der Akademie: Spurenlesen (every civilization, b1467) ===
+            // asp67: a late, costly buy for a seat that wants to find the last stragglers
+            // on a map it has long since mapped. Every scout (scout_cavalry, the Maya's
+            // walking scout) then sees 50, flat: in place of its own sight and of any other
+            // sight research (Farsight, Runestones), so it is the same 50 for everyone.
+            track_reading: {
+                name: 'Spurenlesen',
+                cost: { food: 500, wood: 0, stone: 100, gold: 300 },
+                researchAt: 'academy',
+                requiredAge: 'iron',
+                requires: [],
+                description: 'Späher sehen 50 weit',
+                researchTime: 30000,  // 30 seconds
+                bonus: { scoutSight: 50 },
+                appliesTo: 'scouts'
             },
             // === Bronzezeit - an der Akademie: Belagerungsbau (every civilization, b1110) ===
             // Allows training engineers, who build the trebuchet: the answer to towers.
@@ -1635,6 +1731,22 @@ const CIVILIZATIONS = {
                 researchTime: 30000,
                 bonus: { buildingDamage: 0.3 },
                 appliesTo: 'ranged'
+            },
+            // === Eisenzeit - an der Akademie: Spurenlesen (every civilization, b1467) ===
+            // asp67: a late, costly buy for a seat that wants to find the last stragglers
+            // on a map it has long since mapped. Every scout (scout_cavalry, the Maya's
+            // walking scout) then sees 50, flat: in place of its own sight and of any other
+            // sight research (Farsight, Runestones), so it is the same 50 for everyone.
+            track_reading: {
+                name: 'Spurenlesen',
+                cost: { food: 500, wood: 0, stone: 100, gold: 300 },
+                researchAt: 'academy',
+                requiredAge: 'iron',
+                requires: [],
+                description: 'Späher sehen 50 weit',
+                researchTime: 30000,  // 30 seconds
+                bonus: { scoutSight: 50 },
+                appliesTo: 'scouts'
             },
             // === Bronzezeit - an der Akademie: Belagerungsbau (every civilization, b1110) ===
             // Allows training engineers, who build the trebuchet: the answer to towers.

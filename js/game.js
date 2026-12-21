@@ -3687,6 +3687,11 @@ class Game {
         // A siege engine takes no soldier's or worker's tech (b1110): an attack bonus
         // would give it a weapon, a health bonus would break its flat engine health.
         if (unit && unit.unitType === 'siege') return;
+        // Track Reading (b1467): scouts only, a flat sight that replaces every multiplier.
+        if (appliesTo === 'scouts') {
+            if (bonus.scoutSight && Game.isScout(unit)) unit.scoutSight = bonus.scoutSight;
+            return;
+        }
         // 'all_units' bonuses hit workers AND military alike (Greek Farsight).
         if (appliesTo === 'all_units') {
             if (bonus.visionRange) unit.visionBonus = (unit.visionBonus || 1) + bonus.visionRange;
@@ -4510,7 +4515,15 @@ class Game {
     unitVision(unit) {
         // A siege engine sees as the standing one does, 20 around itself (b1110).
         if (unit && unit.unitType === 'siege') return 20;
+        // A scout after Track Reading (b1467) sees its flat scoutSight, whatever else it has.
+        if (unit && unit.scoutSight > 0) return unit.scoutSight;
         return (unit && unit.unitType === 'cavalry' ? 22.5 : 15) * ((unit && unit.visionBonus) || 1);
+    }
+
+    // The scouts (b1467): what Track Reading gives its flat sight to. The Maya's walking
+    // scout is 'scout'; every other civilization's is the scout_cavalry.
+    static isScout(unit) {
+        return !!unit && (unit.type === 'scout_cavalry' || unit.type === 'scout');
     }
 
     // A trebuchet's watch (b1110): TREBUCHET_TOWER_REVEAL around each enemy tower or tower

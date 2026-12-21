@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1467: Track Reading, a late research that lets scouts see 50 (21 December 2026)
+
+**A rules change.** Every civilization gets one new research; nothing else plays differently, and the prompt stays `agents-rule-v119`. Do not pool matches from before and after.
+
+- **`track_reading`** (Spurenlesen): at the academy, Iron Age, 500 food, 100 stone and 300 gold, 30 seconds. Once it is done, every scout of the seat sees 50: the `scout_cavalry`, or for the Maya their walking `scout`. The 50 replaces the scout's own sight and every other sight research (Greek Farsight, Viking Runestones), so it is the same 50 for every civilization. Without it a scout sees 22.5, or 27 with Farsight or Runestones. Scouts alive at the moment it completes get it at once, and scouts trained later have it from the start. Other units keep their sight. A seat reads it in `research.available` as `scout_cavalry sight 50, in place of any other sight`, and the unit catalogue then lists the scout's sight as 50.
+- **Why** (asp67): once most of the map is known, a beaten seat's last unit can sit in a corner and wait. In December, 2 of 109 matches won by the last one standing lasted 27 and 35 minutes longer because of a single unit that the winner never found, and 4 more lasted 3 to 8 minutes longer. The price is set so that a seat buys it only when it has resources to spare or decides it wants to find a straggler.
+- **Spectator view:** a single seat's fog drawn for spectators used 1.2 for cavalry and no research, and now uses the game's own sight. It changes nothing a seat reads.
+
+**Tests:** `tests/track-reading.test.cjs`; `tests/tech-effects.test.cjs` now accepts a flat figure.
+
 ## Build 1466: an idle worker that went to a farm by itself is named as such (21 December 2026)
 
 **No rule changes, and no score changes.** One reply is worded differently.

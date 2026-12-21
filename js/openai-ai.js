@@ -4583,7 +4583,9 @@ class OpenAIAIManager {
 
         // Reveal around AI's units
         ai.units.forEach(unit => {
-            const range = unit.unitType === 'cavalry' ? unitVisionRange * 1.2 : unitVisionRange;
+            // The game's own sight (b1467): it had cavalry at 1.2x and no research, so a
+            // seat's solo view drew less than the seat saw.
+            const range = typeof game.unitVision === 'function' ? game.unitVision(unit) : unitVisionRange;
             this.revealGridArea(grid, numTiles, unit.x, unit.z, range, halfSize, gridSize, 2);
             if (unit.watch) for (const c of game.towerWatchCircles(unit))
                 this.revealGridArea(grid, numTiles, c.x, c.z, c.r, halfSize, gridSize, 2);
@@ -11577,6 +11579,12 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             if (gains.length) parts.push(who + ' ' + gains.join(', '));
             // Priests heal at 0.8 of the full rate until this is held (Game.updateHealing).
             if (b.healPower) parts.push('priests heal ' + pc(b.healPower / 0.8) + ' per second');
+            // Track Reading (b1467): named by the scout ids this civilization trains.
+            if (b.scoutSight) {
+                const scouts = (typeof OpenAIAIManager.prototype.trainableUnitsFor === 'function' && typeof Game !== 'undefined' && Game.isScout)
+                    ? OpenAIAIManager.prototype.trainableUnitsFor(civId).map(u => u.id).filter(id => Game.isScout({ type: id })) : [];
+                parts.push((scouts.length ? scouts.join(', ') : 'scouts') + ' sight ' + b.scoutSight + ', in place of any other sight');
+            }
         }
         return parts.join('; ');
     }

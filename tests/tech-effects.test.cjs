@@ -12,7 +12,11 @@ test('every technology of every civilization says what it does, in ids and Engli
     for (const [civ, techs] of Object.entries(all)) for (const [t, { effect, bonus }] of Object.entries(techs)) {
         assert.match(effect, /^[a-z][\x20-\x7e]+$/, `${civ} ${t}: ${effect}`);
         // Each figure of the data is in the text, so a new kind of bonus cannot go unsaid.
-        assert.equal((effect.match(/\+\d/g) || []).length, Object.keys(bonus).length, `${civ} ${t}: ${effect} for ${JSON.stringify(bonus)}`);
+        // A flat value (b1467: Track Reading's scoutSight) is said as itself, not as a "+".
+        const FLAT = ['scoutSight'];
+        const flat = FLAT.filter(k => k in bonus);
+        for (const k of flat) assert.ok(effect.includes(' ' + bonus[k]), `${civ} ${t}: ${effect} names ${bonus[k]}`);
+        assert.equal((effect.match(/\+\d/g) || []).length, Object.keys(bonus).length - flat.length, `${civ} ${t}: ${effect} for ${JSON.stringify(bonus)}`);
     }
     const say = (civ, t) => all[civ][t].effect;
     assert.equal(say('yamato', 'speed'), 'workers +20% speed');
