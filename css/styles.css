@@ -94,9 +94,6 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     align-items: center;
 }
 
-/* ---------- Start screen ---------- */
-.start-content { text-align: center; padding: 30px; }
-
 .game-title {
     font-size: 5.6em;
     font-weight: 900;
@@ -120,25 +117,6 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 }
 
 .menu-buttons { display: flex; flex-direction: column; gap: 14px; align-items: center; }
-
-/* ---------- Language picker ---------- */
-.lang-picker { margin-top: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.lang-picker-inline { margin: 4px 0 18px; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
-.lang-globe { font-size: 1.1em; opacity: 0.85; }
-.lang-select {
-    background: rgba(0, 0, 0, 0.35);
-    color: #e8e8e8;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 8px;
-    padding: 7px 12px;
-    font-size: 0.95em;
-    font-family: inherit;
-    cursor: pointer;
-    outline: none;
-    transition: border-color 0.15s, background 0.15s;
-}
-.lang-select:hover { border-color: #e94560; background: rgba(0, 0, 0, 0.5); }
-.lang-select option { background: #1a1a2e; color: #e8e8e8; }
 
 /* ---------- Buttons ---------- */
 .menu-btn {
@@ -285,9 +263,7 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
     z-index: 300;
     overflow-y: auto;
 }
-/* Read-only line diff of an edited slot prompt vs. the shared template
-   (unified-diff style: changed lines ±2 context, hunks separated by ⋯). */
-.slot-prompt-btns { display: flex; gap: 8px; margin-top: 8px; }
+
 .slot-diff {
     margin-top: 8px;
     padding: 8px 10px;
@@ -462,15 +438,6 @@ body.spectator-mode .mm-fog {
     box-shadow: 0 0 0 1px rgba(255,255,255,0.25), 0 2px 6px rgba(0,0,0,0.45);
 }
 .mm-fog-knob .team-dot { display: block; }
-
-/* What the endpoint said it can do, under the Test button. Quiet by design: it is
-   reference, not a warning, and it is absent entirely until a probe has run. */
-.model-caps {
-    margin: -2px 0 6px 2px;
-    font-size: 11px; line-height: 1.4;
-    color: var(--muted); opacity: 0.85;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
 
 /* ---------- Menu panels (build / train / research / upgrade) ---------- */
 .menu-panel {
@@ -1264,15 +1231,6 @@ body.spectator-mode #unitInfo.spectator-card {
     margin-bottom: 25px;
 }
 
-.arena-field-row {
-    display: flex;
-    gap: 12px;
-}
-
-.arena-field-row .arena-field {
-    flex: 1;
-}
-
 .arena-field {
     display: flex;
     flex-direction: column;
@@ -1325,27 +1283,6 @@ body.spectator-mode #unitInfo.spectator-card {
     color: #e0e0e0;
 }
 
-.arena-prompt-textarea {
-    width: 100%;
-    padding: 10px 12px;
-    background: #0d1117;
-    border: 1px solid #0f3460;
-    border-radius: 6px;
-    color: #c9d1d9;
-    font-size: 0.8em;
-    font-family: 'Consolas', 'Courier New', monospace;
-    line-height: 1.4;
-    resize: vertical;
-    min-height: 120px;
-    max-height: 400px;
-    outline: none;
-    transition: border-color 0.2s;
-}
-
-.arena-prompt-textarea:focus {
-    border-color: #4ecca3;
-}
-
 .arena-setup-buttons {
     display: flex;
     gap: 15px;
@@ -1376,87 +1313,12 @@ body.spectator-mode #unitInfo.spectator-card {
     padding: 18px 20px;
     margin-bottom: 20px;
 }
-.arena-section-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
-.arena-step {
-    flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
-    display: grid; place-items: center; font-weight: 800; color: #10141c;
-    background: linear-gradient(145deg, #ffe27a, #f0a500);
-}
-.arena-section-head h3 { margin: 0 0 2px; font-size: 1.25em; color: #fff; }
-.arena-section-head p { margin: 0; font-size: 0.88em; color: #9aa6bd; line-height: 1.45; }
 
 .model-library { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
-.model-card {
-    background: rgba(13, 17, 33, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-left: 4px solid #4ecca3;
-    border-radius: 10px;
-    overflow: hidden;
-}
-/* A native toggle and a separate remove button keep both keyboard accessible. */
-.model-card-header {
-    display: flex; align-items: center; gap: 10px;
-    padding: 4px 14px; user-select: none;
-}
-.model-card-header:hover { background: rgba(255, 255, 255, 0.04); }
-.mc-toggle { color: #9aa6bd; font-size: 0.8em; transition: transform 0.15s; flex: 0 0 auto; }
-.model-card.expanded .mc-toggle { transform: rotate(90deg); }
-.mc-name { font-weight: 700; color: #fff; flex: 0 0 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mc-sub { color: #9aa6bd; font-size: 0.85em; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mc-auth { flex: 0 0 auto; font-size: 0.72em; color: #cdd6e8; background: rgba(15, 52, 96, 0.55); padding: 2px 8px; border-radius: 999px; }
-.mc-status { flex: 0 0 auto; font-weight: 800; }
-.mc-status.ok { color: #4ecca3; } .mc-status.err { color: #ff6b81; } .mc-status.pending { color: #f0a500; }
-
-.model-card-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 14px 14px; }
-.model-card.collapsed .model-card-body { display: none; }
-
-.model-card-top { display: flex; gap: 12px; align-items: flex-end; }
-.model-card-top .arena-field { flex: 1; }
-.model-remove {
-    flex: 0 0 auto;
-    background: rgba(233, 69, 96, 0.15); color: #ff8499;
-    border: 1px solid rgba(233, 69, 96, 0.4); border-radius: 8px;
-    width: 30px; height: 30px; cursor: pointer; font-size: 0.95em;
-}
-.model-remove:hover { background: rgba(233, 69, 96, 0.3); }
 
 .auth-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .auth-grid .arena-field.full { grid-column: 1 / -1; }
 .auth-hint { font-size: 0.85em; color: #8b97ad; padding: 2px; }
-
-/* EXPERIMENTAL — rolling inference. The tag rides beside the field label so the
-   picker cannot be mistaken for a settled setting; the warning appears only above
-   one lane, where sharing an endpoint stops being free. Same amber the Ollama hint
-   uses, because it carries the same weight: read this before you rely on it. */
-.xp-tag {
-    font-size: 0.72em;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #f0a500;
-    border: 1px solid rgba(240, 165, 0, 0.45);
-    border-radius: 3px;
-    padding: 1px 5px;
-    margin-left: 6px;
-    vertical-align: middle;
-}
-.auth-hint.lanes-warn {
-    color: #cdd6e8;
-    background: rgba(240, 165, 0, 0.10);
-    border-left: 3px solid rgba(240, 165, 0, 0.6);
-    border-radius: 4px;
-    padding: 7px 10px;
-    margin-top: 4px;
-    line-height: 1.4;
-}
-.auth-hint.ollama-hint {
-    color: #cdd6e8;
-    background: rgba(240, 165, 0, 0.10);
-    border-left: 3px solid rgba(240, 165, 0, 0.6);
-    border-radius: 4px;
-    padding: 7px 10px;
-    margin-top: 4px;
-    line-height: 1.4;
-}
 
 .header-rows { display: flex; flex-direction: column; gap: 8px; }
 .header-row { display: flex; gap: 8px; align-items: center; }
@@ -1473,20 +1335,6 @@ body.spectator-mode #unitInfo.spectator-card {
 }
 .hdr-add-btn:hover { background: rgba(78,204,163,0.2); }
 
-.lib-add-btn {
-    background: rgba(78,204,163,0.12);
-    border: 1px dashed rgba(78,204,163,0.55); color: #7fe6c8;
-    border-radius: 10px; padding: 11px 22px; cursor: pointer; font-weight: 700; font-size: 1em;
-}
-.lib-add-btn:hover { background: rgba(78,204,163,0.2); }
-/* Sitzt IN der Sprachzeile, rechts ausgerichtet: das spart die ganze Zeile, die
-   die Leiste vorher fuer sich hatte, und diese Seite ist ohnehin lang. Leer ist sie
-   ein Flex-Element ohne Breite — unter zwei Modellen kostet sie also nichts. */
-.lib-sortbar {
-    display: flex; align-items: center; gap: 8px;
-    margin-left: auto;
-}
-.lib-sort-label { color: var(--muted); font-size: 12px; margin-right: 2px; }
 .lib-sort-btn {
     background: rgba(255,255,255,0.05); color: var(--muted);
     border: 1px solid var(--line); border-radius: 999px;
@@ -1499,7 +1347,6 @@ body.spectator-mode #unitInfo.spectator-card {
     border-color: rgba(78,204,163,0.45);
 }
 
-.lib-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .lib-io-btn {
     background: rgba(255,255,255,0.05);
     border: 1px solid var(--line); color: #cdd6e8;
@@ -1509,7 +1356,6 @@ body.spectator-mode #unitInfo.spectator-card {
 .lib-io-btn:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.25); color: #fff; }
 .lib-empty { color: #9aa6bd; font-size: 0.9em; padding: 8px 2px; }
 
-.lib-summary-count { color: #cdd6e8; font-size: 0.95em; font-weight: 600; }
 .lib-open-btn {
     background: linear-gradient(145deg, #4ecca3, #2f9e85);
     color: #08231c; border: none; border-radius: 10px;
@@ -1533,8 +1379,6 @@ body.spectator-mode #unitInfo.spectator-card {
 .test-status.err { color: #ff6b81; }
 .test-status.pending { color: #f0a500; }
 
-.model-select-row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
-.model-select-row .arena-field { flex: 1; min-width: 0; }
 /* The line under the model box: how many ids are behind it, or a warning that what
    is typed is not one of them. Small and quiet -- it is a status, not a control. */
 /* Anchored to the FIELD, not to the browser's idea of where a popup goes. The
@@ -1563,110 +1407,12 @@ body.spectator-mode #unitInfo.spectator-card {
 .mdl-note { margin-left:8px; font-size:0.85em; font-weight:400; color:#8fa3bb;
     text-transform:none; letter-spacing:0; }
 .mdl-note.warn { color:var(--gold-2, #e3c46a); }
-/* Context budget: number input + a small "set to max" button on one row. */
-.ctx-budget-row { display: flex; gap: 6px; align-items: stretch; }
-.ctx-budget-row input { flex: 1; min-width: 0; }
-.ctx-max-btn {
-    flex: 0 0 auto; cursor: pointer; white-space: nowrap;
-    background: rgba(78, 204, 163, 0.15); color: #4ecca3;
-    border: 1px solid rgba(78, 204, 163, 0.4); border-radius: 6px;
-    padding: 0 10px; font-size: 0.85em; font-weight: 700;
-}
-.ctx-max-btn:hover { background: rgba(78, 204, 163, 0.28); }
-/* "Minimize token spending" checkbox row. */
-.ctx-mini-toggle {
-    display: flex; align-items: center; gap: 8px;
-    margin: 8px 0 2px; font-size: 0.9em; font-weight: 600; color: #cdd6e8; cursor: pointer;
-}
-.ctx-mini-toggle input { width: 16px; height: 16px; cursor: pointer; }
+
 /* Keep field captions on one line so the inputs in a row stay aligned. */
 .arena-field label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Campaign-only row: "You play" civ picker + opponent count, above the slots. */
-.campaign-setup-row {
-    display: flex; gap: 16px; flex-wrap: wrap;
-    margin-bottom: 14px; padding: 12px 14px;
-    background: rgba(78, 204, 163, 0.07);
-    border: 1px solid rgba(78, 204, 163, 0.25);
-    border-radius: 10px;
-}
-/* Each picker takes only what its widest translation needs, freeing the rest of the row
-   for the turn-based block. The bases are measured, not guessed: at the label font the
-   longest string across en/de/es/zh is 115px for the count label, 238px for the map
-   options and 238px for the seed label — Spanish in all three — plus room for a select
-   arrow. min-width:0 lets them shrink on a narrow viewport instead of forcing a
-   scrollbar, and the row already wraps, so the turn-based block drops below rather
-   than crushing the pickers. */
-.campaign-setup-row .arena-field { flex: 0 1 auto; min-width: 0; }
-.campaign-setup-row .f-count { flex-basis: 140px; }
-.campaign-setup-row .f-map   { flex-basis: 290px; }
-.campaign-setup-row .f-mapsize { flex-basis: 250px; }   /* beside the difficulty (b1057) */
-.campaign-setup-row .f-seed  { flex-basis: 250px; }
-.campaign-setup-row .f-turnbased { flex: 1 1 560px; min-width: 320px; }
-
-/* The explanation on the left, the setting it governs on the right. The two bases plus
-   the gap must stay under .f-turnbased's own basis or the pair wraps and the field lands
-   back under the text: 200 + 16 + 300 = 516 against 560. The right column is the wider
-   of the two because it holds a real caption — "Tiempo de respuesta por ronda (s)" is
-   288px — while the left is only prose, which reflows at any width. */
-.tb-split { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-/* Every column in this row keeps ONE rhythm: label, control, description, each starting
-   at the same height across all five. Three things were breaking it.
-
-   .tb-main is a plain div, so its children fell back to block flow while every other
-   column is a flex column with a 4px gap — a 2px label offset and a 10px control one.
-   It is now the same kind of box as its neighbours.
-
-   A select and a text input do not agree on intrinsic height to within a couple of
-   pixels, which was enough to push the descriptions out of line. Every control in this
-   row is pinned to one height, the checkbox row included.
-
-   And <p> brings its own margins, so the description is given explicit ones. */
-.tb-split .tb-main { flex: 1 1 200px; min-width: 170px; display: flex; flex-direction: column; gap: 4px; }
-.campaign-setup-row .arena-field select,
-.campaign-setup-row .arena-field input[type="text"],
-.campaign-setup-row .arena-field input[type="number"],
-.campaign-setup-row .arena-check { height: 38px; box-sizing: border-box; }
-.campaign-setup-row .arena-check { display: flex; align-items: center; gap: 8px; margin: 0; }
-.campaign-setup-row .arena-hint { margin: 6px 0 0; }
-/* Every caption in this row is a fixed-height flex line, so nothing placed inside one
-   can grow it: the campaign "You play" label carries a 24px civ-colour chip, which was
-   pushing that column's control and description 5px below its neighbours.
-
-   The two captions nested inside .tb-split need naming separately — a direct-child
-   selector missed them, and Chinese glyphs render a pixel taller than Latin here, which
-   was enough to break the row in one language only.
-
-   :not(.arena-check) because the checkbox row is ALSO a <label> and a direct child.
-   Without it this rule pins that CONTROL to caption height and its description climbs
-   up over it — widening a selector to reach the captions caught the control too. */
-.campaign-setup-row .arena-field > label:not(.arena-check),
-.campaign-setup-row .tb-main > label:not(.arena-check),
-.campaign-setup-row .arena-subfield > label:not(.arena-check) {
-    display: flex; align-items: center; gap: 6px;
-    height: 18px; line-height: 18px;
-}
-.tb-split .arena-subfield { flex: 0 1 300px; margin: 0; display: flex; flex-direction: column; gap: 4px; }
-
 .arena-slots { display: grid; grid-template-columns: 1fr; gap: 8px; }   /* one line per seat (asp67, b1114) */
-.arena-slot {
-    background: rgba(13, 17, 33, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-left: 4px solid var(--civ, #888);
-    border-radius: 10px; padding: 12px 14px;
-    display: flex; flex-direction: column; gap: 10px;
-}
-.arena-slot-title { font-weight: 800; color: #fff; font-size: 0.95em; flex: 0 0 auto; }
-/* Collapsible header: caret + title + a compact summary of civ/controller. */
-.arena-slot-head { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.arena-slot-head:hover { color: #fff; }
-.arena-slot-caret { color: #9aa6bd; font-size: 0.8em; flex: 0 0 auto; transition: transform 0.15s; }
-.arena-slot.expanded .arena-slot-caret { transform: rotate(90deg); }
-.arena-slot-summary { color: #9aa6bd; font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.arena-slot-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-/* A collapsed LLM slot shouldn't hog the full row — only expanded ones do. */
-.arena-slot.expanded.has-prompt { grid-column: 1 / -1; }
-.slot-prompt { margin-top: 2px; }
+
 /* The readiness dot at the end of a seat's line (js/mcp-ui.js): grey not checked, yellow
    checking or the harness connecting, green ready, red not; the arena starts on all green. */
 .seat-ready { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 0.8em; color: #9aa6bd; white-space: nowrap; flex: 0 0 auto; }
@@ -1690,13 +1436,10 @@ body.spectator-mode #unitInfo.spectator-card {
 .mcp-shells { display: flex; gap: 6px; margin: 4px 0; }
 .mcp-shell { background: transparent; border: 1px solid rgba(255,255,255,0.15); color: #9aa6bd; border-radius: 4px; padding: 2px 10px; cursor: pointer; font-size: 0.85em; }
 .mcp-shell.on { border-color: var(--gold, #c9a45c); color: #fff; }
-.mcp-seat-url { display: flex; gap: 8px; align-items: center; }
-.mcp-seat-url code { font-size: 0.8em; color: #d8deea; word-break: break-all; }
-.slot-prompt .arena-prompt-textarea { min-height: 110px; }
 
 @media (max-width: 760px) {
     .auth-grid, .arena-slots { grid-template-columns: 1fr; }
-    .model-card-top { flex-wrap: wrap; }
+
 }
 
 /* ======================================================================
@@ -1851,9 +1594,6 @@ body.spectator-mode #unitInfo.spectator-card {
 .confirm-cancel { background: linear-gradient(145deg, #404c66, #2b3550) !important; color: #fff !important; }
 /* b1469: a third choice between Cancel and the confirm, e.g. the extra body's Add. */
 .confirm-alt { background: linear-gradient(145deg, #3f7a55, #2b5a3c) !important; color: #fff !important; }
-/* b1469: the extra request body's preset list, on its label line. */
-.extra-body-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.extra-body-presets { font-size: 11px; max-width: 62%; padding: 1px 4px; }
 
 #arenaSummaryScreen {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
@@ -2497,15 +2237,10 @@ body.spectator-mode #unitInfo.spectator-card {
 .sb-speed-opt.is-active { background: linear-gradient(145deg, #35b58c, #1f8d6b); color: #fff; }
 
 /* A checkbox setting on the setup screen, with the consequence spelled out under it. */
-/* The setup row is FLEX, so the old .arena-field-wide { grid-column } was a no-op and
-   the answer-time field stacked under the explanation instead of sitting beside it. */
-.arena-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.arena-check input { width: 15px; height: 15px; accent-color: #8cb4ff; cursor: pointer; }
+
 .arena-hint {
     margin: 5px 0 0 23px; color: #8b95ab; font-size: 0.78em; line-height: 1.45;
 }
-/* Under a slot's Style picker: no checkbox to indent past. */
-.arena-hint.slot-style-hint { margin: 5px 0 0; }
 
 /* Age glyph sitting atop its marker; staggered by seat so simultaneous
    advances stay readable. */
@@ -2777,23 +2512,6 @@ body.broadcast-mode .bench-panel { top: var(--bench-top, 78px); }
 .arena-subfield input { width: 100%; max-width: 150px; }
 .arena-subfield.is-off { opacity: 0.45; }
 
-/* Sampling knobs sit on their own row under the model/context row: they are set once
-   and rarely touched, unlike the model picker above them. */
-.sampling-row { margin-top: 8px; }
-
-/* A parameter this endpoint has been observed to refuse. Marked rather than hidden:
-   the field stays editable in case the model behind the endpoint changes. */
-.param-rejected {
-    font-size: 0.78em; font-weight: 700; letter-spacing: 0; text-transform: none;
-    color: #ffb26b; background: rgba(255, 178, 107, 0.14);
-    border-radius: 999px; padding: 1px 7px; margin-left: 6px;
-}
-.param-rejected-note { color: #ffb26b; }
-
-/* A setting combination the provider will not accept, said on the card rather than
-   discovered as a 400 mid-match. */
-.think-conflict { color: #ffb26b; }
-
 /* What each difficulty actually costs you, listed so the trade is visible before the
    choice rather than after the match. Derived from DIFFICULTY_MODS — see
    ui.difficultyRows — so it cannot drift from what generation really does. */
@@ -2803,18 +2521,6 @@ body.broadcast-mode .bench-panel { top: var(--bench-top, 78px); }
 .diff-row span { font-variant-numeric: tabular-nums; }
 .diff-row.is-current { opacity: 1; color: #4ecca3; }
 .diff-note { margin-top: 4px; opacity: 0.6; }
-
-/* The passthrough. Monospace because it is JSON, and flagged rather than blocked while
-   it is mid-edit — half-typed JSON is the normal state of a field like this. */
-.extra-body {
-    width: 100%; box-sizing: border-box; resize: vertical;
-    padding: 8px 12px; background: #1a1a2e; border: 1px solid #0f3460;
-    border-radius: 6px; color: #e0e0e0; outline: none;
-    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em;
-}
-.extra-body:focus { border-color: #4ecca3; }
-.extra-body.is-bad { border-color: #ffb26b; }
-.extra-body-err { color: #ffb26b; }
 
 /* An answer that was empty. Dimmed and italic so it reads as a note about the turn
    rather than as something the model actually said. */
@@ -3166,14 +2872,6 @@ body.demo-only .an-src:hover { background:var(--gold); color:#1a1205; }
 .update-actions button { padding: 7px 10px; background: #313c43; color: #fff; border: 1px solid #62666d; border-radius: 4px; cursor: pointer; }
 .update-actions a { color: var(--gold-2); }
 
-/* Template-prompt state row: the same tells a per-slot prompt has always had,
-   finally on the template every seat inherits. */
-.tmpl-prompt-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.tmpl-prompt-bar .hdr-add-btn { margin: 0; }
-/* A seat wearing an edited DEFAULT has not been touched itself, so it is stated
-   more quietly than a seat somebody edited on purpose. */
-.slot-prompt-badge.is-derived { opacity: 0.75; font-style: italic; }
-
 /* Shared reading sizes use rem so nested panels never shrink the same text twice. */
 .tv-sec pre, .an-d-final, .an-d-obj, .an-d-steps, .an-d-reason, .an-d-sec {
     font-size: var(--text-reading);
@@ -3234,18 +2932,6 @@ dialog.ui-dialog > .confirm-dialog, dialog.ui-dialog > .controls-card {
     }
 }
 
-/* Group connection basics separately from optional provider tuning. */
-.model-card-toggle { display:flex; align-items:center; flex-wrap:wrap; gap:8px;
-    flex:1; min-width:0; padding:10px 0; border:0; background:transparent;
-    color:inherit; font:inherit; text-align:left; cursor:pointer; }
-.model-card-toggle .mc-name, .model-card-toggle .mc-sub { white-space:normal;
-    overflow-wrap:anywhere; max-width:100%; }
-.model-card-toggle .mc-sub { flex-basis:180px; }
-.model-section { display:flex; flex-direction:column; gap:10px; min-width:0;
-    padding:12px 0; border-top:1px solid rgba(255,255,255,.1); }
-.model-section h3 { margin:0; color:var(--text); font-size:1rem; }
-.model-advanced > summary { padding:12px 0; color:var(--gold-2); cursor:pointer; }
-.model-remove { min-width:36px; min-height:36px; }
 body[data-reading="compact"] { --text-reading:.8125rem; --text-detail:.75rem; }
 
 .an-workspace-tools { display:flex; align-items:center; flex-wrap:wrap; gap:10px;
@@ -3272,8 +2958,7 @@ body[data-reading="compact"] { --text-reading:.8125rem; --text-detail:.75rem; }
 .camera-controls summary { padding:9px 12px; cursor:pointer; }
 .an-stage .camera-controls { top:10px; left:10px; transform:none; }
 @media (max-width:600px) {
-    .model-card-top { flex-wrap:wrap; }
-    .model-card-top .arena-field { flex-basis:100%; }
+
     .auth-grid { grid-template-columns:minmax(0,1fr); }
     .an-workspace-tools { gap:6px; padding:6px 8px; }
     .an-workspace-tools label { flex-wrap:wrap; }
@@ -3529,8 +3214,6 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .broadcast-wonder .bw-row + .bw-row { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .an-wonder .an-wonder-sep { opacity: 0.5; }
 
-/* --- MCP setup assistant (js/mcp-ui.js) --- */
-.mcp-assist-btn { margin: 4px 0 10px; }
 .mcp-assist .mcp-assist-box { width: min(760px, 94vw); max-height: 90dvh; overflow-y: auto; text-align: left; }
 .mcp-assist .confirm-title { text-align: center; margin-bottom: 14px; }
 .mcp-as-step { border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 14px; margin: 0 0 10px; background: rgba(255,255,255,0.02); }
@@ -3595,44 +3278,6 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .series-mcp-pill.warn { color: #ffb0bb; border-color: rgba(224,86,106,0.5); background: rgba(224,86,106,0.08); }
 .series-mcp-pill.warn .seat-dot { background: #e0566a; }
 
-/* --- Streamlined Arena Setup layout (b1235) --- */
-.setup-topbar {
-    display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
-    gap: 12px 18px; margin-bottom: 14px;
-}
-.setup-topbar-title { min-width: 0; flex: 1 1 320px; }
-.setup-topbar-title h2 { margin: 0 0 4px; text-align: left; }
-.setup-topbar-title .arena-setup-subtitle { margin: 0; text-align: left; font-size: 0.92em; }
-.setup-topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.setup-topbar-actions .quick-match-btn { margin: 0; padding: 8px 14px; font-size: 0.88em; }
-.setup-topbar-actions .lang-picker-inline { margin: 0; }
-
-.arena-section-compact { padding: 12px 16px; margin-bottom: 14px; }
-.lib-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.lib-bar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.lib-bar-left h3 { margin: 0; font-size: 1.05em; color: #fff; }
-.lib-bar-left .lib-summary-count { font-size: 0.86em; color: #9aa6bd; padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,0.06); }
-
-.campaign-setup-row.is-clean {
-    display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-start;
-    padding: 12px 14px; margin-bottom: 14px;
-}
-.campaign-setup-row.is-clean .f-you { flex: 1 1 150px; }
-.campaign-setup-row.is-clean .f-count { flex: 0 1 115px; }
-.campaign-setup-row.is-clean .f-map { flex: 1 1 220px; }
-.campaign-setup-row.is-clean .f-mapsize { flex: 1 1 200px; }
-.campaign-setup-row.is-clean .f-series { flex: 1 1 215px; }
-.arena-presets:not([hidden]) {
-    display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:0 0 12px;
-    color:#e7c68b; font-size:.89rem;
-}
-.preset-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.arena-presets span { flex:1 1 370px; color:#c2cbbf; line-height:1.45; }
-.preset-actions button {
-    background:#2e382f; border:1px solid #6c806b; color:#e6eadf; padding:7px 12px;
-    font:inherit; border-radius:5px; cursor:pointer;
-}
-.preset-actions button:is(:hover,:focus-visible) { color:#ffe1a3; border-color:currentColor; }
 #undoArenaPreset { background:transparent; color:#e7c68b; border-color:transparent; text-decoration:underline; }
 .series-plan {
     margin: 0 0 14px; padding: 11px 14px; border: 1px solid #78b9ad47;
@@ -3660,29 +3305,6 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
     .series-plan td[data-label] { grid-column: 1 / -1; display: flex; justify-content: space-between; }
     .series-plan [data-label]::before { content: attr(data-label) " "; color: #b6c1cb; font-size: .92em; }
 }
-.campaign-setup-row.is-clean .setup-row-divider {
-    flex: 1 0 100%; height: 1px; background: rgba(255,255,255,0.08); margin: 2px 0;
-}
-.campaign-setup-row.is-clean .f-turnbased { flex: 1 1 430px; min-width: 260px; }
-.campaign-setup-row.is-clean .f-turnbased .tb-split { gap: 12px; }
-.campaign-setup-row.is-clean .f-turnbased .tb-main { flex: 0 0 115px; min-width: 105px; }
-.campaign-setup-row.is-clean .f-turnbased .arena-subfield { flex: 1 1 135px; min-width: 110px; }
-.campaign-setup-row.is-clean .f-seed { flex: 1 1 150px; min-width: 130px; }
-.campaign-setup-row.is-clean .f-autosave { flex: 0 1 155px; min-width: 135px; }
-.campaign-setup-row.is-clean .f-evalsurvey { flex: 0 1 215px; min-width: 185px; }
-.campaign-setup-row.is-clean .diff-table { font-size: 0.75em; margin-top: 4px; opacity: 0.8; }
-
-.arena-prompt-fold { padding: 0; overflow: hidden; }
-.arena-prompt-summary {
-    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
-    cursor: pointer; list-style: none; user-select: none;
-}
-.arena-prompt-summary::-webkit-details-marker { display: none; }
-.arena-prompt-title { font-size: 1.05em; font-weight: 700; color: #fff; }
-.arena-prompt-caret { margin-left: auto; color: #9aa6bd; transition: transform 0.15s; }
-.arena-prompt-fold[open] .arena-prompt-caret { transform: rotate(180deg); }
-.arena-prompt-body { padding: 0 16px 16px; border-top: 1px solid rgba(255,255,255,0.07); }
-.arena-prompt-desc { margin: 10px 0 10px; font-size: 0.85em; color: #9aa6bd; line-height: 1.45; }
 
 /* --- Series Comparison Board inside #benchFull (b1237) --- */
 .bf-pill.is-series { color: #f3d27a; border-color: rgba(243, 210, 122, 0.45); background: rgba(243, 210, 122, 0.12); }
