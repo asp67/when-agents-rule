@@ -622,10 +622,14 @@ class UIManager {
                 <p class="confirm-message" id="confirmMessage">${message}</p>
                 <div class="confirm-actions">
                     <button type="button" class="menu-btn confirm-cancel" autofocus>${opts.cancelLabel || t('dlg.keepPlaying')}</button>
+                    ${opts.altLabel ? `<button type="button" class="menu-btn confirm-alt">${opts.altLabel}</button>` : ''}
                     <button type="button" class="menu-btn confirm-ok">${opts.confirmLabel || t('dlg.quitConfirm')}</button>
                 </div>
             </div>`;
         overlay.querySelector('.confirm-cancel').onclick = () => overlay.close();
+        // An optional third choice (b1469: the extra body's Add), between the two.
+        const alt = overlay.querySelector('.confirm-alt');
+        if (alt) alt.onclick = () => { overlay.close(); if (opts.onAlt) opts.onAlt(); };
         overlay.querySelector('.confirm-ok').onclick = () => {
             overlay.close();
             if (onConfirm) onConfirm();
@@ -2031,7 +2035,11 @@ class UIManager {
             <p class="auth-hint">${t('ar.samplingExtraHint')}</p>
             ${rejectedNote}
             <div class="model-select-row"><div class="arena-field">
-                <label>${t('ar.fExtraBody')}</label>
+                <label class="extra-body-label">${t('ar.fExtraBody')}
+                    <select class="extra-body-presets" onchange="game.ui.pickExtraBodyPreset(${m.id}, this.value); this.value=''">
+                        <option value="">${t('ar.extraBodyPresets')}</option>
+                        ${UIManager.EXTRA_BODY_PRESETS.map((p, i) => `<option value="${i}">${e(p)}</option>`).join('')}
+                    </select></label>
                 <textarea class="extra-body${extraBodyErr ? ' is-bad' : ''}" rows="2" spellcheck="false"
                     oninput="game.ui.setModelField(${m.id},'extraBody',this.value)"
                     placeholder='{"chat_template_kwargs": {"enable_thinking": true}}'>${e(m.extraBody)}</textarea>
@@ -2212,6 +2220,37 @@ class UIManager {
     // --- Handlers ---
     setModelField(id, field, value) { const m = this.getArenaModel(id); if (m) { m[field] = value; this.saveArenaConfig(); } }
     setModelBool(id, field, value) { const m = this.getArenaModel(id); if (m) { m[field] = !!value; this.saveArenaConfig(); } }
+
+    // Extra request body presets (b1469, asp67): picked from a list instead of typed.
+    // Each is shown as the exact text it puts in the field. A blank field just takes
+    // it; a filled one asks first: Replace, Add (merged, one level deep, as the
+    // request merges it: the preset's keys win) or Cancel.
+    static EXTRA_BODY_PRESETS = [
+        '{"enable_thinking": true}',
+        '{"reasoning_effort": "high"}',
+        '{"chat_template_kwargs": {"enable_thinking": true, "reasoning_effort": "high"}}',
+    ];
+    static mergeExtraBody(into, add) {
+        const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+        const out = Object.assign({}, into);
+        for (const [k, v] of Object.entries(add)) out[k] = plain(v) && plain(out[k]) ? Object.assign({}, out[k], v) : v;
+        return out;
+    }
+    pickExtraBodyPreset(id, index) {
+        const m = this.getArenaModel(id), preset = UIManager.EXTRA_BODY_PRESETS[index];
+        if (!m || preset == null) return;
+        const set = text => { m.extraBody = text; this.saveArenaConfig(); this.renderArenaLibrary(); };
+        const current = String(m.extraBody || '').trim();
+        if (!current) { set(preset); return; }
+        const parsed = this.parseExtraBody(current);
+        const canAdd = !parsed.error && parsed.value;
+        this.showConfirm(this.escapeHtml(t(canAdd ? 'ar.extraBodyPresetAsk' : 'ar.extraBodyPresetAskBad')), () => set(preset), {
+            title: this.escapeHtml(t('ar.extraBodyPresetTitle')),
+            confirmLabel: t('ar.extraBodyReplace'), cancelLabel: t('dlg.cancel'),
+            ...(canAdd ? { altLabel: t('ar.extraBodyAdd'),
+                onAlt: () => set(JSON.stringify(UIManager.mergeExtraBody(parsed.value, JSON.parse(preset)))) } : {}),
+        });
+    }
 
     // Re-renders, unlike setModelBool: the warning line under the picker only exists
     // above one lane, so the card has to be redrawn for it to appear or go.

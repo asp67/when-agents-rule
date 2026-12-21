@@ -1849,6 +1849,11 @@ body.spectator-mode #unitInfo.spectator-card {
 }
 .confirm-ok { background: linear-gradient(145deg, #e94560, #c23152) !important; color: #fff !important; }
 .confirm-cancel { background: linear-gradient(145deg, #404c66, #2b3550) !important; color: #fff !important; }
+/* b1469: a third choice between Cancel and the confirm, e.g. the extra body's Add. */
+.confirm-alt { background: linear-gradient(145deg, #3f7a55, #2b5a3c) !important; color: #fff !important; }
+/* b1469: the extra request body's preset list, on its label line. */
+.extra-body-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.extra-body-presets { font-size: 11px; max-width: 62%; padding: 1px 4px; }
 
 #arenaSummaryScreen {
     background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
