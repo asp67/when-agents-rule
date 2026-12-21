@@ -611,7 +611,7 @@ test('saved comparison HTML includes Scores & costs board (SVGs, styles, safe at
     assert.equal(stBb.hasAttribute('data-wr-away'),false,'Scores & costs visible when selected');
     assert.equal(stSection.querySelector('.wr-duel').hasAttribute('data-wr-away'),true);
 
-    // Verify Match Summary (#summaryProfile) also captures .bench-head + .bm into .wr-metrics
+    // Verify Match Summary (#summaryProfile) prefers full .bb board when metricsHtml is supplied, and falls back to .bm otherwise
     const sumSec=mk('section',{class:'war-recap'},{},[
         mk('div',{class:'wr-save'},{},[mk('button',{class:'wr-download','data-context':'Match 1'})]),
         mk('div',{class:'wr-duel','data-series':'0'},{},[
@@ -629,4 +629,19 @@ test('saved comparison HTML includes Scores & costs board (SVGs, styles, safe at
     const sumMain=sumOut.html.match(/<main>[\s\S]*<\/main>/)[0];
     assert.match(sumMain,/<div class="wr-metrics">.*class="bench-head".*class="bm".*width:75%;background-color:#4ecdc4.*class="summary-profile-note"/);
     assert.doesNotMatch(sumMain,/onclick|bad\(\)/);
+
+    // When full .bb metricsHtml is passed (from Match Summary Save button), it replaces the tiny .bm table with the full board
+    const origCreate=doc.createElement;
+    doc.createElement=tag=>{
+        const el=origCreate(tag);
+        Object.defineProperty(el,'innerHTML',{
+            set(val){ if (String(val).includes('class="bb"')) el.append(bb); }
+        });
+        return el;
+    };
+    const sumFull=reportMod.report(sumSec,{lang:'en',turn:'Turn',pressure:'Pressure',installHelp:()=>{},installViews:recap.installViews,metricsHtml:'<div class="bb"></div>'});
+    doc.createElement=origCreate;
+    const sumFullMain=sumFull.html.match(/<main>[\s\S]*<\/main>/)[0];
+    assert.match(sumFullMain,/<div class="bb" style="--n:2">.*bg-chart bb-game.*bt-strip/);
+    assert.doesNotMatch(sumFullMain,/class="bm"|onclick|alert\(1\)/);
 });

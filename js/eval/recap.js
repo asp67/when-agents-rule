@@ -1483,8 +1483,14 @@
     root.document?.addEventListener?.('click',event=>{
         const download=event.target.closest?.('.wr-download');
         if (download) {
-            root.WarRecapReport.save(download.closest('.war-recap'), {
-                lang:uiLanguage(), turn:labels()[16], pressure:help().pressure.note, installHelp, installViews
+            const section=download.closest('.war-recap');
+            const ui=root.game?.ui;
+            const ledger=section?.closest('#summaryProfile') ? (ui?._summaryResultLedger || ui?.benchLedger?.()) : null;
+            const metricsHtml=ledger && typeof ui?.benchBoardHtml==='function'
+                ? ui.benchBoardHtml(ledger, ui.benchSeries?.(ledger), { mini: false, link: null })
+                : '';
+            root.WarRecapReport.save(section, {
+                lang:uiLanguage(), turn:labels()[16], pressure:help().pressure.note, installHelp, installViews, metricsHtml
             });
             return;
         }

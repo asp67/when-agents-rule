@@ -119,12 +119,21 @@
         return el;
     }
 
-    function snapshotMetrics(section, doc, turn) {
+    function snapshotMetrics(section, doc, turn, extraHtml) {
         const board=section.closest('.bf-body');
         const bb=board?.querySelector('.bb');
         if (bb) {
             const snapped=snapshot(bb,doc,turn);
             return snapped ? snapped.outerHTML : '';
+        }
+        if (extraHtml) {
+            const tmp=doc.createElement('div');
+            tmp.innerHTML=extraHtml;
+            const extraBb=tmp.querySelector('.bb');
+            if (extraBb) {
+                const snapped=snapshot(extraBb,doc,turn);
+                return snapped ? snapped.outerHTML : '';
+            }
         }
         const sum=section.closest('#summaryProfile');
         if (!sum) return '';
@@ -139,14 +148,14 @@
         return wrap.childNodes.length ? wrap.outerHTML : '';
     }
 
-    function report(section, {lang, turn, pressure, installHelp, installViews}) {
+    function report(section, {lang, turn, pressure, installHelp, installViews, metricsHtml: extraMetricsHtml}) {
         const doc=section.ownerDocument, locale=language(lang);
         const duel=section.querySelector('.wr-duel');
         const series=duel.dataset.series==='1';
         const context=section.querySelector('.wr-download').dataset.context;
         const level=duel.querySelector('.wr-levels [aria-pressed=true],.wr-filter option:checked');
         const copy=snapshot(section,doc,turn);
-        const metricsHtml=snapshotMetrics(section,doc,turn);
+        const metricsHtml=snapshotMetrics(section,doc,turn,extraMetricsHtml);
         const timing=copy.querySelector('.wr-timing');
         if (timing) timing.id='upgrade-timing';
         const retries=copy.querySelector('.wr-retries');
