@@ -730,7 +730,7 @@
                     ? `<button type="button" class="ms-prompt-tag severe" data-ms-do="seatPrompt" data-ms-id="${i}" title="${e(t('ar.promptEditedTitle'))}">${this.msUiIcon('warn')}<span>${e(t('ms.customPrompt'))}</span></button>`
                     : derivedEdited
                         ? `<button type="button" class="ms-prompt-tag warn" data-ms-do="seatPrompt" data-ms-id="${i}" title="${e(t('ar.slotFollowsEditedTitle'))}">${this.msUiIcon('warn')}<span>${e(t('ar.slotFollowsEdited'))}</span></button>`
-                        : `<button type="button" class="ms-btn link" data-ms-do="seatPrompt" data-ms-id="${i}">${e(t('ms.promptBtn'))} · ${e(this.ARENA_PROMPT_VERSION)}</button>`)
+                        : `<button type="button" class="ms-btn link" data-ms-do="seatPrompt" data-ms-id="${i}" title="${e(t('ms.promptBtn'))} · ${e(this.ARENA_PROMPT_VERSION)}">${e(t('ms.promptBtn'))} · ${e(this.ARENA_PROMPT_VERSION)}</button>`)
                     : '';
 
                 return `<div class="ms-seat ${rowCls}" style="--seat-civ:${civColors[slot.civ] || 'var(--ms-gold)'}">
@@ -1444,7 +1444,7 @@
             const rejTag = flag => rejected[flag] ? ` <span class="ms-pill bad" title="${e(t('ar.paramRejectedTitle'))}">${e(t('ar.paramRejected'))}</span>` : '';
             const rejKeys = Object.keys(rejected).filter(k => rejected[k]);
 
-            // Real server-aware Reasoning control (matches renderModelCard logic 100%)
+            // Server-aware reasoning control: the levels the endpoint reported, else the dialect's own.
             const th = this.thinkingFor(m);
             const lvl = v => /^-1$/.test(v) ? t('ar.thinkAuto') : /^\d+$/.test(v) ? t('ar.thinkTokens', { n: v }) : v;
             const opt = (v, lbl) => `<option value="${e(v)}" ${String(m.reasoning || '') === String(v) ? 'selected' : ''}>${e(lbl)}</option>`;

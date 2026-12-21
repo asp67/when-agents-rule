@@ -79,7 +79,6 @@
                 m.endpoint = HUB_DEFAULT;
                 if (!m.mcpToken) m.mcpToken = this.mcpNewToken();
                 if (!m.harness) m.harness = 'claude-code';
-                m._expanded = true;
             } else if (m.provider === 'mcp') {
                 m.endpoint = m._endpointBefore || '';
                 delete m._endpointBefore;
@@ -430,91 +429,6 @@
             if (a.step === 2) return wait(t('mcp.as.s2Wait')) + late(360, 'mcp.as.s2Late', { addr: this.mcpSharedUrl(m) });
             if (a.step === 3) return wait(t('mcp.as.s3Wait')) + late(180, 'mcp.as.s3Late');
             return '';
-        },
-
-        // The library card of an MCP entry: its own body, the same header as every card.
-        renderMcpCard(m, n) {
-            const e = s => this.escapeHtml(s == null ? '' : String(s));
-            const expanded = !!m._expanded;
-            const shell = this.mcpShell();
-            const conn = this.mcpConnect(m);
-            const harnessOpts = HARNESSES.map(h => `<option value="${h.id}" ${m.harness === h.id ? 'selected' : ''}>${e(h.name || t('mcp.otherHarness'))}</option>`).join('');
-            const tab = (v, label) => `<button type="button" class="mcp-shell ${shell === v ? 'on' : ''}" onclick="game.ui.mcpSetShell('${v}')">${label}</button>`;
-            return `
-        <div class="model-card mcp-card ${expanded ? 'expanded' : 'collapsed'}">
-            <div class="model-card-header">
-                <button type="button" class="model-card-toggle" id="modelToggle-${m.id}"
-                    aria-expanded="${expanded}" aria-controls="modelBody-${m.id}"
-                    onclick="game.ui.toggleArenaModel(${m.id})">
-                <span class="mc-toggle">▶</span>
-                <span class="mc-name">${e(this.modelDisplayName(m, n))}</span>
-                <span class="mc-sub">${e(this.mcpHarnessName(m.harness))}${m.model ? ' · ' + e(m.model) : ''}</span>
-                <span class="mc-auth">MCP</span>
-                </button>
-                <button class="model-remove" title="${t('ar.removeModel')}" onclick="event.stopPropagation(); game.ui.removeArenaModel(${m.id})">✕</button>
-            </div>
-            <div class="model-card-body" id="modelBody-${m.id}">
-            <section class="model-section">
-            <h3>${t('mcp.title')}</h3>
-            <p class="arena-hint">${e(t('mcp.intro'))}</p>
-            <button type="button" class="test-btn mcp-assist-btn" onclick="game.ui.openMcpAssistant(${m.id})">🧭 ${e(t('mcp.as.open'))}</button>
-            <div class="model-card-top">
-                <div class="arena-field"><label>${t('ar.fName')}</label>
-                    <input type="text" value="${e(m.name)}" oninput="game.ui.setModelField(${m.id},'name',this.value)" placeholder="${e(this.mcpHarnessName(m.harness))}"></div>
-                <div class="arena-field"><label>${t('ar.fProvider')}</label>
-                    <select onchange="game.ui.setModelProvider(${m.id}, this.value)">${this.providerOptionsHtml(m)}</select></div>
-            </div>
-            <div class="model-card-top">
-                <div class="arena-field"><label>${t('mcp.fHarness')}</label>
-                    <select onchange="game.ui.mcpSetField(${m.id},'harness',this.value)">${harnessOpts}</select></div>
-                <div class="arena-field" style="flex:2"><label>${t('mcp.fModel')}</label>
-                    <input type="text" value="${e(m.model)}" oninput="game.ui.mcpSetField(${m.id},'model',this.value)" placeholder="${e(t('mcp.fModelPh'))}"></div>
-            </div>
-            <div class="model-card-top">
-                <div class="arena-field"><label>${t('ar.fModelVersion')}</label>
-                    <input type="text" value="${e(m.modelVersion)}" oninput="game.ui.setModelField(${m.id},'modelVersion',this.value)" placeholder="${e(t('ar.fModelVersionPh'))}" spellcheck="false"></div>
-                <div class="arena-field"><label>${t('ar.fQuantization')}</label>
-                    <input type="text" list="warQuantPresets" value="${e(m.quantization)}" oninput="game.ui.setModelField(${m.id},'quantization',this.value)" placeholder="${e(t('ar.fQuantizationPh'))}" spellcheck="false"></div>
-                <div class="arena-field"><label>${t('ar.fReasoning')}</label>
-                    <input type="text" list="warReasoningPresets" value="${e(m.reasoning)}" oninput="game.ui.setModelField(${m.id},'reasoning',this.value)" placeholder="high / medium / off" spellcheck="false"></div>
-            </div>
-            <div class="model-card-top">
-                <div class="arena-field"><label>${t('mcp.fHub')}</label>
-                    <input type="text" value="${e(this.mcpHub(m))}" onchange="game.ui.mcpSetField(${m.id},'endpoint',this.value)"></div>
-                <div class="arena-field" style="flex:2"><label>${t('mcp.fSeat')}</label>
-                    <div class="mcp-seat-url"><code>${e(m.mcpToken)}</code>
-                    <button type="button" class="hdr-add-btn" title="${e(t('mcp.newTokenTip'))}" onclick="game.ui.mcpRenewToken(${m.id})">${t('mcp.newToken')}</button></div></div>
-            </div>
-            <p class="arena-hint mcp-own-addr">${e(t('mcp.ownAddr'))} <code>${e(this.mcpSeatUrl(m))}</code></p>
-            </section>
-            <section class="model-section">
-            <h3>${t('mcp.step1')}</h3>
-            <p class="arena-hint">${e(t('mcp.step1Hint'))}</p>
-            <div class="mcp-shells">${tab('ps', 'PowerShell')}${tab('sh', 'bash')}</div>
-            ${this.mcpCode(this.mcpStartCommand(shell))}
-            ${this.mcpWhereNotes()}
-            <p class="arena-hint">${e(t('mcp.chromeNote'))}</p>
-            <div class="model-test-row">
-                <button class="test-btn" onclick="game.ui.mcpCheckHub(${m.id})">${t('mcp.checkHub')}</button>
-                <span class="test-status" id="mcpHubStatus-${m.id}"></span>
-            </div>
-            </section>
-            <section class="model-section">
-            <h3>${t('mcp.step2')}</h3>
-            <p class="arena-hint">${e(conn.how)}</p>
-            ${this.mcpCode(conn.code)}
-            <p class="arena-hint">${e(t('mcp.step2Self'))}</p>
-            ${this.mcpCode(this.mcpSelfSetup(m))}
-            </section>
-            <section class="model-section">
-            <h3>${t('mcp.step3')}</h3>
-            <p class="arena-hint">${e(t('mcp.step3Hint'))}</p>
-            ${this.mcpCode(this.mcpStartLine(m))}
-            <p class="arena-hint">${e(t('mcp.step3Long'))}</p>
-            ${this.mcpCode(this.mcpKickoff(m))}
-            </section>
-            </div>
-        </div>`;
         },
 
         // ---- the arena setup: one readiness dot per seat, and the start gate ----------

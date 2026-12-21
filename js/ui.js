@@ -837,6 +837,8 @@ class UIManager {
         const lo = (typeof OpenAIAIManager !== 'undefined' ? OpenAIAIManager.ROUND_TIMEOUT_MIN_MS / 1000 : 10);
         const hi = (typeof OpenAIAIManager !== 'undefined' ? OpenAIAIManager.ROUND_TIMEOUT_MAX_MS / 1000 : 900);
         const n = parseInt(v, 10);
+        // Clamp rather than reject: a typed "5" should become the floor, not silently
+        // fall back to the default and leave the field showing something it is not using.
         this._arenaConfig.roundTimeoutSec = isFinite(n) && n > 0
             ? Math.min(hi, Math.max(lo, n))
             : UIManager.ARENA_TIMEOUT_DEFAULT_SEC;
@@ -1226,9 +1228,11 @@ class UIManager {
         if (!m) return 'Independent (Derivative)';
         if (m.company && String(m.company).trim()) return String(m.company).trim();
         if (m.provider === 'mcp') return 'Agent Harnesses';
+        // By name only: a bare version ("v4", "r1") belongs to many families, and the
+        // company field is there for a model whose name says nothing.
         const s = `${m.model || ''} ${m.name || ''} ${m.endpoint || ''}`.toLowerCase();
         if (m.provider === 'anthropic' || /claude|anthropic/.test(s)) return 'Anthropic';
-        if (/deepseek|r1\b|v3\b|v4\b/.test(s)) return 'DeepSeek';
+        if (/deepseek/.test(s)) return 'DeepSeek';
         if (m.provider === 'google' || /gemini|gemma|google/.test(s)) return 'Google';
         if (/qwen|qwq/.test(s)) return 'Qwen';
         if (/llama|meta\b/.test(s)) return 'Meta';
@@ -1287,7 +1291,6 @@ class UIManager {
             availableModels: [],
             availableModelContext: {},          // model id -> context length, from the last test (runtime only)
             _status: null,
-            _expanded: false,
             auth: { type: 'none', key: '', username: '', password: '', headers: [], accessToken: '', refreshToken: '', tokenExp: 0, authorizeUrl: '', tokenUrl: '', clientId: '', scope: '' }
         };
     }
@@ -1459,7 +1462,6 @@ class UIManager {
         // test result (the green ✓ / red ✗ badge) is meaningless across reloads, so
         // always start with a clean, untested status.
         m._status = null;
-        m._expanded = false; // always start collapsed for a clean overview
         this.settleReasoning(m);
         return m;
     }
@@ -1527,17 +1529,16 @@ class UIManager {
         cfg.count = Math.min(4, Math.max(2, parseInt(cfg.count, 10) || 4));
         // Optional map seed (persisted with the config).
         cfg.seed = typeof cfg.seed === 'string' ? cfg.seed : '';
-        // Always start participant slots collapsed (and diff panels closed) for a
-        // clean overview on load.
-        cfg.slots.forEach(s => { s._collapsed = true; s._diffOpen = false; });
         return cfg;
     }
 
     // A clean, serialisable copy of the catalogue (drops runtime-only fields like
-    // cached tokens, test status and expand state). Real secrets ARE kept.
+    // cached tokens and test status). Real secrets ARE kept. The expand flags of the
+    // cards and seat rows before b1471 are dropped from configs saved by older builds.
     serializeArenaConfig() {
         const clone = JSON.parse(JSON.stringify(this._arenaConfig));
         clone.models.forEach(m => { if (m.auth) { delete m.auth._token; delete m.auth._tokenExp; } m._status = null; delete m._expanded; delete m.availableModelContext; });
+        clone.slots.forEach(s => { delete s._collapsed; delete s._diffOpen; });
         this.stampSlotUids(clone.slots, clone.models);
         return clone;
     }
@@ -1568,7 +1569,6 @@ class UIManager {
         const tmpl = (this._arenaConfig && this._arenaConfig.prompt) || this.getArenaDefaultPrompt();
         cc.slots.forEach(s => {
             if (typeof s.prompt !== 'string' || !s.prompt.trim() || s.prompt === tmpl) s.prompt = null;
-            s._diffOpen = false; // diff panels always start closed
         });
         cc.playerCiv = cc.playerCiv || 'egyptian';
         cc.count = Math.min(5, Math.max(1, parseInt(cc.count, 10) || 3));
@@ -1578,7 +1578,6 @@ class UIManager {
         cc.slots.forEach(s => {
             if (!s.civ) s.civ = 'greek';
             s.control = this.resolveSlotControl(s, lib, this._arenaIdWas);
-            s._collapsed = true; // start collapsed for a clean overview
         });
         return cc;
     }
@@ -1587,7 +1586,7 @@ class UIManager {
         if (!this._campaignConfig) return;
         try {
             const clone = JSON.parse(JSON.stringify(this._campaignConfig));
-            clone.slots.forEach(s => { delete s._collapsed; });
+            clone.slots.forEach(s => { delete s._collapsed; delete s._diffOpen; });
             this.stampSlotUids(clone.slots, this._arenaConfig ? this._arenaConfig.models : []);
             localStorage.setItem('campaignConfigV1', JSON.stringify(clone));
         } catch (e) {}
@@ -1781,20 +1780,19 @@ class UIManager {
         this.renderArenaSlots();   // the seat pickers follow the same order
     }
 
-    // Hidden below two models: there is no order to choose between, and a control
-    // that cannot change anything still asks to be understood.
-    renderLibSortBar(count) {
-        if (count < 2) return '';
-        const mode = this.libSortMode();
-        const btn = (key, label) => `<button class="lib-sort-btn${mode === key ? ' on' : ''}" `
-            + `onclick="game.ui.setLibSort('${key}')">${this.escapeHtml(label)}</button>`;
-        return `<span class="lib-sort-label">${this.escapeHtml(t('ar.sortBy'))}</span>`
-             + btn('company', t('ms.sortCompany'))
-             + btn('name', t('ar.sortName'))
-             + btn('added', t('ar.sortAdded'))
-             + btn('ready', t('ms.sortReady'));
-    }
-
+    // Every model, in the order the user has asked to see models in, each carrying
+    // the ordinal it was created with.
+    //
+    // The ordinal is taken BEFORE sorting and carried alongside. "Unnamed 3" is the
+    // third model this catalog ever gained, not the third row on screen — otherwise
+    // switching the sort would rename the very models that have no name to keep, and
+    // two of them would swap identities in front of the user.
+    //
+    // ONE list for the library and for the seat pickers in arena setup. They used to
+    // order themselves independently, so a model added while the library was sorted by
+    // name sat in one place there and somewhere else in the dropdown that actually
+    // assigns it to a seat — and the list you pick a seat from is the one where being
+    // wrong costs something. Names sort numerically, so "Unnamed 9" precedes "Unnamed 10".
     orderedModels() {
         const rows = (this._arenaConfig.models || []).map((m, i) => ({ m, n: i + 1 }));
         const mode = this.libSortMode();
@@ -1825,27 +1823,10 @@ class UIManager {
     }
 
     // --- Rendering ---
-    renderArenaLibrary() {
-        if (typeof this.msRenderArenaLibrary === 'function') return this.msRenderArenaLibrary();
-        const list = document.getElementById('modelLibraryList');
-        if (!list) return;
-        // The way back names where it leads.
-        const back = document.getElementById('libBackBtn');
-        if (back) back.textContent = t(this._libReturn === 'benchScreen' ? 'ar.backToBench' : 'ar.backToArena');
-        const picker = document.getElementById('libPresetPicker');
-        if (picker) { picker.innerHTML = this.presetOptionsHtml(); picker.setAttribute('aria-label', t('ar.addPreset')); }
-        const models = this._arenaConfig.models;
-        const rows = this.orderedModels();
-        const bar = document.getElementById('libSortBar');
-        if (bar) bar.innerHTML = this.renderLibSortBar(models.length);
-        list.innerHTML = rows.length
-            ? rows.map(r => this.renderModelCard(r.m, r.n)).join('')
-            : `<p class="lib-empty">${t('ar.libEmpty')}</p>`;
-        // The hub hears the arena's MCP seats with their addresses as they are now: a new
-        // address, or an entry just made an MCP seat, was listed only once the setup was
-        // drawn again, and its harness's join was refused (asp67, 27 Oct, Antigravity).
-        // Not during a match: its seats keep the addresses it started with.
-        if (!(this.game && this.game.gameStarted) && typeof this.refreshSeatReadiness === 'function') this.refreshSeatReadiness();
+    // The library and the seat list are drawn by js/menu-studio.js (b1471); these two
+    // names stay because everything that changes a model or a seat asks for a redraw by them.
+    renderArenaLibrary(preserveScroll = false) {
+        if (typeof this.msRenderArenaLibrary === 'function') this.msRenderArenaLibrary(preserveScroll);
     }
 
     // The card's way to this model's benchmark results: enabled once it has any (b1092).
@@ -1865,293 +1846,7 @@ class UIManager {
                     <option value="anthropic" ${provSel('anthropic')}>Anthropic (Claude)</option>
                     <option value="ollama" ${provSel('ollama')}>Ollama</option>
                     <option value="google" ${provSel('google')}>Google (Gemini)</option>
-                    ${typeof this.renderMcpCard === 'function' ? `<option value="mcp" ${provSel('mcp')}>${t('ar.provMcp')}</option>` : ''}`;
-    }
-
-    renderModelCard(m, n) {
-        // An MCP seat has its own card: no endpoint, sampling or thinking to set.
-        if (m.provider === 'mcp' && typeof this.renderMcpCard === 'function') return this.renderMcpCard(m, n);
-        const e = (s) => this.escapeHtml(s == null ? '' : String(s));
-        // Default (unnamed) models show a LIVE translated fallback, never a baked-in
-        // name, so the label follows the current GUI language.
-        const displayName = this.modelDisplayName(m, n);
-        const sel = (v) => m.auth.type === v ? 'selected' : '';
-        const status = m._status ? `<span class="test-status ${m._status.cls}" id="modelStatus-${m.id}">${e(m._status.text)}</span>`
-                                 : `<span class="test-status" id="modelStatus-${m.id}"></span>`;
-        // What the endpoint said about itself when it was last tested. Empty until a
-        // probe has run and empty for a stack we do not recognise, so a card is never
-        // worse off than it was before this line existed. The two facts that earn the
-        // space: whether tool calls work at all, and whether this model's thinking can
-        // be dialled or only switched -- the second is the difference between tuning a
-        // seat and discovering, slowly, that it has no knob.
-        const capText = this.capabilitySummary(m);
-        const capLine = capText ? `<div class="model-caps">${e(capText)}</div>` : '';
-        // ONE control, not two. A <select> listing everything the endpoint returned
-        // sat next to a free-text box for the same value -- and against OpenRouter that
-        // select is several hundred entries, in whatever order the API answered, with no
-        // way to filter and no way to type. Picking a model meant scrolling a wall of
-        // ids looking for one you already knew the name of.
-        //
-        // A text input backed by a <datalist> does the whole job: typing filters on
-        // SUBSTRING, so "qwen" finds "qwen/qwen3-max" where a native select's type-ahead
-        // only ever matches from the first character -- which is useless when every id
-        // begins with a vendor. Any id can still be typed by hand, which is what the
-        // manual box was for, so nothing is lost by removing it.
-        //
-        // Stateless on purpose. renderModelCard rebuilds this HTML on every change, so a
-        // custom dropdown widget would have its open state wiped mid-interaction; the
-        // browser owns the popup here and survives the re-render.
-        const modelIds = [...new Set(m.availableModels || [])]
-            .sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' }));
-        // Held for the filter, so typing never re-reads the DOM or the config.
-        (this._mdlIds || (this._mdlIds = {}))[m.id] = modelIds;
-        // Say which of three situations this is: nothing discovered yet, a value that
-        // came from the list, or one that did not. The last case used to be a "(manual)"
-        // option appended to the select, and it is the one worth keeping -- a typo and a
-        // deliberate Ollama tag look identical otherwise.
-        const modelNote = !modelIds.length
-            ? `<span class="mdl-note">${e(t('ar.modelLoadHint'))}</span>`
-            : (m.model && !modelIds.includes(m.model)
-                ? `<span class="mdl-note warn">${e(t('ar.modelNotListed'))}</span>`
-                : `<span class="mdl-note">${e(t('ar.modelPickHint', { n: modelIds.length }))}</span>`);
-        const langOpts = (window.I18N_LANGS || []).map(l => `<option value="${l.code}" ${(m.language || 'en') === l.code ? 'selected' : ''}>${e((window.I18N_MODEL_LANG_NAME || {})[l.code] || l.label)}</option>`).join('');
-        const expanded = !!m._expanded;
-        const badge = m._status ? `<span class="mc-status ${m._status.cls}" title="${e(m._status.text)}">${m._status.cls === 'ok' ? '✓' : (m._status.cls === 'err' ? '✗' : '⏳')}</span>` : '';
-        const authLabels = { none: t('ar.authNone'), bearer: 'API key', header: 'Header', basic: 'Basic', oauth: 'OAuth2' };
-        const provLabels = { auto: t('ar.provAuto'), openai: 'OpenAI', anthropic: 'Anthropic', ollama: 'Ollama', google: 'Google' };
-        const provPlaceholders = {
-            auto: 'https://api.example.com/v1',
-            openai: 'https://api.openai.com/v1',
-            anthropic: 'https://api.anthropic.com/v1',
-            ollama: 'http://localhost:11434',
-            google: 'https://generativelanguage.googleapis.com/v1beta'
-        };
-        const provSel = (v) => (m.provider || 'auto') === v ? 'selected' : '';
-        // Show Ollama-specific server advice when this model talks to Ollama.
-        const isOllama = (typeof OpenAIAIManager !== 'undefined') && OpenAIAIManager.resolveProvider(m) === 'ollama';
-        // Show the value the endpoint would actually apply, per provider, instead of the
-        // word "provider's". Where there is no single honest number (real OpenAI has no
-        // top_k, Anthropic applies no top_p unless asked, Google's topK varies by model)
-        // samplingDefaults returns null and the generic wording stands.
-        const _defs = (typeof OpenAIAIManager !== 'undefined')
-            ? OpenAIAIManager.samplingDefaults(OpenAIAIManager.resolveProvider(m))
-            : { temperature: null, topP: null, topK: null };
-        const defPh = {
-            temperature: _defs.temperature != null ? _defs.temperature : t('ar.samplingDefault'),
-            topP: _defs.topP != null ? _defs.topP : t('ar.samplingDefault'),
-            topK: _defs.topK != null ? _defs.topK : t('ar.samplingDefault')
-        };
-        // What this endpoint has actually REFUSED in a past match. Observed, never
-        // guessed from the model name — the only kind of capability claim worth showing.
-        const rejected = (m.rejectedParams && typeof m.rejectedParams === 'object') ? m.rejectedParams : {};
-        const REJ_LABEL = { omitTemperature: t('ar.fTemperature'), omitTopP: t('ar.fTopP'),
-                            omitTopK: t('ar.fTopK'), omitReasoning: t('ar.fReasoning') };
-        const rejectedTag = (flag) => rejected[flag]
-            ? ` <span class="param-rejected" title="${this.escapeHtml(t('ar.paramRejectedTitle'))}">${t('ar.paramRejected')}</span>` : '';
-        // Extended thinking looks different on every provider, so the control does too:
-        // an effort word for OpenAI, a token budget for Anthropic and Google, on/off for
-        // Ollama. Rendering the wrong one would invite a value the endpoint cannot use.
-        const _prov = (typeof OpenAIAIManager !== 'undefined') ? OpenAIAIManager.resolveProvider(m) : 'openai';
-        const _setF = `game.ui.setModelField(${m.id},'reasoning',this.value)`;
-        const _opt = (v, label, sel) => `<option value="${v}" ${String(sel) === String(v) ? 'selected' : ''}>${label}</option>`;
-        let reasoningControl, reasoningHintKey, reasoningHintVars = {};
-        // What the server reported for THIS model (b1028); a different model or address
-        // means it has not been asked yet, and the old control stands until it is.
-        const th = this.thinkingFor(m);
-        // A budget reads as tokens; Google's -1 lets the model decide.
-        const _lvl = v => /^-1$/.test(v) ? t('ar.thinkAuto') : /^\d+$/.test(v) ? t('ar.thinkTokens', { n: v }) : v;
-        if (th) {
-            if (!th.source || th.unsupported) {
-                // Disabled and saying so (asp67, b1030). Nothing is sent from here: a
-                // value set before is moved to the extra request body (settleReasoning).
-                reasoningHintKey = !th.source ? 'ar.thinkNotProvidedHint' : 'ar.thinkNoneHint';
-                reasoningHintVars = { src: th.source };
-                reasoningControl = `<select disabled><option>${t('ar.thinkNotSupported')}</option></select>`;
-            } else {
-                reasoningHintKey = th.send === 'anthropic' ? 'ar.reasoningHintAnthropic' : th.send === 'google' ? 'ar.reasoningHintGoogle' : 'ar.thinkFromHint';
-                reasoningHintVars = { src: th.source };
-                const def = th.def ? t('ar.thinkDefault', { v: _lvl(th.def) }) : t('ar.reasoningOff');
-                // A budget typed before the dropdown existed stays one of its choices.
-                const offValue = th.canOff ? (th.send === 'google' ? '0' : 'off') : null;
-                const levels = th.levels.concat(m.reasoning && /^-?\d+$/.test(m.reasoning) && !th.levels.includes(String(m.reasoning))
-                    && String(m.reasoning) !== offValue ? [String(m.reasoning)] : []);
-                reasoningControl = `<select onchange="${_setF}">${_opt('', e(def), m.reasoning)}${
-                    levels.map(v => _opt(e(v), e(_lvl(v)), m.reasoning)).join('')}${
-                    th.canOn ? _opt('on', t('ar.reasoningOn'), m.reasoning) : ''}${offValue ? _opt(offValue, t('ar.reasoningNo'), m.reasoning) : ''}</select>`;
-            }
-        } else if (_prov === 'openai') {
-            reasoningHintKey = 'ar.reasoningHintOpenai';
-            // Both dialects on one control: the effort words reach OpenAI's own reasoning
-            // models, on/off reaches a Qwen behind vLLM or SGLang. Which one is sent
-            // follows from which value is picked.
-            reasoningControl = `<select onchange="${_setF}">${_opt('', t('ar.reasoningOff'), m.reasoning)}${
-                OpenAIAIManager.REASONING_EFFORTS.map(v => _opt(v, v, m.reasoning)).join('')}${
-                _opt('on', t('ar.thinkOn'), m.reasoning)}${_opt('off', t('ar.thinkOff'), m.reasoning)}</select>`;
-        } else if (_prov === 'ollama') {
-            reasoningHintKey = 'ar.reasoningHintOllama';
-            reasoningControl = `<select onchange="${_setF}">${_opt('', t('ar.reasoningOff'), m.reasoning)}${
-                _opt('on', t('ar.reasoningOn'), m.reasoning)}${_opt('off', t('ar.reasoningNo'), m.reasoning)}</select>`;
-        }
-        // Two Anthropic rules that a request cannot satisfy silently. Said here, on the
-        // card, rather than discovered as a 400 mid-match — or worse, as a temperature
-        // that appears to be set and is not.
-        const extraBodyErr = this.parseExtraBody(m.extraBody).error;
-        const _cap = parseInt(m.maxTokens, 10) || 8192;
-        const _budget = parseInt(m.reasoning, 10);
-        const _warn = [];
-        if (_prov === 'anthropic' && isFinite(_budget) && _budget > 0) {
-            if (typeof OpenAIAIManager !== 'undefined'
-                && OpenAIAIManager.anthropicThinkingBudget(Math.max(1024, _budget), _cap) == null) {
-                _warn.push(t('ar.thinkNeedsHeadroom', { cap: _cap, min: 1024 }));
-            } else if (m.temperature !== '' || m.topP !== '' || m.topK !== '') {
-                _warn.push(t('ar.thinkOverridesSampling'));
-            }
-        }
-        const thinkingConflicts = _warn.length
-            ? `<p class="auth-hint think-conflict">${_warn.map(w => this.escapeHtml(w)).join(' ')}</p>` : '';
-        const rejectedNames = Object.keys(rejected).filter(k => REJ_LABEL[k]).map(k => REJ_LABEL[k]);
-        const rejectedNote = rejectedNames.length
-            ? `<p class="auth-hint param-rejected-note">${this.escapeHtml(t('ar.paramRejectedNote', { list: rejectedNames.join(', ') }))}</p>`
-            : '';
-        const epPlaceholder = provPlaceholders[m.provider || 'auto'] || provPlaceholders.auto;
-        const sub = e(m.model || m.endpoint || t('ar.notConfigured'));
-        const advanced = this._modelAdvanced || (this._modelAdvanced = new Map());
-        const advancedOpen = advanced.has(m.id) ? advanced.get(m.id)
-            : !!(extraBodyErr || rejectedNames.length);
-        return `
-        <div class="model-card ${expanded ? 'expanded' : 'collapsed'}">
-            <div class="model-card-header">
-                <button type="button" class="model-card-toggle" id="modelToggle-${m.id}"
-                    aria-expanded="${expanded}" aria-controls="modelBody-${m.id}"
-                    onclick="game.ui.toggleArenaModel(${m.id})">
-                <span class="mc-toggle">▶</span>
-                <span class="mc-name">${e(displayName)}</span>
-                <span class="mc-sub">${sub}</span>
-                <span class="mc-auth">${provLabels[m.provider || 'auto']}</span>
-                <span class="mc-auth">${authLabels[m.auth.type] || ''}</span>
-                ${badge}
-                </button>
-                <button class="model-remove" title="${t('ar.removeModel')}" onclick="event.stopPropagation(); game.ui.removeArenaModel(${m.id})">✕</button>
-            </div>
-            <div class="model-card-body" id="modelBody-${m.id}">
-            <section class="model-section" aria-labelledby="modelConnection-${m.id}">
-            <h3 id="modelConnection-${m.id}">${t('view.connection')}</h3>
-            <div class="model-card-top">
-                <div class="arena-field"><label>${t('ar.fName')}</label>
-                    <input type="text" value="${e(m.name)}" oninput="game.ui.setModelField(${m.id},'name',this.value)" placeholder="${t('ar.fNamePh')}"></div>
-                <div class="arena-field" style="flex:2"><label>${t('ar.fEndpoint')}</label>
-                    <input type="text" value="${e(m.endpoint)}" oninput="game.ui.setModelField(${m.id},'endpoint',this.value)" placeholder="${epPlaceholder}"></div>
-            </div>
-            <div class="arena-field"><label>${t('ar.fProvider')}</label>
-                <select onchange="game.ui.setModelProvider(${m.id}, this.value)">${this.providerOptionsHtml(m)}</select>
-            </div>
-            <div class="arena-field"><label>${t('ar.fAuth')}</label>
-                <select onchange="game.ui.setAuthType(${m.id}, this.value)">
-                    <option value="none" ${sel('none')}>${t('ar.authNone')}</option>
-                    <option value="bearer" ${sel('bearer')}>${t('ar.authBearer')}</option>
-                    <option value="header" ${sel('header')}>${t('ar.authHeader')}</option>
-                    <option value="basic" ${sel('basic')}>${t('ar.authBasic')}</option>
-                    <option value="oauth" ${sel('oauth')}>${t('ar.authOauth')}</option>
-                </select>
-            </div>
-            ${this.renderAuthFields(m)}
-            <div class="model-test-row">
-                <button class="test-btn" onclick="game.ui.testArenaModel(${m.id})">${t('ar.test')}</button>
-                <button class="test-btn" onclick="game.ui.checkArenaModel(${m.id})" title="${e(t('ar.checkTip'))}">${t('ar.check')}</button>
-                ${this.benchButton(m)}
-                ${status}
-            </div>
-            ${capLine}
-            </section>
-            <section class="model-section" aria-labelledby="modelBudgets-${m.id}">
-            <h3 id="modelBudgets-${m.id}">${t('view.budgets')}</h3>
-            <div class="model-select-row">
-                <div class="arena-field" style="flex:1 1 340px"><label>${t('ar.fModelSelect')}${modelNote}</label>
-                    <div class="mdl-combo">
-                        <input type="text" class="mdl-input" id="mdlIn-${m.id}" value="${e(m.model)}"
-                            placeholder="model-id" autocomplete="off" spellcheck="false"
-                            oninput="game.ui.mdlType(${m.id}, this.value)"
-                            onfocus="game.ui.mdlShow(${m.id})"
-                            onkeydown="game.ui.mdlKey(event, ${m.id})">
-                        <button type="button" class="mdl-caret" tabindex="-1"
-                            onclick="game.ui.mdlToggle(${m.id})">▾</button>
-                        <div class="mdl-pop" id="mdlPop-${m.id}" hidden></div>
-                    </div></div>
-                <div class="arena-field" style="flex:0 0 150px"><label>${t('ar.fMaxTokens')}</label>
-                    <input type="number" min="64" step="64" value="${e(m.maxTokens)}" oninput="game.ui.setModelField(${m.id},'maxTokens',this.value)" placeholder="8192"></div>
-                <div class="arena-field" style="flex:0 0 210px"><label>${t('ar.fContextBudget')}</label>
-                    <div class="ctx-budget-row">
-                        <input type="number" min="512" step="512" value="${e(m.contextSize)}" oninput="game.ui.setModelField(${m.id},'contextSize',this.value)" placeholder="65536">
-                        <button class="ctx-max-btn" title="${t('ar.ctxMaxTitle')}" onclick="game.ui.resetModelContextToMax(${m.id})">${t('ar.ctxMax')}</button>
-                    </div></div>
-                <div class="arena-field" style="flex:0 0 170px"><label>${t('ar.fModelLang')}</label>
-                    <select onchange="game.ui.setModelField(${m.id},'language',this.value)">${langOpts}</select></div>
-            </div>
-            <div class="model-select-row sampling-row">
-                <div class="arena-field" style="flex:0 0 230px"><label>${t('ar.fReasoning')}${rejectedTag('omitReasoning')}</label>
-                    ${reasoningControl}</div>
-                <div class="arena-field" style="flex:0 1 190px"><label>${t('ar.fModelVersion')}</label>
-                    <input type="text" value="${e(m.modelVersion)}" oninput="game.ui.setModelField(${m.id},'modelVersion',this.value)" placeholder="${e(t('ar.fModelVersionPh'))}" spellcheck="false"></div>
-                <div class="arena-field" style="flex:1 1 230px"><label>${t('ar.fQuantization')}</label>
-                    <input type="text" list="warQuantPresets" value="${e(m.quantization)}" oninput="game.ui.setModelField(${m.id},'quantization',this.value)" placeholder="${e(t('ar.fQuantizationPh'))}" spellcheck="false"></div>
-            </div>
-            <p class="auth-hint">${t('ar.modelSpecHint')}</p>
-            <p class="auth-hint">${t(reasoningHintKey, reasoningHintVars)}</p>
-            ${thinkingConflicts}
-            <p class="auth-hint">${t('ar.maxTokensHint')}</p>
-            <p class="auth-hint">${t('ar.contextBudgetHint')}</p>
-            <label class="ctx-mini-toggle"><input type="checkbox" ${m.minimizeTokens ? 'checked' : ''} onchange="game.ui.setModelBool(${m.id},'minimizeTokens',this.checked)"> ${t('ar.minimizeTokens')}</label>
-            <p class="auth-hint">${t('ar.minimizeTokensHint')}</p>
-            <p class="auth-hint">${t('ar.modelLangHint')}</p>
-            </section>
-            <details class="model-advanced" ${advancedOpen ? 'open' : ''}
-                ontoggle="if(this.isConnected) game.ui.setModelAdvanced(${m.id},this.open)">
-            <summary>${t('view.advanced')}</summary>
-            <div class="model-section">
-            <div class="model-select-row sampling-row">
-                <div class="arena-field" style="flex:0 0 150px"><label>${t('ar.fTemperature')}${rejectedTag('omitTemperature')}</label>
-                    <input type="number" min="0" max="2" step="0.05" value="${e(m.temperature)}" oninput="game.ui.setModelField(${m.id},'temperature',this.value)" placeholder="${e(defPh.temperature)}"></div>
-                <div class="arena-field" style="flex:0 0 150px"><label>${t('ar.fTopP')}${rejectedTag('omitTopP')}</label>
-                    <input type="number" min="0" max="1" step="0.05" value="${e(m.topP)}" oninput="game.ui.setModelField(${m.id},'topP',this.value)" placeholder="${e(defPh.topP)}"></div>
-                <div class="arena-field" style="flex:0 0 150px"><label>${t('ar.fTopK')}${rejectedTag('omitTopK')}</label>
-                    <input type="number" min="1" step="1" value="${e(m.topK)}" oninput="game.ui.setModelField(${m.id},'topK',this.value)" placeholder="${e(defPh.topK)}"></div>
-            </div>
-            <div class="model-select-row sampling-row">
-                <div class="arena-field" style="flex:0 0 150px"><label>${t('ar.fMinP')}${rejectedTag('omitMinP')}</label>
-                    <input type="number" min="0" max="1" step="0.01" value="${e(m.minP)}" oninput="game.ui.setModelField(${m.id},'minP',this.value)" placeholder="${e(t('ar.samplingDefault'))}"></div>
-                <div class="arena-field" style="flex:0 0 150px"><label>${t('ar.fPresencePenalty')}${rejectedTag('omitPresencePenalty')}</label>
-                    <input type="number" min="-2" max="2" step="0.1" value="${e(m.presencePenalty)}" oninput="game.ui.setModelField(${m.id},'presencePenalty',this.value)" placeholder="${e(t('ar.samplingDefault'))}"></div>
-                <div class="arena-field" style="flex:0 0 150px"><label>${t('ar.fRepetitionPenalty')}${rejectedTag('omitRepetitionPenalty')}</label>
-                    <input type="number" min="0" max="2" step="0.05" value="${e(m.repetitionPenalty)}" oninput="game.ui.setModelField(${m.id},'repetitionPenalty',this.value)" placeholder="${e(t('ar.samplingDefault'))}"></div>
-            </div>
-            <p class="auth-hint">${t('ar.samplingHint')}</p>
-            <p class="auth-hint">${t('ar.samplingExtraHint')}</p>
-            ${rejectedNote}
-            <div class="model-select-row"><div class="arena-field">
-                <label class="extra-body-label">${t('ar.fExtraBody')}
-                    <select class="extra-body-presets" onchange="game.ui.pickExtraBodyPreset(${m.id}, this.value); this.value=''">
-                        <option value="">${t('ar.extraBodyPresets')}</option>
-                        ${UIManager.EXTRA_BODY_PRESETS.map((p, i) => `<option value="${i}">${e(p)}</option>`).join('')}
-                    </select></label>
-                <textarea class="extra-body${extraBodyErr ? ' is-bad' : ''}" rows="2" spellcheck="false"
-                    oninput="game.ui.setModelField(${m.id},'extraBody',this.value)"
-                    placeholder='{"chat_template_kwargs": {"enable_thinking": true}}'>${e(m.extraBody)}</textarea>
-            </div></div>
-            <p class="auth-hint${extraBodyErr ? ' extra-body-err' : ''}">${extraBodyErr ? this.escapeHtml(extraBodyErr) : t('ar.extraBodyHint')}</p>
-            <label class="ctx-mini-toggle"><input type="checkbox" ${m.toolFallback ? 'checked' : ''} onchange="game.ui.setModelBool(${m.id},'toolFallback',this.checked)"> ${t('ar.toolFallback')}</label>
-            <p class="auth-hint">${t('ar.toolFallbackHint')}</p>
-            <div class="model-select-row"><div class="arena-field">
-                <label>${t('ar.fLanes')} <span class="xp-tag">${t('ar.experimental')}</span></label>
-                <select onchange="game.ui.setModelLanes(${m.id},this.value)">
-                    ${[1, 2, 3, 4].map(n => `<option value="${n}"${this.laneCountOf(m) === n ? ' selected' : ''}>${n === 1 ? t('ar.lanesOff') : t('ar.lanesN').replace('{n}', n)}</option>`).join('')}
-                </select>
-            </div></div>
-            <p class="auth-hint">${t('ar.lanesHint')}</p>
-            ${this.laneCountOf(m) > 1 ? `<p class="auth-hint lanes-warn">${t('ar.lanesWarn')}</p>` : ''}
-            ${isOllama ? `<p class="auth-hint ollama-hint">${t('ar.ollamaHint')}</p>` : ''}
-            </div></details>
-            </div>
-        </div>`;
+                    ${typeof this.mcpConnect === 'function' ? `<option value="mcp" ${provSel('mcp')}>${t('ar.provMcp')}</option>` : ''}`;
     }
 
     renderAuthFields(m) {
@@ -2215,100 +1910,15 @@ class UIManager {
     }
 
     renderArenaSlots() {
-        if (typeof this.msRenderArenaSlots === 'function') return this.msRenderArenaSlots();
-        this.renderSeriesPlan();
-        const list = document.getElementById('arenaSlotsList');
-        if (!list) return;
-        const civNames = this.civNames();
-        const civColor = this.civColors();
-        const e = (s) => this.escapeHtml(s == null ? '' : String(s));
-        // Same order as the library, and the same labels: modelDisplayName was the
-        // third copy of "name, or 'Unnamed N'" in this file, and three copies of one
-        // rule is how two of them come to disagree.
-        const modelRows = this.orderedModels();
-        const campaign = this._setupMode === 'campaign';
-        const slotTitle = (i) => campaign ? t('cmp.opp', { n: i + 1 }) : t('ar.slot', { n: i + 1 });
-        list.innerHTML = this.setupSlots().slice(0, this.setupSlotCount()).map((slot, i) => {
-            // "Random" (asp67, 28 Oct): drawn anew when the match starts (resolveRandomCivs).
-            const civOpts = `<option value="random" ${slot.civ === 'random' ? 'selected' : ''}>🎲 ${e(t('ar.civRandom'))}</option>`
-                + Object.keys(civNames).map(c => `<option value="${c}" ${slot.civ === c ? 'selected' : ''}>${civNames[c]}</option>`).join('');
-            const modelOpts = modelRows.map(({ m: mm, n: mn }) => `<option value="${mm.id}" ${slot.control === mm.id ? 'selected' : ''}>${e(this.modelDisplayName(mm, mn))}</option>`).join('');
-            const isLLM = slot.control !== 'ki';
-            const promptBlock = isLLM ? `
-                <div class="arena-field slot-prompt">
-                    <label>${t('ar.slotPrompt')}</label>
-                    <textarea id="slotPromptTa${i}" rows="6" class="arena-prompt-textarea" oninput="game.ui.setSlotPrompt(${i}, this.value)" placeholder="System prompt …">${e(slot.prompt != null ? slot.prompt : (this._arenaConfig.prompt || ''))}</textarea>
-                    <div class="slot-prompt-btns">
-                        <button class="hdr-add-btn" onclick="game.ui.resetSlotPrompt(${i})">${t('ar.slotPromptReset')}</button>
-                        <button class="hdr-add-btn" id="slotDiffBtn${i}" style="${slot.prompt != null ? '' : 'display:none'}" onclick="game.ui.toggleSlotDiff(${i})">${slot._diffOpen ? t('ar.slotDiffHide') : t('ar.slotDiffShow')}</button>
-                    </div>
-                    ${(slot._diffOpen && slot.prompt != null) ? `<div class="slot-diff" id="slotDiff${i}">${this.renderSlotDiffHtml(slot)}</div>` : ''}
-                </div>` : '';
-            const collapsed = slot._collapsed !== false; // default collapsed
-            // Compact summary shown on the collapsed header: civ + who controls it.
-            // modelDisplayName, so the collapsed seat header carries the SAME label as
-            // the dropdown below it and the library behind it. It used to print a bare
-            // "Unnamed model" with no ordinal, which meant three seats driven by three
-            // different unconfigured models all read identically — on the one screen
-            // whose job is to tell you who is playing what.
-            const ctrlRow = isLLM ? modelRows.find(r => r.m.id === slot.control) : null;
-            const ctrlName = ctrlRow ? this.modelDisplayName(ctrlRow.m, ctrlRow.n) : this.ruleBasedName(campaign ? 'standard' : slot.profile);
-            // The effort the seat will play at, as the lineup card will show it (b1358).
-            const ctrlEffort = ctrlRow ? this.shownReasoning(this.selectReasoning(ctrlRow.m), ctrlRow.m.extraBody) : null;
-            // Arena only: which anchor style the rule-based seat plays. Campaign keeps the
-            // classic opponent until an opponent-strength choice is decided for it.
-            const profile = this.profileId(slot.profile);
-            const styleField = (!isLLM && !campaign) ? `
-                        <div class="arena-field"><label>${t('ar.fStyle')}</label>
-                            <select onchange="game.ui.setSlotProfile(${i}, this.value)" title="${e(t('ar.styleNote'))}">${(typeof AIManager !== 'undefined' ? AIManager.profileIds() : ['standard']).map(id =>
-                                `<option value="${id}" ${profile === id ? 'selected' : ''} title="${e(t('ar.styleHint.' + id))}">${e(t('ar.style.' + id))}</option>`).join('')}</select>
-                            <p class="arena-hint slot-style-hint">${e(t('ar.styleHint.' + profile))}</p></div>` : '';
-            const body = `
-                <div class="arena-slot-body">
-                    <div class="arena-field-row">
-                        <div class="arena-field"><label>${t('ar.fCiv')}</label>
-                            <select onchange="game.ui.setSlotCiv(${i}, this.value)">${civOpts}</select></div>
-                        <div class="arena-field"><label>${t('ar.fControl')}</label>
-                            <select onchange="game.ui.setSlotControl(${i}, this.value)">
-                                <option value="ki" ${slot.control === 'ki' ? 'selected' : ''}>${t('ar.controlKi')}</option>
-                                ${modelOpts}
-                            </select></div>${styleField}
-                    </div>
-                    ${promptBlock}
-                </div>`;
-            // Seat → team badge: arena slots are seats 0-3; campaign opponents
-            // start at seat 1 (the human is seat 0, shown next to the civ picker).
-            const seat = campaign ? i + 1 : i;
-            return `
-            <div class="arena-slot ${collapsed ? 'collapsed' : 'expanded'}${isLLM ? ' has-prompt' : ''}" style="--civ:${civColor[slot.civ] || '#888'}">
-                <div class="arena-slot-head" onclick="game.ui.toggleArenaSlot(${i})">
-                    <span class="arena-slot-caret">▶</span>
-                    ${this.teamDotHtml(seat, 12)}
-                    <span class="arena-slot-title">${slotTitle(i)}</span>
-                    <span class="arena-slot-summary">${slot.civ === 'random' ? '🎲 ' + e(t('ar.civRandom')) : (civNames[slot.civ] || slot.civ)} · ${e(ctrlName)}${ctrlEffort ? ' · ' + e(t('lu.reasoning', { v: ctrlEffort })) : ''}</span>
-                    <span class="slot-prompt-badge" id="slotPromptBadge${i}" title="${t('ar.promptEditedTitle')}" style="${isLLM && slot.prompt != null ? '' : 'display:none'}">✎ ${t('ar.promptEdited')}</span>
-                    ${(!campaign && typeof this.seatPlayCopyHtml === 'function') ? this.seatPlayCopyHtml(slot) : ''}
-                    ${(!campaign && typeof this.seatReadyHtml === 'function') ? this.seatReadyHtml(slot, i) : ''}
-                </div>
-                ${collapsed ? '' : body}
-            </div>`;
-        }).join('');
-        this._afterSlotsRendered();
+        if (typeof this.msRenderArenaSlots === 'function') this.msRenderArenaSlots();
     }
 
-    // Slot markup is built with the slot's OWN state; the derived case depends on the
-    // template as well, so it is stamped on afterwards by the one function that knows.
+    // What follows every redraw of the seat list.
     _afterSlotsRendered() {
-        this.refreshDerivedSlotBadges();
         // How to start a match with MCP seats, under the seats (js/mcp-ui.js).
         if (typeof this.renderMcpArenaNote === 'function') this.renderMcpArenaNote();
         // The readiness dots (js/mcp-ui.js): checks still missing start now.
         if (typeof this.refreshSeatReadiness === 'function') this.refreshSeatReadiness();
-    }
-
-    toggleArenaSlot(i) {
-        const s = this.setupSlots()[i];
-        if (s) { s._collapsed = s._collapsed === false; this.renderArenaSlots(); }
     }
 
     // --- Handlers ---
@@ -2665,21 +2275,6 @@ class UIManager {
         if (value !== 'mcp') this.discoverArenaThinking(id);
     }
 
-    toggleArenaModel(id) {
-        const m = this.getArenaModel(id);
-        if (m) {
-            m._expanded = !m._expanded;
-            this.renderArenaLibrary();
-            const btn = document.getElementById('modelToggle-' + id);
-            if (btn) btn.focus({ preventScroll: true });
-        }
-    }
-
-    setModelAdvanced(id, open) {
-        if (!this._modelAdvanced) this._modelAdvanced = new Map();
-        this._modelAdvanced.set(id, !!open);
-    }
-
     // Connection presets: the plumbing only -- endpoint, dialect, auth type. The model id
     // is always the user's choice, from the list Test connection returns. Alphabetical
     // within each group, so no provider is placed first. Ports are the servers' own
@@ -2715,7 +2310,6 @@ class UIManager {
             const m = this.makeArenaModel({ name: 'MCP Seat', endpoint: 'http://127.0.0.1:8765', provider: 'mcp', company: 'Agent Harnesses' });
             m.harness = 'claude-code';
             if (typeof this.mcpNewToken === 'function') m.mcpToken = this.mcpNewToken();
-            m._expanded = true;
             this._arenaConfig.models.push(m);
             this._msSelectedModelId = m.id;
             this._msEditing = true;
@@ -2728,7 +2322,6 @@ class UIManager {
         const P = UIManager.MODEL_PRESETS, preset = presetKey ? P.local.concat(P.cloud).find(p => p.key === presetKey) : null;
         const m = this.makeArenaModel(preset ? { name: preset.name, endpoint: preset.endpoint, provider: preset.provider } : {});
         if (preset && preset.auth) m.auth.type = preset.auth;
-        m._expanded = true; // open the new one so it can be configured right away
         this._arenaConfig.models.push(m);
         this._msSelectedModelId = m.id;
         this._msEditing = true;
@@ -2755,7 +2348,6 @@ class UIManager {
         copy.pinned = false;
         copy._status = null;
         copy._check = null;
-        copy._expanded = true;
         copy.availableModelContext = {};
         if (copy.auth) { delete copy.auth._token; delete copy.auth._tokenExp; }
         if (copy.provider === 'mcp' && typeof this.mcpNewToken === 'function') copy.mcpToken = this.mcpNewToken();
@@ -2849,14 +2441,6 @@ class UIManager {
         return ops;
     }
 
-    // Unified-diff-style HTML for an edited slot vs. the CURRENT shared template:
-    // changed lines ±2 context, hunks separated by ⋯ — so the panel answers
-    // "what exactly does this opponent do differently?" without the full wall.
-    renderSlotDiffHtml(slot) {
-        const base = this._arenaConfig.prompt || '';
-        return this.renderPromptDiffHtml(base, slot.prompt != null ? slot.prompt : base, 'ar.slotDiffEmpty');
-    }
-
     // The same diff, against whichever pair of texts. Written for slot-vs-template
     // and now also used for template-vs-default: an edited shared prompt is the one
     // every seat inherits, so if any text on this screen deserves a visible diff it
@@ -2887,50 +2471,15 @@ class UIManager {
         return html;
     }
 
-    // Toggle the read-only diff panel under an edited slot's prompt. On open,
-    // scroll the textarea to the first line that differs, so the user lands
-    // directly on their edit.
-    toggleSlotDiff(i) {
-        const s = this.setupSlots()[i];
-        if (!s) return;
-        s._diffOpen = !s._diffOpen;
-        this.renderArenaSlots();
-        if (s._diffOpen && s.prompt != null) {
-            const ops = this.diffLines(this._arenaConfig.prompt || '', s.prompt);
-            let line = 0, first = -1;
-            for (const o of ops) {
-                if (o.t !== 'same' && first < 0) first = line;
-                if (o.t !== 'del') line++; // 'same'/'add' advance the edited-text line counter
-            }
-            const ta = document.getElementById('slotPromptTa' + i);
-            if (ta && first > 0) {
-                const lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
-                ta.scrollTop = Math.max(0, (first - 1) * lh);
-            }
-        }
-    }
-
     // DERIVE-unless-edited: the slot stores a prompt ONLY while it differs from
     // the shared template. Typing the template text back (or resetting) returns
-    // the slot to derived (null), so future default updates flow through. The
-    // ✎ badge, the diff button and an open diff panel all track the state live
-    // while typing.
+    // the slot to derived (null), so future default updates flow through.
     setSlotPrompt(i, value) {
         const s = this.setupSlots()[i];
         if (!s) return;
         const base = (this._arenaConfig.prompt || '').trim();
         const val = String(value);
         s.prompt = (val.trim() && val.trim() !== base) ? val : null;
-        const edited = s.prompt != null;
-        const badge = document.getElementById('slotPromptBadge' + i);
-        if (badge) badge.style.display = edited ? '' : 'none';
-        const diffBtn = document.getElementById('slotDiffBtn' + i);
-        if (diffBtn) diffBtn.style.display = edited ? '' : 'none';
-        const panel = document.getElementById('slotDiff' + i);
-        if (panel) {
-            if (edited) panel.innerHTML = this.renderSlotDiffHtml(s);
-            else { panel.style.display = 'none'; s._diffOpen = false; }
-        }
         this.saveSetup();
     }
     resetSlotPrompt(i) {
@@ -2971,7 +2520,6 @@ class UIManager {
                     'ar.tmplDiffEmpty');
             }
         }
-        this.refreshDerivedSlotBadges();
         if (typeof this.msSyncPromptAlerts === 'function') this.msSyncPromptAlerts();
     }
 
@@ -2989,27 +2537,6 @@ class UIManager {
         this.saveSetup();
         this.renderArenaSlots();
         this.renderTemplateDiff();
-    }
-
-    // A slot that follows the template inherits whatever the template says, so when
-    // the template is edited those slots are running non-default text without having
-    // been touched. They said nothing at all before, which is how a line nobody
-    // remembered adding rode into a benchmark on every seat at once.
-    //
-    // Badges only -- no innerHTML rebuild. This runs on every keystroke in the
-    // template, and redrawing the slot list under the cursor would be its own bug.
-    refreshDerivedSlotBadges() {
-        const tmplEdited = this.templateEdited();
-        (this.setupSlots() || []).forEach((s, i) => {
-            const badge = document.getElementById('slotPromptBadge' + i);
-            if (!badge) return;
-            const own = s.prompt != null;
-            const derived = !own && tmplEdited && s.control && s.control !== 'ki';
-            badge.style.display = (own || derived) ? '' : 'none';
-            badge.textContent = '\u270e ' + t(own ? 'ar.promptEdited' : 'ar.slotFollowsEdited');
-            badge.title = t(own ? 'ar.promptEditedTitle' : 'ar.slotFollowsEditedTitle');
-            badge.classList.toggle('is-derived', derived);
-        });
     }
 
     onTemplatePromptInput(value) {
@@ -3045,7 +2572,7 @@ class UIManager {
         const el = statusEl();
         if (el) { el.className = 'test-status ' + (r.ok ? 'ok' : 'err'); el.textContent = text; el.title = r.detail || ''; }
         if (!r.ok) this.showErrorMessage(text);
-        if (typeof this.msRenderArenaLibrary === 'function') this.msRenderArenaLibrary(true);
+        this.renderArenaLibrary(true);
         return r;
     }
 

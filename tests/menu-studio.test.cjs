@@ -124,6 +124,9 @@ test('inferModelCompany groups profiles accurately by base model maker with user
     assert.equal(UI.inferModelCompany({ model: 'grok-3', provider: 'openai' }), 'xAI');
     assert.equal(UI.inferModelCompany({ provider: 'mcp', harness: 'claude-code' }), 'Agent Harnesses');
     assert.equal(UI.inferModelCompany({ model: 'my-finetune-7b', provider: 'openai' }), 'Independent (Derivative)');
+    // A bare version is no family: this was filed under DeepSeek before b1472.
+    assert.equal(UI.inferModelCompany({ model: 'qwen4-35b-a3b', name: 'Flash v4', provider: 'openai' }), 'Qwen');
+    assert.equal(UI.inferModelCompany({ model: 'nemotron-v4-r1', provider: 'openai' }), 'Independent (Derivative)');
     assert.equal(UI.inferModelCompany({ company: 'Custom Lab', model: 'gpt-5', provider: 'openai' }), 'Custom Lab');
 });
 

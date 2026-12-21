@@ -1321,6 +1321,24 @@ details.ms-fold.warn > summary > svg:first-child { color: var(--ms-amber); }
     gap: 4px;
     min-width: 0;
 }
+/* The column is the narrowest of the row: below ~1280 px its status line ("server
+   unreachable: click to retry") and prompt label ran out of the card. They shorten
+   with an ellipsis instead; the status keeps its full text in its title. */
+.ms-seat-right > .ms-row { max-width: 100%; min-width: 0; }
+.ms-seat-right .seat-ready { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: 0; }
+.ms-seat-right .seat-dot { flex: 0 0 auto; }
+.ms-seat-right .seat-word,
+.ms-seat-right > .ms-btn,
+.ms-seat-right > .ms-prompt-tag > span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ms-seat-right > .ms-btn,
+.ms-seat-right > .ms-prompt-tag { max-width: 100%; }
+/* A flex box clips its text without an ellipsis, and centred it clips both ends. */
+.ms-seat-right > .ms-btn { display: block; text-align: left; }
 .ms-prompt-tag {
     display: inline-flex;
     align-items: center;
