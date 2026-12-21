@@ -126,3 +126,23 @@ test('the rules say that gathered goods need a finished Town Center', () => {
     const text = require('node:vm').runInContext('OpenAIAIManager.defaultSystemPrompt()', m.context);
     assert.match(text, /yours only once they deliver it to a finished Town Center\. Without one, nothing gathered is banked\./);
 });
+
+// b1466, from the same medium series: Mistral asked for 2 from "idle" and read "pulled: 1 idle,
+// 1 farming" as its pool being ignored. One of the two had taken up an unmanned farm by itself
+// (game rule) while the seat was thinking. It is still taken; the reply now says what happened.
+test('an idle worker that went to a farm on its own is taken as idle, and the reply says so', () => {
+    const h = village();
+    const farm = h.m.addBuilding(h.a, 'farm', 20, 20);
+    const idle = h.m.addUnit(h.a, 'worker', 5, 5), hand = h.m.addUnit(h.a, 'worker', 18, 18);
+    const s = h.look();
+    assert.equal(s.workers.idle, 2);
+    // what the game does with idle hands and an unmanned field (game.js, "Idle hands back onto unmanned fields")
+    Object.assign(hand, { farmRef: farm, task: 'farm_work' }); farm.assignedWorker = hand;
+    const r = h.assign({ from: 'idle', resourceType: 'wood', count: 2 });
+    assert.match(r, /pulled: 2 idle\. 1 of them had gone to an unmanned farm on its own since the state you read, and that farm has no farmer now\./);
+    assert.doesNotMatch(r, /farming/);
+    assert.equal(farm.assignedWorker, null, 'the farm is indeed left without a farmer');
+    assert.equal(h.job(idle), 'wood'); assert.equal(h.job(hand), 'wood');
+    h.look();
+    assert.doesNotMatch(h.assign({ from: 'wood', resourceType: 'stone', count: 1 }), /unmanned farm/, 'no sentence when nobody went to a farm');
+});

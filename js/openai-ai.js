@@ -10350,7 +10350,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const loaded = u => carrying(u) ? 1 : 0;
         candidates.sort((a, b) => (rank(a) - rank(b)) || (loaded(a) - loaded(b)));
 
-        let moved = 0, deferred = 0, deferSecs = 0, walker = null;
+        let moved = 0, deferred = 0, deferSecs = 0, walker = null, tookFarm = 0;
         const deferToken = ++this._orderSeq;
         const pulledFrom = {};
         const spilled = {};      // resource -> amount destroyed by pulling a loaded worker
@@ -10359,8 +10359,13 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             walker = w;
             const r = rank(w);
             const next = OpenAIAIManager.queuedJob(w);
+            // Shown idle, and since gone to an unmanned farm by itself (game rule: idle hands
+            // take up an empty field). It is taken as the seat asked, but "pulled: 1 idle,
+            // 1 farming" read as the pool being ignored (Mistral, 20 Dec 2026, b1466).
+            const wentToFarm = from === 'idle' && !next && r === 6;
+            if (wentToFarm) tookFarm++;
             const label = next ? (next === 'farm' ? 'farming' : `from ${next}`)
-                : r === 0 ? 'idle' : r === 5 ? 'repairing' : r === 6 ? 'farming' : r === 7 ? 'scouting' : `from ${w.harvestTarget.type}`;
+                : (r === 0 || wentToFarm) ? 'idle' : r === 5 ? 'repairing' : r === 6 ? 'farming' : r === 7 ? 'scouting' : `from ${w.harvestTarget.type}`;
             pulledFrom[label] = (pulledFrom[label] || 0) + 1;
             // deliverLoad: this one keeps walking to the drop-off and takes the new job
             // the moment the load is banked. The order is held on the unit and fires at
@@ -10432,6 +10437,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const deferTxt = deferred
             ? ` ${deferred} of them are carrying and go after the drop-off (~${deferSecs}s).`
             : '';
+        const farmTxt = tookFarm
+            ? ` ${tookFarm} of them had gone to an unmanned farm on ${tookFarm === 1 ? 'its' : 'their'} own since the state you read, and ${tookFarm === 1 ? 'that farm has' : 'those farms have'} no farmer now.`
+            : '';
         // Gathering is a ROUND TRIP: walk out, gather, carry it back to a Town Center.
         // The state gives node coordinates and nothing about what distance costs, and
         // models were picking far nodes as if delivery were free. Report the haul on
@@ -10446,7 +10454,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // game seconds: "133 s" for a walk of 33 s at the speed most matches are played at.
         const haul = nearTC ? ` Each load is a ~${this.travelEtaSec({ x: node.x, z: node.z, speed: walker && walker.speed }, nearTC.b.x, nearTC.b.z)}s walk back to your nearest Town Center, one way.` : '';
         this.outcome('log.out.reassigned', { count: moved, res: resourceType, x: Math.round(node.x), z: Math.round(node.z), near: (gaveX || gaveZ) ? 'target' : 'tc', pulled: this.pulledCounts(pulledFrom), deferred });
-        return `OK - Reassigned ${moved} worker(s) to harvest ${resourceType} at (${Math.round(node.x)}, ${Math.round(node.z)}) — the node ${nodeNote} — pulled: ${src}.${deferTxt}${spillTxt}${haul}${short}`;
+        return `OK - Reassigned ${moved} worker(s) to harvest ${resourceType} at (${Math.round(node.x)}, ${Math.round(node.z)}) — the node ${nodeNote} — pulled: ${src}.${farmTxt}${deferTxt}${spillTxt}${haul}${short}`;
     }
 
     // Put workers on a building of their own: mend a damaged one, or build on at an

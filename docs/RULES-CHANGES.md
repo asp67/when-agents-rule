@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1466: an idle worker that went to a farm by itself is named as such (21 December 2026)
+
+**No rule changes, and no score changes.** One reply is worded differently.
+
+- **`assign_workers` with `"from": "idle"`** can take a worker that was idle in the state the seat read and has since gone to an unmanned farm by itself (the game puts idle hands on empty fields). It is still taken, as asked. The reply used to say "pulled: 1 idle, 1 farming", which a seat read as its source being ignored: 7 times in the medium series of 20 December 2026, 4 times on Build 1459. It now counts that worker as idle and adds that it had gone to an unmanned farm on its own since the state was read, and that the farm has no farmer now.
+
+**Tests:** `tests/queued-worker-job.test.cjs`.
+
 ## Build 1463: each turn records which provider served it (20 December 2026)
 
 **Nothing in a match changes, and no score.** The transcript gains one field.
