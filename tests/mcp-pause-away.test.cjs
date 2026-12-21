@@ -79,6 +79,25 @@ test('A: the results leave a pause out of a seat\'s silence', () => {
     assert.equal(m.silentMs, 120000, 'two minutes of silence, not ten');
 });
 
+// asp67's match of 21 Dec, 10:39: Qwen answered 57 rounds, was late for 20 and away for 53.
+// The card read "answered 4" and "73 rounds missed (95%)" until away rounds counted as owed.
+test('the card counts an away seat\'s answers and missed share over every round it owed (b1470)', () => {
+    const context = vm.createContext({ console, Date, t: (k, v) => k + (v ? JSON.stringify(v) : ''),
+        OpenAIAIManager: { MAX_COMMANDS_PER_TURN: 3 }, document: { getElementById: () => null } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
+    const u = Object.create(context.UI.prototype);
+    u.game = { gameStarted: false, arenaEndedAt: Date.now() };
+    // As the counters stand after b1470: 57 answers + 20 late + 53 away rounds asked.
+    const stats = { requests: 57 + 20 + 53, latencies: [40000], timeouts: 0, networkErrors: 0, parseFails: 0, noActionReturns: 0,
+        actionsAttempted: 0, actionsSucceeded: 0, actionsContended: 0, reasonsGiven: 0, invalidActions: 0, actionsRejected: 0,
+        actionCounts: {}, turnsExecuted: 0, roundsMissed: 20 + 53, lastAnswerAt: Date.now() };
+    const m = u.seatMetrics({ stats });
+    assert.equal(m.decisions, 130);
+    assert.equal(m.responded, 57);
+    const tags = u.computeBehaviorTags({ metrics: m });
+    assert.ok(tags.some(x => /^tag\.roundsMissed\{"n":73,"pct":56\}$/.test(x.t)), JSON.stringify(tags));
+});
+
 test('B: a seat whose harness has been quiet for a round is not asked, misses the round, and is back at its next call', LIMIT, async t => {
     const { m, mgr, quiet, asked, open, now } = await twoMcpSeats();
     cleanUp(t, mgr);
@@ -90,6 +109,7 @@ test('B: a seat whose harness has been quiet for a round is not asked, misses th
     await settle();
     assert.deepEqual(asked, [b.model.mcpToken], 'only the seat whose harness is there is asked');
     assert.equal(a.stats.roundsMissed, 1, 'the away seat misses the round');
+    assert.equal(a.stats.requests, 1, 'and the round counts as one it owed (b1470)');
     assert.match(a.conversationHistory[a.conversationHistory.length - 1].result, /^\[AWAY\] Your harness made no call to the game for longer than a round/);
     // The other seat answers; the round closes without waiting for the away one.
     open.get(b.model.mcpToken)([{ name: 'wait', args: {} }]);

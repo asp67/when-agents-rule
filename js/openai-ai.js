@@ -10946,6 +10946,11 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
     noteRoundMissed(controller, away = false) {
         const secs = Math.round(this.roundTimeoutMs() / 1000);
         if (controller.stats) controller.stats.roundsMissed = (controller.stats.roundsMissed || 0) + 1;
+        // A round away is a round the seat owed, so it counts as asked too (b1470). A late
+        // answer is counted there when its aborted request comes back; an away round has no
+        // request, and the card took 53 away rounds off a total that never held them: Qwen,
+        // 57 answers, read "answered 4, 95 % missed" (asp67's match of 21 Dec, 10:39).
+        if (away && controller.stats) controller.stats.requests++;
         // Flag it BEFORE aborting: the rejection this causes is about to surface in
         // sendToOpenAI's catch, which otherwise cannot tell our own scissors from a
         // failing endpoint and used to bill the model for both.
