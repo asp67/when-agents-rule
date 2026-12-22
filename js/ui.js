@@ -3197,12 +3197,15 @@ class UIManager {
         if (r && r.worldToScreen) this.drawStrategic(svg, NS);
         if (r && r.worldToScreen) this.drawSeatGhosts(svg, NS);
         if (r && r.worldToScreen && this.intentOn()) this.drawEvalMarks(svg, NS);
-        if (!layer || !r || !r.worldToScreen || !this.intentOn() || this._intentMarksOnly) { box.innerHTML = ''; return; }
+        if (!layer || !r || !r.worldToScreen || !this.intentOn() || this._intentMarksOnly) { box.innerHTML = ''; this._bubblesUp = null; return; }
         // The marks themselves lie on the ground, drawn by the renderer (intentMarks);
         // only the bubbles are screen-space.
         // A point behind the camera still has a direction to pin its bubble to.
         const f = layer.frame((x, z) => r.worldToScreen(x, 0, z) || (r.offscreenDirection ? r.offscreenDirection(x, 0, z) : null), Date.now(),
             { focus: r.cameraTarget, w: r.canvas.clientWidth, h: r.canvas.clientHeight, mode: this.intentMode() });
+        // What can be read in the picture, for the camera's record (js/camera-log.js).
+        this._bubblesUp = { at: Date.now(), list: f.bubbles.map(b => ({ seat: b.seat, turn: b.turnNum, text: b.text, here: !b.away }))
+            .concat((f.plans || []).map(q => ({ seat: q.seat, text: q.objective || (q.steps || [])[0], plan: true }))) };
         const broadcast = this.broadcastOn && this.broadcastOn();
         const canJump = !broadcast && typeof this.openTranscriptTurn === 'function';
         box.innerHTML = f.bubbles.map(b => {
@@ -6649,6 +6652,8 @@ class UIManager {
         // same rendering, but no winner is declared, terminal navigation is
         // hidden and a Back button returns to the still-running game.
         const snapshot = !!opts.snapshot;
+        // The camera's last shot, should no frame have been drawn since play stopped.
+        if (!snapshot && window.CameraLog) window.CameraLog.close(game);
         const players = game.aiManager ? game.aiManager.aiPlayers : [];
 
         const durationMs = this.arenaDurationMs();

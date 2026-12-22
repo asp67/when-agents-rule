@@ -964,8 +964,14 @@ class Director {
                 if (better && (!this.shot || this.shot.type !== 'selected' || !g._camFollow)) {
                     const pose = top.make();
                     if (pose) {
+                        // Why the camera went, and what it passed over: for the camera's
+                        // record in the transcript (js/camera-log.js), read by nothing here.
+                        const why = !this.shot ? 'start' : urgent ? 'urgent' : ended ? 'ended' : expired ? 'next' : 'better';
                         this.shot = this.begin(top.type, top.key, top.adj, pose, now);
                         this.shot.priority = priority;
+                        this.shot.why = why;
+                        this.shot.over = cands.filter(c => c !== top && c.key !== top.key).slice(0, 3)
+                            .map(c => ({ shot: c.type, key: c.key, score: Math.round(c.adj) }));
                     }
                 } else if (sameCombat && this.shot.type !== 'selected') {
                     this.shot.type = top.type;
@@ -1123,7 +1129,7 @@ class Director {
         pose.yaw0 = same ? prev.pose.yaw : pose.yaw;   // no snap-back on a continuation
         if (same) pose.yaw = prev.pose.yaw;
         return { type, key, score, pose, subject: pose.subject, seat, born: now,
-                 until: now + dur, planned: now + dur, cutDone: !!same,
+                 until: now + dur, planned: now + dur, cutDone: !!same, joined: !!same,
                  panDir: prev ? (same ? prev.panDir : -prev.panDir) : 1 };
     }
 

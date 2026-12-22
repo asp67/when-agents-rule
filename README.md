@@ -521,6 +521,7 @@ js/
 ├── simulation/island.js # the island's size and shore: a rule file (the texture painters in engine/texgen.js are not)
 ├── fog-display.js      # how the fog of war looks; fogofwar.js keeps what has been seen
 tools/mcp/              # the MCP hub and the tool list it serves
+tools/video/            # the shortlist of scenes for whoever cuts a video from a recorded match
 tools/bench/            # headless realm, replays and the benchmark runner
 tools/eval/             # the same evaluation from the command line: one match, the season table, the reference seats
 samples/                # the bundled matches for the analyzer, and their entries for the Season page (season.json)

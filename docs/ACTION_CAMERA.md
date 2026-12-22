@@ -41,7 +41,26 @@ finished-encounter coverage totals. In the browser console,
 
 `game._director.staleCombatCuts` counts combat cuts whose first measured frame
 contains no visible live attacking pair. `encounters` contains current records.
-Metrics are reset with the director; no match transcript or remote logging is changed.
+Metrics are reset with the director; nothing is logged remotely.
+
+## The record in the transcript
+
+Since build 1477 every shot of a watched arena match is one `camera` line in the match
+transcript (`js/camera-log.js` lists the fields): when it ran, the camera's path, why it
+cut there and what it passed over, who was in the picture, the fights seen and for how
+long, and the decision bubbles that could be read. Stretches steered by hand are written
+as `hand`. The lines carry the simulation steps they ran over, so a replay could follow
+the same path.
+
+```
+node tools/video/shotlist.cjs <transcript.jsonl> --tape <recording.mp4> --json shots.json
+```
+
+This prints the best scenes with their times on the tape, the quotes that were readable
+with their speaker in the picture, and the bigger events the main picture never showed.
+The tape is lined up by matching its cuts with the recorded ones (needs ffmpeg); without
+a match it falls back to the file's start time and says so. It knows where the camera
+was, not whether a tree or a panel stood in the way: check the frames.
 
 Projection checks verify framing, not occlusion by buildings or HUD panels.
 Coverage is aggregate per encounter: one visible attacking pair does not mean

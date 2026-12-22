@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1477: the transcript records what the spectator camera showed (22 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** The transcript gains lines of type `camera`, one per shot of the auto camera (or per stretch steered by hand): when, how long, where the camera stood and went, why it cut and what it passed over, who was in the picture, which fights, and which decision bubbles could be read. `js/camera-log.js` documents the fields.
+
+- **Why** (asp67): whoever cuts a video from an OBS recording had to search hours of picture for what the transcript names. `node tools/video/shotlist.cjs <transcript> --tape <recording>` now lists the best scenes with their tape times, the quotes that could be read with their speaker in the picture, and the bigger events no camera showed, which a replay can film.
+- Matches recorded before this build have no such lines, and none can be made: the camera follows real time and its shot lengths are partly random.
+- Outside the rules and the harness, so older matches keep their replays. An analyzer older than this build shows the lines as unknown markers.
+
+**Tests:** `tests/camera-log.test.cjs`.
+
 ## Build 1467: Track Reading, a late research that lets scouts see 50 (21 December 2026)
 
 **A rules change.** Every civilization gets one new research; nothing else plays differently, and the prompt stays `agents-rule-v119`. Do not pool matches from before and after.

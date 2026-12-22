@@ -4806,6 +4806,8 @@
                 this.movingSun ? rest[1] / this.sunDir[1] : 1);
             this._sun = atmosphere.sun;
             this._sky = atmosphere.sky;
+            // What the picture shows goes into the transcript, shot by shot (js/camera-log.js).
+            if (window.CameraLog && this.game) window.CameraLog.frame(this.game, this, Date.now(), atmosphere.night);
             // What open ground gets of the light against noon: dust and chips are drawn
             // unlit and would glow at night without it (EngineFx.flatLight).
             if (typeof EngineFx !== 'undefined' && EngineFx.flatLight) {
