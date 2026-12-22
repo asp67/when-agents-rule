@@ -62,3 +62,19 @@ test('the strip shows answer time, success, missed rounds, errors, overflows and
     // A seat a spectator paused is silent on purpose.
     assert.doesNotMatch(u.seatHealthHtml(m, true), /sh\.silent/);
 });
+
+// The series of 21 Dec: match 6 ended at 64:36 and its results said 71:24, because the
+// survey ran before they were drawn.
+test('the match length stops when play stops, not when the results are drawn (b1476)', () => {
+    const context = vm.createContext({ console, Date, document: { getElementById: () => null } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
+    const u = Object.create(context.UI.prototype);
+    const now = Date.now();
+    u.arenaStartTime = now - 4284000;
+    u.game = { gameStarted: false, arenaEndedAt: now - 408000 };
+    assert.equal(u.arenaDurationMs(), 3876000, 'the survey is left out');
+    u.game = { gameStarted: true, arenaEndedAt: null };        // a look at the standings mid-match
+    assert.ok(Math.abs(u.arenaDurationMs() - 4284000) < 5000, 'a running match counts up to now');
+    u.arenaStartTime = null;
+    assert.equal(u.arenaDurationMs(), 0);
+});

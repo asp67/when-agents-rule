@@ -6634,6 +6634,15 @@ class UIManager {
         return { header, contract, seat: id => WarConditions.seat(header, contract, id) };
     }
 
+    // How long the match was played. The results are drawn after the closing questions
+    // and the survey, minutes after the last move; those are not part of its length.
+    arenaDurationMs() {
+        if (!this.arenaStartTime) return 0;
+        const g = this.game;
+        const until = (g && !g.gameStarted && g.arenaEndedAt) || Date.now();
+        return Math.max(0, until - this.arenaStartTime);
+    }
+
     showArenaSummary(winnerAi, reason, opts = {}) {
         const game = this.game;
         // snapshot: a LIVE look at the standings mid-match (Results button). The
@@ -6642,7 +6651,7 @@ class UIManager {
         const snapshot = !!opts.snapshot;
         const players = game.aiManager ? game.aiManager.aiPlayers : [];
 
-        const durationMs = this.arenaStartTime ? (Date.now() - this.arenaStartTime) : 0;
+        const durationMs = this.arenaDurationMs();
         const dmin = Math.floor(durationMs / 60000);
         const dsec = Math.floor((durationMs % 60000) / 1000);
         const durStr = `${String(dmin).padStart(2, '0')}:${String(dsec).padStart(2, '0')}`;
