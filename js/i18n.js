@@ -6081,7 +6081,7 @@ const I18N_ANALYZER = {
         'anv.noChart': 'This recording has no curves: the match was interrupted.',
         'anv.m_state': 'Recording', 'anv.m_mode': 'Mode', 'anv.m_date': 'Played', 'anv.m_length': 'Length', 'anv.m_pace': 'Pace', 'anv.m_speed': 'Speed', 'anv.m_difficulty': 'Difficulty',
         'anv.m_turns': 'Turns', 'anv.m_missed': 'Missed rounds', 'anv.m_interventions': 'Human interventions', 'anv.m_adaptations': 'Harness adaptations', 'anv.m_unreadable': 'Unreadable lines',
-        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt version', 'anv.m_seed': 'Map seed', 'anv.m_conditions': 'Conditions', 'anv.m_file': 'File', 'anv.m_playback': 'Playback', 'anv.m_rules': 'Rules',
+        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt version', 'anv.m_seed': 'Map seed', 'anv.m_conditions': 'Conditions', 'anv.m_file': 'File', 'anv.m_playback': 'Playback', 'anv.m_rules': 'Rules', 'anv.m_camera': 'Auto camera', 'anv.cameraShots': 'Recorded, {n} shots. Playback follows them', 'anv.autoRecorded': 'Shows what the auto camera showed in the match itself',
         'anv.verifyReady': 'Can be played again from its {n} recorded inputs, each checked against the recording.', 'anv.verifying': '{n} of {m} recorded inputs checked; all match the recording.'
     },
     de: {
@@ -6099,7 +6099,7 @@ const I18N_ANALYZER = {
         'anv.noChart': 'Diese Aufzeichnung hat keine Kurven: Das Match wurde abgebrochen.',
         'anv.m_state': 'Aufzeichnung', 'anv.m_mode': 'Modus', 'anv.m_date': 'Gespielt', 'anv.m_length': 'Dauer', 'anv.m_pace': 'Ablauf', 'anv.m_speed': 'Tempo', 'anv.m_difficulty': 'Schwierigkeit',
         'anv.m_turns': 'Züge', 'anv.m_missed': 'Verpasste Runden', 'anv.m_interventions': 'Eingriffe von Menschen', 'anv.m_adaptations': 'Anpassungen des Harness', 'anv.m_unreadable': 'Unlesbare Zeilen',
-        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt-Version', 'anv.m_seed': 'Karten-Seed', 'anv.m_conditions': 'Bedingungen', 'anv.m_file': 'Datei', 'anv.m_playback': 'Wiedergabe', 'anv.m_rules': 'Regeln',
+        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt-Version', 'anv.m_seed': 'Karten-Seed', 'anv.m_conditions': 'Bedingungen', 'anv.m_file': 'Datei', 'anv.m_playback': 'Wiedergabe', 'anv.m_rules': 'Regeln', 'anv.m_camera': 'Auto-Kamera', 'anv.cameraShots': 'Aufgezeichnet, {n} Einstellungen. Die Wiedergabe folgt ihnen', 'anv.autoRecorded': 'Zeigt, was die Auto-Kamera im Match selbst gezeigt hat',
         'anv.verifyReady': 'Lässt sich aus {n} aufgezeichneten Eingaben erneut abspielen; jede wird mit der Aufzeichnung verglichen.', 'anv.verifying': '{n} von {m} aufgezeichneten Eingaben geprüft; alle stimmen mit der Aufzeichnung überein.'
     },
     es: {
@@ -6117,7 +6117,7 @@ const I18N_ANALYZER = {
         'anv.noChart': 'Esta grabación no tiene gráficos: la partida se interrumpió.',
         'anv.m_state': 'Grabación', 'anv.m_mode': 'Modo', 'anv.m_date': 'Jugada', 'anv.m_length': 'Duración', 'anv.m_pace': 'Ritmo', 'anv.m_speed': 'Velocidad', 'anv.m_difficulty': 'Dificultad',
         'anv.m_turns': 'Turnos', 'anv.m_missed': 'Rondas perdidas', 'anv.m_interventions': 'Intervenciones humanas', 'anv.m_adaptations': 'Adaptaciones del arnés', 'anv.m_unreadable': 'Líneas ilegibles',
-        'anv.m_build': 'Build', 'anv.m_prompt': 'Versión del prompt', 'anv.m_seed': 'Semilla del mapa', 'anv.m_conditions': 'Condiciones', 'anv.m_file': 'Archivo', 'anv.m_playback': 'Reproducción', 'anv.m_rules': 'Reglas',
+        'anv.m_build': 'Build', 'anv.m_prompt': 'Versión del prompt', 'anv.m_seed': 'Semilla del mapa', 'anv.m_conditions': 'Condiciones', 'anv.m_file': 'Archivo', 'anv.m_playback': 'Reproducción', 'anv.m_rules': 'Reglas', 'anv.m_camera': 'Cámara automática', 'anv.cameraShots': 'Grabada, {n} planos. La reproducción los sigue', 'anv.autoRecorded': 'Muestra lo que mostró la cámara automática en la propia partida',
         'anv.verifyReady': 'Se puede volver a jugar a partir de sus {n} entradas grabadas; cada una se compara con la grabación.', 'anv.verifying': '{n} de {m} entradas grabadas comprobadas; todas coinciden con la grabación.'
     },
     zh: {
@@ -6135,7 +6135,7 @@ const I18N_ANALYZER = {
         'anv.noChart': '此录制没有曲线：对局被中断。',
         'anv.m_state': '录制', 'anv.m_mode': '模式', 'anv.m_date': '对局时间', 'anv.m_length': '时长', 'anv.m_pace': '节奏', 'anv.m_speed': '速度', 'anv.m_difficulty': '难度',
         'anv.m_turns': '回合', 'anv.m_missed': '错过的轮次', 'anv.m_interventions': '人为干预', 'anv.m_adaptations': '框架适配', 'anv.m_unreadable': '无法读取的行',
-        'anv.m_build': '版本', 'anv.m_prompt': '提示词版本', 'anv.m_seed': '地图种子', 'anv.m_conditions': '条件', 'anv.m_file': '文件', 'anv.m_playback': '回放', 'anv.m_rules': '规则',
+        'anv.m_build': '版本', 'anv.m_prompt': '提示词版本', 'anv.m_seed': '地图种子', 'anv.m_conditions': '条件', 'anv.m_file': '文件', 'anv.m_playback': '回放', 'anv.m_rules': '规则', 'anv.m_camera': '自动镜头', 'anv.cameraShots': '已录制 {n} 个镜头，回放时会跟随', 'anv.autoRecorded': '显示比赛当时自动镜头所拍的画面',
         'anv.verifyReady': '可根据 {n} 条已录制的输入重新播放，每条都会与录制内容核对。', 'anv.verifying': '已核对 {m} 条录制输入中的 {n} 条，全部与录制一致。'
     }
 };

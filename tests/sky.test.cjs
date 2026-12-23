@@ -64,6 +64,10 @@ test('the sky burns until just before the last of the sun is gone', () => {
     assert.doesNotMatch(s, /0?\.0245/, 'its size is written down once');
     assert.equal((s.match(/uSunDisc\.xyz, \$\{EngineSky\.SUN_SIZE\}/g) || []).length, 2);
     assert.match(s, /R = EngineSky\.SUN_SIZE\/z;/, 'the bloom leaves out the disc that is drawn');
+    // The moon goes by the sun (build 1487, asp67: "60% of the sunsize"), its halo by the moon.
+    assert.equal(K.MOON_SIZE, K.SUN_SIZE * .6);
+    assert.match(s, /onDisc\(d, uMoonDisc\.xyz, \$\{EngineSky\.MOON_SIZE\}\)/); assert.doesNotMatch(s, /0?\.0195/);
+    assert.equal((s.match(/uMoonDisc\.xyz\), 0\.0\), \$\{halo\(/g) || []).length, 2);
     assert.ok(K.burning(-0.6 * rim) > 0.98, 'and with only the last sliver left');
     assert.ok(K.burning(-2.6 * rim) < 0.5 && K.burning(-10) === 0, 'then it goes');
     for (let el = -12; el < 5; el += 0.1) assert.ok(K.burning(el + 0.1) >= K.burning(el) - 1e-12, 'without a flicker');

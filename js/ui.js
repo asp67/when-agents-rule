@@ -8645,6 +8645,15 @@ class UIManager {
         const rs = this._anResim, a = this.analyzer;
         if (!rs || rs.peek || !a || !a.autoCam || !rs.world || typeof Director !== 'function') return null;
         if (!rs.director) rs.director = new Director(rs.world);
+        // What the match's own auto camera showed, where the recording has it. A unit picked
+        // on stage goes before it, and the director takes the stretches it does not cover.
+        if (rs.camera === undefined) rs.camera = typeof RecordedCamera === 'function' ? RecordedCamera.from(a) : null;
+        if (rs.camera && !(this._anPicked && this._anPicked.ent)) {
+            const cv = this.game.renderer.canvas, pose = rs.camera.pose(rs.step, performance.now(),
+                { perSec: rs.playing && rs.status === 'running' && rs.seekTo == null ? 20 * rs.speed : 0, aspect: cv && cv.clientHeight ? cv.clientWidth / cv.clientHeight : null });
+            // The director, when its turn comes, begins with a cut of its own.
+            if (pose) { rs.world._camFollow = null; rs.director.shot = null; return pose; }
+        }
         // A unit or building picked on stage is followed, as a click follows one live.
         const p = this._anPicked, prev = rs.world._camFollow;
         const want = p && p.ent ? (p.kind === 'unit' ? { kind: 'units', units: [p.ent] } : { kind: 'ent', ent: p.ent }) : null;
@@ -8715,6 +8724,9 @@ class UIManager {
         const tick = now => {
             if (rs !== this._anResim) return;
             const dt = Math.min(250, now - last); last = now;
+            // The match itself may have changed its speed here: "1x" goes with it (anPace).
+            const speed = this.anReplaySpeed() * this.anPace();
+            if (speed !== rs.speed) { rs.speed = speed; this.anRenderDeck(); }
             // The target may run ahead of the world by about a second of play and no more.
             // It used to grow for as long as the worker was busy, so after a long seek the
             // next request was for everything played "meanwhile" -- a second freeze, the
@@ -9100,7 +9112,8 @@ class UIManager {
             const at = UIManager.askIndex(a.order);
             const pairs = UIManager.timePairs(a.inputs.filter(x => x.kind === 'observe')
                 .map(x => [a.order[at.get(x.playerId + '#' + x.turnCount)]?._sec, x.step]).filter(([s]) => Number.isFinite(s)));
-            a._timeMap = { inputs: a.inputs, pairs, ...UIManager.measuredPace(pairs, a.header) };
+            a._timeMap = { inputs: a.inputs, pairs, ...UIManager.measuredPace(pairs, a.header),
+                changes: a.inputs.filter(x => x.kind === 'speed' && x.step >= 0 && x.speed > 0).map(x => [x.step, x.speed]) };
         }
         const { pairs: P, perSec, atEnd } = a._timeMap;
         if (!P.length) return Math.round(sec * perSec);
@@ -9127,8 +9140,9 @@ class UIManager {
     static stepsPerSec(h) { return 20 * ((h && (h.simSpeed || h.normalSimSpeed || h.wonderPace)) || (h && h.build >= 1020 ? 2 : 1)); }
     // The pace a recording was played at, read off the recording: the usual steps a match
     // second between two of its observations, and those of the last stretch (a Wonder's
-    // countdown runs slower). The header is asked only where there is nothing to measure: four
-    // of the autumn's matches say "speed 2, normal 2" and were played at 80 steps a second.
+    // countdown runs slower). The header is asked only where there is nothing to measure: it has
+    // the speed a match was started at, and four of the autumn's matches were switched from 2
+    // to 4 in their first minute.
     static measuredPace(pairs, header) {
         const slopes = [];
         for (let i = 0, k = 1; k < pairs.length; k++) if (pairs[k][0] - pairs[i][0] >= 20) { slopes.push((pairs[k][1] - pairs[i][1]) / (pairs[k][0] - pairs[i][0])); i = k; }

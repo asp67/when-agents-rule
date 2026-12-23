@@ -24,9 +24,10 @@ const file = name => fs.readdirSync(path.join(ROOT, 'samples')).find(f => f.star
 const open = (h, name) => { const a = h.u.analyzer = new h.TA(h.u); a.load(read('samples/' + file(name)), name); return a; };
 
 test('the clock of Playback is the match\'s own, also in a match started at double speed', () => {
-    // The one of 7 November calls itself speed 2 in its header, and was played at 4.
+    // The one of 7 November was started at speed 2 and switched to 4 in its first minute.
     for (const [name, pace] of [['2026-12-02_chatgpt-gpt6.2-sol', 4], ['2026-10-01_glm5.3', 2], ['2026-11-07_pi-hy4', 4]]) {
         const h = page(), a = open(h, name), { u } = h, total = a.durationSec();
+        a.seek(a.order.length - 1);
         assert.equal(u.anPace(), pace, name);
         for (const share of [0, .1, .35, .6, .85, .99]) {
             const sec = total * share, back = u.anResimSecAtStep(u.anResimStepAtSec(sec));
@@ -51,6 +52,32 @@ test('1x is the pace the match was played at, and only speeds the replay can hol
     open(h, '2026-10-01_glm5.3');
     assert.deepEqual([...u.anSpeeds()], [1, 2, 4, 8, 16, 32]);
     assert.equal(u.anReplaySpeed(), 16, 'the choice goes along to the next match');
+});
+
+test('a match whose speed was changed on the way: 1x goes with it', () => {
+    const h = page(), { u } = h, a = open(h, '2026-10-28'), rs = h.world({ step: 100 });
+    const change = a.inputs.find(x => x.kind === 'speed');
+    assert.deepEqual([a.header.simSpeed, change.speed], [2, 4]);
+    assert.equal(u.anPace(), 2);
+    assert.equal(u.anReplaySpeed() * u.anPace(), 4, 'as fast as its sounds can be told apart, before');
+    rs.step = change.step + 1;
+    assert.deepEqual([u.anPace(), u.anReplaySpeed()], [4, 1], '... and after');
+    rs.step = 100; rs.seekTo = change.step + 5000;
+    assert.equal(u.anPace(), 4, 'a jump has the pace of where it goes');
+    u._anSpeed = 1; rs.seekTo = null;
+    assert.equal(u.anReplaySpeed() * u.anPace(), 2); rs.step = 90000; assert.equal(u.anReplaySpeed() * u.anPace(), 4);
+    // The loop is where the running replay takes it up.
+    assert.match(read('js/ui.js'), /const speed = this\.anReplaySpeed\(\) \* this\.anPace\(\);\s+if \(speed !== rs\.speed\)/);
+});
+
+test('with the match\'s own camera in the recording, Playback starts at the pace it was watched at', () => {
+    const h = page(), { u } = h, a = open(h, '2026-10-01_glm5.3');
+    assert.equal(u.anReplaySpeed(), 2);
+    a.camera.push({ type: 'camera', shot: 'hand', cut: false });
+    assert.equal(u.anReplaySpeed(), 2, 'steered by hand is no auto camera');
+    a.camera.push({ type: 'camera', shot: 'brawl', cut: true }, { type: 'camera', shot: 'brawl', cut: false });
+    assert.deepEqual([u.anRecordedShots(a), u.anReplaySpeed()], [1, 1]);
+    u._anSpeed = 4; assert.equal(u.anReplaySpeed(), 4, 'the reader\'s choice goes first');
 });
 
 test('one clock: the world\'s while it is shown, the place it is on its way to during a jump, the decision\'s otherwise', () => {

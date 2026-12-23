@@ -129,6 +129,7 @@ const DIR_SHOTS = {
 };
 
 class Director {
+    static get SHOTS() { return DIR_SHOTS; }   // for the recorded camera (js/camera-replay.js)
     constructor(game) {
         this.game = game;
         // TIMELAPSE. Every duration here is in CAPTURE seconds, and a video sped up

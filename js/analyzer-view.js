@@ -140,7 +140,14 @@
             const opts = [['live', t('anv.viewLive')], ['all', t('anv.viewAll')], ['seat', t('anv.viewSeat', { s: seat })]].filter(([k]) => k !== 'live' || can);
             hud.innerHTML = '<select id="anView" class="an-pill" aria-label="' + esc(t('anv.view')) + '" title="' + esc(t(view === 'all' ? 'an.viewAll' : 'anv.view')) + '" onchange="game.ui.anSetView(this.value)">'
                 + opts.map(([k, label]) => '<option value="' + k + '"' + (k === view ? ' selected' : '') + '>' + esc(label) + '</option>').join('') + '</select>'
-                + '<button type="button" data-an-auto-camera class="an-pill' + (a.autoCam ? ' is-on' : '') + '" aria-pressed="' + !!a.autoCam + '" onclick="game.ui.anToggleAutoCam()">' + esc(t('an.autoCam')) + '</button>';
+                + '<button type="button" data-an-auto-camera class="an-pill' + (a.autoCam ? ' is-on' : '') + '" aria-pressed="' + !!a.autoCam + '"' + (this.anRecordedShots(a) ? ' title="' + esc(t('anv.autoRecorded')) + '"' : '') + ' onclick="game.ui.anToggleAutoCam()">' + esc(t('an.autoCam')) + '</button>';
+        },
+        // How many shots of the match's own auto camera the recording has (js/camera-log.js).
+        anRecordedShots(a) {
+            const lines = (a && a.camera) || [];
+            if (!this._anShots || this._anShots.lines !== lines || this._anShots.of !== lines.length)
+                this._anShots = { lines, of: lines.length, n: lines.filter(l => l && l.shot !== 'hand' && l.cut !== false).length };
+            return this._anShots.n;
         },
         anSetView(v) {
             const a = this.analyzer, rs = this._anResim;
@@ -176,12 +183,20 @@
         // "1x" is the match at the pace it was played at. The replay counts in the rules' own
         // speed, of which a match has two as a rule and four when it was started at double:
         // the menu's 4x was the match's plain pace for the one and double for the other.
+        // A match whose speed was changed on the way has the pace of the moment on the map.
         anPace() {
-            const a = this.analyzer;
-            return (a && this.anResimStepAtSec(0, a) != null ? a._timeMap.perSec : UIManager.stepsPerSec(a && a.header)) / 20;
+            const a = this.analyzer, rs = this._anResim;
+            if (!a || this.anResimStepAtSec(0, a) == null) return UIManager.stepsPerSec(a && a.header) / 20;
+            const { perSec, changes } = a._timeMap;
+            if (!changes.length) return perSec / 20;
+            const step = rs ? (rs.seekTo != null ? rs.seekTo : rs.step) : this.anResimStepAtSec((a.current() || {})._sec || 0, a);
+            let pace = UIManager.stepsPerSec(a.header) / 20;
+            for (const [at, speed] of changes) if (at <= step) pace = speed;
+            return pace;
         },
-        // Where Playback starts out: as fast as its sounds can still be told apart.
-        anReplaySpeed() { const n = this._anSpeed || Math.max(1, 4 / this.anPace()); return this.anSpeeds().includes(n) ? n : this.anSpeeds().pop(); },
+        // Where Playback starts out: as it was watched if the camera of that is recorded, else
+        // as fast as its sounds can still be told apart.
+        anReplaySpeed() { const n = this._anSpeed || (this.anRecordedShots(this.analyzer) ? 1 : Math.max(1, 4 / this.anPace())); return this.anSpeeds().includes(n) ? n : this.anSpeeds().pop(); },
         // Only what the replay can hold: TOP is 1,280 steps a second, about half of what
         // this computer's class manages with nothing to draw.
         anSpeeds() { return SPEEDS.filter(n => n * this.anPace() <= TOP); },
@@ -450,6 +465,8 @@
                 : !rs ? t('anv.verifyReady', { n }) : rs.status === 'certified' ? t('an.resimCertified', { n })
                 : rs.status === 'diverged' ? t('an.resimDiverged', { t: mmss(this.anResimSecAtStep(rs.divergedAt || rs.step)), s: rs.divergedAt, n: rs.divergedSeq })
                 : t('anv.verifying', { n: rs.checked || 0, m: n }), rs && rs.status === 'diverged');
+            const shots = this.anRecordedShots(a);
+            row('camera', shots ? t('anv.cameraShots', { n: shots }) : '');
             row('rules', rs && rs.checkpoint ? t('an.resimCheckpoint', { b: rs.checkpoint.build }) : '');
             const html = '<table class="an-facts"><tbody>' + rows.join('') + '</tbody></table>' + this.anTaleHtml(), host = $('anTab_match');
             if (host._html !== html) { host._html = html; host.innerHTML = html; }

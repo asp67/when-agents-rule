@@ -54,6 +54,10 @@
     // (23 December 2026: "The sun is still way too big, change size to 0.5 of current"). Its
     // halo, the bloom's mask and the moments below at which it is gone all go by this.
     EngineSky.SUN_SIZE = .01225;
+    // The moon's, from its middle to its rim: 60% of the sun's (asp67, build 1487; it had kept
+    // its size when the sun was halved and was the larger of the two). Its halo goes by it.
+    EngineSky.MOON_SIZE = EngineSky.SUN_SIZE * .6;
+    const halo = k => (k / EngineSky.MOON_SIZE ** 2).toFixed(1);   // an exponent: the narrower the higher
     EngineSky.place = degrees => {
         const P = EngineSky.PATH, a = degrees * RAD, t = P.tilt * RAD, e = P.east * RAD;
         const x = Math.cos(a), y = Math.sin(a) * Math.cos(t), z = Math.sin(a) * Math.sin(t);
@@ -116,7 +120,7 @@
             // it is high, as haze over water does.
             float off_ = length(vec2(acos(min(near_, 1.0)), (d.y - uSunDisc.y)*0.9));
             c += uSunDisc.w*(vec3(1.0,0.58,0.16)*0.42*exp(-max(0.0, off_ - ${(EngineSky.SUN_SIZE*1.06).toFixed(5)})*26.0) + vec3(0.62,0.22,0.035)*0.42*exp(-off_*6.0));
-            c += vec3(0.16,0.20,0.27)*uMoonDisc.w*(0.45*pow(max(dot(d, uMoonDisc.xyz), 0.0), 160.0) + 0.9*pow(max(dot(d, uMoonDisc.xyz), 0.0), 1600.0));
+            c += vec3(0.16,0.20,0.27)*uMoonDisc.w*(0.45*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.061)}) + 0.9*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.61)}));
             // At dusk the sky keeps its deep colour round the sun and leaves the white to it.
             c /= 1.0 + 1.25*uDuskNow*max(0.0, max(c.r, max(c.g, c.b)) - 0.68 - 0.26*uSunDisc.w*exp(-off_*8.0));
             return c;
@@ -179,7 +183,7 @@
                 c = mix(c, fire, disc*uSunDisc.w); body = disc*uSunDisc.w;
             }
             if (uMoonDisc.w > 0.0) {
-                vec3 p = onDisc(d, uMoonDisc.xyz, 0.0195);
+                vec3 p = onDisc(d, uMoonDisc.xyz, ${EngineSky.MOON_SIZE});
                 float disc = 1.0 - smoothstep(0.955, 1.02, p.z), seas = smoothstep(.42,.66, noise(p.xy*2.1 + 4.7)*.65 + noise(p.xy*5.3 + 1.3)*.35);
                 vec3 face = mix(vec3(0.90,0.66,0.40), vec3(0.84,0.86,0.84), smoothstep(0.005, 0.085, d.y))*(1.0 - 0.24*seas)*(1.0 - 0.14*p.z*p.z);
                 c = mix(c, face, disc*uMoonDisc.w); body = max(body, disc*uMoonDisc.w);
@@ -247,7 +251,7 @@
         const b = (heavens.byMoon ? heavens.moon : heavens.sun).dir, l = Math.hypot(b[0], b[2]) || 1;
         gl.uniform3fv(U.uSkyHi, col.hi); gl.uniform3fv(U.uSkyMid, col.mid); gl.uniform3fv(U.uSkyLo, col.lo); gl.uniform3fv(U.uSkyGlow, col.glow);
         gl.uniform1f(U.uDuskNow, col.dusk); gl.uniform2f(U.uBody, b[0] / l, b[2] / l);
-        gl.uniform4f(U.uSunDisc, ...heavens.sun.dir, whole(heavens.sun.el, -1.9, -.3)); gl.uniform4f(U.uMoonDisc, ...heavens.moon.dir, whole(heavens.moon.el, -2.5, -.9));
+        gl.uniform4f(U.uSunDisc, ...heavens.sun.dir, whole(heavens.sun.el, -1.9, -.3)); gl.uniform4f(U.uMoonDisc, ...heavens.moon.dir, whole(heavens.moon.el, -1.65, -.05));
     };
     // The painter of the sky, or null where the card will not have it. Drawn first, behind
     // everything, and only on the part of the picture that is above the horizon.

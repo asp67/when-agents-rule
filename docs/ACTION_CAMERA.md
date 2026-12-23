@@ -49,8 +49,21 @@ Since build 1477 every shot of a watched arena match is one `camera` line in the
 transcript (`js/camera-log.js` lists the fields): when it ran, the camera's path, why it
 cut there and what it passed over, who was in the picture, the fights seen and for how
 long, and the decision bubbles that could be read. Stretches steered by hand are written
-as `hand`. The lines carry the simulation steps they ran over, so a replay could follow
-the same path.
+as `hand`.
+
+### Played back
+
+The analyzer's auto camera follows these lines during Playback (`js/camera-replay.js`,
+build 1487): the same shots with the same cuts at the simulation steps they were made at.
+The analyzer's own director takes over where the recording has no camera, for stretches
+steered by hand, while the window was hidden and nothing was drawn, and while a unit is
+picked on the map. Playback starts at the pace the match was watched at. Played faster, a
+shot stays on screen for two seconds at least and the ones in between are left out. A
+picture narrower than the recorded one steps back, up to one and a half times, so that a
+fight is not cut off at the sides. The time a lockstep or paused match stood still for has
+no steps and is left out.
+
+### A shortlist for a video
 
 ```
 node tools/video/shotlist.cjs <transcript.jsonl> --tape <recording.mp4> --json shots.json

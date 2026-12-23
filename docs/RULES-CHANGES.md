@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1487: the analyzer's auto camera follows the recorded one, and a smaller moon (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **Playback shows what the match's own auto camera showed** (asp67), for every match watched with the auto camera on since build 1477: the same shots with the same cuts, at the simulation steps they were made at (`js/camera-replay.js`). The analyzer's own director takes over where nothing was recorded, where somebody steered by hand, and while a unit is picked on the map. Older matches play as before.
+- Played faster than the match was, a shot stays on screen for two seconds at least and the ones in between are left out. A picture narrower than the recorded one steps back, so that a fight is not cut off at the sides.
+- **1x follows the match's own speed.** A match switched from 4x to 2x on the way was played back at one pace throughout, so its second half ran twice as fast as it had been watched. The speed changes are in the recording. With a recorded camera Playback starts at 1x. (The four recordings of 28 October and 7 November named under build 1486 were switched to double speed in their first minute; their header has the speed they were started at.)
+- **A window nobody could see is not followed.** While it was hidden nothing was drawn and the shot on screen ran on, once for six and a half minutes. It ends where the picture did, and the analyzer's own camera takes over.
+- **The record is finer:** each point of a camera's path names its simulation step, and a close picture is written down four times a second. In files from builds 1477 to 1486 a close-up of a walking unit can be off by about a tenth of the picture's height.
+- **The moon is 60% of the sun's size** (asp67), and its halo goes with it. It had kept its size when the sun was halved in build 1484, and was the larger of the two.
+
+**Tests:** `tests/camera-replay.test.cjs`, `tests/camera-log.test.cjs`, `tests/analyzer-view.test.cjs`, `tests/sky.test.cjs`.
+
 ## Build 1486: a front page, and an analyzer with one row for the match, one for time and one panel to read (23 December 2026)
 
 **Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.

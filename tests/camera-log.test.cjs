@@ -72,6 +72,21 @@ test('a fight is recorded with its seats, the time its blows were in the picture
     assert.equal(f.who.a[0], 1); assert.ok(f.over.length && f.over.every(o => o.key !== f.key));
 });
 
+test('each point names its step, and a close picture is written down four times as often', () => {
+    const w = setup(); w.game._actionCam = false;
+    w.r._halfH = 40; for (let i = 0; i < 60; i++) { w.r.cameraTarget.x += 1; w.frame(); }
+    w.game._actionCam = false; w.end();
+    const far = w.lines[w.lines.length - 1].path;
+    assert.ok(far.length >= 3 && far.length <= 5, String(far.length));
+    const c = setup(); c.game._actionCam = false;
+    c.r._halfH = 4; for (let i = 0; i < 60; i++) { c.r.cameraTarget.x += 1; c.frame(); }
+    c.end();
+    const l = c.lines[c.lines.length - 1];
+    assert.ok(l.path.length >= 11 && l.path.length <= 14, String(l.path.length));
+    // 50 ms are two steps in this world, and the frame that ends the match is one frame on.
+    for (const p of l.path) { assert.equal(p.length, 8); assert.ok(Math.abs(p[7] - (l.step[0] + p[0] / 25)) <= 2); }
+});
+
 test('steered by hand is said so, and is not a cut', () => {
     const w = setup(); w.run(2000);
     w.game._actionCam = false; w.run(65000);

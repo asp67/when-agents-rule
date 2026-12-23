@@ -5,10 +5,10 @@
 // but not whether the camera was there. Whoever cuts a video from it had to look. One
 // line per shot goes into the transcript (type "camera"): when it ran, where the camera
 // stood and went, why it cut there and what it passed over, who was in the picture, which
-// fight, and which decision bubbles could be read. tools/video/shotlist.cjs reads it.
+// fight, and which decision bubbles could be read. tools/video/shotlist.cjs reads it, and
+// the analyzer's auto camera follows it (js/camera-replay.js).
 //
-// It reads the match, the director and the renderer, and changes none of them. The path
-// carries the simulation steps the shot ran over, so a replay can follow it as well.
+// It reads the match, the director and the renderer, and changes none of them.
 //
 //   n        number of the shot            cut     false: the last shot carried on
 //   t, at    match second, wall clock      ms      how long it ran, on the wall clock
@@ -18,8 +18,9 @@
 //   seat     whose shot it is, if one seat's                next, picked, same (carried on)
 //   seats    every seat in the fight or the meeting    over the best shots passed over
 //   subject  what the camera was on        second  what it pulled to, or the enemy
-//   path     [ms, x, z, halfH, yaw, pitch, lookY] about once a second while it moves;
-//            halfH is half the height of ground in the picture, angles in degrees
+//   path     [ms, x, z, halfH, yaw, pitch, lookY, step] about once a second while it moves;
+//            halfH is half the height of ground in the picture, angles in degrees. From build
+//            1487 with the simulation step, and four times a second in a close picture
 //   aspect   width over height of the picture          night  0 full day .. 1 full night
 //   who      seat -> most of its [soldiers, workers, buildings] in the picture at once
 //   fights   blows being struck in the picture: { key, seats, ms }
@@ -30,6 +31,8 @@
 (function () {
     const TICK_MS = 250;            // how often the picture is looked over
     const PATH_MS = 1000;           // how often the camera's place is written down
+    const CLOSE_MS = 250, CLOSE = 15;   // ... and with less than this half height of ground in the picture,
+                                    // where a walking unit is a good part of it a second further on
     const MAX_MS = 60000;           // a longer shot goes on in a new line: a crash loses at most this
     const EDGE = 0.04;              // of the picture: nearer its edge does not count as in it
     const TEXT = 160;
@@ -72,7 +75,7 @@
             c.lastFrame = now;
             c.pose = [r.cameraTarget.x, r.cameraTarget.z, r._halfH, r._yaw, r._pitch, r._lookY || 0];
             c.night = Math.max(c.night, night || 0);
-            if (now - c.lastPath >= PATH_MS || !c.path.length) this.mark(c, now);
+            if (now - c.lastPath >= (r._halfH < CLOSE ? CLOSE_MS : PATH_MS) || !c.path.length) this.mark(c, now);
             if (now - c.lastTick >= TICK_MS || !c.ticked) this.look(c, r, d, shot, now);
         }
 
@@ -119,9 +122,9 @@
 
         mark(c, now) {
             c.lastPath = now;
-            const p = c.pose, at = [now - c.at, one(p[0]), one(p[1]), one(p[2]), deg(p[3]), deg(p[4]), one(p[5])];
+            const p = c.pose, at = [now - c.at, one(p[0]), one(p[1]), one(p[2]), deg(p[3]), deg(p[4]), one(p[5]), this.step()];
             const last = c.path[c.path.length - 1];
-            if (last && last.every((v, i) => i === 0 || v === at[i])) return;   // it stands still
+            if (last && last.every((v, i) => i === 0 || i === 7 || v === at[i])) return;   // it stands still
             c.path.push(at);
         }
 

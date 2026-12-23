@@ -558,8 +558,10 @@
             if (shot.cut) this._focusCut = true;
             const want = Math.max(shot.closeup ? CLOSE_MIN_HALF : MIN_HALF, Math.min(maxHalf(), shot.halfH));
             const lookY = shot.lookY || 0;
-            if (shot.cut) {
-                this._grassCut = true;
+            // A recorded camera (js/camera-replay.js) is already where it was: easing toward it
+            // would only trail behind.
+            if (shot.cut || shot.exact) {
+                if (shot.cut) this._grassCut = true;
                 // The cut IS the feature. No travel, no ease, no sailing
                 // across whatever happens to lie between two subjects --
                 // which is what made half of a recorded match dead air.
