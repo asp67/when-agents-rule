@@ -65,7 +65,7 @@ test('the shallows are lighter, greener and mirror less; light plays on the bott
     assert.match(s, /float shallow=1\.0-smoothstep\(0\.0,0\.42,coast\.g\);\s+shallow\*=shallow;/);
     assert.match(s, /body=mix\(body,body\*vec3\(1\.24,1\.30,1\.10\)\+vec3\(0\.015,0\.035,0\.025\),shallow\);/);
     assert.match(s, /body\*=1\.0\+0\.55\*shallow\*detail\*smoothstep\(0\.28,0\.52,caustic\);/);
-    assert.match(s, /vec3 sea=mix\(body\*mix\(vec3\(1\.0\),vec3\(0\.38,0\.48,0\.65\),uNight\),\s+uSkyOn > 0\.5 \? skyColour\([^;]+?\)\*mix\(0\.90,0\.46,uDuskNow\) : uSky\*0\.72,\s+fresnel\*\(uSkyOn > 0\.5 \? 0\.88 : 0\.8\)\*\(1\.0-0\.5\*shallow\)\);/);
+    assert.match(s, /vec3 sea=mix\(body\*mix\(vec3\(1\.0\),vec3\(0\.38,0\.48,0\.65\),uNight\*\(1\.0-0\.6\*uDuskNow\)\),\s+uSkyOn > 0\.5 \? skyColour\([^;]+?\)\*mix\(0\.90,0\.72,uDuskNow\) : uSky\*0\.72,\s+fresnel\*\(uSkyOn > 0\.5 \? 0\.88 : 0\.8\)\*\(1\.0-0\.5\*shallow\)\);/);
     // Out at sea (shallow 0) the colour is what it was: the body is the old one, and the mirror at full.
     assert.match(s, /vec3 body=base\*vec3\(0\.72,0\.96,1\.02\);/);
 });
@@ -74,7 +74,7 @@ test('glitter: facets of a finer ripple flash where they mirror the sun, on top 
     const s = shader();
     assert.match(s, /float towardSun=max\(dot\(wn,normalize\(eye\+uSunDir\)\),0\.0\);\s+float glint=pow\(towardSun,48\.0\);/);
     assert.match(s, /float flash=pow\(max\(dot\(normalize\(vec3\(-facet\.x,1\.0,-facet\.y\)\),normalize\(eye\+uSunDir\)\),0\.0\),160\.0\);/);
-    assert.match(s, /sea \+= uShine\*uSunColor\*\(glint\*0\.42 \+ flash\*twinkle\*detail\*0\.85\);/);
+    assert.match(s, /sea \+= calm_\*uShine\*uSunColor\*\(glint\*0\.42 \+ flash\*twinkle\*detail\*0\.85\);/);
     // Flat water mirrors the sun to the eye only from the far side of it, at its height: away from
     // that line nothing flashes, which is why the default view of a noon sea has none.
     const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
@@ -107,4 +107,28 @@ test('the foam ribbon is drawn only in Simple lighting, and the reeds stand at t
     assert.match(r, /const r = radiusAt\(p\[0\], p\[1\], LAND \+ 2 \+ rng\(\) \* 6\), x = r \* p\[0\], z = r \* p\[1\];/);
     // No rule file reads the coast's map.
     for (const f of ['js/terrain.js', 'js/game.js', 'js/simulation/island.js', 'js/simulation/position-rules.js']) assert.doesNotMatch(read(f), /coastMask|SHORE_DEEP|SHORE_WET/, f);
+});
+
+// Build 1497. asp67 with three photos: "we have to take a look at the water reflections", and
+// "the reflection path narrows the closer the sun/moon get to the horizon".
+test('the path of light on the water lies below the sun or the moon and narrows as they sink', () => {
+    const s = shader(), body = s.slice(s.indexOf('vec3 lightPath('), s.indexOf('float shadowSample('));
+    const wave = +body.match(/wide = h\.y\*([\d.]+);/)[1], floor = +body.match(/h\.y = max\(h\.y, ([\d.]+)\);/)[1];
+    assert.match(body, /exp\(-0\.5\*across\*across\/\(wide\*wide \+ size\*size\)\)/);
+    const sizes = [...s.matchAll(/lightPath\(sea, u(Sun|Moon)Disc\.xyz, ([\d.]+),/g)].map(m => [m[1], +m[2]]);
+    assert.deepEqual(sizes.map(m => m[0]), ['Sun', 'Moon'], 'each has its own');
+    // Its half width in degrees, for a body this high and water seen this steeply.
+    const sin = d => Math.sin(d / 57.29578), width = (el, down, size) => 57.29578 * Math.hypot(wave * Math.max(floor, sin(el) + sin(down)), size);
+    for (const [who, size] of sizes) {
+        for (const down of [1, 5, 15]) for (let el = 0; el < 20; el++) assert.ok(width(el, down, size) < width(el + 1, down, size), who + ' narrower the lower it stands');
+        for (const el of [0, 5, 15]) for (let down = 1; down < 30; down++) assert.ok(width(el, down, size) < width(el, down + 1, size), who + ' and wider toward the viewer');
+        assert.ok(width(0, 1, size) < .6, 'on the horizon as narrow as the disc');
+        assert.ok(width(0, 5, size) < .9 && width(14, 8, size) > 1.5);
+    }
+    // Nothing else glitters beside it, and it fades as the body climbs out of sight.
+    assert.match(s, /calm_ = 1\.0 - max\(sunOn, moonOn\);/);
+    assert.equal((s.match(/smoothstep\(0\.45, 0\.20, u(Sun|Moon)Disc\.y\)/g) || []).length, 2);
+    // The numbers of its line are worked out in the page: each must reach the card with a point.
+    const line = s.match(/const vec2 e = vec2\(\$\{([^}]+)\}, \$\{([^}]+)\}\);/).slice(1).map(t => new Function('window', 'return ' + t)({ EngineSky: { PATH: { east: 25 } } }));
+    for (const n of line) assert.match(n, /^\d+\.\d{5}$/);
 });

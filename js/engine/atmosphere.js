@@ -416,6 +416,34 @@
             return vec3(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),
                 mix(b-a,d-c,u.y)*du.x, mix(c-a,d-b,u.x)*du.y);
         }
+        // Which facets of the water could flash just now, 0 to 1. A facet keeps its size in the world
+        // until that is too small for the picture, then it doubles: near the horizon the glints stay
+        // fine lines and never turn to flicker. Laid along the line sun and moon travel, so they lie
+        // flat across the light. dist: from the eye, flat_: how steeply it looks down (sine).
+        float glints(vec2 at, float dist, float flat_) {
+            const vec2 e = vec2(${Math.cos(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)}, ${Math.sin(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)});
+            vec2 q = vec2(dot(at, vec2(-e.y, e.x)), dot(at, e));
+            float px = dist*0.00045;
+            vec2 lod = log2(max(vec2(1.0), vec2(5.0*px/1.5, 2.2*px/max(flat_, 0.01)/0.62))), i = floor(lod), f = lod - i;
+            vec2 a = q/vec2(1.5, 0.62)/exp2(i), b = a*0.5;
+            vec2 t = uTime*vec2(0.22, 0.75);
+            float aa = waveField(a + t).x, ba = waveField(vec2(b.x, a.y) + vec2(-t.x, t.y*0.8) + 7.3).x;
+            float ab = waveField(vec2(a.x, b.y) + vec2(t.x, -t.y*0.7) + 3.9).x, bb = waveField(b - t + 11.1).x;
+            return mix(mix(aa, ba, f.x), mix(ab, bb, f.x), f.y);
+        }
+        // A wave shows the sun to the eye when it leans just the right way. Under a low sun and near
+        // the horizon only the waves right below it do, so the path is as narrow as the disc; it
+        // widens toward the viewer and as the body climbs, and breaks up into single glints.
+        vec3 lightPath(vec3 sea, vec3 at, float size, vec3 eye, vec2 grad, float sparks, float far_, vec3 light, float on) {
+            if (on <= 0.0) return sea;
+            vec3 h = eye + vec3(at.x, max(at.y, 0.0), at.z); h.y = max(h.y, 0.012);
+            vec2 to = normalize(at.xz), miss = h.xz + grad*h.y*0.5;                // times h.y: as an angle
+            float across = dot(miss, vec2(-to.y, to.x)), along = dot(miss, to), wide = h.y*0.085;
+            float hit = exp(-0.5*across*across/(wide*wide + size*size))*exp(-0.5*along*along/(h.y*h.y*0.11));
+            float spark = smoothstep(0.0, 0.22, sparks - mix(0.92, mix(0.56, 0.36, far_), pow(hit, 0.38)));
+            float shine = on*(hit*mix(0.10, 0.50, far_) + spark*smoothstep(0.004, 0.25, hit)*mix(1.0, 0.60, far_));
+            return mix(sea, light*1.12, min(shine, 1.0));
+        }
         float shadowSample(vec2 uv, float depth) {
             vec2 enc = texture2D(uShadowMap, uv).rg;
             float d = dot(enc, vec2(1.0, 1.0 / 255.0));
@@ -892,25 +920,23 @@
                 body=mix(body,body*vec3(1.24,1.30,1.10)+vec3(0.015,0.035,0.025),shallow);
                 float caustic=waveField(p*0.46).x*waveField(turn*p*0.39+vec2(3.1,7.7)).x;
                 body*=1.0+0.55*shallow*detail*smoothstep(0.28,0.52,caustic);
-                vec3 sea=mix(body*mix(vec3(1.0),vec3(0.38,0.48,0.65),uNight),
-                    uSkyOn > 0.5 ? skyColour(normalize(reflect(-eye,wn)*vec3(1.0,0.55,1.0)))*mix(0.90,0.46,uDuskNow) : uSky*0.72,
+                // In the evening the troughs take the colour of the sky too, or the sea is striped blue.
+                if (uSkyOn > 0.5) body=mix(body,uSkyMid*vec3(0.62,0.60,0.80),0.72*uDuskNow*(1.0-shallow));
+                vec3 sea=mix(body*mix(vec3(1.0),vec3(0.38,0.48,0.65),uNight*(1.0-0.6*uDuskNow)),
+                    uSkyOn > 0.5 ? skyColour(normalize(reflect(-eye,wn)*vec3(1.0,0.55,1.0)))*mix(0.90,0.72,uDuskNow) : uSky*0.72,
                     fresnel*(uSkyOn > 0.5 ? 0.88 : 0.8)*(1.0-0.5*shallow));
+                float calm_ = 1.0;
                 if (uSkyOn > 0.5) {
-                    sea *= mix(1.0, 0.60, uDuskNow);   // the water itself is dark by then
-                    // The road of light on the water, toward the sun or the moon wherever it stands:
-                    // it lies on the sea below the camera even when the sky itself is out of the picture.
-                    float spark_ = waveField(turn*p*0.83+vec2(5.3,1.7)).x;
-                    vec3 back = reflect(-eye, normalize(vec3(wn.x*2.6, wn.y, wn.z*2.6)));
-                    vec2 way = normalize(back.xz + vec2(1e-5));
-                    float level_ = 0.30 + 0.70*smoothstep(0.75, 0.10, back.y);
-                    float toSun = max(dot(way, normalize(uSunDisc.xz)), 0.0), low_ = uSunDisc.w*smoothstep(0.20, 0.03, uSunDisc.y);
-                    // Broken gold: a few facets of the water flash, most stay dark, more of them the nearer
-                    // they lie to the line below the sun.
-                    float facet = smoothstep(0.62 - 0.30*pow(toSun, 90.0), 0.86, spark_*0.62 + waveField(turn*p*vec2(0.42,1.9) + uTime*vec2(0.05,0.11)).x*0.46);
-                    float road = (pow(toSun, 34.0)*0.55 + pow(toSun, 420.0)*0.75)*low_;
-                    sea += (vec3(1.0,0.46,0.11)*0.22 + vec3(1.0,0.74,0.32)*facet*1.9)*road*level_;
-                    road = pow(max(dot(way, normalize(uMoonDisc.xz)), 0.0), 60.0)*uMoonDisc.w*uNight;
-                    sea += vec3(0.62,0.72,0.86)*road*level_*(0.25 + 0.85*smoothstep(0.35,0.75,spark_))*0.42;
+                    sea *= mix(1.0, mix(0.62, 0.95, smoothstep(0.30, 0.03, eye.y)), uDuskNow);   // the water itself is dark by then; far out it is the burning sky
+                    // The path of light on the water, below the sun or the moon (build 1497).
+                    float sunOn = uSunDisc.w*smoothstep(0.45, 0.20, uSunDisc.y), moonOn = uMoonDisc.w*uNight*smoothstep(0.45, 0.20, uMoonDisc.y);
+                    calm_ = 1.0 - max(sunOn, moonOn);
+                    if (sunOn + moonOn > 0.0) {
+                        float far_ = smoothstep(0.16, 0.02, eye.y), sparks = glints(vWorld.xz, distance(uEye,vWorld), eye.y);
+                        float hot = smoothstep(0.004, 0.10, uSunDisc.y);
+                        sea = lightPath(sea, uSunDisc.xyz, 0.0085, eye, grad, sparks, far_, mix(vec3(1.0,0.60,0.20), vec3(1.0,0.97,0.88), hot), sunOn);
+                        sea = lightPath(sea, uMoonDisc.xyz, 0.0055, eye, grad, sparks, far_, vec3(0.74,0.83,0.96), moonOn*0.85);
+                    }
                 }
                 // The sun on the sea: the tight glint it always had, and with it glitter --
                 // a finer set of ripples whose facets flash where they happen to mirror the
@@ -922,7 +948,7 @@
                 vec2 facet=grad+vec2(dot(turn[0],fine.yz),dot(turn[1],fine.yz))*0.22*detail;
                 float flash=pow(max(dot(normalize(vec3(-facet.x,1.0,-facet.y)),normalize(eye+uSunDir)),0.0),160.0);
                 float twinkle=0.30+0.70*smoothstep(0.45,0.80,waveField(p*2.7+vec2(uTime*0.6,0.0)).x);
-                sea += uShine*uSunColor*(glint*0.42 + flash*twinkle*detail*0.85);
+                sea += calm_*uShine*uSunColor*(glint*0.42 + flash*twinkle*detail*0.85);      // not beside a path of light
                 sea *= 0.98+swell.x*0.04;
                 // The sea keeps the look it was tuned to: its own shoulder, then into
                 // linear with the rest.

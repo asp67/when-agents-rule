@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1497: a path of light on the water (24 December 2026)
+
+**No rule, prompt or model-facing text changed.** The sea only, on Balanced and High.
+
+- The sun and the moon lay on the sea as a glitter across its whole width. They now draw a path of
+  light right below them. It goes by which waves lean the right way: under a low body, and near the
+  horizon, only the ones straight below it, so the path is as narrow as the disc; it widens toward
+  the viewer and as the body climbs, and breaks up into single glints. The water beside it is calm.
+- In the evening the sea takes on the colours of the sky.
+- When sun or moon stand high, the sea is as it was.
+
 ## Build 1496: a smaller moon (23 December 2026)
 
 **No rule, prompt or model-facing text changed.** The sky only.
