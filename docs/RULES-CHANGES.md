@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1494: the sun keeps its shine down to the horizon (23 December 2026)
+
+**No rule, prompt or model-facing text changed.** The sky only.
+
+- In Build 1493 the glow all but ended about two degrees above the sea, and clouds covered the rest:
+  the low sun was a flat disc. The glow now grows weaker and more orange on the way down, but stays
+  until the last sliver, comes through the clouds, and the disc is brighter in the middle.
+
 ## Build 1493: the sun turns from a red-orange disc into white light (23 December 2026)
 
 **No rule, prompt or model-facing text changed.** The sky only.

@@ -184,13 +184,13 @@
                 // The air right round the disc burns with it, and lies over the disc too: with the glow
                 // only outside, it was brighter than the rim and drew a dark ring (build 1493).
                 float out_ = max(0.0, rr - 1.0);
-                c += uSunDisc.w*uDusk*(mix(vec3(.12,.05,.0), vec3(.34,.31,.20), heat)*exp(-out_*3.4) + mix(vec3(.06,.02,.0), vec3(.20,.16,.09), heat)*exp(-out_*.9));
-                // Red-orange on the horizon, gold a finger's breadth above it, then white.
-                float limb = sqrt(max(0.0, 1.0 - rr*rr));
-                vec3 fire = mix(mix(vec3(1.0,0.47,0.11), vec3(1.0,0.63,0.20), limb), vec3(1.0,0.90,0.54), smoothstep(0.0, 0.5, heat));
+                c += uSunDisc.w*uDusk*(mix(vec3(.32,.16,.03), vec3(.34,.31,.20), heat)*exp(-out_*mix(2.2, 3.4, heat)) + mix(vec3(.15,.07,.01), vec3(.20,.16,.09), heat)*exp(-out_*.9));
+                // Red-orange on the horizon with a brighter middle, gold a finger's breadth above it, then white.
+                float gold = smoothstep(0.0, 0.5, heat);
+                vec3 fire = mix(vec3(1.0,0.60,0.18), vec3(1.0,0.90,0.54), gold);
                 fire = mix(fire, vec3(1.0,0.995,0.95), smoothstep(0.3, 1.0, heat));
-                c = mix(c, max(c, fire), disc*uSunDisc.w); body = disc*uSunDisc.w;
-                blaze = heat*uSunDisc.w*exp(-out_*1.3);      // where white light burns through a cloud
+                c = mix(c, max(c, fire) + vec3(0.0,0.20,0.18)*(1.0 - gold)*max(0.0, 1.0 - rr*rr), disc*uSunDisc.w); body = disc*uSunDisc.w;
+                blaze = mix(.62, 1.0, heat)*uSunDisc.w*exp(-out_*1.3);      // where its light comes through a cloud: weaker when low, never gone
             }
             if (uMoonDisc.w > 0.0) {
                 vec3 p = onDisc(d, uMoonDisc.xyz, ${EngineSky.MOON_SIZE});
