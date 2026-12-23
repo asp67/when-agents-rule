@@ -786,8 +786,7 @@
         const models = (pooled && pooled.models) || [];
         if (!models.length) return `<p class="bench-none">${esc(t('bench.none'))}</p>`;
 
-        const civNames = this.civNames ? this.civNames() : {};
-        const civShort = c => c ? (civNames[c] || c).slice(0, 3) : '–';
+        const civShort = c => c ? this.civSign(c) : '–';   // HTML
         const viaTag = via => {
             if (!via) return '';
             const str = String(via);
@@ -905,9 +904,9 @@
 
         const roundAxis = row('bb-axis', esc(t('series.roundsAxis')), (m, a) =>
             `<div class="bb-round-axis">${a.rounds.map(r => {
-                const fullCiv = r.civ ? (civNames[r.civ] || r.civ) : '';
+                const fullCiv = this.anCivName(r.civ);
                 const tip = [t('series.matchLabel', { r: r.round }), fullCiv, r.seat != null ? '#' + (r.seat + 1) : ''].filter(Boolean).join(' · ');
-                return `<span title="${esc(tip)}">M${esc(r.round)}${r.civ ? ' ' + esc(civShort(r.civ)) : ''}${r.seat != null ? ' #' + esc(Number(r.seat) + 1) : ''}</span>`;
+                return `<span title="${esc(tip)}">M${esc(r.round)}${r.civ ? ' ' + civShort(r.civ) : ''}${r.seat != null ? ' #' + esc(Number(r.seat) + 1) : ''}</span>`;
             }).join('')}</div>`, t('series.roundsAxisTip'));
 
         // "Where it went wrong" summary chips across all rounds
@@ -967,7 +966,7 @@
             { label: t('series.colPooled'), tip: () => t('series.colPooledTip'), val: m => m.pooled && m.pooled.index, text: (v, m) => fmtRange(v, m.spread && m.spread.index), best: 1, cls: 'is-index' },
             { label: t('series.colRating'), tip: () => t('series.colRatingTip'), val: m => m.plRating, text: v => v == null ? '–' : String(Math.round(v)), best: 1 },
             { label: t('series.colPlaces'), tip: () => t('series.colPlacesTip'), val: m => m.matches ? m.firsts / m.matches : null, text: (v, m) => `${(m.places || []).map(x => '#' + x.rank).join(' · ') || '–'} (${m.firsts}/${m.matches})`, best: 1 },
-            { label: t('series.colCivs'), tip: () => t('series.colCivsTip'), val: () => null, text: (v, m) => (m.civs || []).map((c, i) => civShort(c) + (m.seats && m.seats[i] != null ? ' #' + (m.seats[i] + 1) : '')).join(' · ') || '–' },
+            { label: t('series.colCivs'), tip: () => t('series.colCivsTip'), val: () => null, html: 1, text: (v, m) => (m.civs || []).map((c, i) => civShort(c) + (m.seats && m.seats[i] != null ? ' #' + (m.seats[i] + 1) : '')).join(' · ') || '–' },
             ...DIMS.map(k => ({
                 label: t('eval.' + k), ink: PART_INK[k],
                 rowTip: t('bench.cmp.' + k),
@@ -1009,7 +1008,7 @@
                     const v = r.val(m, a);
                     const text = r.text(v, m, a);
                     const cellTip = r.tip ? r.tip(m, a) : labelTip;
-                    return `<span${v != null && v === lead ? ' class="is-lead"' : ''}${cellTip ? ` title="${esc(cellTip)}"` : ''}>${esc(text)}</span>`;
+                    return `<span${v != null && v === lead ? ' class="is-lead"' : ''}${cellTip ? ` title="${esc(cellTip)}"` : ''}>${r.html ? text : esc(text)}</span>`;
                 }, labelTip);
         }).join('');
 
@@ -1026,7 +1025,7 @@
                 const pillars = DIMS.map(k => sc[k] == null ? '–' : Math.round(sc[k])).join('·');
                 const detailedTip = DIMS.map(k => `${t('eval.' + k)}: ${sc[k] == null ? '–' : Math.round(sc[k])}`).join(' · ');
                 return `<div class="bb-round-cell" title="${esc(detailedTip)}">`
-                    + `<span><em class="bb-r-rank${r.rank === 1 ? ' is-win' : ''}">#${r.rank || '?'}</em> ${esc(civShort(r.civ))}${r.seat != null ? ' S' + (r.seat + 1) : ''}</span>`
+                    + `<span><em class="bb-r-rank${r.rank === 1 ? ' is-win' : ''}">#${r.rank || '?'}</em> ${civShort(r.civ)}${r.seat != null ? ' S' + (r.seat + 1) : ''}</span>`
                     + `<b title="${esc(t('eval.indexDesc'))}">${sc.index == null ? '–' : fmt1(sc.index)}</b>`
                     + `<small title="${esc(pillarLegendTip)}">${pillars}</small></div>`;
             }, t('series.roundRowTip'));
@@ -1307,9 +1306,9 @@
                 }
                 else if (ev.key === 'strategy') {
                     const g = s.strategy, line = (when, text) => `<li class="be-plain"><span class="be-when">${when}</span> ${esc(text)}</li>`;
-                    items = g.ages.map(a => line(clock(a.sec), t('age.' + a.age)));
+                    items = g.ages.map(a => `<li class="be-plain"><span class="be-when">${clock(a.sec)}</span> ${this.ageLabel(a.age)}</li>`);
                     if (g.clearLeadAt != null) items.push(line(clock(g.clearLeadAt), t('bench.lead') + (g.converted == null ? '' : ' · ' + t(g.converted ? 'bench.leadWon' : 'bench.leadLost'))));
-                    if (g.battles) items.push(line('⚔', t('bench.battles', { n: g.battles, destroyed: g.destroyed, lost: g.lost })));
+                    if (g.battles) items.push(line(HudIcons.mark('army'), t('bench.battles', { n: g.battles, destroyed: g.destroyed, lost: g.lost })));
                 }
                 else items = s.tactical.list.slice(-12).reverse().map(e =>
                     `<li${open(s, e.turn)}><span class="be-when">#${e.turn} ${clock(e.sec)}</span> ${esc(this.benchThreatLine(e, s))}</li>`);

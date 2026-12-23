@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..');
 function ui() {
     const context = vm.createContext({ console, Date, t: (k, v) => k + (v ? JSON.stringify(v) : ''),
         OpenAIAIManager: { MAX_COMMANDS_PER_TURN: 3 }, document: { getElementById: () => null } });
-    vm.runInContext(fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
+    vm.runInContext(require('./lib/icons.cjs') + fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
     return Object.create(context.UI.prototype);
 }
 const stats = over => Object.assign({ requests: 0, latencies: [], timeouts: 0, networkErrors: 0, parseFails: 0, noActionReturns: 0,
@@ -53,7 +53,7 @@ test('the strip shows answer time, success, missed rounds, errors, overflows and
     assert.equal(m.successRate, 4 / 6, 'contended attempts leave the denominator');
     const html = u.seatHealthHtml(m);
     assert.match(html, /31\.0s/);
-    assert.match(html, /warn[^>]*>[^<]*31/, 'a slow answer is marked');
+    assert.match(html, /sh-lat warn[^>]*><i class="res-ink res-ink-speed"[^>]*><\/i>31/, 'a slow answer is marked');
     assert.match(html, /67%/);
     assert.match(html, /sh\.missed\{&quot;n&quot;:2\}/);
     assert.match(html, /sh\.errors\{&quot;n&quot;:1\}/);

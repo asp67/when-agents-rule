@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..');
 function load(lines) {
     const context = vm.createContext({ console, t: (k, v) => k + (v ? JSON.stringify(v) : ''), document: { getElementById: () => null } });
     vm.runInContext(fs.readFileSync(path.join(root, 'js/analyzer.js'), 'utf8') + '\nthis.TA = TranscriptAnalyzer;', context);
-    vm.runInContext(fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
+    vm.runInContext(require('./lib/icons.cjs') + fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
     const ui = Object.create(context.UI.prototype);
     ui.teamDotHtml = () => '';
     ui.analyzer = new context.TA(ui);

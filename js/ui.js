@@ -2784,7 +2784,8 @@ class UIManager {
             badge.innerHTML = this.teamDotHtml ? this.teamDotHtml(r.seat, 9) : '';
             const who = el('div', 'lu-who');
             who.append(el('span', 'lu-name', r.rule ? this.ruleBasedName(r.profile, t('lu.rule')) : r.name),
-                       el('span', 'lu-civ', t('civ.' + r.civ + '.name')));
+                       el('span', 'lu-civ', ''));
+            who.lastChild.innerHTML = this.civLabel(r.civ);
             if (!r.rule && r.model && r.model !== r.name) who.append(el('span', 'lu-model', r.model));
             const tags = el('div', 'lu-tags');
             const tag = (text, cls, tip) => { const e = el('span', 'lu-tag' + (cls ? ' ' + cls : ''), text); if (tip) e.title = tip; tags.append(e); };
@@ -2945,40 +2946,40 @@ class UIManager {
             return `<span style="color:${col};font-weight:bold;">${badge} ${tg(civ.name)}</span><br>`;
         };
         // What a trebuchet does, either engine (b1110): it throws at towers only.
-        const siegeLines = (e) => `🏹 ${t('ui.engine.' + (e.advanced ? 'advanced' : 'simple'))}<br>`
-            + `⚔️ ${t('ui.throw', { dmg: e.siegeAttack || e.attack, s: Math.round((e.reloadMs || 6000) / 1000) })}<br>`
-            + `🎯 ${t('ui.range')}: ${+(e.range || 0).toFixed(1)}<br>`
-            + `👁️ ${t('ui.watch', { n: e.watch || 0 })}<br>`;
+        const siegeLines = (e) => `${HudIcons.mark('siege')}${t('ui.engine.' + (e.advanced ? 'advanced' : 'simple'))}<br>`
+            + `${HudIcons.mark('army')}${t('ui.throw', { dmg: e.siegeAttack || e.attack, s: Math.round((e.reloadMs || 6000) / 1000) })}<br>`
+            + `${HudIcons.mark('target')}${t('ui.range')}: ${+(e.range || 0).toFixed(1)}<br>`
+            + `${HudIcons.mark('sight')}${t('ui.watch', { n: e.watch || 0 })}<br>`;
         if (unit) {
             let html = ownerLine(unit);
             html += `<strong>${tg(unit.name)}</strong> <em>${this.getUnitTypeDescription(unit.unitType)}</em><br>`;
-            html += `❤️ ${t('ui.health')}: ${Math.floor(unit.health)}/${unit.maxHealth}<br>`;
+            html += `${HudIcons.mark('health')}${t('ui.health')}: ${Math.floor(unit.health)}/${unit.maxHealth}<br>`;
             if (unit.unitType === 'siege') {
                 html += siegeLines(unit);
-                html += `💨 ${t('ui.speed')}: ${unit.speed}<br>`;
+                html += `${HudIcons.mark('pace')}${t('ui.speed')}: ${unit.speed}<br>`;
                 infoDiv.innerHTML = html;
                 this.renderSpectatorSoundCaption(infoDiv);
                 return;
             }
-            html += `⚔️ ${t('ui.attack')}: ${unit.attack}<br>`;
-            html += `💨 ${t('ui.speed')}: ${unit.speed}<br>`;
+            html += `${HudIcons.mark('army')}${t('ui.attack')}: ${unit.attack}<br>`;
+            html += `${HudIcons.mark('pace')}${t('ui.speed')}: ${unit.speed}<br>`;
             if (unit.range > 1) {
-                html += `🎯 ${t('ui.range')}: ${unit.range}<br>`;
+                html += `${HudIcons.mark('target')}${t('ui.range')}: ${unit.range}<br>`;
             }
             infoDiv.innerHTML = html;
         } else if (building) {
             let html = ownerLine(building);
             html += `<strong>${tg(building.name)}</strong><br>`;
-            html += `❤️ ${t('ui.health')}: ${Math.floor(building.health)}/${building.maxHealth}<br>`;
+            html += `${HudIcons.mark('health')}${t('ui.health')}: ${Math.floor(building.health)}/${building.maxHealth}<br>`;
             // A site shows how far along it is (b1110); a tower its volley, a trebuchet
             // its throw. Every building used to show its name and health only.
             if (building.underConstruction) {
                 const pct = Math.round(Math.min(1, (building.buildProgress || 0) / (building.buildTime || 10000)) * 100);
-                html += `🏗️ ${t('ui.underConstruction', { pct })}<br>`;
+                html += `${HudIcons.mark('build')}${t('ui.underConstruction', { pct })}<br>`;
             } else if (building.type === 'tower') {
                 const arrows = typeof towerPower === 'function' ? towerPower(building.age).arrows : 1;
-                html += `⚔️ ${t('ui.volley', { n: arrows, dmg: building.attack })}<br>`;
-                html += `🎯 ${t('ui.range')}: ${building.range}<br>`;
+                html += `${HudIcons.mark('ranged')}${t('ui.volley', { n: arrows, dmg: building.attack })}<br>`;
+                html += `${HudIcons.mark('target')}${t('ui.range')}: ${building.range}<br>`;
             } else if (typeof isTrebuchetBuilding === 'function' && isTrebuchetBuilding(building.type)) {
                 html += siegeLines(building);
             }
@@ -2989,7 +2990,7 @@ class UIManager {
             infoDiv.innerHTML = `<strong>${t('res.' + node.type)}</strong><br>${t('ui.remaining', { n: Math.max(0, Math.floor(node.amount)) })}`;
         } else {
             infoDiv.innerHTML = spectator
-                ? `<p style="color:#4ecca3;font-weight:bold;">${t('spec.hint')}</p>`
+                ? `<p style="color:#4ecca3;font-weight:bold;">${HudIcons.label('spec.hint')}</p>`
                 : `<p>${t('hud.selectHint')}</p>`;
         }
         this.renderSpectatorSoundCaption(infoDiv);
@@ -3027,7 +3028,7 @@ class UIManager {
         btn.classList.toggle('sb-on', on);
         btn.classList.toggle('sb-key', mode === 'key');
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        btn.textContent = mode === 'key' ? t('spec.intentKey') : t('spec.intent');
+        HudIcons.put(btn, mode === 'key' ? 'spec.intentKey' : 'spec.intent');
         btn.title = mode === 'key' ? t('spec.intentKeyTitle') : t('spec.intentTitle');
     }
     // One overlay over the canvas, redrawn every frame while anything is showing: the
@@ -3126,8 +3127,8 @@ class UIManager {
                 + '</div>';
         }).join('')
             + (f.plans || []).map(q => '<div class="intent-bubble intent-plan" data-slot="' + q.slot + '" style="opacity:' + q.opacity.toFixed(2) + ';--seat:' + q.band + '">'
-                + this.chronicleSeatHtml(q.seat) + ' <span class="intent-call">' + this.escapeHtml(t('log.plan')) + '</span>'
-                + (q.objective ? '<span class="intent-objective">\u{1F3AF} ' + this.escapeHtml(q.objective) + '</span>' : '')
+                + this.chronicleSeatHtml(q.seat) + ' <span class="intent-call">' + HudIcons.label('log.plan') + '</span>'
+                + (q.objective ? '<span class="intent-objective">' + HudIcons.mark('target') + this.escapeHtml(q.objective) + '</span>' : '')
                 + (q.steps.length ? '<ol class="intent-steps">' + q.steps.map(x => '<li>' + this.escapeHtml(x) + '</li>').join('') + '</ol>' : '')
                 + '</div>').join('');
         if (!box.children.length) { box._broadcastPositions=null; return; }
@@ -3245,6 +3246,7 @@ class UIManager {
             round_missed: t('log.round_missed'),
             lane_answer_dropped: t('log.lane_answer_dropped'),
             assign_workers: t('log.assign_workers'),
+            repair_building: t('log.repair_building'),
             delete_unit: t('log.delete_unit'),
             destroy_building: t('log.destroy_building'),
             // Failure tags. These render in the log exactly like an action does, so
@@ -3297,21 +3299,22 @@ class UIManager {
         if (!b || !b.action) return '';
         const label = this.logActionNames()[b.action];
         if (!label) return '';
-        const icon = label.split(' ')[0], what = this.intentCallText(b);
-        return ' <span class="intent-call">' + icon + (what ? ' ' + this.escapeHtml(what) : '') + '</span>';
+        const what = this.intentCallText(b);
+        return ' <span class="intent-call">' + HudIcons.html(HudIcons.iconOf('log.' + b.action), label) + this.escapeHtml(what) + '</span>';
     }
     intentCallText(b) {
         const p = b.params || {}, seat = b.seat, name = (kind, id) => id ? this.logDetailName(kind, id, seat) : '';
         const where = p.tile ? String(p.tile).toUpperCase()
             : (p.targetX !== undefined && p.targetZ !== undefined ? Math.round(p.targetX) + ', ' + Math.round(p.targetZ) : '');
-        const plain = key => { const s = t(key); return s.includes(' ') ? s.slice(s.indexOf(' ') + 1) : s; };   // without its icon
+        const plain = key => HudIcons.plain(t(key));
         switch (b.action) {
             case 'train_unit': return name('unit', p.unitType);
             case 'build_structure': return name('building', p.buildingType);
             case 'research_tech': return name('tech', p.techId);
             case 'delete_unit': return (p.count > 1 ? p.count + '× ' : '') + name('unit', p.unitType || 'worker');
             case 'destroy_building': return name('building', p.buildingType);
-            case 'explore': return where;
+            case 'explore':
+            case 'repair_building': return where;
             case 'assign_workers': return (p.count ? p.count + ' → ' : '→ ') + (p.resourceType ? name('resource', p.resourceType) : where);
             case 'upgrade_age': {
                 const order = ['stone', 'neolithic', 'bronze', 'iron'];
@@ -3338,7 +3341,7 @@ class UIManager {
         const name = this.logActionNames()[b.action];
         if (!name) return b.text;
         const detail = this.logDetail(b.params, b.seat);
-        return name + (detail || (b.params && b.params.tile ? ' (' + b.params.tile + ')' : ''));
+        return HudIcons.plain(name) + (detail || (b.params && b.params.tile ? ' (' + b.params.tile + ')' : ''));
     }
 
     // ---- The model's view (overhaul step B1) ---------------------------------
@@ -3623,7 +3626,7 @@ class UIManager {
             }
             if (pts.length < 32) continue;
             el('path', { d: 'M' + pts.join('L') + 'Z', class: 'strat-battle' });
-            text(p.x, p.y + 5, '\u2694', 15);
+            el('image', { x: p.x - 9, y: p.y - 9, width: 18, height: 18, href: ArenaIcons.army });
         }
         // A marker: a short white line rising at 45 degrees from the spot, and at its end
         // the seat's flag -- the very flag on its flag poles, the same cloth, colour and
@@ -4264,14 +4267,15 @@ class UIManager {
         const raw = String(message == null ? '' : message);
         const isError = kind === 'error';
         // Several translations already open with their own icon; add one only if not.
-        const text = /^(⚠️|✅|❌)/.test(raw) ? raw : (isError ? '⚠️ ' : '✅ ') + raw;
+        const sign = /^(⚠️|✅|❌)/.exec(raw);
+        const html = HudIcons.mark((sign ? sign[1] !== '✅' : isError) ? 'warning' : 'ok') + this.escapeHtml(sign ? raw.slice(sign[1].length).trim() : raw);
         const infoDiv = document.getElementById('unitInfo');
         if (infoDiv && infoDiv.getClientRects && infoDiv.getClientRects().length) {
             // Borrowed: hold the periodic refresh off until we hand the card back, and
             // re-render on release rather than restoring the markup we captured — by
             // then it is seconds stale.
             this._infoBorrowed = true;
-            infoDiv.innerHTML = `<p style="color: ${isError ? '#e94560' : '#4ecca3'}; font-weight: bold;">${this.escapeHtml(text)}</p>`;
+            infoDiv.innerHTML = `<p style="color: ${isError ? '#e94560' : '#4ecca3'}; font-weight: bold;">${html}</p>`;
             clearTimeout(this._infoBorrowTimer);
             this._infoBorrowTimer = setTimeout(() => {
                 this._infoBorrowed = false;
@@ -4286,7 +4290,7 @@ class UIManager {
         if (!el) return;
         el.className = 'app-notice ' + (isError ? 'is-error' : 'is-info');
         el.setAttribute('role', isError ? 'alert' : 'status');
-        el.textContent = text;
+        el.innerHTML = html;
         el.hidden = false;
         clearTimeout(this._noticeTimer);
         // Long enough to read a sentence twice; an error stays a little longer.
@@ -4355,7 +4359,7 @@ class UIManager {
         div.className = 'wonder-announce';
         div.innerHTML = `
             <div class="wa-inner">
-                <div class="wa-emoji">🏛️</div>
+                <div class="wa-emoji">${HudIcons.mark('wonder')}</div>
                 <div class="wa-title">${t('wonder.built', { name: this.escapeHtml(name) })}</div>
                 <div class="wa-sub">${t('wonder.holdMsg', { s: holdSecs })}</div>
             </div>`;
@@ -4405,7 +4409,7 @@ class UIManager {
         if (infoDiv) {
             infoDiv.classList.add('spectator-card');
             document.body.appendChild(infoDiv);
-            infoDiv.innerHTML = `<p style="color: #4ecca3; font-weight: bold;">${t('spec.hint')}</p>`;
+            infoDiv.innerHTML = `<p style="color: #4ecca3; font-weight: bold;">${HudIcons.label('spec.hint')}</p>`;
         }
 
         // Wire the decision-log scroll → toggle the "to top" arrow (once).
@@ -4883,22 +4887,28 @@ class UIManager {
             // Badge + civ ICON only: the names wrapped the row onto two lines for no
             // information gain, since the badge already identifies the seat. The full
             // name stays as the tooltip.
-            const icon = this.civIcon(p.civilization);
+            const icon = HudIcons.iconOf(`civ.${p.civilization}.name`);
             // aria-pressed, not aria-checked: these are independent toggles, not a
             // radio group, and a screen reader should say so.
             return `<button class="ai-log-chip${isOn ? ' is-on' : ''}" data-player="${this.escapeHtml(p.id)}"
                         onclick="game.ui.setLogPlayerFilter(${this.jsArg(p.id)})"
-                        aria-pressed="${isOn}" aria-label="${civ}" title="${civ}">${this.teamDotHtml(p.seat, 9)}<span class="ai-log-chip-icon">${icon || civ}</span></button>`;
+                        aria-pressed="${isOn}" aria-label="${civ}" title="${civ}">${this.teamDotHtml(p.seat, 9)}<span class="ai-log-chip-icon">${icon ? HudIcons.mark(icon) : civ}</span></button>`;
         }).join('');
     }
 
-    // The civ's emoji, taken from the localized display name ("⚔️ Greeks" -> "⚔️"),
-    // which is where this project already keeps them. Falls back to '' if a
-    // translation ever drops the prefix, and callers then show the name instead.
-    civIcon(civKey) {
-        const full = (t(`civ.${civKey}.name`) || '').trim();
-        const first = full.split(/\s+/)[0] || '';
-        return (first && !/[\p{L}\p{N}]/u.test(first)) ? first : '';
+    // A people and an age as HTML: the picture and the name (build 1490). In a table with
+    // room for one sign, civSign is the picture alone, named by its tooltip.
+    civLabel(id) {
+        const icon = HudIcons.iconOf('civ.' + id + '.name');
+        return (icon ? HudIcons.mark(icon) : '') + this.escapeHtml(this.anCivName(id));
+    }
+    ageLabel(id) {
+        const icon = HudIcons.iconOf('age.' + id);
+        return (icon ? HudIcons.mark(icon) : '') + this.escapeHtml(this.anAgeName(id));
+    }
+    civSign(id) {
+        const icon = HudIcons.iconOf('civ.' + id + '.name'), name = this.anCivName(id);
+        return icon ? HudIcons.html(icon, name) : this.escapeHtml(name.slice(0, 3));
     }
 
     // Everything the reader can SEE for an entry, lowercased — so searching matches
@@ -4969,7 +4979,7 @@ class UIManager {
                     const pct = Math.min(100, Math.round((hold / reqMs) * 100));
                     const civ = getCivilization(ai.civilization);
                     const col = this.legibleColor(this.identityHex(ai.id, ai.civilization, ai.seat));
-                    return `<span class="sb-wonder-entry">${i ? '' : '\u{1F3DB}️ '}<span style="color:${col};font-weight:700">${civ ? tg(civ.name) : ai.civilization}</span>${i ? '' : ' ' + t('wonder.generic')} <span class="sb-wonder-track"><span class="sb-wonder-fill" style="width:${pct}%"></span></span> ${Math.floor(hold / 1000)}/${Math.round(reqMs / 1000)}s</span>`;
+                    return `<span class="sb-wonder-entry">${i ? '' : HudIcons.mark('wonder')}<span style="color:${col};font-weight:700">${civ ? tg(civ.name) : ai.civilization}</span>${i ? '' : ' ' + t('wonder.generic')} <span class="sb-wonder-track"><span class="sb-wonder-fill" style="width:${pct}%"></span></span> ${Math.floor(hold / 1000)}/${Math.round(reqMs / 1000)}s</span>`;
                 }).join('<span class="sb-wonder-sep">·</span>');
             } else {
                 wEl.style.display = 'none';
@@ -5020,7 +5030,7 @@ class UIManager {
                 exit.id = 'broadcastExit'; exit.className = 'sb-end sb-on broadcast-exit'; exit.type = 'button';
                 // The way to analyze mode (b1011): the decisions log, the leaderboard and
                 // the controls. The bar's 📺 brings broadcast mode back.
-                exit.textContent = '\u{1F50D}'; exit.title = t('spec.broadcastExit');
+                exit.innerHTML = HudIcons.mark('look'); exit.title = t('spec.broadcastExit');
                 exit.setAttribute('aria-label', t('spec.broadcastExit'));
                 exit.onclick = () => this.toggleBroadcast(false);
                 this._broadcastExit = exit;
@@ -5029,7 +5039,7 @@ class UIManager {
                 const icon = (id, glyph, title, onclick) => {
                     const b = document.createElement('button');
                     b.id = id; b.type = 'button'; b.className = 'sb-end broadcast-ctl';
-                    b.textContent = glyph; b.title = title; b.setAttribute('aria-label', title);
+                    b.innerHTML = HudIcons.mark(glyph); b.title = title; b.setAttribute('aria-label', title);
                     b.onclick = () => { onclick(); this.renderBroadcast(); };
                     return b;
                 };
@@ -5046,12 +5056,12 @@ class UIManager {
                 ctl.className = 'broadcast-ctls';
                 // And the two overlays that either mode can carry: the Bench panels and the
                 // race chart. The bar's buttons are gone here, so these and B / R switch them.
-                ctl.append(icon('broadcastAuto', '\u{1F3AC}', t('spec.actionCamTitle'), () => this.game.toggleActionCam()),
-                    icon('broadcastIntent', '\u{1F3AF}', t('spec.intentTitle'), () => this.toggleIntentLayer()),
-                    icon('broadcastBench', '\u{1F4CA}', t('spec.benchTitle'), () => { if (this.toggleBenchView) this.toggleBenchView(); }),
-                    icon('broadcastRace', '\u{1F4C8}', t('spec.raceTitle'), () => this.toggleRaceChart()),
-                    icon('broadcastCompare', '\u2696\uFE0F', t('spec.compareTitle'), () => { if (this.toggleCompare) this.toggleCompare(); }),
-                    icon('broadcastSecond', '\u{1F3A5}', t('spec.secondTitle'), () => { if (this.toggleSecondCam) this.toggleSecondCam(); }), exit);
+                ctl.append(icon('broadcastAuto', 'auto', t('spec.actionCamTitle'), () => this.game.toggleActionCam()),
+                    icon('broadcastIntent', 'target', t('spec.intentTitle'), () => this.toggleIntentLayer()),
+                    icon('broadcastBench', 'bench', t('spec.benchTitle'), () => { if (this.toggleBenchView) this.toggleBenchView(); }),
+                    icon('broadcastRace', 'race', t('spec.raceTitle'), () => this.toggleRaceChart()),
+                    icon('broadcastCompare', 'compare', t('spec.compareTitle'), () => { if (this.toggleCompare) this.toggleCompare(); }),
+                    icon('broadcastSecond', 'camera', t('spec.secondTitle'), () => { if (this.toggleSecondCam) this.toggleSecondCam(); }), exit);
                 this._broadcastCtl = ctl;
                 document.body.append(board, wonder);
             }
@@ -5218,10 +5228,10 @@ class UIManager {
                 : '';
             return '<span class="bb-seat' + (out ? ' out' : '') + (ctrl && ctrl.pending ? ' is-thinking' : '') + '" style="--seat:' + band + '"><span class="bb-main">' + this.chronicleSeatHtml(ai.id)
                 + ' <span class="bb-age">' + this.escapeHtml(this.getAgeName(ai.age)) + '</span>'
-                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbArmy')) + '">\u2694\uFE0F ' + mil + '</span>'
-                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbWorkers')) + '">\u{1F477} ' + wk + '</span>'
-                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbBuildings')) + '">\u{1F3DB}\uFE0F ' + ai.buildings.filter(b => b.health > 0).length + '</span>'
-                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbHousing', { used: Math.floor(r.population || 0), max: Math.floor(r.maxPopulation || 0) })) + '">\u{1F3E0} ' + Math.floor(r.maxPopulation || 0) + '</span>'
+                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbArmy')) + '">' + HudIcons.mark('army') + mil + '</span>'
+                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbWorkers')) + '">' + HudIcons.mark('worker', ai.civilization) + wk + '</span>'
+                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbBuildings')) + '">' + HudIcons.mark('buildings') + ai.buildings.filter(b => b.health > 0).length + '</span>'
+                + ' <span class="bb-n" title="' + this.escapeHtml(t('spec.bbHousing', { used: Math.floor(r.population || 0), max: Math.floor(r.maxPopulation || 0) })) + '">' + HudIcons.mark('house') + Math.floor(r.maxPopulation || 0) + '</span>'
                 + (advised ? ' <span class="bb-advised" title="' + this.escapeHtml(t('sum.coachedTip')) + '">' + this.escapeHtml(t('spec.bbAdvised', { n: advised })) + '</span>' : '')
                 + '</span>' + sub + thinkBar + '</span>';
         }).join('');
@@ -5250,7 +5260,7 @@ class UIManager {
         w.style.setProperty('--seat', colorOf(holds[0].ai));
         w.innerHTML = holds.map(({ ai, hold, reqMs }) => {
             const left = Math.max(0, Math.ceil((reqMs - hold) / 1000));
-            return '<div class="bw-row" style="--seat:' + colorOf(ai) + '"><div class="bw-line">\u{1F3DB}\uFE0F ' + t('spec.bbWonder', { who: this.chronicleSeatHtml(ai.id),
+            return '<div class="bw-row" style="--seat:' + colorOf(ai) + '"><div class="bw-line">' + HudIcons.mark('wonder') + t('spec.bbWonder', { who: this.chronicleSeatHtml(ai.id),
                 t: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') }) + '</div>'
                 + '<div class="bw-track"><div class="bw-fill" style="width:' + Math.min(100, Math.round(100 * hold / reqMs)) + '%"></div></div></div>';
         }).join('');
@@ -5554,7 +5564,10 @@ class UIManager {
                 : (actionNames[entry.action] || this.escapeHtml(entry.action));
             const detail = this.logDetail(pp, entry.playerId);
             if (f.text && !this.logHaystack(entry, actionLabel, detail, tags).includes(f.text)) continue;
-            view.push({ entry, actionLabel, detail, tags });
+            // The words are what a search finds; on the card the picture stands before them.
+            const actionHtml = entry.isAdvice ? HudIcons.label('log.advice')
+                : actionNames[entry.action] ? HudIcons.label('log.' + entry.action) : actionLabel;
+            view.push({ entry, actionHtml, detail, tags });
             if (view.length >= 160) break;
         }
 
@@ -5569,7 +5582,7 @@ class UIManager {
 
         let html = '';
         const now = Date.now();
-        view.forEach(({ entry, actionLabel, detail, tags }, idx) => {
+        view.forEach(({ entry, actionHtml, detail, tags }, idx) => {
             // The head used to say how long ago the move was taken. Two things wrong
             // with that: the panel already carries the match clock, so "when" was
             // answered above -- and the number did not actually tick. This list only
@@ -5614,7 +5627,7 @@ class UIManager {
                             ${timeStr}
                             ${this.teamDotHtml(seatOf[entry.playerId], 9)}
                             <span class="log-civ" style="color: ${civColor}">${this.escapeHtml(tg(entry.civName))}</span>
-                            <span class="log-action">${t('log.advice')}</span>
+                            <span class="log-action">${actionHtml}</span>
                         </div>
                         <span class="log-reason">“${this.escapeHtml(entry.reason)}”</span>
                     </div>
@@ -5622,7 +5635,7 @@ class UIManager {
                 return;
             }
 
-            // actionLabel/detail were computed during the filter pass above.
+            // actionHtml/detail were computed during the filter pass above.
             // The entry's own flag, nothing else. This used to also sniff the action
             // NAME for "failed" or a warning emoji — so a lost turn was styled red only
             // if its tag happened to be spelled a certain way. Localising the tags
@@ -5645,7 +5658,7 @@ class UIManager {
                         ${timeStr}
                         ${this.teamDotHtml(seatOf[entry.playerId], 9)}
                         <span class="log-civ" style="color: ${civColor}">${this.escapeHtml(tg(entry.civName))}</span>
-                        <span class="log-action">${actionLabel}${this.escapeHtml(detail)}${entry.failed ? ` <span class="log-x">✗ ${t('log.rejected')}</span>` : ''}</span>
+                        <span class="log-action">${actionHtml}${this.escapeHtml(detail)}${entry.failed ? ` <span class="log-x">✗ ${t('log.rejected')}</span>` : ''}</span>
                     </div>
                     ${tags.length ? `<div class="log-tags">${tags.map(x => `<span class="log-tag is-${x.kind}" title="${this.escapeHtml(x.tip)}">${this.escapeHtml(x.label)}</span>`).join('')}</div>` : ''}
                     ${entry.reason ? `<span class="log-reason">“${this.escapeHtml(entry.reason)}”</span>` : ''}
@@ -5787,14 +5800,6 @@ class UIManager {
         const ae = document.activeElement;
         if (ae && ae.classList && ae.classList.contains('lb-advice-input')) return;
 
-        const ageNames = {
-            stone: t('age.stone'),
-            neolithic: t('age.neolithic'),
-            bronze: t('age.bronze'),
-            iron: t('age.iron')
-        };
-        const civNames = this.civNames();
-
         const profiles = this.evalSeats();
         // Build a ranked snapshot
         const rows = this.game.aiManager.aiPlayers.map(ai => {
@@ -5866,8 +5871,7 @@ class UIManager {
             const thinkPct = r.thinking ? this.thinkBarPct(mgr, r.thinkMs, timeoutMs) : 0;
             const thinkUrg = !!(mgr && mgr.turnBased && thinkPct >= 78);
             const showAdvice = adviceOpen.has(ai.id) || !!(this._adviceDrafts[ai.id]);
-            const civShort = civNames[ai.civilization] || ai.civilization;
-            const ageShort = ageNames[ai.age] || ai.age;
+            const civShort = this.anCivName(ai.civilization), ageShort = this.anAgeName(ai.age);
             const statusTag = !r.alive ? `<span class="lb-tag-elim">${t('spec.defeated')}</span>`
                 : (r.paused ? `<span class="lb-tag-paused">${t('spec.paused')}</span>`
                 : (r.thinking ? `<span class="lb-think${thinkUrg ? ' is-urgent' : ''}" onclick="event.stopPropagation(); game.ui.toggleTranscriptViewer(${this.jsArg(ai.id)})" title="${this.escapeHtml(t('spec.transcript'))}"><span class="dot"></span><span class="lb-think-sec">${Math.floor(r.thinkMs / 1000)}s</span></span>` : ''));
@@ -5882,23 +5886,23 @@ class UIManager {
                         <span class="lb-model-name">${this.escapeHtml(r.modelName)}</span>
                     </div>
                     <div class="lb-sub-row">
-                        <span class="lb-meta-civ" title="${this.escapeHtml(civShort + ' · ' + ageShort)}">${this.escapeHtml(civShort)} · ${this.escapeHtml(ageShort)}</span>
+                        <span class="lb-meta-civ" title="${this.escapeHtml(civShort + ' · ' + ageShort)}">${this.civLabel(ai.civilization)} · ${this.ageLabel(ai.age)}</span>
                         <span class="lb-sub-right">
                             ${statusTag}
                             <span class="lb-actions">
-                                ${r.isLLM ? `<button class="lb-spy${this._transcriptFor === ai.id ? ' is-on' : ''}" onclick="event.stopPropagation(); game.ui.toggleTranscriptViewer(${this.jsArg(ai.id)})" title="${t('spec.transcript')}">🔎</button>` : ''}
-                                ${(r.isLLM && r.alive) ? `<button class="lb-adv-btn${showAdvice ? ' is-on' : ''}" onclick="event.stopPropagation(); game.ui.toggleLbAdvice(${this.jsArg(ai.id)})" title="${t('spec.advicePlaceholder')}">💬${r.adviceCount ? `<b>${r.adviceCount}</b>` : ''}</button>` : ''}
-                                ${(r.isLLM && r.alive) ? `<button class="lb-pause${r.paused ? ' is-paused' : ''}" onclick="event.stopPropagation(); game.ui.togglePauseModel(${this.jsArg(ai.id)})" title="${r.paused ? t('spec.resume') : t('spec.pause')}">${r.paused ? '▶' : '⏸'}</button>` : ''}
+                                ${r.isLLM ? `<button class="lb-spy${this._transcriptFor === ai.id ? ' is-on' : ''}" onclick="event.stopPropagation(); game.ui.toggleTranscriptViewer(${this.jsArg(ai.id)})" title="${t('spec.transcript')}">${HudIcons.mark('look')}</button>` : ''}
+                                ${(r.isLLM && r.alive) ? `<button class="lb-adv-btn${showAdvice ? ' is-on' : ''}" onclick="event.stopPropagation(); game.ui.toggleLbAdvice(${this.jsArg(ai.id)})" title="${t('spec.advicePlaceholder')}">${HudIcons.mark('talk')}${r.adviceCount ? `<b>${r.adviceCount}</b>` : ''}</button>` : ''}
+                                ${(r.isLLM && r.alive) ? `<button class="lb-pause${r.paused ? ' is-paused' : ''}" onclick="event.stopPropagation(); game.ui.togglePauseModel(${this.jsArg(ai.id)})" title="${r.paused ? t('spec.resume') : t('spec.pause')}">${HudIcons.mark(r.paused ? 'play' : 'pause')}</button>` : ''}
                             </span>
                         </span>
                     </div>
                     ${profileBlock}
                     <div class="lb-empire">
                         <div class="lb-emp-grp">
-                            <span class="lb-stat">\u{1F465} ${ai.resources.population}/${ai.resources.maxPopulation}</span>
-                            <span class="lb-stat" title="${this.escapeHtml(t('spec.bbWorkers'))}">\u{1F477} ${r.workers}</span>
-                            <span class="lb-stat" title="${this.escapeHtml(t('spec.bbArmy'))}">\u2694\uFE0F ${r.military}</span>
-                            <span class="lb-stat" title="${this.escapeHtml(t('spec.bbBuildings'))}">\u{1F3DB}\uFE0F ${ai.buildings.length}</span>
+                            <span class="lb-stat" title="${this.escapeHtml(HudIcons.plain(t('res.pop')))}">${HudIcons.mark('people')}${ai.resources.population}/${ai.resources.maxPopulation}</span>
+                            <span class="lb-stat" title="${this.escapeHtml(t('spec.bbWorkers'))}">${HudIcons.mark('worker', ai.civilization)}${r.workers}</span>
+                            <span class="lb-stat" title="${this.escapeHtml(t('spec.bbArmy'))}">${HudIcons.mark('army')}${r.military}</span>
+                            <span class="lb-stat" title="${this.escapeHtml(t('spec.bbBuildings'))}">${HudIcons.mark('buildings')}${ai.buildings.length}</span>
                         </div>
                         <div class="lb-emp-grp lb-emp-res">
                             <span class="lb-stat">${this.resFigure('food', this.compactNum(ai.resources.food))}</span>
@@ -5972,7 +5976,8 @@ class UIManager {
     updateRaceChart() {
         if (!this.raceOn() || !document.getElementById('raceChart')) return;
         this.renderSummaryChart({ el: { box: 'raceChartBox', main: 'raceChartMain', title: 'raceTitle', gathered: 'raceModeGathered', power: 'raceModePower' },
-            mode: this._raceMode || 'power', marks: this.racePlanMarks(), sigKey: 'race' });
+            mode: this._raceMode || 'power', marks: this.racePlanMarks(), sigKey: 'race',
+            iconPx: 38 });   // drawn 900 wide, shown at about a third of that
         const box = document.getElementById('raceChartBox'), wait = document.getElementById('raceWait');
         if (box && wait) wait.style.display = box.style.display === 'none' ? '' : 'none';
     }
@@ -6153,9 +6158,6 @@ class UIManager {
         const controller = (this.game.openAIAIManager && this.game.openAIAIManager.aiControllers)
             ? this.game.openAIAIManager.aiControllers.find(c => c.id === ai.id) : null;
         const model = controller ? controller.model.name : t('spec.rulebased');
-        const ageNames = { stone: t('age.stone'), neolithic: t('age.neolithic'), bronze: t('age.bronze'), iron: t('age.iron') };
-        const civKey = 'civ.' + ai.civilization + '.name';
-        const civName = t(civKey) !== civKey ? t(civKey) : ai.civilization;
         const esc = s => this.escapeHtml(s);
 
         // Completed researches — each chip carries the tech's own description as a
@@ -6168,12 +6170,12 @@ class UIManager {
         const current=ai.currentResearch;
         const currentDef=current&&civ?.techTree?.[current.techId];
         const progress=current?Math.max(0,Math.min(100,Math.round(current.progressPercent??(current.duration?current.progress/current.duration*100:0)))):0;
-        const currentChip=current?`<span class="lb-fly-chip is-researching" title="${esc(currentDef?tg(currentDef.description||''):'')}">⏳ ${esc(currentDef?tg(currentDef.name):current.techId)} · ${progress}%</span>`:'';
+        const currentChip=current?`<span class="lb-fly-chip is-researching" title="${esc(currentDef?tg(currentDef.description||''):'')}">${HudIcons.mark('wait')}${esc(currentDef?tg(currentDef.name):current.techId)} · ${progress}%</span>`:'';
         const researchChips=techs.map(x=>`<span class="lb-fly-chip" title="${esc(x.desc)}">${esc(x.name)}</span>`).join('')+currentChip;
 
         // Units grouped by class; the tip describes the class (utype.* strings,
         // the same short descriptions used on selected-unit cards).
-        const unitIcons = { worker: '👷', infantry: '⚔️', ranged: '🏹', cavalry: '🐎', support: '✚', siege: '🪨' };
+        const unitIcon = k => HudIcons.mark(k === 'worker' || ArenaIcons[k] ? k : 'army', ai.civilization);
         const unitGroups = {};
         ai.units.forEach(u => {
             const k = u.type === 'worker' ? 'worker' : (u.unitType || 'infantry');
@@ -6188,10 +6190,10 @@ class UIManager {
         // thing in the same words.
         const uclass = k => { const key = 'uclass.' + k; return t(key) !== key ? t(key) : k; };
         const unitChips = Object.entries(unitGroups)
-            .map(([k, n]) => `<span class="lb-fly-chip" title="${esc(this.getUnitTypeDescription(k))}">${unitIcons[k] || '⚔️'} ${esc(uclass(k))} ×${n}</span>`).join('');
+            .map(([k, n]) => `<span class="lb-fly-chip" title="${esc(this.getUnitTypeDescription(k))}">${unitIcon(k)}${esc(uclass(k))} ×${n}</span>`).join('');
 
         // Buildings grouped by type; an "uc:" key prefix separates sites still
-        // under construction from finished ones (rendered with a 🏗 marker). Each
+        // under construction from finished ones (rendered with a hammer). Each
         // chip's tip is the building's description, like the build menu.
         const bGroups = {};
         ai.buildings.forEach(b => {
@@ -6204,7 +6206,7 @@ class UIManager {
         const bChips = Object.entries(bGroups)
             .map(([k, g]) => {
                 const uc = k.startsWith('uc:');
-                return `<span class="lb-fly-chip" title="${esc(g.desc)}">${uc ? '🏗 ' : ''}${esc(k.slice(3))} ×${g.n}</span>`;
+                return `<span class="lb-fly-chip" title="${esc(g.desc)}">${uc ? HudIcons.mark('build') : ''}${esc(k.slice(3))} ×${g.n}</span>`;
             }).join('');
 
         // Resource nodes as THIS SEAT understands them. Read from _lastNodeCounts — the
@@ -6256,23 +6258,23 @@ class UIManager {
         const obj = controller && String(controller.objective || '').trim();
         const planArr = controller && Array.isArray(controller.plan) ? controller.plan.filter(Boolean) : [];
         const planSec = (obj || planArr.length)
-            ? `<div class="lb-fly-sec"><div class="lb-fly-h">🎯 ${esc(t('log.plan'))}</div>`
+            ? `<div class="lb-fly-sec"><div class="lb-fly-h">${HudIcons.label('log.plan')}</div>`
                 + `<div class="lb-fly-body lb-fly-plan">${obj ? `<div class="lb-fly-obj">${esc(obj)}</div>` : ''}`
                 + (planArr.length ? `<ol class="lb-fly-steps">${planArr.slice(0, 6).map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '')
                 + `</div></div>`
             : '';
         el.innerHTML = `
             <div class="lb-fly-head" style="--civ:${this.legibleColor(colorHex)}">
-                <b>${esc(model)}</b><span>${esc(civName)} · ${ageNames[ai.age] || ai.age}</span>
+                <b>${esc(model)}</b><span>${this.civLabel(ai.civilization)} · ${this.ageLabel(ai.age)}</span>
             </div>
             ${planSec}
-            <div class="lb-fly-sec"><div class="lb-fly-h">🪶 ${t('spec.flyResearch')}</div>
+            <div class="lb-fly-sec"><div class="lb-fly-h">${HudIcons.mark('research')}${t('spec.flyResearch')}</div>
                 <div class="lb-fly-body">${researchChips || `<i>${t('spec.flyNone')}</i>`}</div></div>
-            <div class="lb-fly-sec"><div class="lb-fly-h">👥 ${t('spec.flyUnits', { n: ai.units.length })}</div>
+            <div class="lb-fly-sec"><div class="lb-fly-h">${HudIcons.mark('people')}${t('spec.flyUnits', { n: ai.units.length })}</div>
                 <div class="lb-fly-body">${unitChips || `<i>${t('spec.flyNone')}</i>`}</div></div>
-            <div class="lb-fly-sec"><div class="lb-fly-h">🏛️ ${t('spec.flyBuildings', { n: ai.buildings.length })}</div>
+            <div class="lb-fly-sec"><div class="lb-fly-h">${HudIcons.mark('buildings')}${t('spec.flyBuildings', { n: ai.buildings.length })}</div>
                 <div class="lb-fly-body">${bChips || `<i>${t('spec.flyNone')}</i>`}</div></div>
-            <div class="lb-fly-sec"><div class="lb-fly-h" title="${esc(t('spec.flyNodesTip'))}">⛏️ ${t('spec.flyNodes')}</div>
+            <div class="lb-fly-sec"><div class="lb-fly-h" title="${esc(t('spec.flyNodesTip'))}">${HudIcons.mark('pickaxe')}${t('spec.flyNodes')}</div>
                 <div class="lb-fly-body">${nodeChips}</div></div>`;
     }
 
@@ -6334,10 +6336,11 @@ class UIManager {
     // ----------------------------------------------------------------
     // Arena benchmark summary
     // ----------------------------------------------------------------
-    summaryReasonText(reason) {
+    summaryReasonKey(reason) {
         const key = 'sum.reason.' + reason;
-        return t(key) !== key ? t(key) : t('sum.reason.gameover');
+        return t(key) !== key ? key : 'sum.reason.gameover';
     }
+    summaryReasonText(reason) { return t(this.summaryReasonKey(reason)); }
 
     // The live seat-health strip (review #11): how the seat's endpoint is doing right now,
     // from the same metrics the results screen shows. Only what has happened is shown --
@@ -6346,7 +6349,7 @@ class UIManager {
         const bits = [];
         const esc = s => this.escapeHtml(String(s));
         const lat = m.latLate || m.avgLatency;
-        if (lat) bits.push(`<span class="sh-lat${lat > 60000 ? ' bad' : lat > 20000 ? ' warn' : ''}" title="${esc(t('sh.latencyTip'))}">\u23F1 ${(lat / 1000).toFixed(1)}s</span>`);
+        if (lat) bits.push(`<span class="sh-lat${lat > 60000 ? ' bad' : lat > 20000 ? ' warn' : ''}" title="${esc(t('sh.latencyTip'))}">${HudIcons.mark('speed')}${(lat / 1000).toFixed(1)}s</span>`);
         if (m.attempted) bits.push(`<span class="${m.successRate < 0.5 ? 'warn' : ''}" title="${esc(t('sh.successTip'))}">\u2713 ${Math.round(m.successRate * 100)}%</span>`);
         if (m.roundsMissed) bits.push(`<span class="warn" title="${esc(t('sh.missedTip'))}">${esc(t('sh.missed', { n: m.roundsMissed }))}</span>`);
         if (m.timeouts || m.networkErrors) bits.push(`<span class="bad" title="${esc(t('sh.errorsTip'))}">${esc(t('sh.errors', { n: m.timeouts + m.networkErrors }))}</span>`);
@@ -6580,6 +6583,7 @@ class UIManager {
                 ai, isWinner: ai === winnerAi, alive,
                 ageIdx: { stone: 0, neolithic: 1, bronze: 2, iron: 3 }[ai.age] || 0,
                 civName: civNames[ai.civilization] || ai.civilization,
+                civHtml: this.civLabel(ai.civilization),
                 ageName: ageNames[ai.age] || ai.age,
                 color: this.legibleColor(colorHex),
                 isLLM: !!controller,
@@ -6616,10 +6620,10 @@ class UIManager {
             const lead = reports[0];
             wEl.innerHTML = lead ? `
                 <div class="winner-card snapshot" style="--civ:${lead.color}">
-                    <div class="winner-crown">📊</div>
+                    <div class="winner-crown">${HudIcons.mark('bench')}</div>
                     <div class="winner-text">
                         <div class="winner-model">${this.escapeHtml(lead.model)}</div>
-                        <div class="winner-civ">${this.teamDotHtml(lead.ai.seat, 10)}${lead.civName} · ${t('sum.snapLeader')}</div>
+                        <div class="winner-civ">${this.teamDotHtml(lead.ai.seat, 10)}${lead.civHtml} · ${t('sum.snapLeader')}</div>
                     </div>
                     <div class="winner-score">${lead.power}<span>${t('sum.points')}</span></div>
                 </div>` : '';
@@ -6627,19 +6631,19 @@ class UIManager {
             const wr = reports.find(r => r.ai === winnerAi);
             wEl.innerHTML = `
                 <div class="winner-card" style="--civ:${wr.color}">
-                    <div class="winner-crown">\u{1F451}</div>
+                    <div class="winner-crown">${HudIcons.mark('crown')}</div>
                     <div class="winner-text">
                         <div class="winner-model">${this.escapeHtml(wr.model)}</div>
-                        <div class="winner-civ">${this.teamDotHtml(wr.ai.seat, 10)}${wr.civName} · ${wr.isLLM ? 'LLM' : t('spec.rulebased')}</div>
+                        <div class="winner-civ">${this.teamDotHtml(wr.ai.seat, 10)}${wr.civHtml} · ${wr.isLLM ? 'LLM' : t('spec.rulebased')}</div>
                     </div>
                     <div class="winner-score">${wr.power}<span>${t('sum.points')}</span></div>
                 </div>`;
         } else {
-            wEl.innerHTML = `<div class="winner-card draw"><div class="winner-text"><div class="winner-model">${t('sum.noWinner')}</div><div class="winner-civ">${t('sum.reason.mutual_destruction')}</div></div></div>`;
+            wEl.innerHTML = `<div class="winner-card draw"><div class="winner-text"><div class="winner-model">${t('sum.noWinner')}</div><div class="winner-civ">${HudIcons.label('sum.reason.mutual_destruction')}</div></div></div>`;
         }
 
         document.getElementById('summarySub').innerHTML =
-            `${this.summaryReasonText(reason)} &nbsp;·&nbsp; ${t('sum.duration')} ${durStr} &nbsp;·&nbsp; ${t('sum.models', { n: players.length })}`;
+            `${HudIcons.label(this.summaryReasonKey(reason))} &nbsp;·&nbsp; ${t('sum.duration')} ${durStr} &nbsp;·&nbsp; ${t('sum.models', { n: players.length })}`;
 
         let html = '';
         reports.forEach((r, idx) => {
@@ -6650,11 +6654,11 @@ class UIManager {
                     <div class="sum-card${r.isWinner ? ' winner' : ''}${r.alive ? '' : ' dead'}" style="--civ:${r.color}">
                         <div class="sum-card-head">
                             <span class="sum-rank">${rank}</span>
-                            <div class="sum-id"><div class="sum-model">${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civName}</div></div>
+                            <div class="sum-id"><div class="sum-model">${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civHtml}</div></div>
                             <span class="sum-power">${r.power}</span>
                         </div>
                         <div class="sum-note">${t('sum.ruleNote')}</div>
-                        <div class="sum-final">${r.ageName} · \u{1F477} ${r.workers} · ⚔️ ${r.military} · \u{1F3DB}️ ${r.buildings}${r.alive ? '' : ` · <b style="color:#ff6b81">${t('spec.defeated')}</b>`}</div>
+                        <div class="sum-final">${r.ageName} · ${HudIcons.mark('worker', r.ai.civilization)}${r.workers} · ${HudIcons.mark('army')}${r.military} · ${HudIcons.mark('buildings')}${r.buildings}${r.alive ? '' : ` · <b style="color:#ff6b81">${t('spec.defeated')}</b>`}</div>
                     </div>`;
                 return;
             }
@@ -6672,29 +6676,29 @@ class UIManager {
                 <div class="sum-card${r.isWinner ? ' winner' : ''}${r.alive ? '' : ' dead'}" style="--civ:${r.color}">
                     <div class="sum-card-head">
                         <span class="sum-rank">${rank}</span>
-                        <div class="sum-id"><div class="sum-model">${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civName}${r.alive ? '' : ` · <b style="color:#ff6b81">${t('spec.defeated')}</b>`}</div></div>
+                        <div class="sum-id"><div class="sum-model">${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civHtml}${r.alive ? '' : ` · <b style="color:#ff6b81">${t('spec.defeated')}</b>`}</div></div>
                         <span class="sum-power" title="${t('sum.endScore')}">${r.power}</span>
                     </div>
                     <div class="sum-tags">${tagsHtml}</div>
                     ${condHtml}
                     <div class="sum-metrics">
-                        <div class="sum-metric"><span>⏱ ${t('sum.mResponse')}</span><b>${avgS.toFixed(1)}s</b><i>${(m.minLatency / 1000).toFixed(1)}–${(m.maxLatency / 1000).toFixed(1)}s</i></div>
+                        <div class="sum-metric"><span>${HudIcons.mark('speed')}${t('sum.mResponse')}</span><b>${avgS.toFixed(1)}s</b><i>${(m.minLatency / 1000).toFixed(1)}–${(m.maxLatency / 1000).toFixed(1)}s</i></div>
                         ${(m.latLate && m.latEarly && m.latLate >= m.latEarly * 3)
-                            ? `<div class="sum-metric bad"><span>\u{1F4C9} ${t('sum.slowdown')}</span><b>${(m.latEarly / 1000).toFixed(1)}s \u2192 ${(m.latLate / 1000).toFixed(1)}s</b><i>${t('sum.slowdownHint')}</i></div>`
+                            ? `<div class="sum-metric bad"><span>${HudIcons.mark('wait')}${t('sum.slowdown')}</span><b>${(m.latEarly / 1000).toFixed(1)}s \u2192 ${(m.latLate / 1000).toFixed(1)}s</b><i>${t('sum.slowdownHint')}</i></div>`
                             : ''}
-                        <div class="sum-metric"><span>\u{1F9E0} ${t('sum.mDecisions')}</span><b>${m.decisions}</b><i>${t('sum.mAnswered', { n: m.responded })}${(m.roundsMissed || 0) ? ` · ${t('sum.missedRounds', { n: m.roundsMissed })}` : ''} · ${t('sum.perTurn', { n: (m.commandsPerTurn || 0).toFixed(1), max: m.maxCommands || 3 })}</i></div>
-                        <div class="sum-metric"><span>✅ ${t('sum.mSuccess')}</span><b>${Math.round(m.successRate * 100)}%</b><i>${m.succeeded}/${m.attempted - (m.contended || 0)}${(m.contended || 0) ? ` · ${t('sum.contended', { n: m.contended })}` : ''}</i></div>
-                        <div class="sum-metric"><span>\u{1F4CB} ${t('sum.mFormat')}</span><b>${Math.round(m.formatOk * 100)}%</b><i>${t('sum.mJsonOk')}</i></div>
-                        <div class="sum-metric"><span>\u{1F4AC} ${t('sum.mReasons')}</span><b>${Math.round(m.reasonRate * 100)}%</b><i>${t('sum.mOfMoves')}</i></div>
-                        <div class="sum-metric"><span>\u{1FA99} ${t('sum.mTokens')}</span><b>${this.fmtTokens(m.promptTokens + m.completionTokens)}</b><i>${(m.promptTokens + m.completionTokens) ? t('sum.mTokSplit', { p: this.fmtTokens(m.promptTokens), c: this.fmtTokens(m.completionTokens) }) : t('sum.mTokNone')}</i></div>
-                        <div class="sum-metric${errTotal ? ' err' : ''}"><span>⚠️ ${t('sum.mErrors')}</span><b>${errTotal}</b><i>${t('sum.errBreak', { to: m.timeouts, net: this.netErrLabel(m), parse: m.parseFails, cut: m.truncated || 0, na: m.noAction || 0, inv: m.invalidActions, rej: m.rejected, ctx: m.contextOverflows || 0 })}</i></div>
+                        <div class="sum-metric"><span>${HudIcons.mark('plan')}${t('sum.mDecisions')}</span><b>${m.decisions}</b><i>${t('sum.mAnswered', { n: m.responded })}${(m.roundsMissed || 0) ? ` · ${t('sum.missedRounds', { n: m.roundsMissed })}` : ''} · ${t('sum.perTurn', { n: (m.commandsPerTurn || 0).toFixed(1), max: m.maxCommands || 3 })}</i></div>
+                        <div class="sum-metric"><span>${HudIcons.mark('ok')}${t('sum.mSuccess')}</span><b>${Math.round(m.successRate * 100)}%</b><i>${m.succeeded}/${m.attempted - (m.contended || 0)}${(m.contended || 0) ? ` · ${t('sum.contended', { n: m.contended })}` : ''}</i></div>
+                        <div class="sum-metric"><span>${HudIcons.mark('format')}${t('sum.mFormat')}</span><b>${Math.round(m.formatOk * 100)}%</b><i>${t('sum.mJsonOk')}</i></div>
+                        <div class="sum-metric"><span>${HudIcons.mark('talk')}${t('sum.mReasons')}</span><b>${Math.round(m.reasonRate * 100)}%</b><i>${t('sum.mOfMoves')}</i></div>
+                        <div class="sum-metric"><span>${HudIcons.mark('tokens')}${t('sum.mTokens')}</span><b>${this.fmtTokens(m.promptTokens + m.completionTokens)}</b><i>${(m.promptTokens + m.completionTokens) ? t('sum.mTokSplit', { p: this.fmtTokens(m.promptTokens), c: this.fmtTokens(m.completionTokens) }) : t('sum.mTokNone')}</i></div>
+                        <div class="sum-metric${errTotal ? ' err' : ''}"><span>${HudIcons.mark('warning')}${t('sum.mErrors')}</span><b>${errTotal}</b><i>${t('sum.errBreak', { to: m.timeouts, net: this.netErrLabel(m), parse: m.parseFails, cut: m.truncated || 0, na: m.noAction || 0, inv: m.invalidActions, rej: m.rejected, ctx: m.contextOverflows || 0 })}</i></div>
                         ${(m.laneCount || 1) > 1
-                            ? `<div class="sum-metric" title="${t('sum.laneTip')}"><span>\u{1F500} ${t('sum.mLanes')}</span><b>${m.laneRescued || 0}</b><i>${t('sum.laneBreak', { lanes: m.laneCount, dup: m.laneDuplicates || 0, drop: m.laneDropped || 0 })}</i></div>`
+                            ? `<div class="sum-metric" title="${t('sum.laneTip')}"><span>${HudIcons.mark('assign')}${t('sum.mLanes')}</span><b>${m.laneRescued || 0}</b><i>${t('sum.laneBreak', { lanes: m.laneCount, dup: m.laneDuplicates || 0, drop: m.laneDropped || 0 })}</i></div>`
                             : ''}
                     </div>
                     <div class="sum-actions">${topActions || `<span class="sum-chip">${t('sum.noActions')}</span>`}</div>
-                    ${m.finalWord ? `<div class="sum-word"><span class="sum-word-h">\u{1F5E3}\uFE0F ${t('sum.finalWord')}</span><p>${this.escapeHtml(m.finalWord.text || m.finalWord.error || t('sum.finalWordNone'))}</p></div>` : ''}
-                    <div class="sum-final">${r.ageName} · \u{1F477} ${r.workers} · ⚔️ ${r.military} · \u{1F3DB}️ ${r.buildings} · ${['food', 'wood', 'stone', 'gold'].map(k => this.resFigure(k, r[k])).join(' ')}</div>
+                    ${m.finalWord ? `<div class="sum-word"><span class="sum-word-h">${HudIcons.mark('talk')}${t('sum.finalWord')}</span><p>${this.escapeHtml(m.finalWord.text || m.finalWord.error || t('sum.finalWordNone'))}</p></div>` : ''}
+                    <div class="sum-final">${r.ageName} · ${HudIcons.mark('worker', r.ai.civilization)}${r.workers} · ${HudIcons.mark('army')}${r.military} · ${HudIcons.mark('buildings')}${r.buildings} · ${['food', 'wood', 'stone', 'gold'].map(k => this.resFigure(k, r[k])).join(' ')}</div>
                 </div>`;
         });
         document.getElementById('summaryGrid').innerHTML = html;
@@ -6968,7 +6972,6 @@ class UIManager {
                 ? t('series.stratMeta', { seed: series.seed, levels: levels.map(l => t('ar.diffShort.' + l)).join(' / ') })
                 : t(series.schedule?.some(r => r.map > 1) ? 'series.multiMeta' : 'series.meta', { seed: series.seed });
         const more = !series.stopped && series.round < series.total;
-        const civNames = this.civNames();
         const esc = s => this.escapeHtml(String(s == null ? '' : s));
         const fmt = v => v == null ? '–' : Math.round(v);
 
@@ -6985,8 +6988,8 @@ class UIManager {
                 `${t('eval.strategy')}: ${fmt(p.strategy)}`
             ].join(' · ');
             const places = (m.places || []).map(x => x.rank).join(' · ') || '–';
-            const civs = (m.civs || []).map(c => (civNames[c] || c).slice(0, 3)).join(' · ') || '–';
-            const civsFull = (m.civs || []).map((c, i) => (civNames[c] || c) + (m.seats && m.seats[i] != null ? ` (#${m.seats[i] + 1})` : '')).join(' · ') || t('series.colCivsTip');
+            const civs = (m.civs || []).map(c => this.civSign(c)).join(' · ') || '–';
+            const civsFull = (m.civs || []).map((c, i) => this.anCivName(c) + (m.seats && m.seats[i] != null ? ` (#${m.seats[i] + 1})` : '')).join(' · ') || t('series.colCivsTip');
             return `<tr>
                 <th scope="row" title="${esc(m.model && m.model !== m.name ? m.name + ' · ' + m.model : t('series.colModelTip'))}">${esc(m.name)}</th>
                 <td class="sr-war" title="${esc(t('series.colPooledTip'))}">${fmt(p.index)}${rng}</td>
@@ -6994,7 +6997,7 @@ class UIManager {
                 <td class="sr-pl" title="${esc(t('series.colRatingTip'))}">${m.plRating}</td>
                 <td title="${esc(t('series.colPlacesTip'))}">${places}</td>
                 <td title="${esc(t('series.colFirstsTip'))}">${m.firsts}/${m.matches}</td>
-                <td title="${esc(civsFull)}">${esc(civs)}</td>
+                <td title="${esc(civsFull)}">${civs}</td>
             </tr>`;
         }).join('');
 
@@ -7007,15 +7010,15 @@ class UIManager {
         }).join('')}</div>` : '';
 
         const titleKey = more ? 'series.title' : 'series.complete';
-        const boardBtn = `<button type="button" class="menu-btn back-btn" id="seriesBoardBtn" onclick="game.ui.openLiveSeriesBoard()">${esc(t('series.openBoard'))}</button>`;
+        const boardBtn = `<button type="button" class="menu-btn back-btn" id="seriesBoardBtn" onclick="game.ui.openLiveSeriesBoard()">${HudIcons.label('series.openBoard')}</button>`;
         const actions = more
             ? `<span class="series-countdown" id="seriesCountdown"></span>
                <button type="button" class="menu-btn" onclick="game.ui.startNextSeriesMatch()">${esc(t('series.nextNow', { next: series.round + 1, n: series.total }))}</button>
-               <button type="button" class="menu-btn back-btn" id="seriesPauseBtn" onclick="game.ui.toggleSeriesAutoPause()">${esc(t(series.autoAdvance ? 'series.pause' : 'series.resume'))}</button>
+               <button type="button" class="menu-btn back-btn" id="seriesPauseBtn" onclick="game.ui.toggleSeriesAutoPause()">${HudIcons.label(series.autoAdvance ? 'series.pause' : 'series.resume')}</button>
                ${boardBtn}
                <button type="button" class="menu-btn back-btn" onclick="game.ui.endSeriesEarly()">${esc(t('series.endEarly'))}</button>`
             : `${boardBtn}
-               <button type="button" class="menu-btn" onclick="game.ui.downloadSeriesReport()">${esc(t('series.saveJson'))}</button>`;
+               <button type="button" class="menu-btn" onclick="game.ui.downloadSeriesReport()">${HudIcons.label('series.saveJson')}</button>`;
 
         el.innerHTML = `
             <div class="series-head">
@@ -7269,15 +7272,15 @@ class UIManager {
         // "Pausing" is its own face, not a spinner for politeness: between the press and
         // the stop the match really is still running, and saying "paused" then would be
         // the button lying about the world for as long as a slow endpoint takes.
-        if (pstate === 'paused')       btn.textContent = `⏸ ${t('spec.simPaused')}`;
-        else if (pstate === 'pausing') btn.textContent = `⏳ ${t('spec.simPausing')}`;
+        if (pstate === 'paused')       btn.innerHTML = `${HudIcons.mark('pause')}${t('spec.simPaused')}`;
+        else if (pstate === 'pausing') btn.innerHTML = `${HudIcons.mark('wait')}${t('spec.simPausing')}`;
         // Locked: lead with the speed that is RUNNING and keep the choice beside it,
         // struck through. The class alone said "not this" without ever saying what
         // instead, so the control answered "what did I pick" while the only question
         // being asked of it was "how fast is this going".
-        else if (locked)               btn.innerHTML = `⏱ ${this.simSpeedLabel(eff)}×`
+        else if (locked)               btn.innerHTML = `${HudIcons.mark('speed')}${this.simSpeedLabel(eff)}×`
                                            + `<span class="sb-speed-set">${this.simSpeedLabel(set)}×</span>`;
-        else                           btn.textContent = `⏱ ${this.simSpeedLabel(set)}×`;
+        else                           btn.innerHTML = `${HudIcons.mark('speed')}${this.simSpeedLabel(set)}×`;
         btn.classList.toggle('sb-on', set !== UIManager.normalSimSpeed() || pstate !== 'running');
         btn.classList.toggle('is-paused', pstate !== 'running');
         // Say WHY it is not running at the chosen speed, rather than silently lying.
@@ -7294,7 +7297,7 @@ class UIManager {
         document.querySelectorAll('#simSpeedMenu .sb-speed-opt').forEach(o => {
             const v = parseFloat(o.dataset.speed);
             if (v === 0) {
-                o.textContent = `⏸ ${t('spec.simPause')}`;
+                o.innerHTML = `${HudIcons.mark('pause')}${t('spec.simPause')}`;
                 o.classList.toggle('is-active', pstate !== 'running');
                 return;
             }
@@ -7726,7 +7729,7 @@ class UIManager {
         if (watch) watch.style.display = show ? '' : 'none';
         if (note) {
             note.style.display = show ? '' : 'none';
-            if (show) note.textContent = t('sum.transcriptNote', { turns: rec.turnsRecorded() });
+            if (show) HudIcons.put(note, 'sum.transcriptNote', { turns: rec.turnsRecorded() });
         }
     }
 
@@ -7923,9 +7926,9 @@ class UIManager {
             pBtn.classList.toggle('is-on', mode === 'power');
         }
         const titleEl = document.getElementById(el.title);
-        if (titleEl) titleEl.textContent =
-            t(mode === 'power' ? 'sum.chartTitlePower' : 'sum.chartTitleGathered');
+        if (titleEl) HudIcons.put(titleEl, mode === 'power' ? 'sum.chartTitlePower' : 'sum.chartTitleGathered');
 
+        const iconPx = S.iconPx || 18;
         const W = S.width || 900, H = 300, ML = 62, MR = 14, MT = 12, MB = 26;
         const tMax = samples[samples.length - 1].t || 1;
         let vMax = 0;
@@ -7964,10 +7967,8 @@ class UIManager {
             const lane = MT + 9 + ((pl.seat || 0) % 4) * 11;
             svg += '<line class="c-age" x1="' + x + '" y1="' + (lane + 3) + '" x2="' + x + '" y2="' + (H - MB)
                 + '" stroke="' + esc(this.chartColor(pl)) + '"/>';
-            // t('age.x') reads "🏺 Stone Age"; the marker wants only the glyph.
-            const icon = String(t('age.' + a.age) || '').trim().split(/\s+/)[0];
-            svg += '<text class="c-ageicon" x="' + x + '" y="' + lane + '" text-anchor="middle">'
-                + esc(icon) + '</text>';
+            const icon = HudIcons.iconOf('age.' + a.age);
+            if (icon) svg += HudIcons.svg(icon, X(a.t), lane, iconPx);
         });
         // Wonders get a SOLID line and their own band along the bottom — the win
         // condition starting and stopping deserves to outrank an age advance, and
@@ -7979,8 +7980,7 @@ class UIManager {
             const lost = w.event === 'lost';
             svg += '<line class="c-wonder' + (lost ? ' is-lost' : '') + '" x1="' + x + '" y1="' + MT
                 + '" x2="' + x + '" y2="' + (H - MB - 13) + '" stroke="' + esc(this.chartColor(pl)) + '"/>';
-            svg += '<text class="c-wondericon" x="' + x + '" y="' + (H - MB - 3)
-                + '" text-anchor="middle">' + (lost ? '💥' : '🏛️') + '</text>';
+            svg += HudIcons.svg(lost ? 'destroy' : 'wonder', X(w.t), H - MB - 3, iconPx);
         });
         // Marks a caller adds, as short ticks standing on the time axis in the seat's
         // colour, one row per seat so two seats' ticks never hide each other. The race
@@ -8063,8 +8063,8 @@ class UIManager {
         if (legendEl) legendEl.innerHTML =
             RES.map(([, name]) => '<span class="c-key"><i class="c-sw c-' + name + '"></i>' + esc(resWord(name)) + '</span>').join('')
             + '<span class="c-key"><i class="c-sw c-agekey"></i>' + esc(t('sum.chartAge')) + '</span>'
-            + '<span class="c-key">🏛️ ' + esc(t('sum.chartWonder')) + '</span>'
-            + '<span class="c-key">💥 ' + esc(t('sum.chartWonderLost')) + '</span>'
+            + '<span class="c-key">' + HudIcons.mark('wonder') + esc(t('sum.chartWonder')) + '</span>'
+            + '<span class="c-key">' + HudIcons.mark('destroy') + esc(t('sum.chartWonderLost')) + '</span>'
             + '<span class="c-key"><i class="c-sw c-drykey"></i>' + esc(t('sum.chartDry')) + '</span>'
             + '<span class="c-key"><i class="c-sw c-deadkey"></i>' + esc(t('sum.chartDead')) + '</span>';
     }
@@ -8214,7 +8214,7 @@ class UIManager {
             + esc(r.rule ? this.ruleBasedName(r.profile || 'standard', t('lu.rule')) : (r.name || r.model || '?')) + '</th>').join('') + '</tr>';
         const body = [
             line('tt.model', r => r.model ? esc(r.model) : null),
-            line('tt.civ', r => esc(t('civ.' + r.civ + '.name'))),
+            line('tt.civ', r => this.civLabel(r.civ)),
             line('tt.served', r => r.servedBy || r.provider ? esc([r.provider, r.servedBy].filter(Boolean).join(' · ')) : null),
             line('tt.context', r => r.context ? esc(k(r.context)) : null),
             line('tt.maxTokens', r => r.maxTokens ? esc(k(r.maxTokens)) : null),
@@ -8229,9 +8229,9 @@ class UIManager {
             line('tt.paused', r => r.paused ? '<span class="tt-warn">' + r.paused + '</span>' : null),
             line('tt.adaptations', r => Object.keys(r.adaptations).length
                 ? '<span class="tt-warn">' + Object.entries(r.adaptations).map(([kind, n]) => esc(kind) + ' ×' + n).join(', ') + '</span>' : null),
-            line('tt.result', r => r.rank == null ? null : esc(t('tt.rank', { n: r.rank })) + (r.winner ? ' 🏆' : r.alive === false ? ' ✕' : '')),
+            line('tt.result', r => r.rank == null ? null : esc(t('tt.rank', { n: r.rank })) + (r.winner ? ' ' + HudIcons.mark('trophy') : r.alive === false ? ' ✕' : '')),
         ].join('');
-        return '<section class="an-tale"><h2>' + esc(t('tt.title')) + '</h2><div class="an-tale-scroll"><table class="an-tale-table">'
+        return '<section class="an-tale"><h2>' + HudIcons.label('tt.title') + '</h2><div class="an-tale-scroll"><table class="an-tale-table">'
             + head + body + '</table></div></section>';
     }
 
@@ -9387,17 +9387,6 @@ class UIManager {
     // words. t('age.x') carries a leading glyph for the HUD, which these compact chips
     // have no room for, so it is stripped the way the results chart already does.
 
-    // Split an '🍖 Food' style label into its icon and its word. Both already live
-    // in i18n for every resource, the population and each age — the HUD prints them
-    // whole — so the analyzer takes its icons from there rather than keeping a second
-    // copy that can drift. The icon must be a PICTOGRAPH: a language whose label has no
-    // icon would otherwise donate its first word as one ('Âge' for the French age).
-    anSplitLabel(key) {
-        if (typeof hasI18n !== 'function' || !hasI18n(getUiLang(), key)) return { icon: '', text: '' };
-        const raw = String(t(key)).trim();
-        const m = raw.match(/^(\p{Extended_Pictographic}[\p{Extended_Pictographic}\uFE0F\u200D]*)\s+([\s\S]+)$/u);
-        return m ? { icon: m[1], text: m[2] } : { icon: '', text: raw };
-    }
     anAgeName(id) {
         // hasI18n, not a truthiness check on t(): a missing key comes BACK as the key
         // itself, so `t(k) || id` would have shown "age.zzz" and looked deliberate.
@@ -9870,7 +9859,7 @@ class UIManager {
             + '<span class="an-d-t"><span title="' + esc(t('anv.entry', { n: a.order.indexOf(r) + 1, total: a.order.length })) + '">' + (a.order.indexOf(r) + 1) + ' / ' + a.order.length + '</span> ' + esc(mmss(r._sec)) + '</span></div>';
 
         if (r.type === 'round_missed') {
-            return head + '<div class="an-d-missed">⏱ ' + esc(r.note || t('an.rowMissed')) + '</div>';
+            return head + '<div class="an-d-missed">' + HudIcons.mark('missed') + esc(r.note || t('an.rowMissed')) + '</div>';
         }
         // A human or the harness changed something the model did not choose. Shown as
         // recorded: the kind, and the advice text word for word.
@@ -9908,7 +9897,7 @@ class UIManager {
         if (r._objective || (r._plan && r._plan.length)) {
             plan = '<div class="an-d-plan">'
                 + '<span class="an-d-tag">' + esc(t('an.planTag')) + '</span>'
-                + (r._objective ? '<div class="an-d-obj">🎯 ' + esc(r._objective) + '</div>' : '')
+                + (r._objective ? '<div class="an-d-obj">' + HudIcons.mark('target') + esc(r._objective) + '</div>' : '')
                 + ((r._plan && r._plan.length)
                     ? '<ol class="an-d-steps">' + r._plan.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>'
                     : '')
@@ -9929,30 +9918,24 @@ class UIManager {
         // to be guessed at.
         const num = [];
         const push = (txt, title) => num.push({ txt: String(txt), title: title || '' });
-        const withIcon = (key, val) => {
-            const L = this.anSplitLabel(key);
-            push(L.icon ? L.icon + ' ' + val : L.text + ' ' + val, L.text);
-        };
+        const withIcon = (icon, key, val, civ) => num.push({ html: HudIcons.mark(icon, civ) + esc(val), title: HudIcons.plain(t(key)) });
         if (stt.epoch && stt.epoch.currentEpoch) {
-            const g = this.anSplitLabel('age.' + stt.epoch.currentEpoch);
-            push(g.icon ? g.icon + ' ' + this.anAgeName(stt.epoch.currentEpoch)
-                        : this.anAgeName(stt.epoch.currentEpoch), '');
+            num.push({ html: this.ageLabel(stt.epoch.currentEpoch) });
         }
         if (res.population != null) {
-            withIcon('res.pop', res.population + '/' + (res.maxPopulation != null ? res.maxPopulation : '?'));
+            withIcon('people', 'res.pop', res.population + '/' + (res.maxPopulation != null ? res.maxPopulation : '?'));
         }
         ['food', 'wood', 'stone', 'gold'].forEach(k => {
             if (res[k] != null) num.push({ html: this.resFigure(k, Math.round(res[k])) });
         });
-        if (wk.total != null) withIcon('res.workers', wk.total);
+        if (wk.total != null) withIcon('worker', 'res.workers', wk.total, s.civ);
         if (Array.isArray(stt.friendlyUnits)) {
             // The MILITARY, not every unit. friendlyUnits counts workers too, so a sword
             // showing its length printed the headcount a second time — 3 workers beside
             // 3 "units" while the population read 3, which says six people. Population IS
             // workers plus military, so counting the non-workers makes the row add up.
             const mil = stt.friendlyUnits.filter(u => u.type !== 'worker').length;
-            const L = this.anSplitLabel('res.military');
-            push(L.icon ? L.icon + ' ' + mil : t('an.units', { n: mil }), L.text);
+            withIcon('army', 'res.military', mil);
         }
         if (r.latencyMs) push(Math.round(r.latencyMs / 1000) + 's', '');
         if (r.tokens) push((r.tokens.prompt || 0) + '/' + (r.tokens.completion || 0) + ' tok', '');
@@ -10366,7 +10349,7 @@ class UIManager {
             this._lastEvalReport = null;
             if (card) {
                 card.innerHTML = missingSurveys.length
-                    ? `<div class="summary-eval-head"><strong>${this.escapeHtml(t('sum.evalCardTitle'))}</strong></div>${missingHtml(missingSurveys)}` : '';
+                    ? `<div class="summary-eval-head"><strong>${HudIcons.label('sum.evalCardTitle')}</strong></div>${missingHtml(missingSurveys)}` : '';
                 card.style.display = missingSurveys.length ? '' : 'none';
             }
             return;
@@ -10422,7 +10405,7 @@ class UIManager {
             const savedNote = autoSavedFile
                 ? `<p class="summary-eval-saved">${esc(t('sum.evalAutoSaved', { file: autoSavedFile }))}</p>`
                 : '';
-            card.innerHTML = `<div class="summary-eval-head"><strong>${esc(t('sum.evalCardTitle'))}</strong>`
+            card.innerHTML = `<div class="summary-eval-head"><strong>${HudIcons.label('sum.evalCardTitle')}</strong>`
                 + `<div class="summary-eval-actions">`
                 + `<button type="button" title="${esc(t('sum.evalDownloadHtmlTip'))}" onclick="game.ui.downloadSeatEvalHtml()">${esc(t('sum.evalDownloadHtml'))}</button>`
                 + `<button type="button" title="${esc(t('sum.evalDownloadJsonTip'))}" onclick="game.ui.downloadSeatEvalJson()">${esc(t('sum.evalDownloadJson'))}</button>`

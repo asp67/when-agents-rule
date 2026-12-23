@@ -12,7 +12,7 @@ const WarEval = require(path.join(root, 'js/eval/ledger.js'));
 function ui(extra) {
     const context = vm.createContext(Object.assign({ console, Date, WarEval, t: (k, v) => k + (v ? JSON.stringify(v) : ''),
         OpenAIAIManager: { MAX_COMMANDS_PER_TURN: 3 }, document: { getElementById: () => null } }, extra));
-    vm.runInContext(fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
+    vm.runInContext(require('./lib/icons.cjs') + fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', context);
     const u = Object.create(context.UI.prototype);
     u.escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     return u;
@@ -275,7 +275,7 @@ test('the saved results carry the profile as a table, and name the heuristic as 
     assert.ok(md.indexOf('## Evaluation profile') < md.indexOf('## Ranking'));
     // Without a profile (no model seat, or nothing recorded) the file is what it always was.
     assert.doesNotMatch(u.buildResultsMarkdown({ reports: [], reason: 'timeout', durStr: '10:00', playerCount: 2 }), /Evaluation profile/);
-    const src = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
+    const src = require('./lib/icons.cjs') + fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
     assert.match(src, /Legacy match heuristic \(not a capability score, not part of the profile\)/);
     // On the results screen the heuristic sits in a folded block, not on the seat cards.
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -309,7 +309,7 @@ test('the race chart is an overlay of either mode: its switch works in broadcast
     assert.match(css, /\.bench-right \{ right: 328px;/);                 // beside the leaderboard
     assert.match(css, /body\.broadcast-mode \.bench-right \{ right: 16px;/);
     // The broadcast board carries an icon for each beside its others, lit while on.
-    const src = fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
+    const src = require('./lib/icons.cjs') + fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8');
     assert.match(src, /icon\('broadcastBench'[^\n]+toggleBenchView\(\)/);
     assert.match(src, /icon\('broadcastRace'[^\n]+toggleRaceChart\(\)/);
     assert.match(src, /on\('broadcastBench', [^\n]+benchOn\(\)\);\s+on\('broadcastRace', this\.raceOn\(\)\);/);

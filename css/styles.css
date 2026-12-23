@@ -324,6 +324,11 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 .res-icon { width: 24px; height: 24px; flex: none; }
 /* The same pictures in a line of text (HudIcons.html). */
 .res-ink { display: inline-block; width: 1.5em; height: 1.5em; margin: -.2em .25em -.2em 0; vertical-align: -.2em; background: center / contain no-repeat; flex: none; }
+/* The worker's bust fills less of its square than the signs beside it. */
+.res-ink[class*="res-ink-worker-"] { background-size: 132%; }
+/* A sign alone, on a button or in a badge. */
+.broadcast-ctl .res-ink, .lb-spy .res-ink, .lb-adv-btn .res-ink, .lb-pause .res-ink, .ai-log-chip-icon .res-ink,
+.winner-crown .res-ink, .wa-emoji .res-ink, .an-flag .res-ink, .an-who > i .res-ink { margin: 0; vertical-align: middle; }
 .age-indicator {
     font-size: 1.02em; font-weight: 800; color: var(--gold-2);
     background: rgba(240,165,0,0.12); border: 1px solid rgba(240,165,0,0.3);
@@ -2247,9 +2252,6 @@ body.spectator-mode #unitInfo.spectator-card {
     margin: 5px 0 0 23px; color: #8b95ab; font-size: 0.78em; line-height: 1.45;
 }
 
-/* Age glyph sitting atop its marker; staggered by seat so simultaneous
-   advances stay readable. */
-.c-ageicon { font-size: 11px; opacity: 0.9; }
 /* Line colour repeated beside each strip: in a same-civ benchmark every strip
    name reads the same, so the swatch is what ties a strip to its line. */
 .strip-swatch {
@@ -2261,7 +2263,6 @@ body.spectator-mode #unitInfo.spectator-card {
    ending outranks an age advance, which is dashed and half-height. */
 .c-wonder { stroke-width: 2; opacity: 0.9; }
 .c-wonder.is-lost { stroke-dasharray: 5 3; }
-.c-wondericon { font-size: 12px; }
 .c-mark { stroke-width: 2.4; opacity: 0.95; }
 
 /* The race chart (overhaul step D5): the same chart, small, left of the minimap, in
@@ -2285,7 +2286,6 @@ body.spectator-mode #unitInfo.spectator-card {
 /* The chart is drawn 900 wide and shown at about a third of that: its type is set
    three times as large so it reads at the size it lands. */
 .race-chart .c-ylab, .race-chart .c-xlab { font-size: 26px; }
-.race-chart .c-ageicon, .race-chart .c-wondericon { font-size: 26px; }
 .race-chart .c-line { stroke-width: 5; }
 .race-chart .c-age { stroke-width: 3; stroke-dasharray: 7 9; }
 .race-chart .c-wonder { stroke-width: 4; }

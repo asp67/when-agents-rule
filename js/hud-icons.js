@@ -4,6 +4,7 @@
 // js/engine/units.js with the game's textures, in its civilization's colour, lit like the
 // other four. All seven are drawn at one scale, the Maya worker's, whose feather is the
 // tallest, so every head has the same size. Pictures only: nothing here is a rule.
+if (typeof module !== 'undefined' && module.exports) globalThis.ArenaIcons = require('./arena-icons.js');
 const HudIcons = {
     // What the row shows, and the label (js/i18n.js) that names it for a pointer or a screen reader.
     ROW: [['foodRes', 'food', 'res.food'], ['woodRes', 'wood', 'res.wood'], ['stoneRes', 'stone', 'res.stone'], ['goldRes', 'gold', 'res.gold'], ['popRes', 'worker', 'res.pop']],
@@ -47,8 +48,76 @@ const HudIcons = {
     sheet() {
         if (HudIcons._sheet || typeof document === 'undefined' || !document.head) return;
         const el = HudIcons._sheet = document.createElement('style');
-        el.textContent = Object.entries(HudIcons.RESOURCE).map(([k, src]) => '.res-ink-' + k + '{background-image:url("' + src + '")}').join('');
+        el.textContent = Object.entries(HudIcons.pictures()).map(([k, src]) => '.res-ink-' + k + '{background-image:url("' + src + '")}').join('');
         document.head.appendChild(el);
+    },
+    pictures() {
+        const all = Object.assign({}, HudIcons.RESOURCE, ArenaIcons);
+        for (const [civ, src] of Object.entries(HudIcons.WORKER)) all['worker-' + civ] = src;
+        return all;
+    },
+
+    // ---- The arena's signs (build 1490) --------------------------------------------------
+    // The labels in js/i18n.js open with an emoji, and one emoji stands for several things:
+    // crossed swords are the Greeks, a trained unit, the army and a new arena. So the picture
+    // goes by the label's key. A label that is not listed here keeps its text as it is.
+    KEY: {
+        'log.train_unit': 'train', 'log.research_tech': 'research', 'log.upgrade_age': 'age_up',
+        'log.build_structure': 'build', 'log.repair_building': 'repair', 'log.assign_workers': 'assign',
+        'log.move_units': 'move', 'log.attack_target': 'attack', 'log.explore': 'explore', 'log.wait': 'wait',
+        'log.delete_unit': 'delete', 'log.destroy_building': 'destroy', 'log.plan': 'plan', 'log.plan_only': 'plan',
+        'log.advice': 'talk', 'log.no_action_provided': 'talk', 'log.paused': 'pause', 'log.resumed': 'play',
+        'log.defeated': 'defeated', 'log.self_heal': 'bandage', 'log.malformed_action': 'warning',
+        'log.command_limit': 'warning', 'log.tool_call_failed': 'warning', 'log.reply_truncated': 'cut',
+        'log.request_failed': 'lost', 'log.fallback_rule_based': 'robot', 'log.round_missed': 'missed',
+        'log.lane_answer_dropped': 'back',
+        'spec.leaderboard': 'trophy', 'spec.decisions': 'plan', 'spec.hint': 'sight', 'spec.actionCam': 'auto',
+        'spec.intent': 'target', 'spec.intentKey': 'target', 'spec.bench': 'bench', 'spec.race': 'race',
+        'spec.second': 'camera', 'spec.broadcast': 'broadcast', 'wt.title': 'wonder', 'wt.hint': 'army',
+        'res.pop': 'people', 'res.military': 'army', 'tt.title': 'compare',
+        'sum.title': 'trophy', 'sum.newArena': 'army', 'sum.analyze': 'auto', 'sum.saveResults': 'bench',
+        'sum.saveTranscripts': 'look', 'sum.transcriptNote': 'look', 'sum.evalCardTitle': 'format',
+        'sum.chartTitlePower': 'race', 'sum.chartTitleGathered': 'race', 'season.open': 'trophy',
+        'sum.reason.last_standing': 'trophy', 'sum.reason.wonder': 'wonder', 'sum.reason.manual': 'pause',
+        'sum.reason.mutual_destruction': 'defeated', 'sum.reason.gameover': 'speed',
+        'series.openBoard': 'bench', 'series.saveJson': 'bench', 'series.pause': 'pause', 'series.resume': 'play',
+    },
+    // Signs in the middle of a sentence.
+    INSIDE: { 'race.key': { '\u{1F3DB}\uFE0F': 'wonder', '\u{1F4A5}': 'destroy' } },
+
+    iconOf(key) {
+        const m = /^(?:(civ)\.(\w+)\.name|(age)\.(\w+))$/.exec(key);
+        const icon = m ? (m[1] || m[3]) + '_' + (m[2] || m[4]) : HudIcons.KEY[key];
+        return ArenaIcons[icon] ? icon : null;
+    },
+    // A label's words without the emoji in front of them. Only pictographs go: an opening
+    // Spanish exclamation mark or a figure stays.
+    plain(label) { return String(label).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, ''); },
+    esc(s) { return String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'); },
+    // A picture beside words or a figure that already say what it is: nothing to read aloud.
+    mark(icon, civ) {
+        HudIcons.sheet();
+        return '<i class="res-ink res-ink-' + (icon === 'worker' ? 'worker-' + (HudIcons.WORKER[civ] ? civ : 'greek') : icon) + '" aria-hidden="true"></i>';
+    },
+    // A label as HTML, its emoji replaced by the picture.
+    label(key, params) {
+        const text = t(key, params), icon = HudIcons.iconOf(key), inside = HudIcons.INSIDE[key];
+        if (icon) return HudIcons.mark(icon) + HudIcons.esc(HudIcons.plain(text));
+        let html = HudIcons.esc(text);
+        for (const [sign, name] of Object.entries(inside || {})) html = html.replace(sign, () => HudIcons.mark(name));
+        return html;
+    },
+    // The same into an element of the page (applyI18n).
+    put(el, key, params) { el.innerHTML = HudIcons.label(key, params); },
+    // Inside a chart, centred on x and standing on y.
+    svg(icon, x, y, size) {
+        return '<image href="' + ArenaIcons[icon] + '" x="' + (x - size / 2).toFixed(1) + '" y="' + (y - size * .85).toFixed(1) + '" width="' + size + '" height="' + size + '"/>';
+    },
+    // For drawing on a canvas: the picture once it is decoded, until then null.
+    image(icon) {
+        const all = HudIcons._images || (HudIcons._images = {});
+        if (!all[icon]) { all[icon] = new Image(); all[icon].src = ArenaIcons[icon]; }
+        return all[icon].complete && all[icon].naturalWidth ? all[icon] : null;
     },
 
     RESOURCE: {

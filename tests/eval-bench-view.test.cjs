@@ -26,6 +26,7 @@ function page() {
                 let html = ''; Object.defineProperty(e, 'innerHTML', { get: () => html, set: v => { html = v; e.writes++; } }); return e; },
             body: { appendChild: e => { els[e.id] = e; }, style: { setProperty: (k, v) => { vars[k] = v; }, removeProperty: k => { delete vars[k]; } },
                 classList: { toggle: (c, on) => { if (on) body.add(c); else body.delete(c); }, contains: c => body.has(c) } } } });
+    vm.runInContext(require('./lib/icons.cjs'), context);
     for (const f of ['js/ui.js', 'js/eval/bench-view.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8') + '\nthis.UI = UIManager;', context);
     const u = Object.create(context.UI.prototype);
     u.escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -75,7 +76,7 @@ test('D2: the matrix shows the command-line scorer\'s values at match end', asyn
     // The strategy cell opens what the match recorded: the ages, the lead, the battles.
     u.benchShowEvidence('strategy', scored.seats[1].id);                // Sonnet: led clearly from 58:13 and came second
     const ev = u.benchHtml(ledger).right.split('bench-evidence')[1];
-    assert.match(ev, /6:52<\/span> age\.neolithic.*13:32<\/span> age\.bronze.*22:22<\/span> age\.iron.*58:13<\/span> bench\.lead · bench\.leadLost.*bench\.battles\{&quot;n&quot;:36,&quot;destroyed&quot;:127,&quot;lost&quot;:144\}/s);
+    assert.match(ev, /6:52<\/span> <i class="res-ink res-ink-age_neolithic".*13:32<\/span> <i class="res-ink res-ink-age_bronze".*22:22<\/span> <i class="res-ink res-ink-age_iron".*58:13<\/span> bench\.lead · bench\.leadLost.*bench\.battles\{&quot;n&quot;:36,&quot;destroyed&quot;:127,&quot;lost&quot;:144\}/s);
     assert.doesNotMatch(ev, /benchOpenTurn/);
     u.benchShowEvidence('strategy', scored.seats[1].id);
     assert.match(right, /class="bm-(up|down)" title="bench\.trendTip\{&quot;then&quot;:\d+\}">[▲▼]\d+</);

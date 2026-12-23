@@ -82,7 +82,7 @@
                 const on = a.seatFilter === s.id, name = this.anSeatName(s), winner = won && won.playerId === s.id;
                 const tip = t(on ? 'anv.everyone' : 'anv.only', { s: name }) + ' · ' + this.anCivName(s.civ) + (winner ? ' · ' + t('anv.winner') : '');
                 return '<button type="button" class="an-who' + (on ? ' is-on' : a.seatFilter ? ' is-off' : '') + '" aria-pressed="' + on + '" title="' + esc(tip) + '" onclick="game.ui.anSetSeat(' + this.jsArg(on ? '*' : s.id) + ')">'
-                    + this.teamDotHtml(s.seat, 13) + '<span>' + esc(name) + '</span>' + (winner ? '<i aria-label="' + esc(t('anv.winner')) + '">🏆</i>' : '') + '</button>';
+                    + this.teamDotHtml(s.seat, 13) + '<span>' + esc(name) + '</span>' + (winner ? '<i aria-label="' + esc(t('anv.winner')) + '">' + HudIcons.mark('trophy') + '</i>' : '') + '</button>';
             }).join('');
             if (seats._html !== html) { seats._html = html; seats.innerHTML = html; }
             // What a reader must know before trusting the picture; the rest is in the Match tab.
@@ -109,7 +109,7 @@
             const day = d => { try { return new Date(d).toLocaleDateString(getUiLang(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
             const rows = list.slice().sort((x, y) => (y.date || 0) - (x.date || 0)).map(m => {
                 const pace = m.turnBased ? t('an.turnBased') + (m.lockstepSliceMs ? ' · ' + t('lu.lockstep', { n: m.lockstepSliceMs / 1000 }) : '') : t('an.realTime');
-                const who = (m.players || []).slice().sort((x, y) => (x.seat || 0) - (y.seat || 0)).map(p => '<span>' + this.teamDotHtml(p.seat, 10) + esc(p.name || p.model || p.civ) + (p.winner ? ' 🏆' : '') + '</span>').join('');
+                const who = (m.players || []).slice().sort((x, y) => (x.seat || 0) - (y.seat || 0)).map(p => '<span>' + this.teamDotHtml(p.seat, 10) + esc(p.name || p.model || p.civ) + (p.winner ? ' ' + HudIcons.mark('trophy') : '') + '</span>').join('');
                 return '<li><button type="button" class="an-match"' + (open && m.matchId === open ? ' aria-current="true"' : '') + ' onclick="game.ui.anPickMatch(' + this.jsArg(m.file) + ')"><span class="an-match-who">' + (who || esc(m.winner)) + '</span>'
                     + '<span class="an-match-meta">' + [m.date ? day(m.date) : '', m.duration, pace].filter(Boolean).map(esc).join(' · ') + '</span></button></li>';
             }).join('');
@@ -373,7 +373,7 @@
             if (list._sig !== sig || list._of !== a.order) {
                 list._sig = sig; list._of = a.order;
                 const keep = a.filter;
-                sel.innerHTML = FILTERS.map(([k, key]) => { a.filter = k; const n = a.visible().length; return '<option value="' + k + '"' + (k === keep ? ' selected' : '') + '>' + esc(t(key)) + ' (' + n + ')</option>'; }).join('');
+                sel.innerHTML = FILTERS.map(([k, key]) => { a.filter = k; const n = a.visible().length; return '<option value="' + k + '"' + (k === keep ? ' selected' : '') + '>' + esc(HudIcons.plain(t(key))) + ' (' + n + ')</option>'; }).join('');
                 a.filter = keep;
                 if (document.activeElement !== box) box.value = a.textFilter || '';
                 const at = new Map(a.order.map((r, i) => [r, i]));
@@ -389,17 +389,17 @@
         },
         anRowHtml(a, r, i) {
             const esc = s => this.anEsc(s), seat = a.seats.get(r.playerId) || {};
-            const row = (cls, act, flags = '') => '<button type="button" tabindex="-1" class="an-row' + cls + '" data-i="' + i + '" onclick="game.ui.anSeek(' + i + ')"><span class="an-t">' + esc(mmss(r._sec)) + '</span>' + this.teamDotHtml(seat.seat, 9) + '<span class="an-act">' + esc(act) + '</span>' + flags + '</button>';
-            if (r.type === 'round_missed') return row(' is-missed', '⏱ ' + t('an.rowMissed'));
+            const row = (cls, act, flags = '', html = false) => '<button type="button" tabindex="-1" class="an-row' + cls + '" data-i="' + i + '" onclick="game.ui.anSeek(' + i + ')"><span class="an-t">' + esc(mmss(r._sec)) + '</span>' + this.teamDotHtml(seat.seat, 9) + '<span class="an-act">' + (html ? act : esc(act)) + '</span>' + flags + '</button>';
+            if (r.type === 'round_missed') return row(' is-missed', HudIcons.mark('missed') + esc(t('an.rowMissed')), '', true);
             // A closing statement is no move, and must not be dressed as one (or as malformed).
-            if (r.type === 'final_word') return row(' is-final', '💬 ' + t('an.rowFinal'));
+            if (r.type === 'final_word') return row(' is-final', HudIcons.mark('talk') + esc(t('an.rowFinal')), '', true);
             // A batched turn is labelled by its first command with a count beside it. One with no
             // command is named for what it was; only a genuinely broken one is called malformed.
             const cmds = a.commandsOf(r), act = cmds.length ? cmds[0].action : (r.parsed && r.parsed.action), more = cmds.length - 1, bad = a.hasError(r);
             const flag = (sign, key) => '<span class="an-flag" title="' + esc(t(key)) + '">' + sign + '</span>';
             return row(bad ? ' is-bad' : '', typeof act === 'string' ? act.replace(/_/g, ' ') : this.anTurnKindLabel(a.turnKind(r)),
                 (more > 0 ? '<span class="an-more" title="' + esc(t('an.plusMore', { n: more })) + '">+' + more + '</span>' : '')
-                + (r.state && r.state.battles && r.state.battles.length ? flag('⚔️', 'anv.inCombat') : '') + (r._planNew ? flag('🪶', 'an.rewritten') : '') + (bad ? flag('✕', 'log.rejected') : ''));
+                + (r.state && r.state.battles && r.state.battles.length ? flag(HudIcons.mark('army'), 'anv.inCombat') : '') + (r._planNew ? flag(HudIcons.mark('plan'), 'an.rewritten') : '') + (bad ? flag('✕', 'log.rejected') : ''));
         },
 
         // The events: the five heaviest first, then all of them by kind.

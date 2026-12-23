@@ -48,6 +48,7 @@ function page(files, extra = {}) {
     const scope = vm.createContext(Object.assign({ console, document, window: { addEventListener() {} },
         localStorage: { getItem: () => null, setItem() {} }, location: { search: '', href: 'http://localhost/' }, navigator: {},
         URL, fetch: () => Promise.reject(new Error('no net')) }, extra));
+    vm.runInContext(require('./lib/icons.cjs'), scope);
     for (const f of files) vm.runInContext(read(f), scope, { filename: f });
     return { scope, els, html: () => Object.entries(els).map(([id, e]) => [id, String(e.innerHTML || '')]).filter(([, h]) => h) };
 }
@@ -181,6 +182,7 @@ test('a hostile match on the comparison board runs nothing', () => {
             createElement: () => { const e = { style: {}, innerHTML: '', setAttribute() {}, classList: { add() {}, remove() {}, contains: () => false }, remove() { delete els[e.id]; } }; return e; },
             body: { appendChild: e => { els[e.id] = e; }, style: { setProperty() {}, removeProperty() {} },
                 classList: { toggle: (c, on) => { if (on) body.add(c); else body.delete(c); }, contains: c => body.has(c) } } } });
+    vm.runInContext(require('./lib/icons.cjs'), context);
     for (const f of ['js/i18n.js', 'js/ui.js', 'js/eval/bench-view.js']) vm.runInContext(read(f), context, { filename: f });
     const u = Object.create(vm.runInContext('UIManager', context).prototype);
     Object.assign(u, { teamDotHtml: () => '', renderTranscriptViewer() {}, updateSpectatorPlayerList() {}, tvJumpTo() {} });

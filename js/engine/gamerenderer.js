@@ -2285,12 +2285,9 @@
         // The military icon used everywhere else (the leaderboard, the results, battle
         // markers), centred on the origin at `size` pixels, with a soft shadow to lift it
         // off the cloth.
-        _drawMilitaryIcon(ctx,size) {
-            ctx.font=`${size}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
-            ctx.textAlign='center';ctx.textBaseline='middle';
-            ctx.fillStyle='#000';   // opaque: a colour glyph is drawn at the fill's alpha
+        _drawMilitaryIcon(ctx,size,picture) {
             ctx.shadowColor='rgba(0,0,0,.75)';ctx.shadowBlur=size*.12;
-            ctx.fillText('⚔️',0,size*.04);
+            ctx.drawImage(picture,-size/2,-size/2,size,size);
             ctx.shadowColor='transparent';
         }
 
@@ -2304,14 +2301,16 @@
             const civColor=def&&def.color;
             const tint=this._tintOf(window.WarIdentity?WarIdentity.color(owner,civilization,seat,civColor):civColor);
             if(!this._flagURLs)this._flagURLs=new Map();
-            const key=JSON.stringify([seat,tint,!!swords]);
+            // The first flags are asked for before the picture is decoded: those have none.
+            const picture=swords&&typeof HudIcons!=='undefined'?HudIcons.image('army'):null;
+            const key=JSON.stringify([seat,tint,!!picture]);
             if(this._flagURLs.has(key))return this._flagURLs.get(key);
             // A short blob: URL rather than a data: URL, since it is set on every frame.
             const c=this._flagCanvas(seat,tint,false),ctx=c.getContext('2d');
             ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(0,0,c.width,c.height);
-            if(swords){
+            if(picture){
                 ctx.save();ctx.translate(40,34);ctx.scale((256/.85)/(128/.55),1);
-                this._drawMilitaryIcon(ctx,52);ctx.restore();
+                this._drawMilitaryIcon(ctx,60,picture);ctx.restore();
             }
             const bin=atob(c.toDataURL('image/png').split(',')[1]);
             const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
@@ -4729,7 +4728,11 @@
             // banner, so the map couldn't tell them apart — the exact problem the
             // seat badge on this banner now solves.
             const seat = building.seat != null ? building.seat : '?';
-            const key = civId + ':' + seat;
+            // The people's sign, the same as on the cards. Until it is decoded the tag is baked
+            // without it, under a key of its own.
+            const sign = typeof HudIcons !== 'undefined' ? HudIcons.iconOf('civ.' + civId + '.name') : null;
+            const picture = sign ? HudIcons.image(sign) : null;
+            const key = civId + ':' + seat + (picture ? ':sign' : '');
             if (this._bannerTex.has(key)) return this._bannerTex.get(key);
             const civ = (typeof getCivilization === 'function') ? getCivilization(civId) : null;
             if (!civ) return null;
@@ -4751,16 +4754,21 @@
             // beside it so it never collides with the mark or the border.
             const hasBadge = typeof drawTeamBadgeOnCanvas === 'function' && building.seat != null;
             if (hasBadge) drawTeamBadgeOnCanvas(ctx, building.seat, 36, 32, 44, true);
-            const name = (typeof t === 'function' ? t('civ.' + civId + '.name') : null) || civ.name || civId;
-            const nameLeft = hasBadge ? 62 : 12, nameRight = 250;
-            const cx = (nameLeft + nameRight) / 2, maxW = nameRight - nameLeft;
+            const label = (typeof t === 'function' ? t('civ.' + civId + '.name') : null) || civ.name || civId;
+            const name = sign ? HudIcons.plain(label) : label;
+            const nameLeft = hasBadge ? 62 : 12, nameRight = 246, iconW = picture ? 50 : 0;
+            const maxW = nameRight - nameLeft - iconW;
             let fs = 30;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = colHex;
             ctx.font = `bold ${fs}px sans-serif`;
             while (fs > 16 && ctx.measureText(name).width > maxW) { fs -= 2; ctx.font = `bold ${fs}px sans-serif`; }
-            ctx.fillText(name, cx, 34);
+            // Picture and name are centred as one.
+            const nameW = Math.min(maxW, ctx.measureText(name).width);
+            const left = (nameLeft + nameRight - iconW - nameW) / 2;
+            if (picture) ctx.drawImage(picture, left, 9, 46, 46);
+            ctx.fillText(name, left + iconW + nameW / 2, 34);
             const tex = GLCore.createTextureFromCanvas(this.gl, c, { clamp: true, nomip: true });
             this._bannerTex.set(key, tex);
             return tex;

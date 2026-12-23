@@ -581,7 +581,7 @@ test('Series Comparison Board renders war-series-report/1 payloads and SeasonPag
         t: (k, p) => p ? k + ':' + JSON.stringify(p) : k
     });
     vm.runInNewContext(
-        fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8') + '\n;this.UIManager = UIManager;',
+        require('./lib/icons.cjs') + fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8') + '\n;this.HudIcons = HudIcons; this.UIManager = UIManager;',
         viewSb, { filename: 'js/ui.js' }
     );
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js/eval/bench-view.js'), 'utf8'), viewSb, { filename: 'js/eval/bench-view.js' });
@@ -696,7 +696,7 @@ test('Every comparison, summary, series and season table carries localized toolt
         navigator: { platform: 'Win32' }, location: { origin: 'http://127.0.0.1:8000', href: 'http://127.0.0.1:8000/' },
         localStorage: { getItem: () => null, setItem: () => {} }, t: k => k
     });
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8') + '\n;this.UIManager = UIManager;', sb2, { filename: 'js/ui.js' });
+    vm.runInNewContext(require('./lib/icons.cjs') + fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8') + '\n;this.HudIcons = HudIcons; this.UIManager = UIManager;', sb2, { filename: 'js/ui.js' });
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js/eval/bench-view.js'), 'utf8'), sb2, { filename: 'js/eval/bench-view.js' });
     const ui = Object.create(sb2.UIManager.prototype);
     ui.viewPreferences = () => ({ bench: false });

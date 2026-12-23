@@ -191,7 +191,7 @@ const I18N = {
         'log.train_unit': '⚔️ Unit trained', 'log.research_tech': '🪶 Technology researched',
         'log.upgrade_age': '⬆️ Age advanced', 'log.build_structure': '🏗️ Building constructed', 'log.move_units': '📍 Units moved',
         'log.attack_target': '💥 Attack launched', 'log.self_heal': '🩹 History repaired', 'log.wait': '⏳ Waiting', 'log.advice': '💬 Your advice (queued for the next turn)',
-        'log.explore': '🧭 Scout sent', 'log.assign_workers': '🔁 Workers reassigned', 'log.delete_unit': '🗑️ Unit deleted', 'log.destroy_building': '🧨 Building razed',
+        'log.explore': '🧭 Scout sent', 'log.assign_workers': '🔁 Workers reassigned', 'log.delete_unit': '🗑️ Unit deleted', 'log.destroy_building': '🧨 Building razed', 'log.repair_building': '🧱 Repair crew sent',
         'log.paused': '⏸ Paused by spectator', 'log.resumed': '▶ Resumed by spectator', 'log.defeated': '💀 Defeated — stopped',
         'log.openTranscript': 'Open this exchange in the transcript',
         'log.plan_only': '🪶 Plan saved — no action issued', 'log.plan': '🪶 Plan',
@@ -991,7 +991,7 @@ const I18N = {
         'log.train_unit': '⚔️ Einheit trainiert', 'log.research_tech': '🪶 Technologie erforscht',
         'log.upgrade_age': '⬆️ Epoche aufgerüstet', 'log.build_structure': '🏗️ Gebäude gebaut', 'log.move_units': '📍 Einheiten bewegt',
         'log.attack_target': '💥 Angriff gestartet', 'log.self_heal': '🩹 Verlauf repariert', 'log.wait': '⏳ Wartet', 'log.advice': '💬 Dein Rat (für den nächsten Zug vorgemerkt)',
-        'log.explore': '🧭 Späher entsandt', 'log.assign_workers': '🔁 Arbeiter umverteilt', 'log.delete_unit': '🗑️ Einheit gelöscht', 'log.destroy_building': '🧨 Gebäude abgerissen',
+        'log.explore': '🧭 Späher entsandt', 'log.assign_workers': '🔁 Arbeiter umverteilt', 'log.delete_unit': '🗑️ Einheit gelöscht', 'log.destroy_building': '🧨 Gebäude abgerissen', 'log.repair_building': '🧱 Reparaturtrupp entsandt',
         'log.paused': '⏸ Vom Zuschauer pausiert', 'log.resumed': '▶ Vom Zuschauer fortgesetzt', 'log.defeated': '💀 Besiegt — gestoppt',
         'log.openTranscript': 'Diesen Austausch im Transkript öffnen',
         'log.plan_only': '🪶 Plan gespeichert — keine Aktion erteilt', 'log.plan': '🪶 Plan',
@@ -1784,7 +1784,7 @@ const I18N = {
         'log.train_unit': '⚔️ Unidad entrenada', 'log.research_tech': '🪶 Tecnología investigada',
         'log.upgrade_age': '⬆️ Edad avanzada', 'log.build_structure': '🏗️ Edificio construido', 'log.move_units': '📍 Unidades movidas',
         'log.attack_target': '💥 Ataque lanzado', 'log.self_heal': '🩹 Historial reparado', 'log.wait': '⏳ Esperando', 'log.advice': '💬 Tu consejo (en cola para el próximo turno)',
-        'log.explore': '🧭 Explorador enviado', 'log.assign_workers': '🔁 Obreros reasignados', 'log.delete_unit': '🗑️ Unidad eliminada', 'log.destroy_building': '🧨 Edificio derribado',
+        'log.explore': '🧭 Explorador enviado', 'log.assign_workers': '🔁 Obreros reasignados', 'log.delete_unit': '🗑️ Unidad eliminada', 'log.destroy_building': '🧨 Edificio derribado', 'log.repair_building': '🧱 Cuadrilla de reparación enviada',
         'log.paused': '⏸ Pausado por el espectador', 'log.resumed': '▶ Reanudado por el espectador', 'log.defeated': '💀 Derrotado — detenido',
         'log.openTranscript': 'Abrir este intercambio en la transcripción',
         'log.plan_only': '🪶 Plan guardado — ninguna acción enviada', 'log.plan': '🪶 Plan',
@@ -2575,7 +2575,7 @@ const I18N = {
         'log.train_unit': '⚔️ 训练了单位', 'log.research_tech': '🪶 研究了科技',
         'log.upgrade_age': '⬆️ 升级了时代', 'log.build_structure': '🏗️ 建造了建筑', 'log.move_units': '📍 移动了单位',
         'log.attack_target': '💥 发起了进攻', 'log.self_heal': '🩹 已修复历史', 'log.wait': '⏳ 等待中', 'log.advice': '💬 你的建议（已排入下一回合）',
-        'log.explore': '🧭 派出侦察', 'log.assign_workers': '🔁 重新分配工人', 'log.delete_unit': '🗑️ 删除单位', 'log.destroy_building': '🧨 拆除建筑',
+        'log.explore': '🧭 派出侦察', 'log.assign_workers': '🔁 重新分配工人', 'log.delete_unit': '🗑️ 删除单位', 'log.destroy_building': '🧨 拆除建筑', 'log.repair_building': '🧱 派出修理队',
         'log.paused': '⏸ 已被观众暂停', 'log.resumed': '▶ 已被观众恢复', 'log.defeated': '💀 已被击败 — 已停止',
         'log.openTranscript': '在记录中打开这次交互',
         'log.plan_only': '🪶 计划已保存——未发出动作', 'log.plan': '🪶 计划',
@@ -5334,7 +5334,12 @@ function setUiLang(lang) {
 // Apply translations to all tagged elements under `root`.
 function applyI18n(root) {
     root = root || document;
-    root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+    // A label with a picture of its own (js/hud-icons.js) shows it in place of its emoji.
+    const pictured = key => typeof HudIcons !== 'undefined' && (HudIcons.iconOf(key) || HudIcons.INSIDE[key]);
+    root.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (pictured(key)) HudIcons.put(el, key); else el.textContent = t(key);
+    });
     root.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
     root.querySelectorAll('[data-i18n-ph]').forEach(el => { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph'))); });
     root.querySelectorAll('[data-i18n-title]').forEach(el => { el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });

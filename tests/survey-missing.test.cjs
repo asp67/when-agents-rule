@@ -152,7 +152,7 @@ test('the results card names the seat too, also when nobody answered', () => {
         document: { readyState: 'complete', getElementById: id => id === 'summaryEvalCard' ? card : null, addEventListener() {}, querySelectorAll: () => [], documentElement: { style: {} } } };
     scope.window = scope; vm.createContext(scope);
     vm.runInContext(read('js/i18n.js'), scope);
-    vm.runInContext(read('js/ui.js') + '\nthis.UI = UIManager;', scope);
+    vm.runInContext(require('./lib/icons.cjs') + read('js/ui.js') + '\nthis.UI = UIManager;', scope);
     const show = evals => {
         const ui = Object.create(scope.UI.prototype);
         Object.assign(ui, { game: { openAIAIManager: { _seatEvaluations: evals } }, postMatchSurveyEnabled: () => false });

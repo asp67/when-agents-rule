@@ -17,12 +17,12 @@ function setup(fetcher) {
     // why it never saw them being written into a 0x0 element.
     const errors = [];
     const notice = {hidden: true, className: '', setAttribute() {}, addEventListener() {},
-        set textContent(v) { errors.push(v); }, get textContent() { return errors[errors.length - 1]; }};
+        set innerHTML(v) { errors.push(v); }, get innerHTML() { return errors[errors.length - 1]; }};
     const unitInfo = {getClientRects: () => []};
     const elements = {appNotice: notice, unitInfo};
     const scope = vm.createContext({fetch: fetcher, console, t: k => k, setTimeout: () => 0, clearTimeout() {},
         document: {getElementById: id => elements[id] || null}});
-    vm.runInContext(fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', scope);
+    vm.runInContext(require('./lib/icons.cjs') + fs.readFileSync(path.join(root, 'js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', scope);
     const ui = Object.create(scope.UI.prototype);
     ui.anFillSamplePicker = () => {};
     ui.errors = errors;

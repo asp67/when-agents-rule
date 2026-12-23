@@ -84,3 +84,74 @@ test('no place that shows a seat\'s resources writes them as emoji', () => {
     assert.equal((ui.match(/this\.resFigure\(/g) || []).length, 8, 'board, four on a card, fly-out, results, analyzer');
     assert.match(read('css/styles.css'), /\.res-ink \{/);
 });
+
+// ---- Build 1490: the arena's signs ------------------------------------------------------
+const ArenaIcons = require('../js/arena-icons.js');
+const languages = () => {
+    const vm = require('node:vm');
+    const c = vm.createContext({ window: {}, navigator: { language: 'en' }, localStorage: { getItem: () => null, setItem() {} },
+        document: { addEventListener() {}, querySelectorAll: () => [], documentElement: {}, readyState: 'loading' }, console });
+    vm.runInContext(read('js/i18n.js') + ';this.I = I18N;', c);
+    return c.I;
+};
+
+test('every arena icon is a WebP of its own, and every one is used', () => {
+    const all = Object.entries(ArenaIcons);
+    assert.equal(new Set(all.map(([, src]) => src)).size, all.length, 'no two are the same picture');
+    const code = ['js/ui.js', 'js/analyzer-view.js', 'js/eval/bench-view.js', 'js/engine/gamerenderer.js', 'index.html'].map(read).join('\n');
+    const keyed = new Set([...Object.values(HudIcons.KEY), ...Object.values(HudIcons.INSIDE).flatMap(o => Object.values(o))]);
+    const classes = ['infantry', 'ranged', 'cavalry', 'support', 'siege'];   // drawn by their class (openLbFlyout)
+    for (const [name, src] of all) {
+        const b = Buffer.from(src.split(',')[1], 'base64');
+        assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', name);
+        assert.ok(1 + b.readUIntLE(24, 3) >= 64, name + ' is sharp on a dense screen');
+        assert.ok(/^(civ|age)_/.test(name) || keyed.has(name) || classes.includes(name) || code.includes("'" + name + "'"), name + ' is shown somewhere');
+    }
+});
+
+test('every label with a picture has one, and exists in every language', () => {
+    const I = languages();
+    for (const [key, icon] of Object.entries(HudIcons.KEY)) assert.ok(ArenaIcons[icon], key + ' -> ' + icon);
+    const keys = [...Object.keys(HudIcons.KEY), ...Object.keys(HudIcons.INSIDE), ...CIVS.map(c => `civ.${c}.name`), ...['stone', 'neolithic', 'bronze', 'iron'].map(a => 'age.' + a)];
+    for (const lang of ['en', 'de', 'es', 'zh']) for (const key of keys) {
+        assert.ok(I[lang][key], lang + ' ' + key);
+        if (HudIcons.INSIDE[key]) { for (const sign of Object.keys(HudIcons.INSIDE[key])) assert.ok(I[lang][key].includes(sign), lang + ' ' + key + ' still has its sign'); continue; }
+        assert.ok(HudIcons.iconOf(key), key);
+        assert.doesNotMatch(HudIcons.plain(I[lang][key]), /^\p{Extended_Pictographic}|^$/u, lang + ' ' + key);
+    }
+    assert.equal(HudIcons.iconOf('civ.nobody.name'), null); assert.equal(HudIcons.iconOf('log.rejected'), null);
+    assert.equal(HudIcons.plain('⚔️ ¡Protégela!'), '¡Protégela!', 'only the emoji goes');
+});
+
+test('a label becomes picture and words; markup in it stays text', () => {
+    const { made } = page(); global.document.head = { appendChild() {} };
+    const words = { 'log.train_unit': '⚔️ Unit trained', 'log.plan': '🪶 <b>', 'race.key': 'Dashed. 🏛️ begun, 💥 lost.', 'log.rejected': 'rejected' };
+    global.t = k => words[k];
+    try {
+        assert.equal(HudIcons.label('log.train_unit'), '<i class="res-ink res-ink-train" aria-hidden="true"></i>Unit trained');
+        assert.doesNotMatch(HudIcons.label('log.plan'), /<b>/);
+        assert.equal((HudIcons.label('race.key').match(/res-ink-(wonder|destroy)/g) || []).length, 2);
+        assert.equal(HudIcons.label('log.rejected'), 'rejected');
+        assert.match(HudIcons.mark('worker', 'maya'), /res-ink-worker-maya/); assert.match(HudIcons.mark('worker', 'nobody'), /res-ink-worker-greek/);
+        for (const name of [...Object.keys(ArenaIcons), 'worker-viking']) assert.ok(made[0].textContent.includes('.res-ink-' + name + '{'), name);
+    } finally { delete global.document; delete global.t; HudIcons._sheet = null; }
+});
+
+// The repair order had neither a name nor a sign: the log wrote "repair_building", the bubble nothing.
+test('every order a model can give has a name in the log and a picture in its bubble', () => {
+    const ai = read('js/openai-ai.js'), ui = read('js/ui.js');
+    const list = ai.slice(ai.indexOf('static get ACTIONS()'), ai.indexOf('];', ai.indexOf('static get ACTIONS()')));
+    const orders = [...list.matchAll(/^\s*\['([a-z_]+)'/gm)].map(m => m[1]).filter(a => a !== 'plan');
+    assert.ok(orders.length >= 11, orders.join(' '));
+    const names = ui.slice(ui.indexOf('logActionNames() {'), ui.indexOf('logDetailName('));
+    for (const a of orders) { assert.ok(names.includes(`${a}: t('log.${a}')`), a + ' is named'); assert.ok(HudIcons.iconOf('log.' + a), a + ' has a picture'); }
+});
+
+test('the arena\'s panels write no emoji of their own', () => {
+    const ui = read('js/ui.js');
+    const part = (from, to) => { const i = ui.indexOf(from); assert.ok(i > 0, from); const j = ui.indexOf(to, i); assert.ok(j > i, to); return ui.slice(i, j).replace(/^\s*\/\/.*$/gm, ''); };
+    const emoji = /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|\\u\{1F[0-9A-F]{3}\}/u;
+    for (const [from, to] of [['    intentCallHtml(b) {', '    intentSummaryText('], ['    renderLogPlayerChips() {', '    logHaystack('],
+        ['        cardsEl.innerHTML = ais.map(', '    // A decisive moment'], ['    openLbFlyout(', '    positionLbFlyout('], ["        const wEl = document.getElementById('summaryWinner');", "document.getElementById('summaryGrid').innerHTML"]])
+        assert.doesNotMatch(part(from, to), emoji, from.trim());
+});

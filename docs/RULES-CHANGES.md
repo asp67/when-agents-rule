@@ -6,6 +6,27 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1490: the arena in one set of signs (23 December 2026)
+
+**No rule, prompt or model-facing text changed.** Pictures and labels only.
+
+- 63 sculpted icons (`js/arena-icons.js`, 194 KB) replace the emoji of the arena: seat cards, broadcast
+  board and its buttons, bubbles for orders and plans, decision log, top bar, seat fly-out, results,
+  selected unit, notices, line-up, race chart, strategic map, transcript analyzer. They share the
+  materials and the light of the four resource icons of build 1481.
+- The picture goes by the label's key (`HudIcons.KEY`), not by its emoji: crossed swords stood for the
+  Greeks, a trained unit, the army and a new arena alike. Labels in `js/i18n.js` keep their emoji for
+  the places that can only show text, such as the lists of a menu.
+- The Vikings' sign is a horned helmet. Their helmets had no horns, and the units in the game wear none;
+  as a sign it is the one everybody reads at once (asp67).
+- `repair_building` has a name in the decision log and a picture in its bubble. The log used to print
+  the command's own name and the bubble left it blank.
+- The name tag over a Town Center and the flag of an army carry the same pictures.
+- Refused orders keep their small text signs, so that a refusal does not outshine the order.
+
+**Tests:** `tests/hud-icons.test.cjs`; tests that build the interface load the real icon files through
+`tests/lib/icons.cjs`.
+
 ## Build 1489: lamps that stay small from above, and the sculpted icons in the arena (23 December 2026)
 
 **Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
