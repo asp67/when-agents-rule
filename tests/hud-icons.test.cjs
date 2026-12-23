@@ -130,7 +130,7 @@ test('a label becomes picture and words; markup in it stays text', () => {
     try {
         assert.equal(HudIcons.label('log.train_unit'), '<i class="res-ink res-ink-train" aria-hidden="true"></i>Unit trained');
         assert.doesNotMatch(HudIcons.label('log.plan'), /<b>/);
-        assert.equal((HudIcons.label('race.key').match(/res-ink-(wonder|destroy)/g) || []).length, 2);
+        assert.equal((HudIcons.label('race.key').match(/res-ink-wonder(_lost)?"/g) || []).length, 2);
         assert.equal(HudIcons.label('log.rejected'), 'rejected');
         assert.match(HudIcons.mark('worker', 'maya'), /res-ink-worker-maya/); assert.match(HudIcons.mark('worker', 'nobody'), /res-ink-worker-greek/);
         for (const name of [...Object.keys(ArenaIcons), 'worker-viking']) assert.ok(made[0].textContent.includes('.res-ink-' + name + '{'), name);
@@ -154,4 +154,22 @@ test('the arena\'s panels write no emoji of their own', () => {
     for (const [from, to] of [['    intentCallHtml(b) {', '    intentSummaryText('], ['    renderLogPlayerChips() {', '    logHaystack('],
         ['        cardsEl.innerHTML = ais.map(', '    // A decisive moment'], ['    openLbFlyout(', '    positionLbFlyout('], ["        const wEl = document.getElementById('summaryWinner');", "document.getElementById('summaryGrid').innerHTML"]])
         assert.doesNotMatch(part(from, to), emoji, from.trim());
+});
+
+// Build 1491: at 38 of the 300 units a seat's age sign stood a third above the top edge of the race chart.
+test('the race chart keeps its signs inside the plot, whatever their size', () => {
+    const vm = require('node:vm'), box = {}, els = new Proxy({}, { get: (o, k) => o[k] || (o[k] = { style: {}, classList: { toggle() {} }, set innerHTML(v) { box[k] = v; } }) });
+    const ctx = vm.createContext({ console, window: {}, document: { getElementById: id => els[id], addEventListener() {} }, t: k => k, tg: k => k, getCivilization: () => ({ name: 'Greeks' }), getUiLang: () => 'en', localStorage: { getItem: () => null, setItem() {} } });
+    vm.runInContext(require('./lib/icons.cjs') + read('js/ui.js') + '\n;globalThis.UI = UIManager;', ctx);
+    const seats = [0, 1, 2, 3].map(seat => ({ id: 's' + seat, seat, civilization: 'greek' }));
+    const row = t => ({ t, p: Object.fromEntries(seats.map(s => [s.id, { pw: 100 + t, f: t, al: 1 }])) });
+    const timeline = { samples: [row(0), row(60), row(120)], ages: seats.map(s => ({ t: 60, id: s.id, age: 'neolithic' })), wonders: [{ t: 90, id: 's0', event: 'built' }, { t: 100, id: 's0', event: 'lost' }] };
+    for (const iconPx of [18, 38, 48]) {
+        const ui = Object.create(ctx.UI.prototype); ui.game = {}; ui.chartColor = () => '#fff';
+        ui.renderSummaryChart({ el: { box: 'b', main: 'm' }, timeline, players: seats, mode: 'power', iconPx });
+        const at = [...box.m.matchAll(/<image [^>]*y="([-\d.]+)" width="(\d+)"/g)].map(m => [+m[1], +m[2]]);
+        assert.equal(at.length, 6);
+        for (const [y, h] of at) assert.ok(y >= 0 && y + h <= 300, iconPx + ': ' + y);
+        assert.ok(box.m.includes(ArenaIcons.wonder_lost) && box.m.includes(ArenaIcons.wonder));
+    }
 });

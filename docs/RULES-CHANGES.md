@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1491: two signs of the race chart (23 December 2026)
+
+**No rule, prompt or model-facing text changed.** Pictures only.
+
+- A Wonder that fell is the Wonder's own tower, burnt and on fire. The broken column it had said
+  nothing about a Wonder, and was hard to read at the size of the chart. It stays the sign of the
+  order to raze a building.
+- The Neolithic Age is a sickle with flint teeth. The golden wheat before it could not be told from
+  the bronze shield of the next age at 18 px.
+- In the race chart the first seats' age signs were cut off at the top edge. They stay inside it now,
+  and are a quarter larger.
+
 ## Build 1490: the arena in one set of signs (23 December 2026)
 
 **No rule, prompt or model-facing text changed.** Pictures and labels only.

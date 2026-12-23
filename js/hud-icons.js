@@ -83,7 +83,7 @@ const HudIcons = {
         'series.openBoard': 'bench', 'series.saveJson': 'bench', 'series.pause': 'pause', 'series.resume': 'play',
     },
     // Signs in the middle of a sentence.
-    INSIDE: { 'race.key': { '\u{1F3DB}\uFE0F': 'wonder', '\u{1F4A5}': 'destroy' } },
+    INSIDE: { 'race.key': { '\u{1F3DB}\uFE0F': 'wonder', '\u{1F4A5}': 'wonder_lost' } },
 
     iconOf(key) {
         const m = /^(?:(civ)\.(\w+)\.name|(age)\.(\w+))$/.exec(key);

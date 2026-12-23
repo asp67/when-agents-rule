@@ -5977,7 +5977,7 @@ class UIManager {
         if (!this.raceOn() || !document.getElementById('raceChart')) return;
         this.renderSummaryChart({ el: { box: 'raceChartBox', main: 'raceChartMain', title: 'raceTitle', gathered: 'raceModeGathered', power: 'raceModePower' },
             mode: this._raceMode || 'power', marks: this.racePlanMarks(), sigKey: 'race',
-            iconPx: 38 });   // drawn 900 wide, shown at about a third of that
+            iconPx: 48 });   // drawn 900 wide, shown at about a third of that
         const box = document.getElementById('raceChartBox'), wait = document.getElementById('raceWait');
         if (box && wait) wait.style.display = box.style.display === 'none' ? '' : 'none';
     }
@@ -7964,7 +7964,7 @@ class UIManager {
             const pl = players.find(p => p.id === a.id);
             if (!pl) return;
             const x = X(a.t).toFixed(1);
-            const lane = MT + 9 + ((pl.seat || 0) % 4) * 11;
+            const lane = Math.max(MT + 9, Math.ceil(iconPx * .85) + 1) + ((pl.seat || 0) % 4) * 11;   // a large icon stays inside the plot
             svg += '<line class="c-age" x1="' + x + '" y1="' + (lane + 3) + '" x2="' + x + '" y2="' + (H - MB)
                 + '" stroke="' + esc(this.chartColor(pl)) + '"/>';
             const icon = HudIcons.iconOf('age.' + a.age);
@@ -7980,7 +7980,7 @@ class UIManager {
             const lost = w.event === 'lost';
             svg += '<line class="c-wonder' + (lost ? ' is-lost' : '') + '" x1="' + x + '" y1="' + MT
                 + '" x2="' + x + '" y2="' + (H - MB - 13) + '" stroke="' + esc(this.chartColor(pl)) + '"/>';
-            svg += HudIcons.svg(lost ? 'destroy' : 'wonder', X(w.t), H - MB - 3, iconPx);
+            svg += HudIcons.svg(lost ? 'wonder_lost' : 'wonder', X(w.t), H - MB - 3, iconPx);
         });
         // Marks a caller adds, as short ticks standing on the time axis in the seat's
         // colour, one row per seat so two seats' ticks never hide each other. The race
@@ -8064,7 +8064,7 @@ class UIManager {
             RES.map(([, name]) => '<span class="c-key"><i class="c-sw c-' + name + '"></i>' + esc(resWord(name)) + '</span>').join('')
             + '<span class="c-key"><i class="c-sw c-agekey"></i>' + esc(t('sum.chartAge')) + '</span>'
             + '<span class="c-key">' + HudIcons.mark('wonder') + esc(t('sum.chartWonder')) + '</span>'
-            + '<span class="c-key">' + HudIcons.mark('destroy') + esc(t('sum.chartWonderLost')) + '</span>'
+            + '<span class="c-key">' + HudIcons.mark('wonder_lost') + esc(t('sum.chartWonderLost')) + '</span>'
             + '<span class="c-key"><i class="c-sw c-drykey"></i>' + esc(t('sum.chartDry')) + '</span>'
             + '<span class="c-key"><i class="c-sw c-deadkey"></i>' + esc(t('sum.chartDead')) + '</span>';
     }
