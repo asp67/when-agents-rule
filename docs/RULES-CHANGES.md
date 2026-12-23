@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1499: the path of light goes down with the disc (24 December 2026)
+
+**No rule, prompt or model-facing text changed.** The sea only, on Balanced and High.
+
+- While the sun or the moon sinks into the sea, its path of light on the water dims with the part of
+  the disc still above it, and from half the disc on it also narrows with what is left on the
+  waterline. It is out the moment the last sliver is gone, where it had stayed lit for seconds after.
+  Rising, the other way round.
+
 ## Build 1498: the light on the water gathers as sun and moon sink (24 December 2026)
 
 **No rule, prompt or model-facing text changed.** The sea only, on Balanced and High.

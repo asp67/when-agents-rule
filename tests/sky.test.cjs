@@ -232,3 +232,35 @@ test('where the sun hands over to the moon the sky does not jump', () => {
     assert.match(s, /float side = clamp\([^;]*?\)\*uShines, toward = pow\(max\(dot\(a, normalize\(uSunDisc\.xz/, 'the lit side of the clouds goes with that light, the red with the sun');
     assert.match(s, /uniform1f\(U\.uShines, heavens\.shine\)/);
 });
+
+// Build 1499, asp67: "the light beam needs to get smaller with the smaller cross-section of the
+// disk still above the water. And fainter ... until it completely fades out the moment the disk
+// vanishes behind the horizon", and "same just the opposite way around when it rises".
+test('the path of light on the water goes by what of the disc still stands above it, and out with it', () => {
+    for (const radius of [K.sunSize(0) / (1 + K.SUN_FLAT), K.MOON_SIZE]) {
+        const up = part => K.above(part * radius, radius);
+        assert.deepEqual({ ...up(1.5) }, { share: 1, wide: 1 }, 'a whole disc: the whole path');
+        assert.ok(Math.abs(up(0).share - .5) < 1e-9 && up(0).wide === 1, 'half of it: half the light, still at full width');
+        for (let k = 1; k > -1; k -= .05) assert.ok(up(k - .05).share < up(k).share, 'dimmer all the way');
+        for (let k = 0; k > -1; k -= .05) assert.ok(up(k - .05).wide < up(k).wide, 'and narrower from the half on');
+        for (const k of [-1, -1.2, -5]) assert.deepEqual({ ...up(k) }, { share: 0, wide: 0 }, 'gone with the last sliver');
+    }
+    // What the card is told, at the setting and at the rising of each.
+    const sent = heavens => { const got = {}, gl = new Proxy({}, { get: (_, f) => (u, ...v) => { got[u] = v; } }); K.send(gl, new Proxy({}, { get: (_, n) => n }), heavens, K.colours(heavens, 0, 'summer')); return got.uAbove; };
+    for (const land of LANDS) for (const [which, i] of [['sun', 0], ['moon', 2]]) {
+        const events = crossings(which, land);
+        assert.equal(events.length, 2);
+        for (const [s, rising] of events) {
+            const out = rising ? -1 : 1, share = t => sent(at(s + out * t, land))[i];
+            assert.equal(share(-8), 1, which + ' well up');
+            assert.ok(share(0) > .4 && share(0) < .6, which + ' half sunk: ' + share(0));
+            assert.equal(share(4), 0, which + ' gone');
+        }
+    }
+    // The path takes both, the glitter goes out as well, and the sea mirrors no halo of a moon that is down.
+    assert.match(A.fragment, /on \*= up\.x;\s+if \(on <= 0\.0\) return sea;/);
+    assert.match(A.fragment, /float across = dot\(miss, vec2\(-to\.y, to\.x\)\)\/max\(up\.y, 0\.05\)/);
+    assert.match(A.fragment, /lightPath\(sea, uSunDisc\.xyz, uAbove\.xy,/);
+    assert.match(A.fragment, /lightPath\(sea, uMoonDisc\.xyz, uAbove\.zw,/);
+    assert.match(A.fragment, /skyColour\(normalize\(reflect\(-eye,wn\)\*vec3\(1\.0,0\.55,1\.0\)\), uMoonDisc\.w\*uAbove\.z\)/);
+});

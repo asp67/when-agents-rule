@@ -438,11 +438,15 @@
         // A wave shows the sun to the eye when it leans just the right way. Under a low sun and near
         // the horizon only the waves right below it do, so the path is as narrow as the disc; it
         // widens toward the viewer and as the body climbs, and breaks up into single glints.
-        vec3 lightPath(vec3 sea, vec3 at, float size, vec3 eye, vec2 grad, float sparks, float far_, vec3 light, float on) {
+        // While the disc sinks into the sea the path goes with it (build 1499): as wide as what still
+        // stands on the waterline, as bright as what is left of the disc, and out with its last sliver.
+        // up: its share and its width (EngineSky.above).
+        vec3 lightPath(vec3 sea, vec3 at, vec2 up, float size, vec3 eye, vec2 grad, float sparks, float far_, vec3 light, float on) {
+            on *= up.x;
             if (on <= 0.0) return sea;
             vec3 h = eye + vec3(at.x, max(at.y, 0.0), at.z); h.y = max(h.y, 0.012);
             vec2 to = normalize(at.xz), miss = h.xz + grad*h.y*0.5;                // times h.y: as an angle
-            float across = dot(miss, vec2(-to.y, to.x)), along = dot(miss, to), close = gathered(at.y), wide = h.y*0.085*mix(1.9, 1.0, close);
+            float across = dot(miss, vec2(-to.y, to.x))/max(up.y, 0.05), along = dot(miss, to), close = gathered(at.y), wide = h.y*0.085*mix(1.9, 1.0, close);
             float hit = exp(-0.5*across*across/(wide*wide + size*size))*exp(-0.5*along*along/(h.y*h.y*0.11));
             float spark = smoothstep(0.0, 0.22, sparks - mix(0.92, mix(0.56, 0.36, far_), pow(hit, 0.38)));
             // The faint wide cone is a thing of the distance: looked down on, it would be loose specks.
@@ -929,19 +933,19 @@
                 // In the evening the troughs take the colour of the sky too, or the sea is striped blue.
                 if (uSkyOn > 0.5) body=mix(body,uSkyMid*vec3(0.62,0.60,0.80),0.72*uDuskNow*(1.0-shallow));
                 vec3 sea=mix(body*mix(vec3(1.0),vec3(0.38,0.48,0.65),uNight*(1.0-0.6*uDuskNow)),
-                    uSkyOn > 0.5 ? skyColour(normalize(reflect(-eye,wn)*vec3(1.0,0.55,1.0)))*mix(0.90,0.72,uDuskNow) : uSky*0.72,
+                    uSkyOn > 0.5 ? skyColour(normalize(reflect(-eye,wn)*vec3(1.0,0.55,1.0)), uMoonDisc.w*uAbove.z)*mix(0.90,0.72,uDuskNow) : uSky*0.72,
                     fresnel*(uSkyOn > 0.5 ? 0.88 : 0.8)*(1.0-0.5*shallow));
                 float calm_ = 1.0;
                 if (uSkyOn > 0.5) {
                     sea *= mix(1.0, mix(0.62, 0.95, smoothstep(0.30, 0.03, eye.y)), uDuskNow);   // the water itself is dark by then; far out it is the burning sky
                     // The path of light on the water, below the sun or the moon (build 1497).
                     float sunOn = uSunDisc.w*smoothstep(0.72, 0.42, uSunDisc.y), moonOn = uMoonDisc.w*uNight*smoothstep(0.72, 0.42, uMoonDisc.y);
-                    calm_ = 1.0 - max(sunOn*gathered(uSunDisc.y), moonOn*gathered(uMoonDisc.y));
+                    calm_ = max(uAbove.x, uAbove.z)*(1.0 - max(sunOn*gathered(uSunDisc.y), moonOn*gathered(uMoonDisc.y)));      // and none from a disc that is down
                     if (sunOn + moonOn > 0.0) {
                         float far_ = smoothstep(0.16, 0.02, eye.y), sparks = glints(vWorld.xz, distance(uEye,vWorld), eye.y);
                         float hot = smoothstep(0.004, 0.10, uSunDisc.y);
-                        sea = lightPath(sea, uSunDisc.xyz, 0.0085, eye, grad, sparks, far_, mix(vec3(1.0,0.60,0.20), vec3(1.0,0.97,0.88), hot), sunOn);
-                        sea = lightPath(sea, uMoonDisc.xyz, 0.0055, eye, grad, sparks, far_, vec3(0.74,0.83,0.96), moonOn*0.85);
+                        sea = lightPath(sea, uSunDisc.xyz, uAbove.xy, 0.0085, eye, grad, sparks, far_, mix(vec3(1.0,0.60,0.20), vec3(1.0,0.97,0.88), hot), sunOn);
+                        sea = lightPath(sea, uMoonDisc.xyz, uAbove.zw, 0.0055, eye, grad, sparks, far_, vec3(0.74,0.83,0.96), moonOn*0.85);
                     }
                 }
                 // The sun on the sea: the tight glint it always had, and with it glitter --

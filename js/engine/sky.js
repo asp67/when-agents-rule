@@ -60,6 +60,15 @@
     // The moon's, from its middle to its rim (asp67: 60% of the sun of build 1487,
     // and a fifth less since build 1496, as the sun had become). Its halo goes by it.
     EngineSky.MOON_SIZE = .00588;
+    // Low over the sea the thick air presses the sun's disc flat, by this much on the horizon.
+    EngineSky.SUN_FLAT = .17;
+    // What of a disc still stands above the water (build 1499). y: the sine of its middle's height,
+    // radius: from its middle to its upper rim. share: how much of its face, 0 to 1. wide: how wide it
+    // is at the waterline, against its full width: all of it until half has sunk, then less and less.
+    EngineSky.above = (y, radius) => {
+        const k = clamp(y / radius, -1, 1), chord = Math.sqrt(1 - k * k);
+        return { share: 1 - (Math.acos(k) - k * chord) / Math.PI, wide: k < 0 ? chord : 1 };
+    };
     const halo = k => (k / EngineSky.MOON_SIZE ** 2).toFixed(1);   // an exponent: the narrower the higher
     EngineSky.place = degrees => {
         const P = EngineSky.PATH, a = degrees * RAD, t = P.tilt * RAD, e = P.east * RAD;
@@ -109,12 +118,14 @@
         uniform vec3 uSkyHi, uSkyMid, uSkyLo, uSkyGlow;
         uniform float uDuskNow;
         uniform vec4 uSunDisc, uMoonDisc;   // where each stands; w: how much of it there is
+        uniform vec4 uAbove;                // what of each stands above the water (EngineSky.above): sun share, width, moon share, width
         uniform vec2 uBody;                 // the bearing of the one that shines
         // How far the sun has burnt through the thick air: 0 as a red-orange disc on the horizon, 1 a few
         // degrees up, as white light. Its disc and its glow go by this together.
         float sunSize() { return ${EngineSky.SUN_SIZE.high.toFixed(5)} + ${(EngineSky.SUN_SIZE.low - EngineSky.SUN_SIZE.high).toFixed(5)}*exp(-max(0.0, uSunDisc.y)*${EngineSky.SUN_SIZE.fall.toFixed(2)}); }      // EngineSky.sunSize
         float sunHeat() { return smoothstep(0.004, 0.066, uSunDisc.y); }
-        vec3 skyColour(vec3 d) {
+        // moon: how much of the moon's halo. The sea mirrors only what the disc above it still gives.
+        vec3 skyColour(vec3 d, float moon) {
             float h = max(d.y, 0.0);
             vec3 c = mix(mix(uSkyLo, uSkyMid, smoothstep(0.0, 0.085, h)), uSkyHi, smoothstep(0.035, 0.30, h));
             vec2 a = normalize(d.xz + vec2(1e-5)), s = uBody;
@@ -128,11 +139,12 @@
             float off_ = length(vec2(acos(min(near_, 1.0)), (d.y - uSunDisc.y)*0.9));
             float heat_ = sunHeat();
             c += uSunDisc.w*(mix(vec3(0.80,0.33,0.07), vec3(0.62,0.50,0.32), heat_)*0.42*exp(-max(0.0, off_ - 1.06*sunSize())*26.0) + mix(vec3(0.62,0.20,0.03), vec3(0.62,0.44,0.20), heat_)*0.42*exp(-off_*6.0));
-            c += vec3(0.16,0.20,0.27)*uMoonDisc.w*(0.45*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.061)}) + 0.9*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.61)}));
+            c += vec3(0.16,0.20,0.27)*moon*(0.45*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.061)}) + 0.9*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.61)}));
             // At dusk the sky keeps its deep colour round the sun and leaves the white to it.
             c /= 1.0 + 1.25*uDuskNow*(1.0 - 0.8*heat_*uSunDisc.w*exp(-off_*6.0))*max(0.0, max(c.r, max(c.g, c.b)) - 0.68 - 0.26*uSunDisc.w*exp(-off_*8.0));
             return c;
-        }`;
+        }
+        vec3 skyColour(vec3 d) { return skyColour(d, uMoonDisc.w); }`;
 
     const VERT = `
         attribute vec2 aPosition;
@@ -181,7 +193,7 @@
                 // rim trembles in thin layers.
                 float low = smoothstep(0.075, -0.01, uSunDisc.y), sea_ = smoothstep(0.045, 0.0, d.y);
                 vec3 p = onDisc(d, uSunDisc.xyz, sunSize());
-                p.y *= 1.0 + 0.17*low;
+                p.y *= 1.0 + ${EngineSky.SUN_FLAT.toFixed(2)}*low;
                 p.x += (noise(vec2(d.y*520.0, uTime*.35)) - .5)*0.055*sea_;
                 float rr = length(p.xy), soft = smoothstep(.03, .10, uSunDisc.y);
                 float disc = 1.0 - smoothstep(0.975 - .16*soft, 1.012 + .02*soft, rr);
@@ -277,6 +289,8 @@
         gl.uniform3fv(U.uSkyHi, col.hi); gl.uniform3fv(U.uSkyMid, col.mid); gl.uniform3fv(U.uSkyLo, col.lo); gl.uniform3fv(U.uSkyGlow, col.glow);
         gl.uniform1f(U.uDuskNow, col.dusk); gl.uniform2f(U.uBody, b[0] / l, b[2] / l);
         gl.uniform4f(U.uSunDisc, ...heavens.sun.dir, whole(heavens.sun.el, -1.9, -.3)); gl.uniform4f(U.uMoonDisc, ...heavens.moon.dir, whole(heavens.moon.el, -1.65, -.05));
+        const y = heavens.sun.dir[1], sun = EngineSky.above(y, EngineSky.sunSize(y) / (1 + EngineSky.SUN_FLAT)), moon = EngineSky.above(heavens.moon.dir[1], EngineSky.MOON_SIZE);
+        gl.uniform4f(U.uAbove, sun.share, sun.wide, moon.share, moon.wide);
     };
     // The painter of the sky, or null where the card will not have it. Drawn first, behind
     // everything, and only on the part of the picture that is above the horizon.

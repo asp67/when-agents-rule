@@ -115,7 +115,7 @@ test('the path of light on the water lies below the sun or the moon and narrows 
     const s = shader(), body = s.slice(s.indexOf('vec3 lightPath('), s.indexOf('float shadowSample('));
     const wave = +body.match(/wide = h\.y\*([\d.]+)\*mix\(1\.9, 1\.0, close\);/)[1], floor = +body.match(/h\.y = max\(h\.y, ([\d.]+)\);/)[1];
     assert.match(body, /exp\(-0\.5\*across\*across\/\(wide\*wide \+ size\*size\)\)/);
-    const sizes = [...s.matchAll(/lightPath\(sea, u(Sun|Moon)Disc\.xyz, ([\d.]+),/g)].map(m => [m[1], +m[2]]);
+    const sizes = [...s.matchAll(/lightPath\(sea, u(Sun|Moon)Disc\.xyz, uAbove\.(?:xy|zw), ([\d.]+),/g)].map(m => [m[1], +m[2]]);
     assert.deepEqual(sizes.map(m => m[0]), ['Sun', 'Moon'], 'each has its own');
     // Its half width in degrees, for a body this high and water seen this steeply.
     const sin = d => Math.sin(d / 57.29578), width = (el, down, size) => 57.29578 * Math.hypot(wave * Math.max(floor, sin(el) + sin(down)), size);
@@ -126,7 +126,7 @@ test('the path of light on the water lies below the sun or the moon and narrows 
         assert.ok(width(0, 5, size) < .9 && width(14, 8, size) > 1.5);
     }
     // Nothing else glitters beside it, and it fades as the body climbs out of sight.
-    assert.match(s, /calm_ = 1\.0 - max\(sunOn\*gathered\(uSunDisc\.y\), moonOn\*gathered\(uMoonDisc\.y\)\);/);
+    assert.match(s, /calm_ = max\(uAbove\.x, uAbove\.z\)\*\(1\.0 - max\(sunOn\*gathered\(uSunDisc\.y\), moonOn\*gathered\(uMoonDisc\.y\)\)\);/);
     assert.equal((s.match(/smoothstep\(0\.72, 0\.42, u(Sun|Moon)Disc\.y\)/g) || []).length, 2);
     // The numbers of its line are worked out in the page: each must reach the card with a point.
     const line = s.match(/const vec2 e = vec2\(\$\{([^}]+)\}, \$\{([^}]+)\}\);/).slice(1).map(t => new Function('window', 'return ' + t)({ EngineSky: { PATH: { east: 25 } } }));
