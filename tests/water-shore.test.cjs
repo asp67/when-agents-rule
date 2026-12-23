@@ -113,7 +113,7 @@ test('the foam ribbon is drawn only in Simple lighting, and the reeds stand at t
 // "the reflection path narrows the closer the sun/moon get to the horizon".
 test('the path of light on the water lies below the sun or the moon and narrows as they sink', () => {
     const s = shader(), body = s.slice(s.indexOf('vec3 lightPath('), s.indexOf('float shadowSample('));
-    const wave = +body.match(/wide = h\.y\*([\d.]+);/)[1], floor = +body.match(/h\.y = max\(h\.y, ([\d.]+)\);/)[1];
+    const wave = +body.match(/wide = h\.y\*([\d.]+)\*mix\(1\.9, 1\.0, close\);/)[1], floor = +body.match(/h\.y = max\(h\.y, ([\d.]+)\);/)[1];
     assert.match(body, /exp\(-0\.5\*across\*across\/\(wide\*wide \+ size\*size\)\)/);
     const sizes = [...s.matchAll(/lightPath\(sea, u(Sun|Moon)Disc\.xyz, ([\d.]+),/g)].map(m => [m[1], +m[2]]);
     assert.deepEqual(sizes.map(m => m[0]), ['Sun', 'Moon'], 'each has its own');
@@ -126,9 +126,37 @@ test('the path of light on the water lies below the sun or the moon and narrows 
         assert.ok(width(0, 5, size) < .9 && width(14, 8, size) > 1.5);
     }
     // Nothing else glitters beside it, and it fades as the body climbs out of sight.
-    assert.match(s, /calm_ = 1\.0 - max\(sunOn, moonOn\);/);
-    assert.equal((s.match(/smoothstep\(0\.45, 0\.20, u(Sun|Moon)Disc\.y\)/g) || []).length, 2);
+    assert.match(s, /calm_ = 1\.0 - max\(sunOn\*gathered\(uSunDisc\.y\), moonOn\*gathered\(uMoonDisc\.y\)\);/);
+    assert.equal((s.match(/smoothstep\(0\.72, 0\.42, u(Sun|Moon)Disc\.y\)/g) || []).length, 2);
     // The numbers of its line are worked out in the page: each must reach the card with a point.
     const line = s.match(/const vec2 e = vec2\(\$\{([^}]+)\}, \$\{([^}]+)\}\);/).slice(1).map(t => new Function('window', 'return ' + t)({ EngineSky: { PATH: { east: 25 } } }));
     for (const n of line) assert.match(n, /^\d+\.\d{5}$/);
+});
+
+// Build 1498, asp67: "when the sun/moon are up in the sky the light scatters enough to evenly
+// distribute over the ocean ... first in a wide cone, maybe 5 or 6 times our cone width but faint
+// ... then when it gets closer the cone gets more concentrated in angle and illumination".
+test('the light gathers on its way down: even, then a wide faint cone, then narrow and bright', () => {
+    const s = shader(), sin = d => Math.sin(d / 57.29578);
+    const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const [from, to] = s.match(/float gathered\(float y\) \{ return smoothstep\(([\d.]+), ([\d.]+), y\); \}/).slice(1).map(Number);
+    const [, wave, spread] = s.match(/wide = h\.y\*([\d.]+)\*mix\(([\d.]+), 1\.0, close\);/).map(Number);
+    const [day, night] = s.match(/float faint = mix\(([\d.]+), ([\d.]+), uNight\)\*smoothstep\(0\.45, 0\.12, eye\.y\);/).slice(1).map(Number);
+    assert.match(s, /float shine = on\*mix\(faint, 1\.0, close\*close\)\*\(/);
+    const on = el => step(.72, .42, sin(el)), close = el => step(from, to, sin(el));
+    // Water seen three degrees below the horizon.
+    const width = (el, size) => Math.hypot(wave * (spread + (1 - spread) * close(el)) * (sin(el) + sin(3)), size);
+    assert.equal(on(47), 0, 'a high sun lights the whole sea alike');
+    for (const [size, faint] of [[.0085, day], [.0055, night]]) {
+        const bright = el => on(el) * (faint + (1 - faint) * close(el) ** 2);
+        const times = width(25, size) / width(.5, size);
+        // By the formula; in the picture, over all the water in view, it was six to seven times.
+        assert.ok(times > 5 && times < 12, 'first several times as wide: ' + times);
+        assert.ok(bright(25) < .4, 'and faint');
+        for (let el = 1; el < 25; el++) {
+            assert.ok(width(el, size) < width(el + 1, size), 'narrower all the way down');
+            assert.ok(bright(el) >= bright(el + 1), 'and brighter');
+        }
+        assert.ok(bright(1) > .95);
+    }
 });

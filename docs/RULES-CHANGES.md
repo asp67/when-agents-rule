@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1498: the light on the water gathers as sun and moon sink (24 December 2026)
+
+**No rule, prompt or model-facing text changed.** The sea only, on Balanced and High.
+
+- High sun or moon: their light lies evenly on the sea. On the way down it gathers below them, from
+  about 40 degrees on: first a wide cone hardly brighter than the water around it, then narrower and
+  brighter, until near the horizon it is the narrow path of Build 1497. Rising, the other way round.
+- The wide faint cone shows toward the horizon only. Seen from above it would be loose specks.
+
 ## Build 1497: a path of light on the water (24 December 2026)
 
 **No rule, prompt or model-facing text changed.** The sea only, on Balanced and High.

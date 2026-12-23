@@ -431,6 +431,10 @@
             float ab = waveField(vec2(a.x, b.y) + vec2(t.x, -t.y*0.7) + 3.9).x, bb = waveField(b - t + 11.1).x;
             return mix(mix(aa, ba, f.x), mix(ab, bb, f.x), f.y);
         }
+        // The light of a high sun lies evenly on the sea. On its way down it gathers below it: first in
+        // a cone some six times as wide as in the end and hardly brighter than the water, then ever
+        // narrower and brighter (build 1498, after asp67). 0 at 25 degrees, 1 just above the horizon.
+        float gathered(float y) { return smoothstep(0.42, 0.04, y); }
         // A wave shows the sun to the eye when it leans just the right way. Under a low sun and near
         // the horizon only the waves right below it do, so the path is as narrow as the disc; it
         // widens toward the viewer and as the body climbs, and breaks up into single glints.
@@ -438,10 +442,12 @@
             if (on <= 0.0) return sea;
             vec3 h = eye + vec3(at.x, max(at.y, 0.0), at.z); h.y = max(h.y, 0.012);
             vec2 to = normalize(at.xz), miss = h.xz + grad*h.y*0.5;                // times h.y: as an angle
-            float across = dot(miss, vec2(-to.y, to.x)), along = dot(miss, to), wide = h.y*0.085;
+            float across = dot(miss, vec2(-to.y, to.x)), along = dot(miss, to), close = gathered(at.y), wide = h.y*0.085*mix(1.9, 1.0, close);
             float hit = exp(-0.5*across*across/(wide*wide + size*size))*exp(-0.5*along*along/(h.y*h.y*0.11));
             float spark = smoothstep(0.0, 0.22, sparks - mix(0.92, mix(0.56, 0.36, far_), pow(hit, 0.38)));
-            float shine = on*(hit*mix(0.10, 0.50, far_) + spark*smoothstep(0.004, 0.25, hit)*mix(1.0, 0.60, far_));
+            // The faint wide cone is a thing of the distance: looked down on, it would be loose specks.
+            float faint = mix(0.34, 0.16, uNight)*smoothstep(0.45, 0.12, eye.y);
+            float shine = on*mix(faint, 1.0, close*close)*(hit*mix(0.10, 0.50, far_) + spark*smoothstep(0.004, 0.25, hit)*mix(1.0, 0.60, far_));
             return mix(sea, light*1.12, min(shine, 1.0));
         }
         float shadowSample(vec2 uv, float depth) {
@@ -929,8 +935,8 @@
                 if (uSkyOn > 0.5) {
                     sea *= mix(1.0, mix(0.62, 0.95, smoothstep(0.30, 0.03, eye.y)), uDuskNow);   // the water itself is dark by then; far out it is the burning sky
                     // The path of light on the water, below the sun or the moon (build 1497).
-                    float sunOn = uSunDisc.w*smoothstep(0.45, 0.20, uSunDisc.y), moonOn = uMoonDisc.w*uNight*smoothstep(0.45, 0.20, uMoonDisc.y);
-                    calm_ = 1.0 - max(sunOn, moonOn);
+                    float sunOn = uSunDisc.w*smoothstep(0.72, 0.42, uSunDisc.y), moonOn = uMoonDisc.w*uNight*smoothstep(0.72, 0.42, uMoonDisc.y);
+                    calm_ = 1.0 - max(sunOn*gathered(uSunDisc.y), moonOn*gathered(uMoonDisc.y));
                     if (sunOn + moonOn > 0.0) {
                         float far_ = smoothstep(0.16, 0.02, eye.y), sparks = glints(vWorld.xz, distance(uEye,vWorld), eye.y);
                         float hot = smoothstep(0.004, 0.10, uSunDisc.y);
