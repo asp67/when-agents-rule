@@ -52,13 +52,14 @@
     };
     // The sun's disc, from its middle to its rim, in radians: .56 of a degree on the horizon. Its
     // halo and the bloom's mask go by this.
-    // It is largest on the horizon and shrinks on its way up, fastest at first, to the size of the
-    // moon, as the real ones are the same size to the eye. fall: how fast, by the sine of its height
+    // It is largest on the horizon and shrinks on its way up, fastest at first, by a
+    // quarter in all. fall: how fast, by the sine of its height
     // (build 1495, asp67: "20% smaller at horizon and then apply a realistic shrink while it rises").
     EngineSky.SUN_SIZE = { low: .0098, high: .00735, fall: 9 };
     EngineSky.sunSize = y => { const S = EngineSky.SUN_SIZE; return S.high + (S.low - S.high) * Math.exp(-Math.max(0, y) * S.fall); };
-    // The moon's, from its middle to its rim (asp67, build 1487: 60% of the sun of that time). Its halo goes by it.
-    EngineSky.MOON_SIZE = EngineSky.SUN_SIZE.high;
+    // The moon's, from its middle to its rim (asp67: 60% of the sun of build 1487,
+    // and a fifth less since build 1496, as the sun had become). Its halo goes by it.
+    EngineSky.MOON_SIZE = .00588;
     const halo = k => (k / EngineSky.MOON_SIZE ** 2).toFixed(1);   // an exponent: the narrower the higher
     EngineSky.place = degrees => {
         const P = EngineSky.PATH, a = degrees * RAD, t = P.tilt * RAD, e = P.east * RAD;

@@ -65,7 +65,7 @@ test('the sky burns until just before the last of the sun is gone', () => {
     assert.equal((s.match(/onDisc\(d, uSunDisc\.xyz, sunSize\(\)\)/g) || []).length, 1, 'the disc and its glow share one outline');
     assert.match(s, /R = EngineSky\.sunSize\(s\[1\]\)\/z;/, 'the bloom leaves out the disc that is drawn');
     // The moon goes by the sun (build 1487, asp67: "60% of the sunsize"), its halo by the moon.
-    assert.ok(Math.abs(K.MOON_SIZE - 0.0245 / 2 * .6) < 1e-9);
+    assert.ok(Math.abs(K.MOON_SIZE - 0.0245 / 2 * .6 * .8) < 1e-9, 'a fifth smaller, as the sun (build 1496)');
     assert.match(s, /onDisc\(d, uMoonDisc\.xyz, \$\{EngineSky\.MOON_SIZE\}\)/); assert.doesNotMatch(s, /0?\.0195/);
     assert.equal((s.match(/uMoonDisc\.xyz\), 0\.0\), \$\{halo\(/g) || []).length, 2);
     assert.ok(K.burning(-0.6 * rim) > 0.98, 'and with only the last sliver left');
@@ -203,11 +203,11 @@ test('the shine of the sun weakens toward the horizon and does not vanish', () =
 
 // Build 1495. asp67: "make it 20% smaller at horizon and then apply a realistic shrink while it
 // rises and vice versa when it sets."
-test('the sun shrinks as it rises, fastest at first, to the size of the moon', () => {
+test('the sun shrinks as it rises, fastest at first, and stays larger than the moon', () => {
     const size = el => K.sunSize(Math.sin(el / 57.29578)), s = read('js/engine/sky.js');
     for (let el = 0; el < 80; el++) assert.ok(size(el + 1) < size(el) && size(el) - size(el + 1) >= size(el + 1) - size(el + 2) - 1e-9, 'at ' + el);
     assert.ok(size(9) < size(0) * .84, 'where a camera still sees it, not only overhead');
-    assert.ok(size(90) >= K.MOON_SIZE && size(90) < K.MOON_SIZE * 1.01);
+    assert.ok(Math.abs(size(90) / size(0) - .75) < .01 && size(90) > K.MOON_SIZE);
     assert.equal(size(-2), size(0), 'and it sinks at its full size');
     // The shader has the same line, written with a point in every number: a bare 9 does not compile.
     const line = s.match(/float sunSize\(\) \{ return \$\{([^}]+)\} \+ \$\{([^}]+)\}\*exp\(-max\(0\.0, uSunDisc\.y\)\*\$\{([^}]+)\}\); \}/).slice(1);

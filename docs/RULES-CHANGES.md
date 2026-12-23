@@ -6,6 +6,12 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1496: a smaller moon (23 December 2026)
+
+**No rule, prompt or model-facing text changed.** The sky only.
+
+- The moon and its halo are a fifth smaller, as the sun has been since Build 1495.
+
 ## Build 1495: darker nights, a sun that shrinks as it rises, and no jump in the sky (23 December 2026)
 
 **No rule, prompt or model-facing text changed.** Light and sky only.
