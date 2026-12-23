@@ -126,7 +126,7 @@ class WarMcpLink {
     }
 
     _fromHub(m) {
-        if (m.type === 'hello') { if (m.maxCommandsPerTurn) this.maxCommands = m.maxCommandsPerTurn; return; }
+        if (m.type === 'hello') { if (m.maxCommandsPerTurn) this.maxCommands = m.maxCommandsPerTurn; this.hubVersion = String(m.version || ''); return; }
         if (m.type === 'client') {
             this.clients.set(String(m.name || ''), { name: String(m.name || ''), version: String(m.version || ''), at: Date.now() });
             this._changed('*');
@@ -147,8 +147,12 @@ class WarMcpLink {
             this.sawTook = true;
             const s = this.state.get(m.token);
             if (s) s.tookAt = Date.now();
+            // How the seat chose to read this turn (hub 0.4.0): all of it, or what changed.
+            if (m.view) this._recordView(m.token, { turn: m.turn, matchSeconds: m.matchSeconds, view: String(m.view), ...(m.asked && m.asked !== m.view ? { asked: String(m.asked) } : {}),
+                ...(m.since != null ? { since: m.since } : {}), chars: m.chars, fullChars: m.fullChars });
             return;
         }
+        if (m.type === 'state_again') { this._recordView(m.token, { turn: m.turn, matchSeconds: m.matchSeconds, view: 'again', chars: m.chars }); return; }
         if (m.type === 'harness' || m.type === 'join') {
             const s = this.state.get(m.token) || {};
             s.lastCall = Date.now();
@@ -186,6 +190,14 @@ class WarMcpLink {
             const t = this.turns.get(m.token);
             if (t && t.turn === m.turn) { this.turns.delete(m.token); t.resolve(t.calls); }
         }
+    }
+
+    // For the transcript: which state a seat was handed. The page says where such a line goes
+    // (WarMcpLink.record, ui.js); without it, nowhere. Never at the cost of the turn.
+    _recordView(token, view) {
+        if (typeof WarMcpLink.record !== 'function') return;
+        try { WarMcpLink.record(token, { ...view, hub: this.hubVersion || '' }); }
+        catch (e) { if (!this._viewSaid) { this._viewSaid = true; console.warn('[mcp] state view not recorded', e); } }
     }
 
     // One turn: send the seat its text, resolve with the harness's calls at end_turn.

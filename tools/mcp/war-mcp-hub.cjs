@@ -39,7 +39,11 @@ const http = require('http'), crypto = require('crypto'), fs = require('fs'), pa
 //         Claude Code stopped at matchOver, as it was told to, with the evaluation still to
 //         come). Every answer before it names the next call, and an evaluation step can be
 //         read again with wait_for_turn. An empty final_word is asked for once more.
-const VERSION = '0.3.11';
+// 0.4.0: a seat chooses how it reads its turns (asp67, 23 Dec: harnesses keep every state in
+//        their context, and most MCP surveys complained of the repetition): wait_for_turn takes
+//        view "full" or "changes", and get_game_state hands out the turn's full state again.
+//        The page hears which one the seat got ("took"), for the transcript.
+const VERSION = '0.4.0';
 const PROTOCOLS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -69,7 +73,7 @@ const GAME_NAMES = new Set(GAME.tools.map(t => t.name));
 // 26 Oct) had been told what happened, never what to do next. Every answer below ends
 // with the next call.
 const LOOP = [
-    '1. Call wait_for_turn. When it is your turn it returns the game state (your first turn also brings the rules of the game). While it answers "waiting", call it again at once.',
+    '1. Call wait_for_turn. When it is your turn it returns the game state (your first turn also brings the rules of the game). While it answers "waiting", call it again at once. Its argument view is your choice each time: "full" (the default) is the whole state, "changes" only what changed since the last state you were sent; get_game_state gives you the whole state of your open turn at any time, free.',
     `2. Give up to ${GAME.maxCommandsPerTurn} game commands with the game tools (train_unit, build_structure, assign_workers, move_units, attack_target, ...). The plan tool is free and does not count.`,
     '3. Call end_turn. Then go back to step 1.'
 ].join('\n');
@@ -92,6 +96,11 @@ const META_TOOLS = [
         + '(DO NOT STOP — call final_word if asked, then immediately call wait_for_turn for the next match), '
         + 'or {"matchOver": true} when the entire match or series has ended. You are done only when it says taskComplete: true; until then do what its "next" asks. '
         + 'Calling it while your turn is open ends that turn.',
+      inputSchema: { type: 'object', properties: { view: { type: 'string', enum: ['full', 'changes'],
+          description: 'How you want the game state of your next turn. "full" (the default): all of it. "changes": only what changed since the last state you were sent, '
+              + 'which is much shorter, but builds on that earlier state. The first turn of a match is always full. You can choose anew each time.' } }, required: [] } },
+    { name: 'get_game_state', description: 'The full game state of your open turn, whichever view you were sent it in: for instance when you no longer have the earlier state that "changes" builds on. '
+        + 'It is the state as your turn began. Free: it is not a game command and does not end your turn.',
       inputSchema: { type: 'object', properties: {}, required: [] } },
     { name: 'end_turn', description: `End your turn. Up to ${GAME.maxCommandsPerTurn} game commands per turn; plan does not count.`,
       inputSchema: { type: 'object', properties: {}, required: [] } },
@@ -124,6 +133,91 @@ function log(token, text) {
     console.log(`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}  ${s && s.seat != null ? 'seat ' + s.seat : String(token).startsWith('seat-') ? String(token).slice(0, 10) : String(token)}  ${text}`);
 }
 
+// ---- what changed (0.4.0) ------------------------------------------------------------
+// The difference between two game states, lossless but for the order of a list's entries:
+//   an object    only the fields that changed, each one read the same way
+//   a list       of things that can be told apart (by id, by type and place, by type):
+//                { new: [...], changed: [...], noLongerListed: [...] }; else the whole list
+//   noLongerListed   inside an object: the names of fields it no longer has
+// It says what differs and nothing about why: an enemy no longer listed may be dead or only
+// forgotten, and working that out is the player's part.
+// These are short, and read at a glance every turn: always whole, changed or not.
+const WHOLE = ['clock', 'resources', 'population', 'workers', 'threats', 'recentEvents'];
+const LIST_KEYS = [['id'], ['type', 'x', 'z'], ['type']];
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const pick = (x, key) => Object.fromEntries(key.map(k => [k, x[k]]));
+function listKey(a, b) {
+    return LIST_KEYS.find(key => [a, b].every(list => {
+        const seen = new Set();
+        return list.every(x => {
+            if (!isObj(x) || key.some(k => x[k] == null || typeof x[k] === 'object')) return false;
+            const id = JSON.stringify(pick(x, key));
+            return !seen.has(id) && !!seen.add(id);
+        });
+    })) || null;
+}
+// undefined: nothing changed.
+function diffValue(a, b) {
+    if (JSON.stringify(a) === JSON.stringify(b)) return undefined;
+    if (isObj(a) && isObj(b)) return diffObject(a, b);
+    if (!Array.isArray(a) || !Array.isArray(b) || !a.length || !b.length) return b;
+    const key = listKey(a, b);
+    if (!key) return b;
+    const idOf = x => JSON.stringify(pick(x, key));
+    const old = new Map(a.map(x => [idOf(x), x])), added = [], changed = [];
+    for (const x of b) {
+        const id = idOf(x);
+        if (!old.has(id)) { added.push(x); continue; }
+        const d = diffValue(old.get(id), x);
+        if (d !== undefined) changed.push({ ...pick(x, key), ...d });
+        old.delete(id);
+    }
+    const gone = [...old.values()].map(x => key.length === 1 ? x[key[0]] : pick(x, key));
+    // The same entries in another order: nothing changed that is a fact of the game.
+    if (!added.length && !changed.length && !gone.length) return undefined;
+    const d = { ...(added.length ? { new: added } : {}), ...(changed.length ? { changed } : {}), ...(gone.length ? { noLongerListed: gone } : {}) };
+    return JSON.stringify(d).length < JSON.stringify(b).length ? d : b;
+}
+function diffObject(a, b, whole = []) {
+    const d = {};
+    for (const k of Object.keys(b)) {
+        const v = whole.includes(k) || !(k in a) ? b[k] : diffValue(a[k], b[k]);
+        if (v !== undefined) d[k] = v;
+    }
+    // A field given whole can have lost fields of its own, which only this tells.
+    for (const k of whole) if (isObj(a[k]) && isObj(d[k])) {
+        const lost = Object.keys(a[k]).filter(f => !(f in d[k]));
+        if (lost.length) d[k] = { ...d[k], noLongerListed: lost };
+    }
+    const gone = Object.keys(a).filter(k => !(k in b));
+    if (gone.length) d.noLongerListed = gone;
+    return Object.keys(d).length ? d : undefined;
+}
+const diffState = (a, b) => diffObject(a, b, WHOLE) || {};
+// The turn's text, taken apart: what the page wrote around the state's one line of JSON.
+// null when the text is not of that shape; the seat then always gets it as it is.
+const STATE_RE = /(Here is your CURRENT game state\. Decide what to do on THIS turn\.\n\n)Game State JSON:\n(\{.*\})(?=\n|$)/;
+function splitTurn(text) {
+    const m = STATE_RE.exec(text);
+    if (!m) return null;
+    let state;
+    try { state = JSON.parse(m[2]); } catch (e) { return null; }
+    return { before: text.slice(0, m.index), json: m[2], state, after: text.slice(m.index + m[0].length) };
+}
+const secondOf = st => st.clock && Number.isFinite(st.clock.matchSeconds) ? st.clock.matchSeconds : null;
+// Whether `b` can be told as changes to `a`: the same seat of the same match, later on.
+function buildsOn(a, b) {
+    return !!a && !!a.player && !!b.player && a.player.id != null && a.player.id === b.player.id
+        && secondOf(a) != null && secondOf(b) != null && secondOf(b) >= secondOf(a);
+}
+function changesText(a, b) {
+    return `Here is what changed in your game state since the state you were sent at matchSeconds ${secondOf(a)}. Decide what to do on THIS turn.\n\n`
+        + 'How to read it: whatever is not shown here is as it was. An object shows only its changed fields; [...] is a whole list as it is now; '
+        + '{"new", "changed", "noLongerListed"} are the differences in a list. "noLongerListed" says that something is not in your state any more, not why. '
+        + `Always shown, changed or not: ${WHOLE.join(', ')}. get_game_state gives you the full state of this turn, free.\n\n`
+        + 'Changes JSON:\n' + JSON.stringify(diffState(a, b));
+}
+
 // ---- state -------------------------------------------------------------------------
 // One page at a time (the newest wins). Seats are keyed by token.
 // Any number of WAR pages (two tabs, a spectator window): each seat belongs to the page
@@ -139,7 +233,8 @@ function seat(token) {
         seen: false, joined: false, pendingTurn: null, turn: null, commands: 0, waiters: [], over: null,
         listers: new Set(), player: null, lost: null,
         expectSurvey: false, evalStep: null, pendingEval: null, evalWaiter: null,
-        evalOpen: null, evalSince: 0, emptyWord: false, owed: false });
+        evalOpen: null, evalSince: 0, emptyWord: false, owed: false,
+        base: null });                // the last state handed to it, which "changes" builds on (0.4.0)
     return s;
 }
 // Who holds a seat (0.3.5). `listers` are the pages whose arena lists the seat; `player` the
@@ -267,7 +362,7 @@ function fromPage(msg, pg) {
                 msLeft: Number.isFinite(msg.msLeft) ? msg.msLeft : null, roundMs: Number.isFinite(msg.roundMs) ? msg.roundMs : null, at: Date.now() };
             // Only to a wait still listening: one its harness gave up on is gone already.
             let w;
-            while ((w = s.waiters.shift())) if (w.alive()) { w(deliverTurn(s)); break; }
+            while ((w = s.waiters.shift())) if (w.alive()) { w(deliverTurn(s, w.view)); break; }
             break;
         }
         case 'paused': {              // the user paused or resumed the seat in the arena
@@ -376,6 +471,7 @@ function fromPage(msg, pg) {
             s.commands = 0;
             s.closed = null;
             s.rules = '';
+            s.base = null;
             if (msg.seat != null) s.seat = msg.seat;
             s.joined = true;
             log(s.token, `series next match${msg.series ? ` (${msg.series.round}/${msg.series.total})` : ''}, seat ${s.seat != null ? s.seat : '?'}`);
@@ -428,20 +524,34 @@ const overResult = s => {
 // A page let go of the seat (closed, reloaded, or a new arena without it). Its harness stays
 // joined, still in its wait_for_turn loop: when a page lists the seat again it is ready at once.
 function release(s) { s.listed = false; s.page = null; s.turn = s.pendingTurn = null; }
-function deliverTurn(s) {
+function deliverTurn(s, view) {
     const t = s.pendingTurn; s.pendingTurn = null;
-    s.turn = { turn: t.turn, deliveredAt: Date.now(), roundMs: t.roundMs }; s.commands = 0; s.closed = null; s.lost = null;
+    const parts = splitTurn(t.state), base = s.base;
+    let text = t.state, sent = 'full';
+    if (view === 'changes' && parts && base && buildsOn(base, parts.state)) {
+        const short = changesText(base, parts.state);
+        if (short.length < parts.json.length) { text = parts.before + short + parts.after; sent = 'changes'; }
+    }
+    if (parts) s.base = parts.state;
+    s.turn = { turn: t.turn, deliveredAt: Date.now(), roundMs: t.roundMs, json: parts ? parts.json : null, text: t.state, second: parts ? secondOf(parts.state) : null,
+        closesAt: t.msLeft != null ? t.at + t.msLeft : null }; s.commands = 0; s.closed = null; s.lost = null;
     const left = t.msLeft != null ? Math.max(0, Math.round((t.msLeft - (Date.now() - t.at)) / 1000)) : null;
-    log(s.token, `turn ${t.turn} delivered` + (left != null ? `, ${left} s left` : ''));
+    log(s.token, `turn ${t.turn} delivered${sent === 'changes' ? ` as changes (${text.length} of ${t.state.length} characters)` : ''}` + (left != null ? `, ${left} s left` : ''));
     // The page tells a harness that is thinking over its turn from one that has stopped:
     // both are quiet, but only this one took the turn.
-    toPage({ type: 'took', token: s.token, turn: t.turn });
+    // And how it took it: the view asked for, the one it got (full where nothing earlier can
+    // be built on, or the changes would be longer), and what each came to in characters.
+    toPage({ type: 'took', token: s.token, turn: t.turn, asked: view, view: sent, matchSeconds: parts ? secondOf(parts.state) : null, chars: text.length, fullChars: t.state.length,
+        ...(sent === 'changes' ? { since: secondOf(base) } : {}) });
     // The time left, as a fact: a harness that does not know the round is closing thinks
     // for three minutes of a two-minute round and loses the turn without knowing why.
     const time = left != null
         ? ` About ${left} s of this round are left${t.roundMs ? ` (a round is ${Math.round(t.roundMs / 1000)} s)` : ''}: commands that arrive after it closes are not run.`
         : '';
-    return textResult(`IT IS YOUR TURN.${time} Read the state below, give up to ${GAME.maxCommandsPerTurn} game commands with the game tools, then call end_turn.\n\n` + t.state);
+    return textResult(`IT IS YOUR TURN.${time} Read the state below, give up to ${GAME.maxCommandsPerTurn} game commands with the game tools, then call end_turn.\n\n`
+        + (view === 'changes' && sent === 'full' ? 'You asked for the changes; this is the full state, because '
+            + (parts && base && buildsOn(base, parts.state) ? 'the changes would be longer.' : 'there is no earlier state of this match to build on.') + '\n\n' : '')
+        + text);
 }
 // A command or end_turn with no turn open. Not an error result: nothing broke, the turn is
 // simply over -- and three error results in a row made Hermes pause the server for a
@@ -484,6 +594,7 @@ async function callTool(token, name, args, signal, ctx) {
             + 'If the seat\'s address was changed in your MCP settings, you are still connected with the old one: the harness must reload or restart to use the new one. '
             + 'Otherwise the user picks this seat in the WAR arena setup. Then call join again.', true);
         s.joined = true;
+        s.base = null;                 // a harness joining (again) may have no earlier state
         if (!s.over) clearEnd(s);      // joined for a new match: nothing of the last one is left open
         toPage({ type: 'join', token, client: s.client || '' });
         const seriesNote = s.seriesTotal > 1
@@ -591,17 +702,19 @@ async function callTool(token, name, args, signal, ctx) {
     if (!s.joined) return textResult('Call join first.', true);
     if (name === 'wait_for_turn') {
         if (s.turn) { toPage({ type: 'end_turn', token, turn: s.turn.turn }); s.turn = null; }
-        if (s.pendingTurn) return deliverTurn(s);
+        const view = args && args.view === 'changes' ? 'changes' : 'full';
+        if (s.pendingTurn) return deliverTurn(s, view);
         // A harness may give up on the call before the hub answers (its own timeout
         // shorter than WAIT_MS): the wait is dropped then, so no turn is handed to a
         // request nobody reads -- that turn would be lost, and the harness wait forever.
         return new Promise(resolve => {
             const w = r => { clearTimeout(timer); resolve(r); };
+            w.view = view;
             w.alive = () => !(signal && signal.aborted);
             if (signal) signal.addEventListener('abort', () => { clearTimeout(timer); s.waiters = s.waiters.filter(x => x !== w); resolve(null); log(token, 'gave up waiting'); }, { once: true });
             const timer = setTimeout(() => { s.waiters = s.waiters.filter(x => x !== w);
                 resolve(textResult(JSON.stringify(s.paused ? { waiting: true, paused: true, next: PAUSED }
-                    : { waiting: true, next: s.listed ? 'Not your turn yet. Call wait_for_turn again now.'
+                    : { waiting: true, next: s.listed ? 'Not your turn yet. Call wait_for_turn again now' + (view === 'changes' ? ', with view "changes" if you still want it.' : '.')
                     : 'No WAR arena has this seat open right now (the page was closed or reloaded). Call wait_for_turn again to wait for it.' }))); }, WAIT_MS);
             s.waiters.push(w);
         });
@@ -612,6 +725,15 @@ async function callTool(token, name, args, signal, ctx) {
         toPage({ type: 'end_turn', token, turn: s.turn.turn });
         s.turn = null;
         return textResult('Turn ended. ' + NEXT_WAIT);
+    }
+    if (name === 'get_game_state') {
+        if (s.paused) return textResult(PAUSED);
+        if (!s.turn) return textResult('No turn of yours is open, so there is no state to give. ' + (s.pendingTurn ? 'Your next turn is waiting: call wait_for_turn now' : 'Call wait_for_turn now')
+            + '; with view "full" (the default) it brings the whole state.');
+        toPage({ type: 'state_again', token, turn: s.turn.turn, matchSeconds: s.turn.second, chars: (s.turn.json || s.turn.text).length });
+        const left = s.turn.closesAt != null ? ` About ${Math.max(0, Math.round((s.turn.closesAt - Date.now()) / 1000))} s of this round are left.` : '';
+        return textResult(`The full game state of your open turn, as it began.${left} You have given ${s.commands} of ${GAME.maxCommandsPerTurn} game commands.\n\n`
+            + (s.turn.json ? 'Game State JSON:\n' + s.turn.json : s.turn.text));
     }
     if (!GAME_NAMES.has(name)) return textResult(`Unknown tool "${name}".`, true);
     if (s.paused) return textResult(PAUSED);
@@ -864,4 +986,4 @@ if (require.main === module) {
         });
     }
 }
-module.exports = { server, KICKOFF, VERSION };
+module.exports = { server, KICKOFF, VERSION, diffState, splitTurn, buildsOn, changesText, WHOLE };

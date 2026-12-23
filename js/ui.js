@@ -137,6 +137,18 @@ class UIManager {
         // its metadata are in that index, which is what a picker has to read because
         // GitHub Pages cannot list a directory.
         this.SAMPLE_MATCH = '2026-08-26_deepseek-v4-glm5.3-qwen3.8-gpt5.6_103min.jsonl';
+        if (typeof WarMcpLink === 'function') WarMcpLink.record = (token, view) => this.recordStateView(token, view);
+    }
+
+    // A line of type "state_view": how an MCP seat read a turn's state -- "full", "changes"
+    // (since: the matchSeconds of the state they build on) or "again" (get_game_state).
+    // `asked` only where the hub could not give what was asked for. The turn's own line keeps
+    // the full state whatever the seat chose.
+    recordStateView(token, view) {
+        const mgr = this.game.openAIAIManager, tr = mgr && mgr.transcripts;
+        const c = mgr && (mgr.aiControllers || []).find(x => x.model && x.model.provider === 'mcp' && x.model.mcpToken === token);
+        if (!tr || !tr.noteInput || !c) return;
+        tr.noteInput({ type: 'state_view', playerId: c.aiPlayer.id, seat: c.aiPlayer.seat, at: Date.now(), ...view });
     }
 
     showScreen(screenId) {

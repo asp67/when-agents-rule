@@ -115,7 +115,10 @@ The hub offers these tools to the harness, generated from the same `ACTIONS` tab
 - `wait_for_turn`: blocks until this seat's turn, then returns the state JSON a library seat
   would get. It returns `{"waiting": true}` after ~25 s so no harness's tool timeout cuts it
   off (Hermes's examples use 30 s); the agent simply calls it again. Called while the seat's
-  turn is open, it ends that turn.
+  turn is open, it ends that turn. Its argument `view` chooses how the state comes: `full`
+  (the default) or `changes` (see below).
+- `get_game_state` (hub 0.4.0): the full state of the open turn, as it began. Free: no command,
+  and the turn stays open.
 - the game actions, same schemas, same descriptions, same error texts as a library seat's:
   `train_unit`, `research_tech`, `upgrade_age`, `build_structure`, `assign_workers`,
   `repair_building`, `explore`, `move_units`, `attack_target`, `delete_unit`,
@@ -130,6 +133,29 @@ The hub offers these tools to the harness, generated from the same `ACTIONS` tab
   the agent's answer to it. Nothing is executed; it is recorded with the match.
 - `check_connection`: for setting up only (see the setup assistant below). In a match it does
   nothing and uses no command.
+
+**Full state or changes** (hub 0.4.0 and later). A harness keeps every state it was sent in its
+context, so the unchanged parts pile up. With `wait_for_turn({"view": "changes"})` it gets only
+what differs from the last state it was sent: about 28% of the text over 14,366 recorded turns.
+
+- The choice is made anew with every call. Without one, the state is full.
+- The facts are the same: the full state can be rebuilt from the changes, but for the order of
+  a list's entries. `clock`, `resources`, `population`, `workers`, `threats` and `recentEvents`
+  are always whole.
+- "noLongerListed" says that something left the state, never why: an enemy may be dead or only
+  forgotten.
+- The changes name the `matchSeconds` of the state they build on, always the last one handed to
+  the harness; a turn it never picked up does not count.
+- The state is full whatever was asked on the first turn of a match, after `join`, and where the
+  changes would be longer. The answer says so.
+- The transcript has a `state_view` line for each turn of an MCP seat: `view` (`full`, `changes`,
+  or `again` for `get_game_state`), `asked` where that differs, `since`, `chars`, `fullChars`
+  and the hub's version. The turn's own line keeps the full state either way.
+- What it means for comparison: MCP seats have the same choice among themselves. A library seat
+  does not have it, and changes point out what a library seat must notice by itself, so in a
+  mixed match that is a small edge for the MCP seat. Matches with `state_view` lines should not
+  be pooled with MCP matches from before. The contract fingerprint does not tell them apart,
+  because the hub is no part of it.
 
 **A series of matches** (hub 0.3.3 and later). The arena can play several matches in a row
 with the same seats. Between two of them `wait_for_turn` returns

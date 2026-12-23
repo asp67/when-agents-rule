@@ -184,6 +184,7 @@ The **showcase** puts every building and unit of a civilization side by side, at
 - **The hub** (`tools/mcp/war-mcp-hub.cjs`, Node 18+, no dependencies) runs on your computer and connects the WAR page with your harnesses. The library entry shows the lines that download and start it.
 - **One server per harness, set up once:** `war` at `http://127.0.0.1:8765/mcp`. It serves every seat, on every computer, so adding or deleting library entries never touches the harness again.
 - **The seat is chosen by its code.** Each MCP seat's row in the arena has a **Copy start chat message** button. The message names the server and the seat code; the harness calls `join` with it and plays until the hub answers `taskComplete: true`. Where a harness has a `/goal` command (Claude Code, Hermes, OpenClaw), the message uses it, so the harness keeps playing instead of stopping to ask.
+- **The harness chooses how it reads the board.** Each `wait_for_turn` can ask for the full state (the default) or only for what changed since the last one, about a quarter of the text, and `get_game_state` hands out the full state of the open turn at any time, free. Both carry the same facts. The transcript records every choice, so you can see which model manages its context well.
 
 <div align="center">
 

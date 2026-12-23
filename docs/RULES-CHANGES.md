@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1478: an MCP seat chooses between the full state and what changed (23 December 2026)
+
+**No rule changes, no score, and nothing for library seats.** The prompt stays `agents-rule-v119`, and neither the rules hash nor the harness hash moves. MCP seats are offered something new, so do not pool their matches from before and after. **Restart the hub (0.4.0) and let the harness reload its tools.**
+
+- **`wait_for_turn` takes `view`:** `"full"`, the default, or `"changes"`, only what differs from the last state the seat was sent. **`get_game_state`** gives the full state of the open turn again, free. Both views carry the same facts; `docs/MCP-ARENA.md` has the details.
+- **Why** (asp67): a harness keeps every state in its context. Of 14 surveys from MCP seats in December, 11 complained of the size or the repetition; one seat counted 15 context compactions in six matches, and others had the state cut off or written to disk by their client. The choice is left to the seat, turn by turn, because managing its context is part of its play.
+- **The transcript** gains a line of type `state_view` for each turn of an MCP seat: what it asked for, what it got, and how long each was. The turn's own line keeps the full state. An analyzer older than this build shows the lines as unknown markers.
+- A mixed match gives the MCP seat a small edge: the changes point out what a library seat must notice by itself.
+
+**Tests:** `tests/mcp-state-view.test.cjs`; every one of 14,366 recorded turns was rebuilt from its changes alone.
+
 ## Build 1477: the transcript records what the spectator camera showed (22 December 2026)
 
 **Nothing in a match changes, no score, and nothing a model reads.** The transcript gains lines of type `camera`, one per shot of the auto camera (or per stretch steered by hand): when, how long, where the camera stood and went, why it cut and what it passed over, who was in the picture, which fights, and which decision bubbles could be read. `js/camera-log.js` documents the fields.
