@@ -7,11 +7,11 @@ const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 function page(elements = {}) {
-    const context = vm.createContext({ console, Date, Math, Map, Set, t: k => 'T:' + k, setInterval, clearInterval,
+    const context = vm.createContext({ console, Date, Math, Map, Set, t: k => 'T:' + k, getUiLang: () => 'en', setInterval, clearInterval,
         localStorage: { getItem: () => null, setItem() {} },
         document: { getElementById: id => elements[id] || null, querySelector: () => null, visibilityState: 'visible',
             body: { classList: { contains: () => false, toggle() {} } } }, location: { search: '' } });
-    for (const f of ['js/ui.js', 'js/analyzer.js']) vm.runInContext(read(f) + '\nthis.UI = UIManager; this.TA = typeof TranscriptAnalyzer === "function" ? TranscriptAnalyzer : this.TA;', context);
+    for (const f of ['js/ui.js', 'js/analyzer.js', 'js/analyzer-view.js']) vm.runInContext(read(f) + '\nthis.UI = UIManager; this.TA = typeof TranscriptAnalyzer === "function" ? TranscriptAnalyzer : this.TA;', context);
     return { u: Object.create(context.UI.prototype), context };
 }
 const sample = () => {
@@ -20,34 +20,41 @@ const sample = () => {
     return { name, text: fs.readFileSync(path.join(dir, name), 'utf8') };
 };
 
-test('the scrubber carries a mark for the rejected turns, the new plans, the fights, the ages and the Wonders of the match', () => {
+// The fights, the ages and the Wonders stand over the time bar at their time. The errors and
+// the plans of a long match were hundreds of marks nobody could read: they take the bar over
+// while the list shows only them.
+test('the time bar carries a mark for the fights, the ages and the Wonders, and for errors or plans while only those are listed', () => {
     const host = { innerHTML: '' }, { u, context } = page({ anSwimlane: host });
-    const a = new context.TA(u), s = sample();
+    const a = u.analyzer = new context.TA(u), s = sample();
     a.load(s.text, s.name);
     assert.ok(a.order.length > 50, s.name + ': ' + a.order.length + ' records');
-    u.anRenderSwimlane(a);
-    const ticks = [...host.innerHTML.matchAll(/class="an-swim-tick is-(\w+)" style="left:([\d.]+)%" title="([^"]*)" onclick="[^"]*game\.ui\.anScrub\((\d+)\)"/g)]
-        .map(m => ({ kind: m[1], pct: Number(m[2]), label: m[3], idx: Number(m[4]) }));
-    assert.equal(ticks.length, (host.innerHTML.match(/<button/g) || []).length, 'every mark is read by this test');
-    const kinds = new Set(ticks.map(k => k.kind));
+    const total = a.durationSec();
+    const marks = () => {
+        u.anRenderSwimlane(a);
+        const ticks = [...host.innerHTML.matchAll(/class="an-swim-tick is-(\w+)" style="left:([\d.]+)%" title="([^"]*)" onclick="game\.ui\.(anScrub|anJumpEvent)\(([\d.]+)\)"/g)]
+            .map(m => ({ kind: m[1], pct: Number(m[2]), label: m[3], go: m[4], at: Number(m[5]) }));
+        assert.equal(ticks.length, (host.innerHTML.match(/<button/g) || []).length, 'every mark is read by this test');
+        return ticks;
+    };
+    const near = (pct, sec) => assert.ok(Math.abs(pct - 100 * Math.min(total, sec) / total) < 0.01, pct + '% for second ' + sec);
     // What the file holds, asked of the analyzer itself: each kind it has is marked.
     const turns = a.order.filter(r => !r.type);
-    const has = {
-        error: turns.some(r => a.hasError(r)), plan: turns.some(r => r._planNew),
-        battle: a.chapters.some(c => c.kind === 'battle'), age: a.chapters.some(c => c.kind === 'age'),
-        wonder: a.chapters.some(c => /^wonder/.test(c.kind)),
-    };
-    assert.ok(has.error && has.plan && has.battle && has.age, 'the sample has something of each to mark: ' + JSON.stringify(has));
-    for (const k of Object.keys(has)) assert.equal(kinds.has(k), has[k], k + ' marks');
-    // A mark leads to the record it stands for.
-    for (const k of ticks.filter(x => x.kind === 'error')) assert.ok(a.hasError(a.order[k.idx]), 'an error mark is on a rejected turn');
-    for (const k of ticks.filter(x => x.kind === 'plan')) assert.ok(a.order[k.idx]._planNew, 'a plan mark is on a turn that wrote a plan');
-    for (const k of ticks) assert.ok(k.idx >= 0 && k.idx < a.order.length && Math.abs(k.pct - k.idx / (a.order.length - 1) * 100) < 0.01);
-    assert.ok(ticks.length <= 400, ticks.length + ' marks: thinned, the scrubber stays readable');
+    const has = { battle: a.chapters.some(c => c.kind === 'battle'), age: a.chapters.some(c => c.kind === 'age'), wonder: a.chapters.some(c => /^wonder/.test(c.kind)) };
+    assert.ok(has.battle && has.age && turns.some(r => a.hasError(r)) && turns.some(r => r._planNew), 'the sample has something of each to mark: ' + JSON.stringify(has));
+    const story = marks(), kinds = new Set(story.map(k => k.kind));
+    assert.deepEqual([...kinds].sort(), Object.keys(has).filter(k => has[k]).sort());
+    for (const k of story) { assert.equal(k.go, 'anJumpEvent'); near(k.pct, k.at); }
+
+    // Only the rejected turns, only the new plans: a mark leads to the record it stands for.
+    for (const [filter, kind, is] of [['rejected', 'error', r => a.hasError(r)], ['planned', 'plan', r => r._planNew]]) {
+        a.filter = filter;
+        const own = marks();
+        assert.equal(own.length, turns.filter(is).length, filter + ': one for each');
+        for (const k of own) { assert.deepEqual([k.kind, k.go], [kind, 'anScrub']); assert.ok(is(a.order[k.at])); near(k.pct, a.order[k.at]._sec); }
+    }
 
     // Another file with nothing to mark shows none of these.
-    const empty = new context.TA(u);
-    u.anRenderSwimlane(empty);
+    u.anRenderSwimlane(new context.TA(u));
     assert.equal(host.innerHTML, '', 'the marks of the file before are gone');
 });
 

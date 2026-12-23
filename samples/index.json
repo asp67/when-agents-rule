@@ -233,7 +233,7 @@
     }
    ],
    "bytes": 6710739,
-   "default": true
+   "default": false
   },
   {
    "file": "2026-09-07_gemini-flash-deepseek-v4-gpt5.6-qwen3.8_89min.jsonl",
@@ -1127,7 +1127,7 @@
     }
    ],
    "bytes": 5739810,
-   "default": false
+   "default": true
   },
   {
    "file": "2026-12-05_qwen3.8-flashnext-stock-qwen3.8-flashnext-looped-qwen4-35b_125min.jsonl",

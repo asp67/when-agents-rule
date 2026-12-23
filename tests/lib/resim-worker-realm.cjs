@@ -12,9 +12,11 @@ const hasGit = (() => { try { execFileSync('git', ['rev-parse', '--git-dir'], { 
 const INDEX = JSON.parse(fs.readFileSync(path.join(ROOT, 'rules/checkpoints.json'), 'utf8'));
 const raw = commit => 'https://raw.githubusercontent.com/' + INDEX.repo + '/' + commit + '/';
 
-function workerRealm() {
+// `here` runs it in this process's own global instead: about five times faster, for a tool
+// that walks a whole match and does nothing else (tools/opening-takes.cjs). One per process.
+function workerRealm({ here = false } = {}) {
     const blobs = new Map(), out = [];
-    const ctx = vm.createContext({
+    const parts = {
         console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
         setTimeout, clearTimeout, Math, Date, performance, Promise, Proxy, Uint8ClampedArray, JSON,
         Blob: class { constructor(parts) { this.text = parts.join(''); } },
@@ -27,13 +29,15 @@ function workerRealm() {
         },
         postMessage: m => out.push(m),
         Worker: class { terminate() {} },
-    });
+    };
+    const ctx = here ? Object.assign(globalThis, parts) : vm.createContext(parts);
+    const load = (source, filename) => here ? vm.runInThisContext(source, { filename }) : vm.runInContext(source, ctx, { filename });
     ctx.self = ctx;
-    ctx.importScripts = (...urls) => urls.forEach(u => vm.runInContext(blobs.get(u), ctx, { filename: u }));
-    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/resim-worker.js'), 'utf8'), ctx, { filename: 'js/resim-worker.js' });
+    ctx.importScripts = (...urls) => urls.forEach(u => load(blobs.get(u), u));
+    load(fs.readFileSync(path.join(ROOT, 'js/resim-worker.js'), 'utf8'), 'js/resim-worker.js');
     // The reply is the last message a call posts; loading and progress notes come first.
     const send = async data => { await ctx.onmessage({ data }); return out[out.length - 1]; };
-    return { send, ctx, out, run: s => vm.runInContext(s, ctx) };
+    return { send, ctx, out, run: s => load(s) };
 }
 
 // A shipped sample (by file-name prefix): its records, and the checkpoint its contract names.

@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1486: a front page, and an analyzer with one row for the match, one for time and one panel to read (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **The public page has a front page** (`js/opening.js`): what this is, one button, and five moments of the match of 2 December. The world behind the words is live. A moment is a "take", world data cut from the re-simulated match with every recorded hash checked on the way (`tools/opening-takes.cjs`, `openings/`); the camera's path and the hour of day are chosen, what happens and what is quoted is the record. `?watch=fall` opens one directly. Links with `?match=` open the analyzer as before.
+- **The local menu no longer flashes up on the public page.** What a copy of the page is gets decided in the head (`js/host.js`), before anything is drawn. `?demo=1` shows the public page on a private address.
+- **The analyzer is decluttered** (asp67: "I still want all the information available, but the interface is a grown mess of iterations"). One row says which match, one row under the map is time, one panel beside it has four parts: Decisions, Events, Charts, Match. Everything the old screen said is still there. Gone are the four fixed layouts: the panel's edge can be dragged, or the panel hidden.
+- **One Play button and one clock.** 1x is the pace a match was played at. The menu's "4x" had meant double pace in a match started at normal speed and plain pace in one started at double, and the clock counted the latter as twice as long as it was.
+- **The pace is measured, not read from the header.** Four recordings of 28 October and 7 November say normal speed there and ran at double.
+- **A link to a moment goes close to it,** and during a long jump the recorded picture of that moment is on the map until the replay gets there.
+- **The analyzer's own example is the match of 2 December,** which can be played back.
+
+**Tests:** `tests/opening.test.cjs`, `tests/analyzer-view.test.cjs`, `tests/host-classifier.test.cjs`, `tests/analyzer-housekeeping.test.cjs`, `tests/ui-workspace.test.cjs`, `tests/hostile-input.test.cjs`.
+
 ## Build 1485: land remembered is faded, a fog that drifts, no line in the sea (23 December 2026)
 
 **Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves. The fog lies where it lay, and with every tree and mine taken away the picture of unscouted land is the same to the last pixel.
@@ -1412,7 +1426,7 @@ Covered by `tests/resource-chunks.test.cjs`:
 - `tests/lib/schema-check.cjs` checks the two length keywords, and `tests/contract.test.cjs` asserts they bite.
 
 **New tests:**
-- `host-classifier.test.cjs`: which hosts count as private, the check in `js/boot.js` that hides the API-key screens on a public copy. It covers the lookalikes, such as `127.0.0.1.attacker.example` and `172.32.x`, and the `?full=1` opt-out.
+- `host-classifier.test.cjs`: which hosts count as private, the check in `js/host.js` that hides the API-key screens on a public copy. It covers the lookalikes, such as `127.0.0.1.attacker.example` and `172.32.x`, and the `?full=1` opt-out.
 - `state-contract.test.cjs`: the newest shipped sample emits every field the schema requires, and nothing it does not declare.
 - `shipped-files.test.cjs`: every script `index.html` loads exists, carries a version tag and is loaded once, and no `js/` file goes unused.
 - `roster-advancement.test.cjs`: the unit upgrade paths and the training tables agree. Two of its tests were adjusted here:

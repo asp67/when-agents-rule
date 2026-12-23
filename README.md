@@ -169,7 +169,7 @@ Everything on screen is built and painted by the game's own WebGL engine. There 
 - **Living terrain.** Rolling hills with level ground under every settlement, trees felled in stages, snow-laden spruces, palms and stone outcrops.
 - **Units that move like it.** Horses trot, wheels roll, hooves raise dust, and formations follow the ground.
 
-The **showcase** puts every building and unit of a civilization side by side, at any age, terrain and time of day, with fire on any building you pick. Open `/?showcase=1&civ=roman` in your own copy; the public page has the analyzer only.
+The **showcase** puts every building and unit of a civilization side by side, at any age, terrain and time of day, with fire on any building you pick. Open `/?showcase=1&civ=roman` in your own copy; the public page has the analyzer and five moments of a match.
 
 ## 🧩 Agent harnesses over MCP
 
@@ -275,17 +275,18 @@ A third mode beside Arena and Campaign: a match records itself, gets downloaded,
 
 ![Reading a finished match back in the analyzer](Screenshots/AnalyzeTranscript.png)
 
-<sub><i>A match from 13 December 2026 reopened in the analyzer: the recorded moves played again in the current engine, with the turn list, the model's saved plan and the economy graph. Four minutes before its win, Qwen4 35B-A3B plans nothing but the defense of its pyramid.</i></sub>
+<sub><i>The match of 2 December 2026 in Playback at 27:00: GPT-6.2 Sol's Vikings attack a Roman town at night. Beside the map, the last decision that has landed, Gemini 4 Carbon's, with its orders and its reasons.</i></sub>
 
 </div>
 
 Load a `match-*.jsonl` and you get:
 
-- **The board in the real engine** — rebuilt from the recorded seed, with **fog per seat**: only what that model had discovered is lit. **All seats** shows the cumulated view.
+- **The board in the real engine** — rebuilt from the recorded seed, with **fog per seat**: only what that model had discovered is lit. A menu on the map switches between the whole world, every seat's last report, and what one seat could see.
 - **What the model was thinking** — its objective and plan, the commands it sent, its stated reasons, its raw reasoning, and the harness's answers.
-- **A timeline you can scrub** — step through turns, play at 0.5–4 entries a second, click the economy graph, or jump to an event: fights with both sides' losses, buildings and Town Centers lost and to whom, contact, ages, Wonders, eliminations (highlights by default, or fights, buildings, all). Filters narrow it to combat, errors, plan rewrites or missed rounds.
+- **One time row** — Play, step from decision to decision, and a bar over the match's own time with its fights, ages and Wonders marked. 1× is the pace the match was played at. Without recorded inputs, or by choice, it plays decision by decision, 0.5 to 4 a second.
+- **One panel to read, in four parts** — *Decisions*, *Events*, *Charts* and *Match* (setup, versions, checks and the seats side by side). Click the economy graph or an event to go there: fights with both sides' losses, buildings and Town Centers lost and to whom, contact, ages, Wonders, eliminations (highlights by default, or fights, buildings, all). The five big moments come first. The decisions can be narrowed to combat, errors, plan rewrites or missed rounds, and to one player by a click on its name.
 - **Click anything** to inspect it. Remembered enemy positions render translucent and say when they were last seen.
-- **Playback** — a match recorded since late September carries its inputs, so it plays again through the real rules, every recorded world state checked on the way. One recorded under older rules plays under those: their files are read from GitHub at the commit that holds them ([`rules/checkpoints.json`](rules/checkpoints.json)) and checked against the recording before they run. Jump anywhere on the timeline: the replay keeps the world at steps along the way and lands a jump from the nearest one, and while paused it walks on ahead so later jumps are quick.
+- **Playback** — a match recorded since late September carries its inputs, so it plays again through the real rules, every recorded world state checked on the way. One recorded under older rules plays under those: their files are read from GitHub at the commit that holds them ([`rules/checkpoints.json`](rules/checkpoints.json)) and checked against the recording before they run. Jump anywhere on the timeline: the recorded picture of that moment stands on the map until the replay gets there. The replay keeps the world at steps along the way and lands a jump from the nearest one, and while paused it walks on ahead so later jumps are quick.
 
 Nothing is interpolated between snapshots: every frame is a moment the file actually attests to.
 

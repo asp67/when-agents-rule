@@ -307,7 +307,7 @@
         if (this._anResim) this.anResimStop(false);
         this.analyzer.filter = 'all';
         if (incident) this.analyzer.union=false;
-        this.anSetLayout(incident ? 'watch' : 'read');
+        this.anShowTab('decisions');
         this.anApplyMoment({ seat: seat + 1, turn: index + 1 });
         if (Number.isFinite(x) && Number.isFinite(z)) this.game.renderer?.setCameraView?.('incident',{x,z});
         return true;

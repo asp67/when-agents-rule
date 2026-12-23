@@ -96,7 +96,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>game.renderer.qualityChoice),'low');
   await page.evaluate(()=>game.ui.setGraphicsQuality('cinematic'));
   // Load a shipped transcript and ensure replay geometry stays fixed between frames.
-  await page.evaluate(async()=>{game.ui.anOpen();await game.ui.anLoadSample();game.ui.anSetLayout('watch');});
+  await page.evaluate(async()=>{game.ui.anOpen();await game.ui.anLoadSample();if(game.ui.viewPreferences().side)game.ui.anToggleSide();});
   await page.waitForFunction(()=>game.ui.analyzer?.order?.length>0&&game.renderer.replayMode);
   const positions=await page.evaluate(()=>game.renderer.units.map(u=>[u.x,u.z]));
   assert.ok(positions.length>0);
