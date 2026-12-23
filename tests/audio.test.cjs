@@ -372,14 +372,15 @@ test('walking and mounted footsteps use 37.5 percent gain on every surface witho
 });
 
 
+// In winter the wind leaves room for the gusts (build 1480).
 test('wind uses half the prior gain in every biome and keeps zoom attenuation',async()=>{
  const {sound:s,game}=harness();await s.setEnabled(true);
  await new Promise(r=>setTimeout(r,0));   // the ambience loops follow the unmute by a tick
- for(const [theme,gain] of [['summer',.03],['winter',.05],['desert',.04]]){
+ for(const [theme,gain] of [['summer',.03],['winter',.05*.62],['desert',.04]]){
   game.renderer._theme=theme;
   for(const [zoom,scale] of [[65,1],[200,.5]]){
    game.renderer._halfH=zoom;s.ctx.currentTime+=2;s.update();
-   assert.equal(s.wind.gain.gain.value,gain*scale,theme+' '+zoom);
+   assert.ok(Math.abs(s.wind.gain.gain.value-gain*scale)<1e-9,theme+' '+zoom);
   }
  }
 });

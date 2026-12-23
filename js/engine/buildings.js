@@ -16,7 +16,8 @@
             if (t.rz) m = m3.multiply(m, m3.rotationZ(t.rz));
             if (t.sx || t.sy || t.sz) m = m3.multiply(m, m3.scaling(t.sx || 1, t.sy || 1, t.sz || 1));
         }
-        arr.push({ kind, args, tex, m, blend: !!t.blend, team: !!t.team, tint: t.tint || null, visualOnly: !!t.visualOnly, key: kind + ':' + args.join(',') });
+        arr.push({ kind, args, tex, m, blend: !!t.blend, team: !!t.team, tint: t.tint || null, visualOnly: !!t.visualOnly, key: kind + ':' + args.join(','),
+            ...(t.pane && { pane: t.pane }) });   // pane: a window, 'glass' or 'paper'; lit from inside by night
     };
     const shadow = (arr, r) => part(arr, 'disc', [r, 18], 'shadow', { y: 0.06, blend: true });
 
@@ -1522,7 +1523,7 @@
                 part(p, 'box', [4.4, 0.2, 3.8], 'wood', { y: 0.75 });
                 part(p, 'box', [3.8, 1.6, 3.2], 'wood', { y: 1.65 });
                 part(p, 'box', [4.4, 0.12, 0.8], 'wood', { y: 0.8, z: 2.2 });             // the engawa
-                part(p, 'box', [1.3, 1.3, 0.08], 'plaster', { y: 1.55, z: 1.62 });       // the shoji door
+                part(p, 'box', [1.3, 1.3, 0.08], 'plaster', { y: 1.55, z: 1.62, pane: 'paper' });       // the shoji door
                 part(p, 'box', [0.06, 1.3, 0.1], 'bark', { y: 1.55, z: 1.65 });
                 part(p, 'pyramid', [5.2, 4.6, 1.1], 'thatch', { y: 2.4 });
                 part(p, 'prism', [3.4, 3.0, 1.5], 'thatch', { y: 3.2 });
@@ -1536,7 +1537,7 @@
                 part(p, 'box', [4.4, 0.3, 4.0], 'masonry', { y: 0.15 });
                 part(p, 'box', [4.2, 2.2, 3.8], 'bark', { y: 1.4 });
                 [-1.35, 0, 1.35].forEach(x => {
-                    part(p, 'box', [1.0, 1.4, 0.08], 'plaster', { x, y: 1.2, z: 1.92 });
+                    part(p, 'box', [1.0, 1.4, 0.08], 'plaster', { x, y: 1.2, z: 1.92, pane: 'paper' });
                     part(p, 'box', [0.05, 1.4, 0.1], 'wood', { x, y: 1.2, z: 1.95 });
                 });
                 for(const x of [-.30,.30])part(p,'box',[.55,.50,.056],'cloth',{x,y:1.72,z:2.03,team:true});
@@ -2945,8 +2946,8 @@
             if(tier>=1 && p.kind==='box' && ['wood','plaster','masonry'].includes(p.tex)
                 && p.args[0]>3 && p.args[1]>1.8 && p.args[2]>2){
                 const [w,h,d]=p.args;
-                const ornament=(args,tex,x,y,z,tint)=>details.push({kind:'box',args,tex,tint,
-                    m:M().multiply(p.m,M().translation(x,y,z)),visualOnly:true});
+                const ornament=(args,tex,x,y,z,tint,pane)=>details.push({kind:'box',args,tex,tint,
+                    m:M().multiply(p.m,M().translation(x,y,z)),visualOnly:true,...(pane&&{pane})});
                 // Trims on the building itself (build 1214, the open part of overhaul step
                 // A5; asp67 saw it on one house first). The band and the shuttered windows
                 // were painted on the front and the back only, so every building had two
@@ -2965,7 +2966,7 @@
                     const off=(out?w:d)/2, place=(a,b,c)=>out?[side*c,b,a]:[a,b,side*c], size=(a,b,c)=>out?[c,b,a]:[a,b,c];
                     if(!out && side===1 && (type==='stable' || (type==='temple' && options.civ==='yamato')))return; // entrance bay
                     if(!monument&&!free(p,place(across,y-.05,off+.25),size(.38,.46,.22)))return;
-                    ornament(size(.58,.70,.065),'white',...place(across,y,off+.03),dark);
+                    ornament(size(.58,.70,.065),'white',...place(across,y,off+.03),dark,'glass');
                     for(const o of [-.19,0,.19])ornament(size(.045,.7,.085),'wood',...place(across+o,y,off+.075),palette.wall);
                     if(!monument)ornament(size(.76,.10,.17),timber?'wood':'white',...place(across,y-.42,off+.06),sill);
                 };

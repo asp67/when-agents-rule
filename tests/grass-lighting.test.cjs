@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const scope = vm.createContext({ window: {} });
-for (const name of ['grass', 'atmosphere']) {
+for (const name of ['grass', 'sky', 'atmosphere']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/engine', name + '.js'), 'utf8'), scope);
 }
 const { EngineGrass, EngineAtmosphere: { vertex, fragment } } = scope.window;

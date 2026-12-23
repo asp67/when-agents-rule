@@ -108,10 +108,10 @@ test('the fog keeps its grid without its picture, and draws it where the picture
         clearRect() {}, fillRect() {}, createLinearGradient: () => ({ addColorStop() {} }), set filter(v) {}, set fillStyle(v) {} });
     const page = load(['js/fogofwar.js', 'js/fog-display.js'], { document: { createElement: () => { canvases++; return { width: 0, height: 0, getContext: ctx2d }; } }, Uint8ClampedArray });
     const Fog2 = vm.runInContext('FogOfWarManager', page), g = new Fog2(game());
-    assert.deepEqual([Fog2.FEATHER_WORLD, Fog2.EDGE_MARGIN_WORLD, canvases, images, g.fogDirty], [8, 60, 5, 1, true]);   // 8 since the fog is mist (build 1191); 5 with the out-of-sight map (b1345), not drawn for a player
+    assert.deepEqual([Fog2.FEATHER_WORLD, Fog2.EDGE_MARGIN_WORLD, canvases, images, g.fogDirty], [8, 60, 5, 2, true]);   // 8 since the fog is mist (build 1191); 5 with the out-of-sight map (b1345), drawn for a player too since b1485
     assert.deepEqual([g._marginCells, g.displayWorldSize, g.fogDisplayCanvas.width], [30, 160, (N + 60) * 4]);
     g.updateFog();
-    assert.deepEqual([images, g.visibilityVersion], [3, 2], 'one extra scratch mask on a refresh with visible cells');
+    assert.deepEqual([images, g.visibilityVersion], [5, 2], 'one extra scratch mask on a refresh with visible cells');
     assert.deepEqual(Array.from(g.fogGrid), Array.from(f.fogGrid), 'the picture changes nothing in the grid');
     g.destroy();
     assert.deepEqual([g.fogDisplayCanvas, g.fogCanvas, g._scratchCanvas, g.fogDirty], [null, null, null, false]);

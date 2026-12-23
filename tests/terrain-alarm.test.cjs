@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 function scene() {
     const s = vm.createContext({window:{}, console});
     for (const file of ['simulation/rng','simulation/math','simulation/island','engine/math3d',
-        'engine/mesh','engine/texgen','engine/buildings','engine/atmosphere','engine/gamerenderer']) {
+        'engine/mesh','engine/texgen','engine/buildings','engine/sky','engine/atmosphere','engine/gamerenderer']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',file+'.js'),'utf8'),s);
         Object.assign(s,s.window);
     }

@@ -6,6 +6,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const scope = { window: {} }; vm.createContext(scope);
+vm.runInContext(read('js/engine/sky.js'), scope);
 vm.runInContext(read('js/engine/atmosphere.js'), scope);
 const A = scope.window.EngineAtmosphere, L = A.LIGHT;
 // The three themes' sun and sky, as the renderer sets them (gamerenderer._buildTextures).
@@ -130,6 +131,7 @@ test('the wear under a building takes the ground\'s light; the rest of the blend
         document: { addEventListener() {} }, TexGen: { TERRAIN_SEED: 1, TERRAIN_WORLD: 1000, TERRAIN_LAND: 400 }, performance: { now: () => 0 } });
     context.window = context;
     vm.runInContext(read('js/engine/math3d.js'), context);
+    vm.runInContext(read('js/engine/sky.js'), context);
     vm.runInContext(read('js/engine/atmosphere.js'), context);
     vm.runInContext(read('js/engine/gamerenderer.js'), context);
     const r = Object.create(context.EngineRenderer.prototype), e = o => Object.assign({ buf: {}, tex: {}, model: [] }, o);

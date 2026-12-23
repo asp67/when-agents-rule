@@ -402,6 +402,7 @@
                 smoke: T(TexGen.smokeSprite(), { clamp: true }),
                 fire: T(TexGen.fireNoise()),
                 mote: T(TexGen.softMote(), { clamp: true }),
+                lantern: T(TexGen.lanternGlow(), { clamp: true }),
                 cloth: T(TexGen.cloth(155)),
                 runner: T(TexGen.runner()),
                 skin: T(TexGen.skin(166)),
@@ -557,8 +558,10 @@
             if (shot.cut) this._focusCut = true;
             const want = Math.max(shot.closeup ? CLOSE_MIN_HALF : MIN_HALF, Math.min(maxHalf(), shot.halfH));
             const lookY = shot.lookY || 0;
-            if (shot.cut) {
-                this._grassCut = true;
+            // A recorded camera (js/camera-replay.js) is already where it was: easing toward it
+            // would only trail behind.
+            if (shot.cut || shot.exact) {
+                if (shot.cut) this._grassCut = true;
                 // The cut IS the feature. No travel, no ease, no sailing
                 // across whatever happens to lie between two subjects --
                 // which is what made half of a recorded match dead air.
@@ -841,6 +844,30 @@
             const byHeight = Math.max(0, Math.min(1, (F.far - this._halfH) / (F.far - F.near)));
             // A shot of the director's may ask for more than its height gives (step B5).
             return this._shotFocus ? Math.max(byHeight, Math.min(1, this._shotFocus.amount || 0)) : byHeight;
+        }
+
+        // How dark the corners of this picture are: on High, not in Simple lighting, and less
+        // and less from the height where a town is seen whole. Auto may be drawing High and
+        // drops it with the tier when the frames run long.
+        _cornerShade() {
+            if (this.graphicsQuality !== 'cinematic' || this.visualStyle === 'classic' || !this._postAble() || !EnginePost.shadeAt) return 0;
+            return EnginePost.shadeAt(this._halfH);
+        }
+
+        // Whether the sky is drawn: not on Low, not in Simple lighting, and not where the card
+        // could not compile it (then the ground ends in the plain colour it always had).
+        _skyOn() {
+            if (!this._heavens || this.graphicsQuality === 'low') return false;
+            if (this._skyFx === undefined) this._skyFx = EngineSky.create(this.gl);
+            return !!this._skyFx;
+        }
+
+        // The finishing touch on the colours (EnginePost, tone): on High in the Cinematic style.
+        // Not left to whether the scene happens to have a picture of its own: the governor
+        // changes that during a match, and the colours would change with it.
+        _finish(night, now) {
+            if (this.graphicsQuality !== 'cinematic' || this.visualStyle !== 'film' || !this._postAble()) return null;
+            return { night, dusk: Math.min(1, 4 * night * (1 - night) * 1.12), time: (now / 1000) % 1 };
         }
 
         // Which line of the picture is sharp (0 its bottom, 1 its top): its middle, where
@@ -2363,6 +2390,7 @@
                 unit._engine.stride=previous.stride;
                 unit._engine.stepWeight=previous.stepWeight;
                 unit._engine.restDir=previous.restDir;
+                for (const k of ['charge','beat','trotPhase','gallopPhase','pace','cape']) unit._engine[k]=previous[k];
                 return;
             }
             // inert THREE-shaped handles for game.js/fogofwar.js property pokes
@@ -2498,12 +2526,43 @@
             return pose;
         }
 
+        // What a unit does with its legs and its cape this frame (build 1482). Read from what
+        // it is doing; the rules move it exactly as they always did. A fighter who closes in
+        // on his enemy runs with his weapon raised, a horse gallops and the lance comes down.
+        // Both ease in and out, and the strides go on from where they were. Once a frame: the
+        // second picture poses the same units again.
+        _unitGait(u, ue, o) {
+            if (ue.gaitAt === o.now) return;
+            ue.gaitAt = o.now;
+            const C = EngineRenderer.CHARGE, foe = u.attackTarget;
+            const melee = (ue.type === 'infantry' || ue.type === 'cavalry') && u.type !== 'engineer' && !((u.range || 0) >= 3);
+            const near = !o.calm && melee && u.isMoving && u.isAttacking && foe?.health > 0
+                && Math.hypot(foe.x - u.x, foe.z - u.z) < (foe.unitType ? C.unit : C.building);
+            const was = ue.charge || 0, charge = was + ((near ? 1 : 0) - was) * (1 - Math.exp(-o.dt * (near ? C.in : C.out)));
+            ue.charge = o.calm || charge < .004 ? 0 : charge;
+            const turn = (ue.phase || 0) / (2 * Math.PI), before = (ue.stride || 0) - o.moved;
+            ue.beat = (ue.beat ?? before * 2.2 + (ue.phase || 0)) + o.moved * (2.2 + .62 * ue.charge);   // a run has the longer stride of its own
+            ue.trotPhase = (ue.trotPhase ?? before / EngineUnits.TROT.cycle + turn) + o.moved / EngineUnits.TROT.cycle;
+            ue.gallopPhase = (ue.gallopPhase ?? turn) + o.moved / EngineUnits.GALLOP.cycle;
+            if (!EngineUnits.CAPES[ue.type]) return;
+            const speed = u.isMoving && o.dt > 0 ? o.moved / o.dt : 0;
+            ue.pace = (ue.pace || 0) + (speed - (ue.pace || 0)) * (1 - Math.exp(-o.dt * 10));
+            const d = o.dir - (ue.capeDir ?? o.dir), swing = Math.atan2(Math.sin(d), Math.cos(d));
+            ue.capeDir = o.dir;
+            const beats = ue.type !== 'cavalry' ? ue.beat * 2 : (ue.charge > .5 ? ue.gallopPhase : ue.trotPhase * 2) * 2 * Math.PI;
+            EngineUnits.capeMotion(ue, { speed: ue.pace * (1 + .35 * ue.charge), turn: o.dt > 0 ? swing / o.dt : 0,
+                bounce: Math.sin(beats) * Math.min(1, ue.pace / 3) * (3 + 4 * ue.charge), t: o.tSec, held: u.type === 'elite_archer' }, o.calm ? 0 : o.dt);
+        }
+
         // A unit seen from far away (b1082): its bones merged at rest into one mesh per
         // material. A unit is some seventeen bone-groups, each its own draw call so it can
         // swing; from the whole-map view it stands two or three pixels tall, where no
         // swing can be seen, and an army of 400 was seven thousand draw calls. It still
         // turns, bobs, flashes and fades -- those are the whole-unit matrix.
         static get FAR_UNIT_HALF_H() { return 150; }
+        // The charge: how near its enemy a unit begins to run (a building is large, so from
+        // farther off), and how fast it falls into the run and out of it.
+        static get CHARGE() { return { unit: 15, building: 22, in: 5, out: 7 }; }
 
         _unitFarModel(modelKey, engineType) {
             if (!this._unitFar) this._unitFar = new Map();
@@ -2608,14 +2667,14 @@
             if (this._buildingModels.has(modelKey)) return this._buildingModels.get(modelKey);
             const groups = new Map();
             for (const p of parts) {
-                const key = JSON.stringify([p.tex, !!p.team, p.tint || null, !!p.blend]);
-                if (!groups.has(key)) groups.set(key, { texName: p.tex, team: !!p.team, tint: p.tint || null, blend: !!p.blend, parts: [] });
+                const key = JSON.stringify([p.tex, !!p.team, p.tint || null, !!p.blend, p.pane]);
+                if (!groups.has(key)) groups.set(key, { texName: p.tex, team: !!p.team, tint: p.tint || null, blend: !!p.blend, pane: p.pane, parts: [] });
                 groups.get(key).parts.push(p);
             }
             const batches = [...groups.values()].map(g => ({
                 // Patterned materials at their size in the world (b1327, EngineMesh.TEX_METRES).
                 buf: GLCore.createMeshBuffers(this.gl, EngineMesh.mergeParts(g.parts, EngineMesh.TEX_METRES[g.texName])),
-                texName: g.texName, team: g.team, tint: g.tint, blend: g.blend, count: g.parts.length
+                texName: g.texName, team: g.team, tint: g.tint, blend: g.blend, pane: g.pane, count: g.parts.length
             }));
             this._buildingModels.set(modelKey, batches);
             return batches;
@@ -2694,6 +2753,7 @@
                     model: world, base: m3.identity(), noShadow: true, foundation };
                 // Relief on the patterned materials, laid at their size in the world (b1329).
                 if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
+                if (g.pane) entry.material = EngineRenderer.PANES[g.pane];   // lit from inside by night
                 (g.blend ? eb.blended : eb.opaque).push(entry);
             }
             eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world, foundation }));
@@ -2936,6 +2996,7 @@
             // Where someone fell the ground is churned (lived-in ground, overhaul step A3).
             if (this._occl && this._occlStrength() && !(this.replayMode && !this.resimPlaying)) { this._occl.tread(unit.x, unit.z, EngineRenderer.TREAD.fallen, 1.8); this._occl.treads++; }
             this._ghostFrom(unit, 'unit');
+            this.game?.sound?.unitLost?.(unit);
             this.removeUnit(unit);
             unit.healthBar = null;
             this.spawnDust(unit.x, 0.5, unit.z, 10, 0x9a8f7a);
@@ -3128,6 +3189,24 @@
                 material: 9, tex: this.tex.mote, tint: [1 / outer, 1 / inner, 1],
                 alpha: fade, additive: true
             };
+        }
+
+        // 0 at a camera height (halfH) of range[0] and below, 1 from range[1] up, eased between.
+        _rise(range) {
+            const t = Math.max(0, Math.min(1, (this._halfH - range[0]) / (range[1] - range[0])));
+            return t * t * (3 - 2 * t);
+        }
+
+        // The light a house throws on the ground at night, seen from above (build 1488): drawn
+        // like the alarm, on the land's own grid, so that no hill cuts it off. Material 9 with
+        // a third tint of 2 is the warm one. A field has no lamp.
+        _villagePool(b, strength) {
+            const V = EngineRenderer.VILLAGE_POOL, g = b._grassFootprint;
+            const alpha = strength * (b.isWonder ? V.town_center : V[b.type] ?? V.other);
+            if (!(alpha > .01)) return null;
+            const w = Math.max(g.ex, g.ez) + 1.6, e = this._terrainAlarm(b.x, b.z, w * 2.9, w * 1.6, alpha);
+            e.tint[2] = 2;
+            return e;
         }
 
         spawnBattleRing(x, z) {
@@ -3819,6 +3898,7 @@
             const ambientTime=this.game?._environmentSeconds||0;
             const lightTime=this.game?._showcaseCivilization?(this.game._showcaseLightSeconds||0):ambientTime;
             const lampNight=window.EngineAtmosphere.daylight(lightTime,[1,1,1],[1,1,1],this._theme).night;
+            const villageLight=this.visualStyle==='classic'||!this._land?0:lampNight*this._rise(EngineRenderer.VILLAGE);
             let hearths=0, courtyards=0, burning=0;
             // An age-up wave (review #12): the moment the director starts its comparison
             // sweep, a golden ring runs out from that seat's Town Center. Not in Simple
@@ -3922,6 +4002,12 @@
                     }
                 }
                 if (eb.structure) this._setBuildHeight(b, eb);
+                // From high up a village at night was a dark spot: each house throws a pool of light (build 1488).
+                if (villageLight > 0 && b.health > 0 && !b.underConstruction && b._grassFootprint && !(bFade != null && bFade < 1)
+                    && (!this._fow() || this._fow().isPositionVisible(b.x, b.z)) && !this._cull(b.x, b.z, 30)) {
+                    const pool = this._villagePool(b, villageLight * (1 + .03 * Math.sin(ambientTime * 3 + b.x)));
+                    if (pool) dl.blended.push(pool);
+                }
                 const flash = b._flashUntil && now < b._flashUntil;
                 const hpct = b.health / b.maxHealth;
                 // Damage must be readable in every lighting style. Only
@@ -3955,7 +4041,8 @@
                 const lift=Math.max(0,clearance-by*bb[5]);
                 if (showHealth) pushBar(b.x, by, b.z, 4.6, hpct, this._barColor(hpct), lift);
                 if (!(bFade != null && bFade < 1)) {
-                    if (b.type === 'farm' && !b.underConstruction && b.maxFoodAmount > 0) {
+                    // Only once a field runs low (asp67, build 1488): over every field it was the loudest thing in a town.
+                    if (b.type === 'farm' && !b.underConstruction && b.foodAmount < b.maxFoodAmount * EngineRenderer.FIELD_LOW) {
                         pushBar(b.x, 3.1, b.z, 3.4, b.foodAmount / b.maxFoodAmount, [0.85, 0.66, 0.2]);
                     }
                 }
@@ -4082,9 +4169,14 @@
                 const target=anim==='walk'?1:0;
                 if (!footWalk || !prev || moved>=3 || still || this._reducedMotion) ue.stepWeight=target;
                 else ue.stepWeight=target+((ue.stepWeight ?? target)-target)*Math.exp(-udt*19);
+                if (!ue.static) this._unitGait(u, ue, { moved: moved < 3 ? moved : 0, dir, dt: udt, calm: still || this._reducedMotion, tSec, now });
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
                     strike: fighting ? (still ? 0.5 : this._strikePhase(u)) : null,
-                    crossbow:u.type==='crossbowman', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride, cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
+                    crossbow:u.type==='crossbowman', spear:!!EngineUnits.SPEARMEN?.[u.type], sling:u.type==='slinger', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride,
+                    charge: ue.charge, beat: still ? undefined : ue.beat, trotPhase: still ? undefined : ue.trotPhase, gallopPhase: ue.gallopPhase, cape: ue.cape,
+                    shield: ue.type==='infantry' && !EngineRenderer.SHIELDLESS.has(u.type), club: u.type==='militia' || u.type==='scout',
+                    twohand: u.type==='samurai', longbow: u.type==='elite_archer' || u.type==='plumed_archer',
+                    cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
                     far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, m3: fm });
                 // The Maya spotter's parrot (b1065): up and circling while its spotter
                 // walks, back on the shoulder when it stands -- about a second each way.
@@ -4094,7 +4186,7 @@
                     ue.parrotLift = want > lift ? Math.min(want, lift + udt * 0.9) : Math.max(want, lift - udt * 0.9);
                     Object.assign(pose.mats, EngineUnits.parrotPose(ue.parrotLift, still ? 0 : tSec, ue.phase));
                 }
-                const spin = fm.rotationY(dir);
+                const spin = pose.pitch ? fm.multiply(fm.rotationY(dir), fm.rotateAround(fm.rotationX(pose.pitch), 0, EngineUnits.ROCK_Y, 0)) : fm.rotationY(dir);
                 const world = m3.multiplyInto(ue.mWorld || (ue.mWorld = new Float32Array(16)), fm.translation(u.x, pose.bob, u.z), spin);
                 const flat = m3.multiplyInto(ue.mFlat || (ue.mFlat = new Float32Array(16)), fm.translation(u.x, 0, u.z), spin);
                 const flash = u._flashUntil && now < u._flashUntil;
@@ -4104,8 +4196,12 @@
                 if (fxP && !inset && !still && !(u._fade != null && u._fade < 1)) {
                     const far = this._halfH > EngineRenderer.FAR_UNIT_HALF_H;
                     if (u.isMoving) onTheMove++;
-                    EngineFx.unitMotion(fxP, u, ue, { moved, tSec, level: fxLevel, theme: this._theme, world, far, marching });
+                    EngineFx.unitMotion(fxP, u, ue, { moved, tSec, level: fxLevel, theme: this._theme, world, far, marching, close: this._halfH < EngineRenderer.CLOSE_DUST });
                 }
+                // Whoever fights carries a little light of their own (build 1488), up in a third of
+                // a second and gone within two after the last blow.
+                const hot = (u.isAttacking && u.attackTarget?.health > 0) || (u._flashUntil && now - u._flashUntil < 2500);
+                ue.fightLight = Math.max(0, Math.min(1, (ue.fightLight || 0) + (hot ? udt * 3 : -udt * .8)));
                 let workerLights=null;
                 const lampFade=lightDetailFade(Math.hypot(u.x-this.cameraTarget.x,u.z-this.cameraTarget.z),this._halfH);
                 if(ue.lampLights)ue.lampLights.fill(0);
@@ -4114,7 +4210,7 @@
                     const [lx,ly,lz]=EngineUnits.WORKER_LANTERN_POSITION;
                     const x=world[0]*lx+world[8]*lz+world[12],y=world[5]*ly+world[13],z=world[2]*lx+world[10]*lz+world[14];
                     const visible=!this._fow()||this._fow().isPositionVisible(x,z);
-                    const strength=visible?1.1*lampNight*lampFade*(1+.04*Math.sin(ambientTime*7+ue.phase)):0;
+                    const strength=visible?1.1*EngineRenderer.LANTERN_LIGHT*lampNight*lampFade*(1+.04*Math.sin(ambientTime*7+ue.phase)):0;
                     workerLights=ue.lampLights||=(new Float32Array(12));workerLights.set([x,y,z,strength]);
                     // How much of a lantern is drawn follows how much of it can be seen (overhaul
                     // step A4). It hangs a hand's breadth wide on a belt, and was six or seven
@@ -4133,9 +4229,13 @@
                         else (lampFade===1?dl.opaque:dl.blended).push(lampFade===1?e:{...e,alpha:lampFade});
                     }
                     if(strength>0){
-                        dl.blended.push({buf:ringBuf,tex:this.tex.mote,tint:[1,.47,.10],alpha:strength*.18,additive:true,model:fm.multiply(fm.translation(x,.035,z),fm.scaling(1.6,1,1.6))});
-                        for(const [w,h,tint,alpha]of(lampFar?[[.40,.46,[1,.38,.06],.28]]:[[.40,.46,[1,.38,.06],.28],[.09,.14,[1,.80,.38],.9]]))
-                            dl.blended.push({buf:quad,tex:this.tex.mote,tint,alpha:alpha*strength,additive:true,model:fm.multiply(fm.multiply(fm.translation(x,y+.015,z),bb),fm.scaling(w,h,1))});
+                        // Its light (build 1480): two pools on the grass (one from far off), and round the flame one glow
+                        // with a core bright enough for the bloom to find. From far off the glow stays
+                        // a few pixels wide, so that workers can be found by it.
+                        const wide=TexGen.LANTERN[0][0]*Math.max(1,this._halfH/26);
+                        for(const [y0,w,tint,alpha]of lampFar?EngineRenderer.LANTERN_POOLS.slice(0,1):EngineRenderer.LANTERN_POOLS)
+                            dl.blended.push({buf:ringBuf,tex:this.tex.mote,tint,alpha:strength*alpha,additive:true,model:fm.multiply(fm.translation(x,y0,z),fm.scaling(w,1,w))});
+                        dl.blended.push({buf:quad,tex:this.tex.lantern,alpha:Math.min(1,strength),additive:true,model:fm.multiply(fm.multiply(fm.translation(x,y+.015,z),bb),fm.scaling(wide,wide,1))});
                     }
                 }
                 const parts = this._halfH > EngineRenderer.FAR_UNIT_HALF_H ? (ue.farEntries || (ue.farEntries = ue.far()))
@@ -4171,7 +4271,7 @@
                         dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, alpha: u._fade, bones: rigged });
                     } else if (e.blend) dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, bones: rigged });
                     // noShadow: a rigged unit casts as one shape (its caster, above), not batch by batch.
-                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: flash ? UNIT_FLASH : e.tint, model, figure: !flash, localLights:workerLights, bones: rigged, noShadow: !!rigged });
+                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: flash ? UNIT_FLASH : e.tint, model, figure: !flash, fight: flash ? 0 : ue.fightLight, localLights:workerLights, bones: rigged, noShadow: !!rigged });
                 }
                 if (u.selected) {
                     // Deliberately the same shape as the building ring above: same texture,
@@ -4369,12 +4469,14 @@
                     model: fm.multiply(fm.translation(x, y, z), fm.multiply(fm.rotationY(yaw),
                         pitch ? fm.multiply(fm.rotationX(pitch), fm.scaling(wid, 0.05, len)) : fm.scaling(wid, 0.03, len)))
                 });
-                const siegeTargets = [];
-                for (const mk of marks) {
+                const siegeTargets = [], Q = EngineRenderer.ORDER;
+                for (const order of marks) {
+                    // Thinner and less bright than the world they lie on, at every height (asp67, build 1488).
+                    const mk = Object.assign({}, order, { alpha: order.alpha * (order.refused ? Q.refused : Q.alpha) });
                     const tint = mk.refused
                         ? (mk.verdict === 'contended' ? [0.92, 0.72, 0.34] : [0.90, 0.36, 0.30])
                         : this._tintOf(parseInt(String(mk.color).slice(1), 16));
-                    const r = mk.marker ? 5 : 2.5;
+                    const r = (mk.marker ? 5 : 2.5) * Q.ring;
                     const stops = mk.waypoints && mk.waypoints.length ? [mk.to].concat(mk.waypoints) : [mk.to];
                     const stopRad = idx => (stops.length > 1 && idx < stops.length - 1) ? r * 0.78 : r;
                     for (let si = 0; si < stops.length; si++) {
@@ -4427,7 +4529,7 @@
                             if (this._cull(px, pz, 3)) continue;
                             const a = route ? route(s) : .16, b = route ? route(s+dash) : .16;
                             flat(px,(a+b)/2,pz,yaw,-Math.atan2(b-a,dash),Math.hypot(dash,b-a),
-                                mk.refused ? .24 : .27,tint,mk.alpha*(mk.refused ? .82 : .9),!mk.refused,route ? -2 : -1);
+                                (mk.refused ? .24 : .27) * Q.width,tint,mk.alpha*(mk.refused ? .82 : .9),!mk.refused,route ? -2 : -1);
                         }
                         // Continuous traveling pulse orb across the full leg chain
                         if (pulsePhase >= li && pulsePhase < li + 1) {
@@ -4444,7 +4546,7 @@
                         const ex = leg.a.x + ux * end, ez = leg.a.z + uz * end;
                         for (const side of [0.55, -0.55]) {
                             const bx = -(ux * Math.cos(side) - uz * Math.sin(side)), bz = -(ux * Math.sin(side) + uz * Math.cos(side));
-                            flat(ex + bx * 0.65, 0.18, ez + bz * 0.65, Math.atan2(bx, bz), 0, 1.35, 0.26, tint, mk.alpha, !mk.refused);
+                            flat(ex + bx * 0.65, 0.18, ez + bz * 0.65, Math.atan2(bx, bz), 0, 1.35, 0.26 * Q.width, tint, mk.alpha, !mk.refused);
                         }
                     }
                 }
@@ -4565,13 +4667,17 @@
 
             // Damage alerts remain readable through fog at every zoom.
             // Both red pulses share one draw. Reduced motion holds their radii.
+            // They say where a fight is, and from nearby the picture itself does (build 1488): the
+            // red draws back as the camera comes closer, less so at night.
             this._ringEntries = [];
+            const alarmNear = EngineRenderer.ALARM.day + (EngineRenderer.ALARM.night - EngineRenderer.ALARM.day) * lampNight;
+            const alarm = alarmNear + (1 - alarmNear) * Math.max(0, Math.min(1, (this._halfH - EngineRenderer.ALARM.near) / (EngineRenderer.ALARM.far - EngineRenderer.ALARM.near)));
             for (const r of this._rings) {
                 if (!r.active) continue;
                 r.t += dt;
                 const k = r.t / r.dur;
                 if (k >= 1) { r.active = false; continue; }
-                const fade = Math.sin(Math.PI * Math.min(1, k * 1.4)) * (1 - k);
+                const fade = Math.sin(Math.PI * Math.min(1, k * 1.4)) * (1 - k) * alarm;
                 const r0 = r.r0 || 4;
                 const s = this._reducedMotion ? r0 + 6 : r0 + 38 * Math.sqrt(k);
                 const si = r0 + (s - r0) * 0.6;   // the inner ring trails it, also from the walls
@@ -4668,8 +4774,10 @@
             const fow = this._fow();
             this._clutterFogActive = !!fow?.fogGrid;
             if (this._clutterFogActive && (this._clutterFow!==fow || this._clutterFogVersion!==fow.visibilityVersion)) {
-                const gl=this.gl,n=fow.numTiles,bytes=new Uint8Array(n*n);
-                // Three levels (build 1231): 0 unexplored, 128 a fraction, 255 explored or in sight.
+                const gl=this.gl,n=fow.numTiles,bytes=new Uint8Array(n*n*2);
+                // Two channels: explored at all, and fully explored. Read smoothly, so the grass can
+                // thin out toward the fog; square by square it ended in a staircase (build 1488).
+                // Three levels in the fog's grid (build 1231): unexplored, a fraction, explored or in sight.
                 // The live game knows only 0, 1 and 2, but the transcript analyzer learns just how
                 // much of each map square a seat uncovered and writes that fraction, at most 0.97
                 // (ui.js, graded fog). Held against 1, every such square lost its grass while its
@@ -4679,14 +4787,14 @@
                 // spot under a tree, a worn path) only on the full one, the test the rest of the
                 // game makes (FogOfWarManager.isPositionVisible, a rule file), so a tree the
                 // analyzer keeps hidden on a part-explored square leaves no spot behind.
-                for(let i=0;i<bytes.length;i++){const v=fow.fogGrid[i];bytes[i]=v>=1?255:v>0?128:0;}
+                for(let i=0;i<n*n;i++){const v=fow.fogGrid[i];bytes[2*i]=v>0?255:0;bytes[2*i+1]=v>=1?255:0;}
                 if(!this._clutterVisibilityTex)this._clutterVisibilityTex=gl.createTexture();
                 gl.bindTexture(gl.TEXTURE_2D,this._clutterVisibilityTex);
                 gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
-                gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,n,n,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bytes);
+                gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,n,n,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,bytes);
                 gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
                 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
                 this._clutterFow=fow;this._clutterFogVersion=fow.visibilityVersion;
@@ -4717,7 +4825,7 @@
                 }
             }
             // Land seen and now out of sight, as a map over the fog's square (b1345): the
-            // shader draws it in faded colour (uSight) where a spectator's fog has no veil.
+            // shader draws it in faded colour (uSight) where the fog has no veil.
             this._sightFade = fow.sightDisplayCanvas && typeof FogOfWarManager !== 'undefined' ? FogOfWarManager.sightFade(this.game) : 0;
             if (this._sightFade > 0 && this._sightCanvas !== fow.sightDisplayCanvas) {
                 this._sightCanvas = fow.sightDisplayCanvas;
@@ -4800,10 +4908,13 @@
             this._syncOcclusion();
             const hour = this.game?._showcaseCivilization ? (this.game._showcaseLightSeconds || 0) : (this.game?._environmentSeconds || 0);
             const rest = this._sunRest || (this._sunRest = this.sunDir);
-            this.sunDir = this.movingSun
+            // The sun and the moon on their own ways across the sky (build 1482). Simple lighting
+            // has no shadows and no sky, and keeps the light it had.
+            const heavens = this._heavens = this.movingSun && this.visualStyle !== 'classic' ? EngineSky.heavens(hour, this._theme, rest) : null;
+            this.sunDir = heavens ? heavens.light : this.movingSun
                 ? EngineAtmosphere.sunDirection(rest, EngineAtmosphere.sunPhase(hour, this._theme)) : rest;
             const atmosphere = window.EngineAtmosphere.lighting(hour, this._daySun, this._daySky, this._theme,
-                this.movingSun ? rest[1] / this.sunDir[1] : 1);
+                this.movingSun ? rest[1] / this.sunDir[1] : 1, heavens);
             this._sun = atmosphere.sun;
             this._sky = atmosphere.sky;
             // What the picture shows goes into the transcript, shot by shot (js/camera-log.js).
@@ -4881,18 +4992,26 @@
             let own = null;
             if (!inset) {
                 const s = this.sceneScale > 0 && this.sceneScale < 1 ? this.sceneScale : 1, focus = this._focusAmount();
-                if ((s < 1 || focus > 0 || this.postAlways) && this._post()) {
+                const shade = this._cornerShade(), tone = this._finish(atmosphere.night, now), wanted = s < 1 || focus > 0 || this.postAlways || !!tone;
+                if ((wanted || shade > 0) && this._post()) {
                     const sw = Math.max(1, Math.round(CW * s)), sh = Math.max(1, Math.round(CH * s));
-                    if (this._postFx.begin(sw, sh)) { own = { s, focus, sh }; rect = [0, 0, sw, sh]; }
+                    if (this._postFx.begin(sw, sh)) { own = { s, focus, sh, shade, tone, wanted }; rect = [0, 0, sw, sh]; }
                     else { this._postFx = null; this._postFailed = true; }   // the card will not: the canvas shrinks again
                 }
             }
             gl.viewport(rect[0], rect[1], rect[2], rect[3]);
             // A clear takes the whole buffer unless it is told where to stop.
             if (inset) { gl.enable(gl.SCISSOR_TEST); gl.scissor(rect[0], rect[1], rect[2], rect[3]); }
-            gl.clearColor(this._sky[0], this._sky[1], this._sky[2], 1); // deep sea beyond the map
+            // The sky, where this camera sees any, and its colours for the sea and the far haze.
+            const heavens = this._heavens, sky = this._skyOn() ? EngineSky.colours(heavens, atmosphere.night, this._theme) : null;
+            const beyond = sky ? sky.lo : this._sky;
+            gl.clearColor(beyond[0], beyond[1], beyond[2], 1); // deep sea beyond the map
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            if (sky) this._skyFx.draw(cam, now, atmosphere.night, heavens, sky);
             gl.useProgram(this.prog);
+            gl.uniform1f(this.prog.uniforms.uSkyOn, sky ? 1 : 0);
+            gl.uniform1f(this.prog.uniforms.uShine, heavens ? heavens.shine : 1);
+            if (sky) EngineSky.send(gl, this.prog.uniforms, heavens, sky);
             gl.uniformMatrix4fv(this.prog.uniforms.uProj, false, cam.proj);
             gl.uniformMatrix4fv(this.prog.uniforms.uView, false, cam.view);
             // The picture's own right and up, in the world: a particle is a square laid along them.
@@ -4926,6 +5045,10 @@
             this._nightFactor = atmosphere.night || 0;
             const atmoActive = this.visualStyle !== 'classic' && this.graphicsQuality !== 'low';
             gl.uniform1f(this.prog.uniforms.uCloudShadow, atmoActive && this.cloudShadows !== false ? (this.graphicsQuality === 'cinematic' ? 0.17 : 0.13) : 0);
+            // Seen from high up the light and shade of the hills outweighed the towns (build 1488).
+            const plain = this.visualStyle === 'classic';
+            gl.uniform1f(this.prog.uniforms.uCalm, plain ? 0 : EngineRenderer.CALM * this._rise(EngineRenderer.CALM_HEIGHT));
+            gl.uniform1f(this.prog.uniforms.uPane, plain ? 0 : this._rise(EngineRenderer.VILLAGE));
             gl.uniform1f(this.prog.uniforms.uReliefStrength, atmoActive ? (this.graphicsQuality === 'cinematic' ? 1.0 : 0.65) : 0);
             gl.uniform3fv(this.prog.uniforms.uSky, this._sky);
             gl.uniform2fv(this.prog.uniforms.uHaze, cam.haze);
@@ -4996,6 +5119,7 @@
             // once it is gone it is not drawn at all (EngineRenderer.DISC_UNDER_SHADOW).
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
             const figureFill = this.visualStyle === 'classic' ? 0 : window.EngineAtmosphere.figureFill(atmosphere.night, this._halfH, this._theme);
+            const fightFill = this.visualStyle === 'classic' ? 0 : window.EngineAtmosphere.fightFill(atmosphere.night);
             let foundation = -1, buildHeight = 0;
             gl.uniform1f(U.uBuildHeight, 0);
             const draw = (list, unlit) => {
@@ -5027,7 +5151,7 @@
                     // that is part of the ground says so and takes the ground's light.
                     const ul = obj.lit ? 0 : unlit;
                     if (ul !== lit) { gl.uniform1f(U.uUnlit, ul); lit = ul; }
-                    const ms = obj.mist ? 1 : 0;
+                    const ms = obj.mist ? (this.graphicsQuality === 'low' ? 1 : 2) : 0;
                     if (ms !== mist) { gl.uniform1f(U.uMist, ms); mist = ms; }
                     const v = obj.vegetation ? 1 : 0;
                     if (v !== veg) { gl.uniform1f(U.uVegetation, v); veg = v; }
@@ -5039,7 +5163,7 @@
                     const metal = obj.tex === this.tex.gold || obj.tex === this.tex.iron || obj.tex === this.tex.bronze;
                     const m = obj.material || (obj.tex && obj.tex._mat) || (metal ? 3 : 0);
                     if (m !== mat) { gl.uniform1f(U.uMaterial, m); mat = m; }
-                    const nextFill = obj.figure ? figureFill : 0;
+                    const nextFill = obj.figure ? figureFill + fightFill * (obj.fight || 0) : 0;
                     if (nextFill !== fill) { gl.uniform1f(U.uFigureFill, nextFill); fill = nextFill; }
                     const bp = obj.bump || 0;
                     if (bp !== bump) { gl.uniform1f(U.uBump, bp); bump = bp; }
@@ -5072,7 +5196,16 @@
                 if (both) gl.enable(gl.CULL_FACE);
             };
 
-            draw(this._dl.opaque, 0);
+            if (own && own.shade > 0) {
+                // The corner shade lies on what stands and on the ground. The grass comes after
+                // it: blades would only shade each other, and brown the meadow. So does the open
+                // sea: it lies a little lower than the island's own water, and that step was
+                // shaded like a corner, a dark line across the water (asp67, build 1485).
+                const later = o => o.grassBlades || o === this._sea, after = this._dl.opaque.filter(later);
+                draw(after.length ? this._dl.opaque.filter(o => !later(o)) : this._dl.opaque, 0);
+                if (this._postFx.occlude(cam, this._halfH, own.shade)) gl.useProgram(this.prog);
+                if (after.length) draw(after, 0);
+            } else draw(this._dl.opaque, 0);
             if (own && this._movers?.length) this._postFx.soften(this,cam,this._movers);
 
             gl.enable(gl.BLEND);
@@ -5089,17 +5222,18 @@
                 const F = EngineRenderer.FOCUS;
                 this._postFx.present(CW, CH, { sharpen: own.s < 1 ? EnginePost.SHARPEN : 0,
                     focus: own.focus > 0 ? [this._focusNow == null ? F.line : this._focusNow, F.band, F.blur * own.focus * own.sh / 1080] : null,
-                    vignette: this.visualStyle === 'film' ? 0.22 : 0 });
+                    vignette: own.wanted && this.visualStyle === 'film' ? 0.22 : 0, tone: own.tone });
                 gl.useProgram(this.prog);
                 gl.enable(gl.BLEND);
                 gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
                 gl.depthMask(false);
             }
-            // Cinematic: a soft halo on what is brightest, a little more at night. After the
+            // Cinematic: a wide glow on what is brightest, a good deal more at night. After the
             // fog, so hidden ground cannot glow; before the bars, so they never do.
             if (!inset && this.visualStyle === 'film' && window.EngineBloom) {
                 if (this._bloom === undefined) this._bloom = EngineBloom.create(gl);
-                if (this._bloom && this._bloom.apply(this.PW || this.W, this.PH || this.H, 0.22 + 0.3 * atmosphere.night, own ? this._postFx.scene : null)) {
+                if (this._bloom && this._bloom.apply(this.PW || this.W, this.PH || this.H, 0.22 + 0.42 * atmosphere.night, own ? this._postFx.scene : null, atmosphere.night,
+                    sky ? EngineSky.discOnScreen(cam, heavens.sun) : null)) {
                     gl.useProgram(this.prog);
                     gl.enable(gl.BLEND);
                     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -5152,6 +5286,8 @@
     // Contact shading: how much light the ground loses right under a wall or a crown, and
     // how many changed tiles of the map are painted in one frame (all 256 at a match's
     // start take eleven frames).
+    // Foot soldiers whose left arm is free to swing when they run.
+    EngineRenderer.SHIELDLESS = new Set(['militia', 'scout', 'samurai', 'engineer']);
     // From this camera half-height up a unit is drawn from its middle-distance model, where
     // unitPalette is on. At 30 a soldier stands some seventy pixels tall on a 1080-line screen.
     EngineRenderer.MID_UNIT_HALF_H = 30;
@@ -5221,7 +5357,19 @@
     EngineRenderer.TREE_SNOW = [.87, .92, .96];
     // Cut faces (b1363, _cutFace): end grain in the bark's batch, whose material is FOREST_BARK
     // (the wood class, 6, marked for the shader).
+    EngineRenderer.PANES = { glass: 10, paper: 11 };   // a building's windows, as materials (EngineBuildings, pane)
     EngineRenderer.FOREST_BARK = 6.25;
+    EngineRenderer.LANTERN_POOLS = [[.045, 3.1, [1, .47, .12], .17], [.035, 1.6, [1, .47, .10], .18]];   // height, width, colour, strength
+    EngineRenderer.LANTERN_LIGHT = .74;   // a worker's lantern: a fifth less light in the picture than at 1 (asp67, 23 December 2026)
+    // Watching from above (build 1488). Heights are halfH.
+    EngineRenderer.CALM = .55;                // how much the hills' light and shade steps back (asp67: half) ...
+    EngineRenderer.CALM_HEIGHT = [28, 72];    // ... from nothing at the first height to all of it at the second
+    EngineRenderer.VILLAGE = [14, 60];        // the same for the light round the houses at night
+    EngineRenderer.VILLAGE_POOL = { town_center: 1.25, house: .85, farm: 0, other: .8 };
+    EngineRenderer.ALARM = { near: 34, far: 94, day: .12, night: .34 };   // the red of a fight: what is left of it nearby, by day and at night
+    EngineRenderer.ORDER = { alpha: .42, refused: .6, ring: .62, width: .7 };   // order lines, against what they were
+    EngineRenderer.FIELD_LOW = .3;
+    EngineRenderer.CLOSE_DUST = 16;
     EngineRenderer.YOUNG_FELLED = 2;
     EngineRenderer.BERRY_CLUSTERS = 8;
     EngineRenderer.RUBBLE = 4;

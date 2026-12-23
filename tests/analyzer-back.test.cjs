@@ -67,12 +67,12 @@ test('the auto camera is on when a transcript is opened, and the way back is wor
     assert.equal(new context.TA({}).union, true, 'the whole board is still what a reader meets first');
     const ui = read('js/ui.js');
     // During Playback the auto camera is the director; stepping through decisions it keeps the turn in view.
-    assert.match(ui, /if \(!rs \|\| !a \|\| !a\.autoCam \|\| !rs\.world \|\| typeof Director !== 'function'\) return null;/);
+    assert.match(ui, /if \(!rs \|\| rs\.peek \|\| !a \|\| !a\.autoCam \|\| !rs\.world \|\| typeof Director !== 'function'\) return null;/);
     assert.match(ui, /if \(a\.autoCam\) this\.anAimCamera\(rec, sc\);/);
     const i18n = vm.createContext({ window: {}, navigator: { language: 'en' }, localStorage: { getItem: () => null, setItem() {} },
         document: { documentElement: {}, querySelectorAll: () => [], addEventListener() {} } });
     vm.runInContext(read('js/i18n.js') + ';this.I = I18N;', i18n);
     const words = ['en', 'de', 'es', 'zh'].map(lang => i18n.I[lang]['an.backResults']);
     assert.ok(words.every(w => typeof w === 'string' && w.length > 2) && new Set(words).size === 4, words.join(' | '));
-    assert.match(read('index.html'), /<button class="sb-end an-back" onclick="game\.ui\.anClose\(\)" data-i18n="common\.back">/);
+    assert.match(read('index.html'), /<button type="button" class="an-back" onclick="game\.ui\.anClose\(\)" data-i18n="common\.back">/);
 });

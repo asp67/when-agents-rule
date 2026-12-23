@@ -65,7 +65,7 @@ test('the shallows are lighter, greener and mirror less; light plays on the bott
     assert.match(s, /float shallow=1\.0-smoothstep\(0\.0,0\.42,coast\.g\);\s+shallow\*=shallow;/);
     assert.match(s, /body=mix\(body,body\*vec3\(1\.24,1\.30,1\.10\)\+vec3\(0\.015,0\.035,0\.025\),shallow\);/);
     assert.match(s, /body\*=1\.0\+0\.55\*shallow\*detail\*smoothstep\(0\.28,0\.52,caustic\);/);
-    assert.match(s, /vec3 sea=mix\(body\*mix\(vec3\(1\.0\),vec3\(0\.38,0\.48,0\.65\),uNight\),uSky\*0\.72,fresnel\*0\.8\*\(1\.0-0\.5\*shallow\)\);/);
+    assert.match(s, /vec3 sea=mix\(body\*mix\(vec3\(1\.0\),vec3\(0\.38,0\.48,0\.65\),uNight\),\s+uSkyOn > 0\.5 \? skyColour\([^;]+?\)\*mix\(0\.90,0\.46,uDuskNow\) : uSky\*0\.72,\s+fresnel\*\(uSkyOn > 0\.5 \? 0\.88 : 0\.8\)\*\(1\.0-0\.5\*shallow\)\);/);
     // Out at sea (shallow 0) the colour is what it was: the body is the old one, and the mirror at full.
     assert.match(s, /vec3 body=base\*vec3\(0\.72,0\.96,1\.02\);/);
 });
@@ -74,7 +74,7 @@ test('glitter: facets of a finer ripple flash where they mirror the sun, on top 
     const s = shader();
     assert.match(s, /float towardSun=max\(dot\(wn,normalize\(eye\+uSunDir\)\),0\.0\);\s+float glint=pow\(towardSun,48\.0\);/);
     assert.match(s, /float flash=pow\(max\(dot\(normalize\(vec3\(-facet\.x,1\.0,-facet\.y\)\),normalize\(eye\+uSunDir\)\),0\.0\),160\.0\);/);
-    assert.match(s, /sea \+= uSunColor\*\(glint\*0\.42 \+ flash\*twinkle\*detail\*0\.85\);/);
+    assert.match(s, /sea \+= uShine\*uSunColor\*\(glint\*0\.42 \+ flash\*twinkle\*detail\*0\.85\);/);
     // Flat water mirrors the sun to the eye only from the far side of it, at its height: away from
     // that line nothing flashes, which is why the default view of a noon sea has none.
     const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };

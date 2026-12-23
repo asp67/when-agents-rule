@@ -522,7 +522,7 @@ test('the board opens without the Bench panels: from the results screen and in t
             u.updateBenchView();
             assert.equal(els.benchMatrix.innerHTML, '');
             const page_ = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-            assert.match(page_, /<button class="sb-end an-board" onclick="game\.ui\.toggleBenchFull\(true\)" data-i18n="bench\.matrix" data-i18n-title="bench\.b\.fullBtn">/);
+            assert.match(page_, /<button type="button" class="an-board" onclick="game\.ui\.toggleBenchFull\(true\)" data-i18n="bench\.matrix" data-i18n-title="bench\.b\.fullBtn">/);
             // The analyzer reads every line of a file into a ledger of its own.
             const an = fs.readFileSync(path.join(root, 'js/analyzer.js'), 'utf8');
             assert.match(an, /this\.ledger = WarEval\.createLedger\(\);/);

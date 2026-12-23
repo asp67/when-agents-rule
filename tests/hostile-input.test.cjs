@@ -37,10 +37,10 @@ function assertInert(html, where) {
 // The page's code in a bare context with an element for every id it asks for.
 function page(files, extra = {}) {
     const els = {};
-    const mkEl = id => ({ id, style: {}, dataset: {}, hidden: false, innerHTML: '', textContent: '', value: '',
+    const mkEl = id => ({ id, style: { setProperty() {} }, dataset: {}, hidden: false, innerHTML: '', textContent: '', value: '',
         classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
         setAttribute() {}, getAttribute() { return null; }, querySelector() { return null; }, querySelectorAll() { return []; },
-        addEventListener() {}, focus() {}, scrollIntoView() {}, appendChild() {}, firstChild: { style: {} } });
+        addEventListener() {}, focus() {}, scrollIntoView() {}, appendChild() {}, firstChild: { style: {} }, lastChild: { style: {} }, children: [], parentElement: { style: { setProperty() {} } } });
     const document = { getElementById: id => (id === 'gameCanvas' ? null : (els[id] = els[id] || mkEl(id))),
         querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, removeEventListener() {},
         documentElement: { style: { setProperty() {} } }, body: { dataset: {}, classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
@@ -74,7 +74,7 @@ test('jsArg makes a value one string argument of an inline handler', () => {
 });
 
 test('a hostile transcript is shown by the analyzer and runs nothing', () => {
-    const { scope, html } = page(['js/i18n.js', 'js/analyzer.js', 'js/ui.js']);
+    const { scope, html } = page(['js/i18n.js', 'js/analyzer.js', 'js/ui.js', 'js/eval/moments.js', 'js/analyzer-view.js']);
     const seat = 'p1' + P(10);
     const lines = [
         { type: 'match', build: P(11), mapSeed: P(12), difficulty: P(13), promptVersion: P(14), startedAt: 0,
@@ -97,7 +97,11 @@ test('a hostile transcript is shown by the analyzer and runs nothing', () => {
     assert.ok(written.length >= 4, 'the analyzer drew: ' + written.map(([id]) => id).join(', '));
     assert.ok(written.some(([, h]) => h.includes('zzqtag')), 'and the hostile text is in what it drew, as text');
     for (const [id, h] of written) assertInert(h, '#' + id);
-    // Every decision in turn, as a reader stepping through would see them.
+    // Every part of the reading panel, drawn as it is opened; then every decision in turn,
+    // as a reader stepping through would see them.
+    const before = html().length;
+    for (const tab of ['events', 'charts', 'match', 'decisions']) { u.anShowTab(tab); for (const [id, h] of html()) assertInert(h, `#${id} with ${tab} open`); }
+    assert.ok(html().length > before, 'the other parts drew something of their own');
     for (let i = 0; i < u.analyzer.order.length; i++) { u.analyzer.seek(i); u.anRender(); for (const [id, h] of html()) assertInert(h, `#${id} at decision ${i}`); }
 });
 

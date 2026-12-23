@@ -1,0 +1,137 @@
+// The sun, the moon and the sky they stand in (build 1482, js/engine/sky.js). asp67, 23
+// December 2026, on a path that rose upright and then ran off sideways: "make it a straight
+// line", and "the sun rises verticall with an offset of roughly +30°".
+const test = require('node:test'), assert = require('node:assert/strict');
+const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const scope = { window: {}, console }; scope.window.window = scope.window; vm.createContext(scope);
+for (const f of ['math3d', 'sky', 'atmosphere']) { vm.runInContext(read('js/engine/' + f + '.js'), scope); Object.assign(scope, scope.window); }
+const K = scope.EngineSky, A = scope.EngineAtmosphere;
+const REST = (() => { const v = [-0.65, 0.72, 0.36], l = Math.hypot(...v); return v.map(x => x / l); })();
+const deg = r => r * 180 / Math.PI, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const between = (a, b) => deg(Math.acos(Math.max(-1, Math.min(1, dot(a, b))))), bearing = d => deg(Math.atan2(d[2], d[0]));
+const apart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+const LANDS = ['summer', 'desert', 'winter'];
+const at = (s, land = 'summer') => K.heavens(s, land, REST);
+// The moments at which a body crosses the horizon: [second, rising].
+const crossings = (which, land) => {
+    const out = []; let last = at(0, land)[which].el;
+    for (let s = 0.25; s <= 720; s += 0.25) { const el = at(s, land)[which].el; if ((el > 0) !== (last > 0) && Math.abs(el) < 5) out.push([s, el > last]); last = el; }
+    return out;
+};
+
+test('both rise in the east and set in the west, on a line 30 degrees off the upright, straight from the horizon on', () => {
+    // As a camera sees it that looks level at the place where the body comes up or goes down.
+    const seen = (d, centre) => {
+        const f = [Math.cos(centre * Math.PI / 180), 0, Math.sin(centre * Math.PI / 180)], r = [-f[2], 0, f[0]];
+        return [dot(d, r) / dot(d, f), d[1] / dot(d, f)];
+    };
+    for (const land of LANDS) for (const which of ['sun', 'moon']) {
+        const events = crossings(which, land);
+        assert.equal(events.length, 2, which + ' comes up once and goes down once');
+        for (const [s, up] of events) {
+            const where = bearing(at(s, land)[which].dir);
+            assert.ok(up ? apart(where, 0) < 35 : apart(where, 180) < 35, `${land}: the ${which} ${up ? 'rises' : 'sets'} at ${where.toFixed(0)}`);
+            // From the horizon to twenty degrees up: every piece of the way has the same slant.
+            const way = [];
+            for (let k = 0; k < 400; k += 2) { const b = at(up ? s + k : s - k, land)[which]; if (b.el > 20) break; way.push(seen(b.dir, where)); }
+            assert.ok(way.length > 10);
+            const slants = way.slice(1).map((p, i) => Math.abs(deg(Math.atan2(p[0] - way[i][0], p[1] - way[i][1]))));
+            for (const v of slants) assert.ok(Math.abs(v - 30) < 1.5, `${land} ${which}: ${v.toFixed(1)} degrees off the upright`);
+            assert.ok(Math.max(...slants) - Math.min(...slants) < 0.5, 'and it does not bend');
+        }
+    }
+    // Not only there: the whole way lies in one plane through the eye.
+    const a = K.place(0), b = K.place(60), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    for (let d = -20; d <= 200; d += 5) assert.ok(Math.abs(dot(K.place(d), n)) < 1e-12);
+});
+
+test('the moon waits until the sun is gone and the sky is dark, and is gone before the sun is back', () => {
+    for (const land of LANDS) {
+        const [down] = crossings('sun', land).filter(e => !e[1]).map(e => e[0]), [up] = crossings('moon', land).filter(e => e[1]).map(e => e[0]);
+        assert.ok(up - down >= 40 && up - down < 60, `${land}: ${up - down} seconds between them`);
+        for (let s = 0; s < 720; s += 1) { const h = at(s, land); assert.ok(!(h.sun.lit > 0 && h.moon.lit > 0), 'never both at ' + s); }
+    }
+});
+
+test('the sky burns until just before the last of the sun is gone', () => {
+    assert.equal(K.burning(20), 0, 'not by day');
+    assert.ok(K.burning(6.5) > 0.99 && K.burning(0) > 0.99, 'in full while it stands on the horizon');
+    // Half the disc it had (build 1484, asp67: "The sun is still way too big"), and everything
+    // that waits for it to be gone goes by its new size.
+    assert.equal(K.SUN_SIZE, 0.0245 / 2);
+    const rim = K.SUN_SIZE * 180 / Math.PI, s = read('js/engine/sky.js');
+    assert.doesNotMatch(s, /0?\.0245/, 'its size is written down once');
+    assert.equal((s.match(/uSunDisc\.xyz, \$\{EngineSky\.SUN_SIZE\}/g) || []).length, 2);
+    assert.match(s, /R = EngineSky\.SUN_SIZE\/z;/, 'the bloom leaves out the disc that is drawn');
+    // The moon goes by the sun (build 1487, asp67: "60% of the sunsize"), its halo by the moon.
+    assert.equal(K.MOON_SIZE, K.SUN_SIZE * .6);
+    assert.match(s, /onDisc\(d, uMoonDisc\.xyz, \$\{EngineSky\.MOON_SIZE\}\)/); assert.doesNotMatch(s, /0?\.0195/);
+    assert.equal((s.match(/uMoonDisc\.xyz\), 0\.0\), \$\{halo\(/g) || []).length, 2);
+    assert.ok(K.burning(-0.6 * rim) > 0.98, 'and with only the last sliver left');
+    assert.ok(K.burning(-2.6 * rim) < 0.5 && K.burning(-10) === 0, 'then it goes');
+    for (let el = -12; el < 5; el += 0.1) assert.ok(K.burning(el + 0.1) >= K.burning(el) - 1e-12, 'without a flicker');
+});
+
+test('the light comes from what is in the sky: the old place at noon, no jump while anything shines', () => {
+    for (const land of LANDS) {
+        assert.ok(between(at(0, land).light, REST) < 1e-4, 'noon is as it always was');
+        let last = at(0, land), most = 0, swaps = 0;
+        for (let s = 0.5; s <= 720; s += 0.5) {
+            const h = at(s, land), body = h.byMoon ? h.moon : h.sun;
+            assert.ok(Math.abs(Math.hypot(...h.light) - 1) < 1e-9);
+            assert.ok(deg(Math.asin(h.light[1])) >= A.SUN.low - 1e-6, 'never so low that shadows leave their map');
+            if (h.byMoon !== last.byMoon) { swaps++; assert.deepEqual([body.lit, (last.byMoon ? last.moon : last.sun).lit], [0, 0], 'they hand over in the dark'); }
+            else if (body.lit > 0) most = Math.max(most, 2 * between(h.light, last.light));
+            // While the disc is low enough to be in a picture the shadows lie away from it.
+            if (body.lit > 0 && body.el < 7) assert.ok(apart(bearing(body.dir), bearing(h.light)) < 3, `${land} at ${s}`);
+            last = h;
+        }
+        assert.equal(swaps, 2);
+        assert.ok(most < 1.3, `${land}: at most ${most.toFixed(2)} degrees a second`);
+    }
+});
+
+test('with neither of them up there is no key light, and the dark sky fills in for part of it', () => {
+    const sun = [1.0, 0.95, 0.85], sky = [0.42, 0.62, 0.86], sum = v => v[0] + v[1] + v[2];
+    const s = Array.from({ length: 720 }, (_, i) => i).find(i => at(i).sun.lit === 0 && at(i).moon.lit === 0);
+    const dark = A.lighting(s, sun, sky, 'summer', 1, at(s)), before = A.lighting(s, sun, sky, 'summer', 1);
+    assert.ok(sum(dark.key) < 1e-9 && sum(dark.fillHigh) > sum(before.fillHigh));
+    // At noon nothing has changed.
+    assert.deepEqual(Array.from(A.lighting(0, sun, sky, 'summer', 1, at(0)).key), Array.from(A.lighting(0, sun, sky, 'summer', 1).key));
+});
+
+test('the sky is drawn where there is one to see, and nowhere else', () => {
+    const r = read('js/engine/gamerenderer.js');
+    assert.match(r, /if \(!this\._heavens \|\| this\.graphicsQuality === 'low'\) return false;/, 'not on Low');
+    assert.match(r, /this\.movingSun && this\.visualStyle !== 'classic' \? EngineSky\.heavens/, 'not in Simple lighting');
+    assert.match(r, /this\._skyFx = EngineSky\.create\(this\.gl\);\s+return !!this\._skyFx;/, 'and not on a card that refuses it');
+    // A camera over a town looks down: the horizon is above the picture and the pass is left out.
+    const cam = pitch => { const c = Math.cos(pitch), s = Math.sin(pitch); return { view: new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]), tanHalf: 0.4, aspect: 1.8, eye: [0, 20, 0], haze: [500, 2000] }; };
+    assert.ok(K.from(cam(0.9)) >= 1, 'looking down');
+    assert.ok(K.from(cam(0.1)) < 1, 'looking across the land');
+});
+
+test('the clouds and the stars close round the horizon: no seam in the north, where the bearing starts again', () => {
+    const s = read('js/engine/sky.js');
+    assert.match(s, /float az = atan\(d\.x, d\.z\)\/6\.2831853/, 'once round is 1');
+    assert.match(s, /float l = mod\(i\.x, turn\), r = mod\(i\.x \+ 1\.0, turn\);/, 'a ring of cells: after the last comes the first');
+    const sizes = [1, ...[...s.match(/float puffs\(vec2 p, float turn\) \{([^}]+)\}/)[1].matchAll(/turn\*([\d.]+)/g)].map(m => Number(m[1]))];
+    assert.equal(sizes.length, 4);
+    // Wherever the bearing goes into the clouds, the ring has as many cells as it is stretched to,
+    // and each size of billow a whole number of them.
+    const layers = [...s.matchAll(/az\*([\d.]+)/g)].map(m => Number(m[1]));
+    assert.deepEqual(layers, [80, 40, 1320], 'the banks, the bars and the stars');
+    for (const turn of layers.slice(0, 2)) for (const k of sizes) assert.ok(Math.abs(turn * k - Math.round(turn * k)) < 1e-9, `${turn} x ${k}`);
+    assert.deepEqual([...s.matchAll(/puffs\([^;]*?, (\d+)\.0\)/g)].map(m => Number(m[1])), [80, 40, 80]);
+    assert.match(s, /cell\.x = mod\(cell\.x, 1320\.0\);/);
+    assert.doesNotMatch(s, /noise\([^;]*\baz\b/, 'the open noise never sees the bearing');
+});
+
+test('one description of the sky for the sky, the sea and the haze', () => {
+    const s = read('js/engine/atmosphere.js'), page = read('index.html');
+    assert.match(s, /\$\{window\.EngineSky\.glsl\}/);
+    assert.equal((A.fragment.match(/vec3 skyColour\(vec3 d\)/g) || []).length, 1);
+    assert.ok((A.fragment.match(/skyColour\(/g) || []).length >= 3, 'the sea and the far haze ask it');
+    assert.ok(page.indexOf('js/engine/sky.js') > 0 && page.indexOf('js/engine/sky.js') < page.indexOf('js/engine/atmosphere.js'), 'loaded first');
+});

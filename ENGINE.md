@@ -27,7 +27,8 @@ was written, with a list of what has changed since.
 - **Light model**: warm directional sun + cool ambient (hemisphere feel),
   Lambert diffuse over textures. The sun travels through a cosmetic 12-minute
   day and the shadows with it. Grounding comes from **baked ambient occlusion
-  painted into textures** (edge darkening, under-eave shade) and from **one
+  painted into textures** (edge darkening, under-eave shade), on High also from
+  the scene's own depth (corners, eaves, the ground at people's feet), and from **one
   shadow map** (no cascades; 1024 or 2048 by quality tier, off in the Simple
   lighting style and faded out when the camera is far). The old **blob
   shadows** remain as the Simple and far-view shadow and fade out under the
@@ -44,10 +45,11 @@ was written, with a list of what has changed since.
 | js/engine/texgen.js | `TexGen` | material painters (canvas 2D). Its random numbers and the coast are the simulation's: it needs `js/simulation/rng.js` (`WarRng`) and `js/simulation/island.js` (`WarIsland`) loaded first |
 | js/engine/mesh.js | `EngineMesh` | UV'd primitive builders: plane grid, box, cylinder, roofs, crops (positions/normals/uvs/indices), merging |
 | js/engine/buildings.js | `EngineBuildings` | building compositions: parts as {primitive, material, transform} |
-| js/engine/units.js | `EngineUnits` | unit compositions (team-color + bone tags) and the cosmetic pose system |
-| js/engine/atmosphere.js | `EngineAtmosphere` | the shaders, the day and night, the sun's path, the shadow map's target and camera |
-| js/engine/post.js | `EnginePost` | the scaled scene target and what is done to the finished picture (sharpen, tilt-shift) |
-| js/engine/bloom.js | `EngineBloom` | bloom, in the Cinematic lighting style |
+| js/engine/units.js | `EngineUnits` | unit compositions (team-color + bone tags) and the cosmetic pose system: walk and run, trot and gallop, blows, capes |
+| js/engine/sky.js | `EngineSky` | the sun and the moon, their path, the light that follows them, the sky and its colours; loaded before atmosphere.js, whose shaders use its description of the sky |
+| js/engine/atmosphere.js | `EngineAtmosphere` | the shaders, the day and night, the shadow map's target and camera |
+| js/engine/post.js | `EnginePost` | the scaled scene target, the shade in corners on High, and what is done to the finished picture (sharpen, tilt-shift, the finishing touch on the colours) |
+| js/engine/bloom.js | `EngineBloom` | the wide glow round lights, in the Cinematic lighting style |
 | js/engine/fx.js | `EngineFx` | fires, rubble, sparks and dust as instanced particles |
 | js/engine/grass.js | `EngineGrass` | instanced grass tufts, on the tiers that have grass |
 | js/engine/occlusion.js | `EngineOcclusion` | contact shading and worn ground around what stands on it |
@@ -96,7 +98,12 @@ What has changed since is listed after them.
   uTint uniform multiplies into the player color (team masking). Cosmetic
   pose system: named bones (legs/arms) swing around per-type pivots
   (M3D.rotateAround) for walk/harvest/attack/idle cycles plus body bob;
-  weapons share the arm bone so they swing along. Health bars are
+  weapons share the arm bone so they swing along, or hang on a wrist bone
+  where they must point somewhere else than the arm (spears, bows, the
+  priest's staff). At most 19 bones (`EngineUnits.MAX_BONES`); the slot behind
+  them holds how the cape hangs, and with both the vertex shader is close to
+  the 128 uniform vectors WebGL 1 promises, which tests/charge-and-capes
+  counts. Health bars are
   camera-facing quads (M3D.billboard) drawn in the blended pass. Placement
   note: with the locked camera a unit dead-behind a prop is invisible —
   scenes flank, never stack, along the view diagonal.

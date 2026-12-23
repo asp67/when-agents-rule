@@ -6,9 +6,12 @@
     <title>When Agents Rule</title>
     <link rel="icon" href="favicon.ico?v=793" sizes="16x16 32x32 48x48 64x64 256x256">
     <link rel="icon" href="favicon.svg?v=793" type="image/svg+xml" sizes="any">
-    <link rel="stylesheet" href="css/styles.css?v=1473">
-    <link rel="stylesheet" href="css/antiquity.css?v=1473">
+    <link rel="stylesheet" href="css/styles.css?v=1486">
+    <link rel="stylesheet" href="css/antiquity.css?v=1486">
     <link rel="stylesheet" href="css/menu-studio.css?v=1475">
+    <link rel="stylesheet" href="css/analyzer.css?v=1486">
+    <link rel="stylesheet" href="css/opening.css?v=1486">
+    <script src="js/host.js?v=1486"></script>
     <!-- ?diag=1 -- the console, on the page.
 
          A tablet has no devtools worth the name, so a report from one can only ever be
@@ -119,6 +122,8 @@
     </script>
 </head>
 <body>
+    <!-- First, so that the public page's front page stands before the scripts below load. -->
+    <script src="js/opening.js?v=1486"></script>
     <!-- Global Persistent Menu Navigation, Display/Sound Prefs Popover & Floating Help Frame -->
     <header id="warGlobalNav" hidden></header>
     <div id="warPrefsPop" hidden></div>
@@ -129,11 +134,11 @@
     <div id="smallScreen" class="small-screen">
         <div class="ss-card">
             <div class="ss-brand">WHEN AGENTS RULE</div>
-            <p class="ss-lead" data-i18n="ss.lead">Drei Sprachmodelle spielen gegeneinander.</p>
-            <p class="ss-why" data-i18n="ss.why">Am besten auf Tablet oder Desktop.</p>
-            <a class="ss-cta" href="https://www.youtube.com/watch?v=dnP8sLgj7Vg" target="_blank" rel="noopener" data-i18n="ss.watch">Match ansehen</a>
-            <a class="ss-alt" href="https://github.com/asp67/when-agents-rule" target="_blank" rel="noopener" data-i18n="ss.source">Quellcode auf GitHub</a>
-            <button class="ss-anyway" onclick="document.body.classList.add('ss-off')" data-i18n="ss.anyway">Trotzdem anzeigen</button>
+            <p class="ss-lead" data-i18n="ss.lead">Three language models play against each other.</p>
+            <p class="ss-why" data-i18n="ss.why">Best on a tablet or a desktop screen.</p>
+            <a class="ss-cta" href="https://www.youtube.com/watch?v=dnP8sLgj7Vg" target="_blank" rel="noopener" data-i18n="ss.watch">Watch the match</a>
+            <a class="ss-alt" href="https://github.com/asp67/when-agents-rule" target="_blank" rel="noopener" data-i18n="ss.source">Source on GitHub</a>
+            <button class="ss-anyway" onclick="document.body.classList.add('ss-off')" data-i18n="ss.anyway">Got it</button>
         </div>
     </div>
 
@@ -239,44 +244,74 @@
         </div>
     </div>
 
+    <!-- The analyzer: which match (top), the map, time (under it), reading (beside it).
+         What fills it is js/analyzer-view.js. -->
     <div id="analyzeScreen" class="screen">
-        <!-- Transparent, minimal, same furniture as the arena spectator bar. -->
-        <div class="an-bar">
-            <span class="an-brand"><span data-i18n="an.title">Transkript</span></span>
-            <label class="an-pick">
-                <input type="file" id="anFile" accept=".jsonl,.json,.txt" onchange="game.ui.anLoadFile(this)">
-                <span data-i18n="an.pick">Transkript laden</span>
-            </label>
-            <span id="anMeta" class="an-meta"></span>
-            <span id="anWonder" class="an-wonder" style="display:none;"></span>
-            <select class="an-samples" id="anSampleSel" style="display:none;"
-                    onchange="game.ui.anPickSample(this)"
-                    data-i18n-title="an.samplesTitle" title="Sample matches"></select>
-            <a class="an-src" href="https://github.com/asp67/when-agents-rule" target="_blank" rel="noopener" data-i18n="an.source">Quellcode auf GitHub</a>
-            <button class="sb-end an-board" onclick="game.ui.toggleBenchFull(true)" data-i18n="bench.matrix" data-i18n-title="bench.b.fullBtn">Vergleich</button>
-            <button class="sb-end an-help" onclick="game.ui.showControlsCard('arena')" data-i18n-title="help.title" title="Steuerung">?</button>
-            <button class="sb-end an-back" onclick="game.ui.anClose()" data-i18n="common.back">Zurück</button>
-        </div>
-        <div id="anEmpty" class="an-empty" data-i18n="an.empty">Lade eine .jsonl-Datei, die die Arena gespeichert hat.</div>
-        <div id="anWorkspaceTools" class="an-workspace-tools" hidden></div>
+        <header class="an-top">
+            <button type="button" class="an-back" onclick="game.ui.anClose()" data-i18n="common.back">Back</button>
+            <div id="anSeats" class="an-seats" role="group" aria-label="The players" data-i18n-aria="anv.seats"></div>
+            <button type="button" id="anNotice" class="an-notice" onclick="game.ui.anShowTab('match')" hidden></button>
+            <nav class="an-acts">
+                <button type="button" onclick="game.ui.anMatchesOpen()" data-i18n="anv.open">Open a match</button>
+                <button type="button" class="an-board" onclick="game.ui.toggleBenchFull(true)" data-i18n="bench.matrix" data-i18n-title="bench.b.fullBtn">Comparison</button>
+                <details class="an-more-menu" id="anMore">
+                    <summary data-i18n="anv.more">More</summary>
+                    <div class="an-menu">
+                        <button type="button" class="an-narrow" onclick="game.ui.toggleBenchFull(true)" data-i18n="bench.matrix">Comparison</button>
+                        <button type="button" id="anCopyLinkBtn" onclick="game.ui.anCopyLink()" data-i18n="an.copyLink" data-i18n-title="an.copyLinkTip">Copy link</button>
+                        <button type="button" onclick="game.ui.showControlsCard('arena')" data-i18n="help.title">Controls</button>
+                        <a href="https://github.com/asp67/when-agents-rule" target="_blank" rel="noopener" data-i18n="an.source">Source on GitHub</a>
+                        <label><span data-i18n="view.text">Text</span>
+                            <select id="anReadingSize" onchange="game.ui.setReadingSize(this.value)"><option value="comfortable" data-i18n="view.comfortable">Comfortable</option><option value="compact" data-i18n="view.compact">Compact</option></select></label>
+                    </div>
+                </details>
+            </nav>
+        </header>
+        <div id="anEmpty" class="an-empty"></div>
         <div id="anBody" class="an-body" style="display:none;">
             <div class="an-stage">
                 <div id="anViewport" class="an-viewport"></div>
-                <div id="anCameraDock" class="an-camera-dock"></div>
+                <div id="anWonder" class="an-wonder" style="display:none;"></div>
                 <div class="an-pick-card" id="anPick" style="display:none;"></div>
+                <div id="anNote" class="an-note" role="status" hidden><span></span><i></i></div>
                 <div class="an-stage-hud" id="anStageHud"></div>
+                <div id="anCameraDock" class="an-camera-dock"></div>
             </div>
-            <div class="an-seam" id="anSeam" role="separator" tabindex="0" aria-orientation="horizontal"
-                aria-valuemin="20" aria-valuemax="80" aria-valuenow="52" aria-label="Map height (%)" data-i18n-aria="view.mapHeight"
-                onkeydown="game.ui.anSplitKey(event)" onmousedown="game.ui.anSplitStart(event)" ontouchstart="game.ui.anSplitStart(event)"></div>
-            <div class="an-timeline-bar" id="anTimelineBar"></div>
-            <div class="an-lower">
-                <div class="an-scrub">
-                    <div class="an-bar2" id="anFilters"></div>
-                    <div class="an-list" id="anList" tabindex="0"></div>
+            <div class="an-deck" id="anDeck">
+                <div class="an-keys">
+                    <button type="button" onclick="game.ui.anStep(-1)" aria-label="Previous step" data-i18n-title="an.prevStep" data-i18n-aria="an.prevStep"><svg class="an-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+                    <button type="button" id="anPlay" class="an-play" onclick="game.ui.anPlay()"></button>
+                    <button type="button" onclick="game.ui.anStep(1)" aria-label="Next step" data-i18n-title="an.nextStep" data-i18n-aria="an.nextStep"><svg class="an-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
                 </div>
-                <div class="an-detail" id="anDetail"></div>
-                <div class="an-graph">
+                <output id="anClock" class="an-clock" for="anTimeline"><b>0:00</b><span></span></output>
+                <div class="an-track">
+                    <div id="anSwimlane" class="an-swimlane"></div>
+                    <input id="anTimeline" type="range" min="0" max="1" step="1" value="0" aria-label="Time in the match" data-i18n-aria="anv.time"
+                        onpointerdown="game.ui._anScrubbing = true" onpointercancel="game.ui._anScrubbing = false" oninput="game.ui.anTimelinePreview(this.value)" onchange="game.ui.anTimelineRelease(this.value)">
+                </div>
+                <select id="anSpeed" class="an-speed" aria-label="Speed" data-i18n-aria="anv.speed" data-i18n-title="anv.speed" onchange="game.ui.anSetSpeed(this.value)"></select>
+                <button type="button" id="anSideBtn" class="an-side-btn" onclick="game.ui.anToggleSide()" aria-controls="anSide" aria-expanded="true" aria-label="Show or hide the reading panel" data-i18n-title="anv.side" data-i18n-aria="anv.side"><svg class="an-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM14.5 5v14"/></svg></button>
+            </div>
+            <div class="an-seam" id="anSeam" role="separator" tabindex="0" aria-orientation="vertical"
+                aria-valuemin="22" aria-valuemax="62" aria-valuenow="32" aria-label="Width of the reading panel (%)" data-i18n-aria="anv.sideWidth"
+                onkeydown="game.ui.anSplitKey(event)" onpointerdown="game.ui.anSplitStart(event)"></div>
+            <aside class="an-side" id="anSide">
+                <div class="an-tabs" id="anTabs" role="tablist" onkeydown="game.ui.anTabKey(event)">
+                    <button type="button" role="tab" data-tab="decisions" aria-controls="anTab_decisions" onclick="game.ui.anShowTab('decisions')" data-i18n="anv.tabDecisions">Decisions</button>
+                    <button type="button" role="tab" data-tab="events" aria-controls="anTab_events" onclick="game.ui.anShowTab('events')" data-i18n="anv.tabEvents">Events</button>
+                    <button type="button" role="tab" data-tab="charts" aria-controls="anTab_charts" onclick="game.ui.anShowTab('charts')" data-i18n="anv.tabCharts">Charts</button>
+                    <button type="button" role="tab" data-tab="match" aria-controls="anTab_match" onclick="game.ui.anShowTab('match')" data-i18n="anv.tabMatch">Match</button>
+                </div>
+                <section role="tabpanel" id="anTab_decisions" class="an-decisions">
+                    <div class="an-find">
+                        <select id="anFilterSel" aria-label="Which decisions" data-i18n-aria="anv.which" onchange="game.ui.anSetFilter(this.value)"></select>
+                        <input id="anSearch" type="search" autocomplete="off" data-i18n-ph="log.search" data-i18n-aria="log.search" oninput="game.ui.anSetSearch(this.value)">
+                    </div>
+                    <div class="an-list" id="anList" tabindex="0"></div>
+                    <div class="an-detail" id="anDetail"></div>
+                </section>
+                <section role="tabpanel" id="anTab_events" class="an-chapters" hidden><div id="anChapters"></div></section>
+                <section role="tabpanel" id="anTab_charts" hidden>
                     <div class="summary-chart an-chart" id="anChartBox">
                         <div class="chart-head">
                             <span class="chart-title" id="anChartTitle"></span>
@@ -289,10 +324,17 @@
                         <div class="chart-strips" id="anChartStrips"></div>
                         <div class="chart-legend" id="anChartLegend"></div>
                     </div>
-                    <div class="an-chapters" id="anChapters"></div>
-                </div>
-            </div>
+                    <p class="an-none" id="anNoChart" data-i18n="anv.noChart" hidden>No curves</p>
+                </section>
+                <section role="tabpanel" id="anTab_match" class="an-match-facts" hidden></section>
+            </aside>
         </div>
+        <dialog id="anMatches" class="an-dialog" aria-labelledby="anMatchesTitle" onclick="if (event.target === this) this.close()">
+            <div class="an-dialog-card">
+                <header><h1 id="anMatchesTitle" data-i18n="anv.open">Open a match</h1><button type="button" onclick="game.ui.anMatchesClose()" data-i18n="anv.close">Close</button></header>
+                <div class="an-dialog-body"></div>
+            </div>
+        </dialog>
     </div>
     <!-- Tutorial Screen -->
     <div id="tutorialScreen" class="screen">
@@ -345,11 +387,11 @@
         <!-- Top HUD -->
         <div id="topHUD" class="hud">
             <div class="resource-bar">
-                <span class="resource" id="foodRes">🍖 Nahrung: 200</span>
-                <span class="resource" id="woodRes">🌲 Holz: 200</span>
-                <span class="resource" id="stoneRes">🪨 Stein: 100</span>
-                <span class="resource" id="goldRes">🥇 Gold: 50</span>
-                <span class="population" id="popRes">👥 Bevölkerung: 0/10</span>
+                <span class="resource" id="foodRes"></span>
+                <span class="resource" id="woodRes"></span>
+                <span class="resource" id="stoneRes"></span>
+                <span class="resource" id="goldRes"></span>
+                <span class="population" id="popRes"></span>
             </div>
             <div class="hud-right">
                 <div class="age-indicator">
@@ -845,19 +887,20 @@
     <script src="js/simulation/rng.js?v=936"></script>
     <script src="js/simulation/math.js?v=939"></script>
     <script src="js/simulation/island.js?v=1188"></script>
-    <script src="js/engine/texgen.js?v=1438"></script>
-    <script src="js/engine/mesh.js?v=1460"></script>
-    <script src="js/engine/buildings.js?v=1402"></script>
-    <script src="js/engine/units.js?v=1460"></script>
-    <script src="js/engine/atmosphere.js?v=1427"></script>
+    <script src="js/engine/texgen.js?v=1480"></script>
+    <script src="js/engine/mesh.js?v=1482"></script>
+    <script src="js/engine/buildings.js?v=1479"></script>
+    <script src="js/engine/units.js?v=1482"></script>
+    <script src="js/engine/sky.js?v=1487"></script>
+    <script src="js/engine/atmosphere.js?v=1488"></script>
     <script src="js/engine/occlusion.js?v=1427"></script>
     <script src="js/engine/grass.js?v=1425"></script>
-    <script src="js/engine/bloom.js?v=1189"></script>
-    <script src="js/engine/post.js?v=1406"></script>
-    <script src="js/engine/fx.js?v=1410"></script>
+    <script src="js/engine/bloom.js?v=1482"></script>
+    <script src="js/engine/post.js?v=1480"></script>
+    <script src="js/engine/fx.js?v=1488"></script>
     <script src="js/engine/perf.js?v=1202"></script>
-    <script src="js/engine/gamerenderer.js?v=1477"></script>
-    <script src="js/i18n.js?v=1474"></script>
+    <script src="js/engine/gamerenderer.js?v=1488"></script>
+    <script src="js/i18n.js?v=1487"></script>
     <script src="js/civilizations.js?v=1467"></script>
     <script src="js/identity.js?v=962"></script>
     <script src="js/buildings.js?v=1417"></script>
@@ -865,7 +908,7 @@
     <script src="js/resources.js?v=781"></script>
     <script src="js/terrain.js?v=1188"></script>
     <script src="js/fogofwar.js?v=1365"></script>
-    <script src="js/fog-display.js?v=1411"></script>
+    <script src="js/fog-display.js?v=1485"></script>
     <script src="js/simulation/position-rules.js?v=1365"></script>
     <script src="js/ai.js?v=1271"></script>
     <script src="js/sha256.js?v=922"></script>
@@ -879,19 +922,21 @@
     <script src="js/mcp-link.js?v=1478"></script>
     <script src="js/openai-ai.js?v=1470"></script>
     <script src="js/input.js?v=1281"></script>
-    <script src="js/director.js?v=1477"></script>
-    <script src="js/camera-log.js?v=1477"></script>
+    <script src="js/director.js?v=1488"></script>
+    <script src="js/camera-log.js?v=1487"></script>
+    <script src="js/camera-replay.js?v=1487"></script>
     <script src="js/audio-samples.js?v=1421"></script>
-    <script src="js/audio.js?v=1464"></script>
+    <script src="js/audio.js?v=1480"></script>
     <script src="js/chronicle.js?v=1233"></script>
     <script src="js/intent-layer.js?v=1385"></script>
     <script src="js/strategic-layer.js?v=973"></script>
-    <script src="js/ui.js?v=1478"></script>
+    <script src="js/hud-icons.js?v=1481"></script>
+    <script src="js/ui.js?v=1487"></script>
     <script src="js/eval/recap-report.js?v=1465"></script>
     <script src="js/eval/seat-survey-spec.js?v=1447"></script>
     <script src="js/eval/seat-survey-engine.js?v=1458"></script>
     <script src="js/eval/recap.js?v=1465"></script>
-    <script src="js/eval/bench-view.js?v=1413"></script>
+    <script src="js/eval/bench-view.js?v=1486"></script>
     <script src="js/eval/marks.js?v=1233"></script>
     <script src="js/seat-view.js?v=1345"></script>
     <script src="js/eval/moments.js?v=1168"></script>
@@ -901,11 +946,12 @@
     <script src="js/eval/share.js?v=1412"></script>
     <script src="js/season-page.js?v=1432"></script>
     <script src="js/mcp-ui.js?v=1472"></script>
+    <script src="js/analyzer-view.js?v=1487"></script>
     <script src="js/menu-studio.js?v=1475"></script>
-    <script src="js/game.js?v=1478"></script>
-    <script src="js/boot.js?v=1149"></script>
+    <script src="js/game.js?v=1488"></script>
+    <script src="js/boot.js?v=1486"></script>
     <script src="js/standing-orders.js?v=1449"></script>
-    <script src="js/showcase.js?v=1417"></script>
+    <script src="js/showcase.js?v=1480"></script>
     <script src="js/perf-bench.js?v=1179"></script>
     <script src="js/update-notice.js?v=836"></script>
 </body>

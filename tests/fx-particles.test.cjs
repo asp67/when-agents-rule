@@ -157,7 +157,7 @@ test('the shader lays a particle along the picture\'s right and up, in its own c
     assert.match(s, /attribute vec4 aInstanceColor;\s+uniform vec3 uBillRight, uBillUp;\s+varying mediump vec4 vInst;/);
     assert.match(s, /vInst = vec4\(1\.0\);\s+bool sown = uInstanced > 0\.5 && uInstanced < 1\.5;[^\n]*\n\s+if \(uInstanced > 1\.5\) \{\s+local\.xyz = aInstance\.xyz \+ \(uBillRight\*aPosition\.x \+ uBillUp\*aPosition\.y\)\*aInstance\.w;\s+normal = vec3\(0\.0, 1\.0, 0\.0\);\s+vInst = aInstanceColor;\s+\} else if \(sown\) \{/);
     assert.match(s, /vec3 base = t\.rgb \* uTint \* vInst\.rgb;/);
-    assert.match(s, /gl_FragColor = vec4\(mix\(col,uSky,haze\),alpha\*uAlpha\*vInst\.a\);/);
+    assert.match(s, /gl_FragColor = vec4\(mix\(col,uSkyOn > 0\.5 \? skyColour\([^;]+\) : uSky,haze\),alpha\*uAlpha\*vInst\.a\);/);
     // What was the grass's alone stays the grass's: a particle is not stretched like a tuft or coloured by the ground.
     assert.match(s, /vGrassTip = clamp\(\(\(sown \? local\.y : aPosition\.y\)-0\.018\) \/ 0\.562, 0\.0, 1\.0\);/);
     assert.match(s, /if \(sown\) vUv = stone \? vec2\(-1\.0, stoneShade\) : local\.xz \/ uInstanceWorld \+ 0\.5;/);
@@ -267,14 +267,14 @@ test('chips: once a swing a worker\'s tool throws up what it strikes', () => {
 test('the renderer asks once a frame for a unit that is seen whole', () => {
     const r = read('js/engine/gamerenderer.js');
     assert.match(r, /if \(fxP && !inset && !still && !\(u\._fade != null && u\._fade < 1\)\) \{/);
-    assert.match(r, /EngineFx\.unitMotion\(fxP, u, ue, \{ moved, tSec, level: fxLevel, theme: this\._theme, world, far, marching \}\);/);
+    assert.match(r, /EngineFx\.unitMotion\(fxP, u, ue, \{ moved, tSec, level: fxLevel, theme: this\._theme, world, far, marching, close: this\._halfH < EngineRenderer\.CLOSE_DUST \}\);/);
     assert.match(r, /if \(!inset\) this\._marching = onTheMove;/);
 });
 
 // Build 1209, found in the first real match: marching dust glowed at night.
 test('dust and chips take the hour\'s light; sparks and flames keep their own', () => {
     const scope = { window: {}, console }; scope.window.window = scope.window; vm.createContext(scope);
-    for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/engine/math3d.js', 'js/engine/atmosphere.js', 'js/engine/fx.js']) vm.runInContext(read(f), scope);
+    for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/engine/math3d.js', 'js/engine/sky.js', 'js/engine/atmosphere.js', 'js/engine/fx.js']) vm.runInContext(read(f), scope);
     const A = scope.window.EngineAtmosphere, F = scope.window.EngineFx;
     const sun = [1, 0.96, 0.88], sky = [0.62, 0.78, 0.92], rest = [0.45, 0.72, 0.53].map(v => v / Math.hypot(0.45, 0.72, 0.53));
     const noon = A.lighting(0, sun, sky, 'summer', 1);

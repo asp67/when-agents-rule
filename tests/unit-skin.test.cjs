@@ -8,7 +8,7 @@ const src = f => fs.readFileSync(path.join(__dirname, '../js/engine/' + f + '.js
 function load() {
     const scope = { window: {}, console, performance: { now: () => 1000 } }; scope.window.window = scope.window; vm.createContext(scope);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/simulation/island.js'), 'utf8'), scope);   // the island the painters read (build 1188)
-    for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'atmosphere']) vm.runInContext(src(f), scope);
+    for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere']) vm.runInContext(src(f), scope);
     let made = 0;
     scope.window.GLCore = { createMeshBuffers: (gl, mesh) => ({ id: ++made, mesh }), createShadowBuffers: (gl, mesh) => ({ id: ++made, mesh, shadowOnly: true }),
         drawMesh: (gl, prog, buf) => gl.drawn.push(buf) };
@@ -22,6 +22,9 @@ const count = (W, p) => W.EngineMesh[p.kind](...p.args).positions.length / 3;
 
 test('a unit is a mesh per material with the bone of every vertex in it: fewer draws, the same geometry', () => {
     const { W } = load(), U = W.EngineUnits;
+    // A corner of a cape carries its bone and, in the fraction, how far down the cloth it lies
+    // (build 1482); the nearest whole number is the bone, for the shader and here.
+    const nameOf = (rig, i) => i < .5 ? '' : rig.bones[Math.round(i) - 1];
     for (const which of UNITS) {
         const parts = partsOf(W, which), old = U.batches(parts), now = U.skinned(parts), name = which.join('/');
         assert.ok(now.batches.length <= old.length * 0.72, `${name}: ${old.length} draws were, ${now.batches.length} are`);
@@ -38,15 +41,18 @@ test('a unit is a mesh per material with the bone of every vertex in it: fewer d
         }
         for (const b of now.batches) {
             assert.equal(b.mesh.bones.length, b.mesh.positions.length / 3);
-            for (const i of b.mesh.bones) { const bone = i === 0 ? '' : now.bones[i - 1]; got[bone] = (got[bone] || 0) + 1; }
+            for (const i of b.mesh.bones) { const bone = nameOf(now, i); got[bone] = (got[bone] || 0) + 1; }
         }
         assert.deepEqual(got, want, name);
-        assert.ok(now.bones.length >= 4 && now.bones.length <= U.MAX_BONES, name + ': ' + now.bones);
+        const real = now.bones.filter(b => b && b !== 'cape');
+        assert.ok(real.length >= 4 && real.length <= U.MAX_BONES, name + ': ' + now.bones);
+        // The slot behind the last bone is the cape's state, the same number for every unit.
+        assert.equal(now.bones.indexOf('cape'), parts.some(p => p.cloth) ? U.MAX_BONES : -1, name);
         // The shadow's shape: every solid part, none of the see-through, with the same bone numbers.
         const solid = parts.filter(p => !p.blend);
         assert.equal(now.caster.positions.length / 3, solid.reduce((n, p) => n + count(W, p), 0), name);
         const shadowNames = Array.from(solid).flatMap(p => p.vertexBones ? Array.from(p.vertexBones) : Array(count(W,p)).fill(p.bone || ''));
-        assert.deepEqual(Array.from(now.caster.bones,i => i ? now.bones[i-1] : ''),shadowNames,name+' shadow follows each ring');
+        assert.deepEqual(Array.from(now.caster.bones, i => nameOf(now, i)),shadowNames,name+' shadow follows each ring');
         // The badge is printed into the fabric the same way as before.
         const badgeOld = old.filter(b => b.badgePaint), badgeNow = now.batches.filter(b => b.badgePaint);
         assert.equal(badgeNow.length, 1, name + ': one painted batch');
@@ -62,11 +68,13 @@ test('no unit of any kind has more bones than the shader holds; one that had wou
         for (const unit of ['worker', 'militia', 'warrior', 'hoplite', 'phalanx', 'champion', 'archer', 'crossbowman', 'elite_archer', 'cavalry', 'scout_cavalry', 'scout', 'spotter', 'priest', 'engineer', 'chariot']) {
             let parts; try { parts = U.parts(type, { civ, unit, badge: 'circle', variant: 0, coat: 0 }); } catch (e) { continue; }
             if (!parts.length) continue;
-            most = Math.max(most, U.skinned(parts).bones.length); models++;
+            most = Math.max(most, U.skinned(parts).bones.filter(b => b && b !== 'cape').length); models++;
         }
     assert.ok(models > 100 && most >= 7 && most <= U.MAX_BONES, models + ' models, at most ' + most + ' bones');
-    // The shaders hold one matrix more than that: number 0 is "no bone".
-    for (const text of [f.vertex, f.shadowVertex]) assert.match(text, new RegExp('uniform mat4 uBones\\[' + (U.MAX_BONES + 1) + '\\];'));
+    // The shaders hold two matrices more than that: number 0 is "no bone", and the last is no
+    // matrix at all but how the cape hangs just now (build 1482).
+    assert.equal(f.CLOTH_SLOT, U.MAX_BONES + 1);
+    for (const text of [f.vertex, f.shadowVertex]) assert.match(text, new RegExp('uniform mat4 uBones\\[' + (U.MAX_BONES + 2) + '\\];'));
     const tooMany = Array.from({ length: U.MAX_BONES + 1 }, (_, i) => ({ kind: 'box', args: [1, 1, 1], tex: 'white', bone: 'b' + i, m: W.M3D.identity() }));
     assert.throws(() => U.skinned(tooMany), new RegExp('bones; the shader holds '+U.MAX_BONES));
     // A trebuchet on wheels is a unit too: its arm and its stone.
@@ -77,12 +85,12 @@ test('no unit of any kind has more bones than the shader holds; one that had wou
 test('the shaders move a vertex by its bone and then by the unit; a mesh without bones is drawn as it always was', () => {
     const { W } = load(), f = W.EngineAtmosphere;
     assert.match(f.vertex, /attribute float aBone;/);
-    assert.match(f.vertex, /vec4 local = vec4\(aPosition, 1\.0\);\s+vec3 normal = aNormal;\s+if \(uSkin > 0\.5\) \{\s+mat4 bone = uBones\[int\(aBone \+ 0\.5\)\];\s+local = bone \* local;\s+normal = mat3\(bone\) \* normal;[^\n]*\n\s+\}\s+bool stone = aUv\.x < -0\.5;/);
+    assert.match(f.vertex, /vec4 local = vec4\(aPosition, 1\.0\);\s+vec3 normal = aNormal;\s+if \(uSkin > 0\.5\) \{\s+mat4 bone = uBones\[int\(aBone \+ 0\.5\)\];\s+float hang = hangs\(aBone\);\s+if \(hang > 0\.0\) \{[\s\S]+?\n                \}\s+local = bone \* local;\s+normal = mat3\(bone\) \* normal;[^\n]*\n\s+\}\s+bool stone = aUv\.x < -0\.5;/);
     // Between the bone and the unit an instanced mesh (the grass, b1202) is set down by its entry; a
     // mesh without a list goes straight on to the unit's matrix, as it always did.
     assert.match(f.vertex, /if \(uInstanced > 1\.5\) \{[\s\S]+?\} else if \(sown\) \{[\s\S]+?\n            \}\s+vec4 world = uModel \* local;/);
     assert.match(f.vertex, /vNormal = basis \* \(normal \/ max\(scale2, vec3\(0\.00001\)\)\);/);
-    assert.match(f.shadowVertex, /if \(uSkin > 0\.5\) local = uBones\[int\(aBone \+ 0\.5\)\] \* local;\s+vec4 world = uModel \* local;[\s\S]+?gl_Position = uLightMatrix \* world;/);
+    assert.match(f.shadowVertex, /if \(uSkin > 0\.5\) \{\s+float hang = hangs\(aBone\), bend;\s+if \(hang > 0\.0\) local\.xyz = drape\(local\.xyz, hang, bend\);\s+local = uBones\[int\(aBone \+ 0\.5\)\] \* local;\s+\}\s+vec4 world = uModel \* local;[\s\S]+?gl_Position = uLightMatrix \* world;/);
     // What that sum does, in numbers: a bone's matrix first, the unit's after. It is what a draw per
     // bone did with one matrix (the unit's times the bone's).
     const m3 = W.M3D, bone = m3.rotateAround(m3.rotationX(0.6), 0, 1.2, 0), unit = m3.multiply(m3.translation(40, 0, -7), m3.rotationY(1.1));
@@ -196,11 +204,15 @@ test('a run of figure draws shares one fill and releases it before scenery and o
 
 test('in a frame a unit sends its pose as bone matrices, is moved as a whole, and casts as one shape', () => {
     const { r, W, walker, model, m3, frame } = rig(), ue = walker._engine;
-    assert.deepEqual([model.skin.length < 12, Array.from(model.bones), !!model.caster, model.cpu.length > model.skin.length], [true, ['legL', 'armL', 'legR', 'armR'], true, true]);
+    // A hoplite: his spear turns on a wrist (build 1481), his knees and his back bend (1482).
+    const BONES = ['legL', 'shinL', 'armL', 'legR', 'shinR', 'armR', 'body', 'wristR', ...Array(11).fill(null), 'cape'];
+    assert.deepEqual([model.skin.length < 12, Array.from(model.bones), !!model.caster, model.cpu.length > model.skin.length], [true, BONES, true, true]);
     assert.deepEqual(Array.from(ue.boneMats.slice(0, 16)), Array.from(m3.identity()), 'bone 0 is no bone');
+    const real = W.EngineUnits.pose; let pose = null;
+    W.EngineUnits.pose = (...a) => { const p = real(...a); pose = { mats: Object.fromEntries(Object.entries(p.mats).map(([k, m]) => [k, Array.from(m)])) }; return p; };
     frame();
-    const pose = W.EngineUnits.pose('infantry', 'walk', 3, 0.4, { strike: null, stride: ue.stride });
-    ue.boneNames.forEach((name, k) => assert.deepEqual(Array.from(ue.boneMats.slice((k + 1) * 16, (k + 2) * 16)), Array.from(pose.mats[name] || m3.identity()), name));
+    W.EngineUnits.pose = real;
+    ue.boneNames.forEach((name, k) => name && assert.deepEqual(Array.from(ue.boneMats.slice((k + 1) * 16, (k + 2) * 16)), Array.from(pose.mats[name] || m3.identity()), name));
     assert.notDeepEqual(Array.from(ue.boneMats.slice(16, 32)), Array.from(m3.identity()), 'a walking leg is turned');
     assert.deepEqual(Array.from(ue.boneMats.slice(0, 16)), Array.from(m3.identity()));
     // Every solid batch: the unit's own matrix, the unit's bones, and no shadow of its own.

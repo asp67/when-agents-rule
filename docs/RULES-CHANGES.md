@@ -6,6 +6,119 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1488: watching a match, from closer, over calmer land, with light in the villages (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+Eight proposals were shown side by side; asp67 took six, two of them with changes.
+
+- **The auto camera goes closer** (`js/director.js`). Steering by hand asp67 stands at a half-height of about 28; the auto camera stood at 24 and more for a fight, up to 80 for a town's workers, 62 for a town. Now a fight starts at 14, workers and towns end at 46, the sweep that compares the towns goes from 90 to 64, and a meeting, an army on the march and a building under attack come closer too. The economy shot goes to the largest group of workers instead of the middle of them all, which could be an empty field. A picture narrower than 16:9 steps back, by half at most. The view of the whole island, scouts, close-ups and Wonders are as they were, and so is a recorded camera when a match is played back.
+- **From high up the land is calmer.** The light and shade of the hills outweighed the towns. From a half-height of 28 up to 72 they step back by about half of what was tried ("Half"). Nearby nothing changes.
+- **Villages glow at night.** Each house throws a pool of light on the ground, drawn on the land's own grid so that no hill cuts it, and more windows are lit. It comes in as the camera rises; close by the night is as it was. **The moon is brighter**, by about 60% (half of that on snow, which would no longer have been night). The hours without a moon are as dark as before.
+- **Fighters stand in the light, not in a red patch.** Whoever strikes or is struck carries a little light. The red of an alarm is at full strength only from far away; nearby an eighth of it is left by day and a third at night.
+- **Quieter marks.** Order lines are thinner and less than half as bright, at every height. The bar over a field shows only below 30% food. The diamonds over carried goods are unchanged (asp67: they and the order lines are how one reads a model's tactics).
+- **Two repairs.** The grass thins out toward the fog; it had ended in a staircase of map squares. Footsteps seen from close by raise fine low dust in place of one pale ball.
+
+Skipped: larger people from high up, and longer winter sunsets. Simple lighting keeps its light, being the comparison it is. Frame time on a Radeon 890M: no measurable difference on High or Low.
+
+**Tests:** `tests/watching.test.cjs`, `tests/grass.test.cjs`, `tests/air-and-mist.test.cjs`, `tests/occlusion.test.cjs`, `tests/fx-particles.test.cjs`.
+
+## Build 1487: the analyzer's auto camera follows the recorded one, and a smaller moon (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **Playback shows what the match's own auto camera showed** (asp67), for every match watched with the auto camera on since build 1477: the same shots with the same cuts, at the simulation steps they were made at (`js/camera-replay.js`). The analyzer's own director takes over where nothing was recorded, where somebody steered by hand, and while a unit is picked on the map. Older matches play as before.
+- Played faster than the match was, a shot stays on screen for two seconds at least and the ones in between are left out. A picture narrower than the recorded one steps back, so that a fight is not cut off at the sides.
+- **1x follows the match's own speed.** A match switched from 4x to 2x on the way was played back at one pace throughout, so its second half ran twice as fast as it had been watched. The speed changes are in the recording. With a recorded camera Playback starts at 1x. (The four recordings of 28 October and 7 November named under build 1486 were switched to double speed in their first minute; their header has the speed they were started at.)
+- **A window nobody could see is not followed.** While it was hidden nothing was drawn and the shot on screen ran on, once for six and a half minutes. It ends where the picture did, and the analyzer's own camera takes over.
+- **The record is finer:** each point of a camera's path names its simulation step, and a close picture is written down four times a second. In files from builds 1477 to 1486 a close-up of a walking unit can be off by about a tenth of the picture's height.
+- **The moon is 60% of the sun's size** (asp67), and its halo goes with it. It had kept its size when the sun was halved in build 1484, and was the larger of the two.
+
+**Tests:** `tests/camera-replay.test.cjs`, `tests/camera-log.test.cjs`, `tests/analyzer-view.test.cjs`, `tests/sky.test.cjs`.
+
+## Build 1486: a front page, and an analyzer with one row for the match, one for time and one panel to read (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **The public page has a front page** (`js/opening.js`): what this is, one button, and five moments of the match of 2 December. The world behind the words is live. A moment is a "take", world data cut from the re-simulated match with every recorded hash checked on the way (`tools/opening-takes.cjs`, `openings/`); the camera's path and the hour of day are chosen, what happens and what is quoted is the record. `?watch=fall` opens one directly. Links with `?match=` open the analyzer as before.
+- **The local menu no longer flashes up on the public page.** What a copy of the page is gets decided in the head (`js/host.js`), before anything is drawn. `?demo=1` shows the public page on a private address.
+- **The analyzer is decluttered** (asp67: "I still want all the information available, but the interface is a grown mess of iterations"). One row says which match, one row under the map is time, one panel beside it has four parts: Decisions, Events, Charts, Match. Everything the old screen said is still there. Gone are the four fixed layouts: the panel's edge can be dragged, or the panel hidden.
+- **One Play button and one clock.** 1x is the pace a match was played at. The menu's "4x" had meant double pace in a match started at normal speed and plain pace in one started at double, and the clock counted the latter as twice as long as it was.
+- **The pace is measured, not read from the header.** Four recordings of 28 October and 7 November say normal speed there and ran at double.
+- **A link to a moment goes close to it,** and during a long jump the recorded picture of that moment is on the map until the replay gets there.
+- **The analyzer's own example is the match of 2 December,** which can be played back.
+
+**Tests:** `tests/opening.test.cjs`, `tests/analyzer-view.test.cjs`, `tests/host-classifier.test.cjs`, `tests/analyzer-housekeeping.test.cjs`, `tests/ui-workspace.test.cjs`, `tests/hostile-input.test.cjs`.
+
+## Build 1485: land remembered is faded, a fog that drifts, no line in the sea (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves. The fog lies where it lay, and with every tree and mine taken away the picture of unscouted land is the same to the last pixel.
+
+- **Land out of sight is drawn in faded colour** (asp67: it "helped with understanding that the state of this area resembles the last remembered state"). For a player build 1484 had put a bright haze there in place of the dark veil; a player now sees what a spectator sees, no veil and a third of the colour. For a spectator it was half of the colour, which was hard to see beside a light fog.
+- **The fog is drifting sheets and no longer a surface** (asp67: "like a solid snow cover"). Its relief had a lit side and a far side. It has none now: three sheets one above the other pass at their own pace, and where they are thin the ground shows faintly through.
+- **The dark line across the sea is gone** (asp67: "What is this line?"). The open sea lies a little below the island's own water, and the shade in corners of build 1479 took that step for a corner. The open sea is drawn after it now.
+
+**Tests:** `tests/fog-sight.test.cjs`, `tests/air-and-mist.test.cjs`, `tests/lit-windows-corner-shade.test.cjs`.
+
+## Build 1484: a smaller sun, a fog that is fog (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves. The fog lies where it lay and hides what it hid.
+
+- **The sun is half the size** (asp67), and its halo and the last moments of its setting go by the smaller disc.
+- **The fog of war is a light to medium grey fog** (asp67: "much more like a fog than a veil"). It was a dark sheet. It billows, with lighter crests and darker hollows, is torn at its edge, and turns a darker grey by night. Land seen once and out of sight lies in a thin haze of the same fog. The ghost light in it is as strong as in build 1483. Low has the same grey without the billows.
+
+**Tests:** `tests/sky.test.cjs`, `tests/air-and-mist.test.cjs`, `tests/fog-sight.test.cjs`.
+
+## Build 1483: the sky without a seam, the ghost light only where nobody has been (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **The seam in the sky is gone** (asp67). Clouds and stars were laid out by the bearing, which starts again in the north, and there they were cut from the horizon up. They close into a ring now.
+- **The ghost light stays on unexplored land** (asp67). It also lay over land seen once and out of sight, at two thirds of its strength. That land has its grey veil and nothing else.
+- **The light is half as strong** (asp67).
+
+**Tests:** `tests/sky.test.cjs`, `tests/air-and-mist.test.cjs`.
+
+## Build 1482: a sky, a charge, soft capes, a look for each people (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves. A charge is how the last steps to the enemy look; speed, reach and the moment of the blow are the rules' own, as before.
+
+- **The sun and the moon cross a sky.** Both rise in the east and set in the west, on a straight line that leans 30 degrees from the upright from the horizon on (asp67). The sky burns until just before the last of the sun is gone, the moon comes up some 46 seconds later, and the sea mirrors all of it. The shadows follow the same body. Noon light is what it was. Drawn from Balanced up in the two lit styles, and only when the horizon is in the picture; Low has the new path without a sky, Simple lighting is unchanged.
+- **Run and gallop on the attack.** A melee unit that closes in on its enemy breaks into a run with the weapon raised, a horse gallops, the lances come down.
+- **Soft capes** that lag, stream and swing through. They cost no extra draw.
+- **A shield for each people.** Rome keeps its scutum.
+- **The samurai holds his sword with both hands, the jaguar warrior wears the jaguar's head and spots, and an archer has an arrow on the string**, which points where the arrow will fly.
+
+Measured at 1600 × 900: about 1 ms more a frame while the horizon is in view, and 1.5 ms more than build 1478 with 120 soldiers charging at once.
+
+**Tests:** `tests/sky.test.cjs`, `tests/charge-and-capes.test.cjs`.
+
+## Build 1481: ghost light in the fog, icons without words, weapons held right (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **A pale blue light in the fog of war**, faint and drifting, a little stronger along the edge. In the two lit styles, from Balanced up; on Low the fog is as it was.
+- **The resource row is icons and numbers.** Four small sculptures and the player's own worker, all seven peoples drawn at one scale. The name is the tooltip and is read aloud by a screen reader.
+- **Every weapon was checked in the hand** (asp67: the phalanx's spears ended at the hand). A spear now runs through the fist with a butt spike behind; spearmen, riders and the charioteer thrust instead of slashing or tipping the shaft backwards; the priest's staff stands upright as he heals; the sling is whirled twice and let go; the elite archer's quiver lies over the cape. The blow lands at the same moment as before.
+
+**Tests:** `tests/weapon-grip.test.cjs`, `tests/hud-icons.test.cjs`, `tests/air-and-mist.test.cjs`.
+
+## Builds 1479 and 1480: light and sound (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** The rules hash and the harness hash stay as they are. asp67 chose each of these from side-by-side comparisons.
+
+- **Walls in the sun are clean (1479).** The shadow map read its depth from `gl_FragCoord`, which on some cards has only 11 bits: sunlit walls were striped. It now comes with full precision.
+- **Lit windows by night (1479)**, where a building has panes. Greek buildings and the houses of Egypt and the Maya have none and stay dark.
+- **Shade in corners and under eaves (1479)**, on High, from the scene's own depth.
+- **A wide glow round lights (1480)** in the Cinematic style: the bright parts are halved six times and added back up. A worker's lantern has a halo and a pool of light, in as many draws as before. On High the colours get a finishing touch.
+- **Distance (1480):** a far sound loses some of its brightness and nothing else.
+- **Trebuchets and the fallen (1480):** the throw, the stone landing, and a soft tumble when someone falls. The renderer and the sound know of it, the rules do not, so replays of older matches have it too.
+- **A living background (1480):** surf, birds, crickets, an owl, gusts. The wind steps back for them.
+
+Measured on the game's own sound, before and after: quieter by 0.2 to 2.8 LU in eleven of thirteen scenes, 0.4 louder on a quiet day inland (the birds) and 1.0 at a siege, where the throw used to be silent.
+
+**Tests:** `tests/lit-windows-corner-shade.test.cjs`, `tests/wide-glow-living-sound.test.cjs`.
+
 ## Build 1478: an MCP seat chooses between the full state and what changed (23 December 2026)
 
 **No rule changes, no score, and nothing for library seats.** The prompt stays `agents-rule-v119`, and neither the rules hash nor the harness hash moves. MCP seats are offered something new, so do not pool their matches from before and after. **Restart the hub (0.4.0) and let the harness reload its tools.**
@@ -1343,7 +1456,7 @@ Covered by `tests/resource-chunks.test.cjs`:
 - `tests/lib/schema-check.cjs` checks the two length keywords, and `tests/contract.test.cjs` asserts they bite.
 
 **New tests:**
-- `host-classifier.test.cjs`: which hosts count as private, the check in `js/boot.js` that hides the API-key screens on a public copy. It covers the lookalikes, such as `127.0.0.1.attacker.example` and `172.32.x`, and the `?full=1` opt-out.
+- `host-classifier.test.cjs`: which hosts count as private, the check in `js/host.js` that hides the API-key screens on a public copy. It covers the lookalikes, such as `127.0.0.1.attacker.example` and `172.32.x`, and the `?full=1` opt-out.
 - `state-contract.test.cjs`: the newest shipped sample emits every field the schema requires, and nothing it does not declare.
 - `shipped-files.test.cjs`: every script `index.html` loads exists, carries a version tag and is loaded once, and no `js/` file goes unused.
 - `roster-advancement.test.cjs`: the unit upgrade paths and the training tables agree. Two of its tests were adjusted here:

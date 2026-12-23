@@ -25,6 +25,8 @@ function harness(saved = null) {
     });
     vm.runInContext(source('js/ui.js') + '\nthis.UIManager = UIManager;', context);
     vm.runInContext(source('js/analyzer.js') + '\nthis.TranscriptAnalyzer = TranscriptAnalyzer;', context);
+    vm.runInContext(source('js/analyzer-view.js'), context);
+    vm.runInContext(source('js/engine/sky.js'), context);
     vm.runInContext(source('js/engine/atmosphere.js'), context);
     vm.runInContext(source('js/engine/gamerenderer.js'), context);
     const renderer = Object.create(context.window.EngineRenderer.prototype);
@@ -40,24 +42,23 @@ function harness(saved = null) {
 
 test('preferences recover from corrupt storage and persist independently of model settings', () => {
     const h = harness('{broken');
-    assert.equal(h.ui.viewPreferences().split, 52);
+    assert.deepEqual([h.ui.viewPreferences().side, h.ui.viewPreferences().sideWidth, h.ui.viewPreferences().tab], [true, 32, 'decisions']);
     assert.equal(h.ui.viewPreferences().rate, 1);
-    h.ui.anSetLayout('read');
+    h.ui.anSplit(48);
+    h.ui.anToggleSide();
+    h.ui.anShowTab('charts');
     h.ui.setReadingSize('compact');
     h.ui.anSetReplayRate('4');
     const restored = harness(h.saved()).ui.viewPreferences();
-    assert.equal(restored.layout, 'read');
-    assert.equal(restored.split, 28);
+    assert.deepEqual([restored.side, restored.sideWidth, restored.tab], [true, 48, 'charts'], 'asking for a part of the panel brings the panel back');
     assert.equal(restored.text, 'compact');
     assert.equal(restored.rate, 4);
-    h.ui.anSetLayout('toString');
+    h.ui.anShowTab('toString');
     h.ui.anSetReplayRate('-1');
-    assert.equal(h.ui.viewPreferences().layout, 'read');
+    assert.equal(h.ui.viewPreferences().tab, 'charts');
     assert.equal(h.ui.viewPreferences().rate, 4);
-    const clamped = harness('{"split":900,"rate":100,"layout":"unknown"}').ui.viewPreferences();
-    assert.equal(clamped.split, 80);
-    assert.equal(clamped.rate, 1);
-    assert.equal(clamped.layout, 'balanced');
+    const clamped = harness('{"sideWidth":900,"rate":100,"tab":"unknown","side":"no"}').ui.viewPreferences();
+    assert.deepEqual([clamped.sideWidth, clamped.rate, clamped.tab, clamped.side], [62, 1, 'decisions', true]);
 });
 
 test('rate changes replace the timer; playback follows recorded filtered entries and stops at the end', () => {

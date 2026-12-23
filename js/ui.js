@@ -136,7 +136,7 @@ class UIManager {
         // never name different matches. samples/ holds several now; the full set and
         // its metadata are in that index, which is what a picker has to read because
         // GitHub Pages cannot list a directory.
-        this.SAMPLE_MATCH = '2026-08-26_deepseek-v4-glm5.3-qwen3.8-gpt5.6_103min.jsonl';
+        this.SAMPLE_MATCH = '2026-12-02_chatgpt-gpt6.2-sol-claude-code-opus5.5-antigravity-gemini4-carbon_94min.jsonl';
         if (typeof WarMcpLink === 'function') WarMcpLink.record = (token, view) => this.recordStateView(token, view);
     }
 
@@ -212,7 +212,6 @@ class UIManager {
         this._lastLogSig = null;
         // The fog knobs' tooltips name a seat, so data-i18n-title cannot reach them.
         this.refreshMinimapFogKnobs();
-        if (this._sampleIndex) this.anFillSamplePicker(this._sampleIndex);
         this.renderCameraControls();
         if (active('analyzeScreen')) this.anRender();
         if (typeof this.msOnLanguageChanged === 'function') this.msOnLanguageChanged();
@@ -223,10 +222,12 @@ class UIManager {
         if (this._viewPreferences) return this._viewPreferences;
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem('warViewPreferencesV1')) || {}; } catch (e) {}
-        const layout = ['balanced', 'watch', 'read', 'compare', 'custom'].includes(saved.layout) ? saved.layout : 'balanced';
         return this._viewPreferences = {
-            layout,
-            split: Number.isFinite(saved.split) ? Math.max(20, Math.min(80, saved.split)) : 52,
+            // The analyzer's reading panel: open or not, how wide (percent of the page), and
+            // which of its tabs.
+            side: saved.side !== false,
+            sideWidth: Number.isFinite(saved.sideWidth) ? Math.max(22, Math.min(62, saved.sideWidth)) : 32,
+            tab: ['decisions', 'events', 'charts', 'match'].includes(saved.tab) ? saved.tab : 'decisions',
             text: saved.text === 'compact' ? 'compact' : 'comfortable',
             rate: [0.5, 1, 2, 4].includes(saved.rate) ? saved.rate : 1,
             // One switch for the story layer (review #11 + U2): 'all' (true), 'key' (Tactics & Errors), or false.
@@ -308,28 +309,17 @@ class UIManager {
         if (root && root.style) root.style.setProperty('--ui-scale', String(this.uiScaleValue()));
         this.watchWindowForUiFit();
         const body = document.getElementById('anBody');
-        if (body) {
-            body.dataset.layout = p.layout;
-            body.style.gridTemplateRows = p.split + '% 6px auto minmax(0, 1fr)';
-        }
+        if (body) { body.dataset.side = p.side ? 'on' : 'off'; body.style.setProperty('--an-side', p.sideWidth + '%'); }
         const seam = document.getElementById('anSeam');
-        if (seam) seam.setAttribute('aria-valuenow', Math.round(p.split));
+        if (seam) seam.setAttribute('aria-valuenow', Math.round(p.sideWidth));
+        const side = document.getElementById('anSideBtn'), text = document.getElementById('anReadingSize');
+        if (side) side.setAttribute('aria-expanded', String(!!p.side));
+        if (text) text.value = p.text;
     }
 
     setReadingSize(value) {
         if (!['compact', 'comfortable'].includes(value)) return;
         this.viewPreferences().text = value;
-        this.saveViewPreferences();
-        this.applyViewPreferences();
-        this.game.renderer.onWindowResize();
-    }
-
-    anSetLayout(value) {
-        const splits = { balanced: 52, watch: 70, read: 28, compare: 40 };
-        if (!Object.prototype.hasOwnProperty.call(splits, value) && value !== 'custom') return;
-        const p = this.viewPreferences();
-        p.layout = value;
-        if (Object.prototype.hasOwnProperty.call(splits, value)) p.split = splits[value];
         this.saveViewPreferences();
         this.applyViewPreferences();
         this.game.renderer.onWindowResize();
@@ -346,10 +336,6 @@ class UIManager {
         else this.anRender();
     }
 
-    anScrubPreview(value) {
-        const a = this.analyzer, out = document.getElementById('anTimelinePosition');
-        if (a && out) out.textContent = t('view.position', { n: Number(value) + 1, total: a.order.length });
-    }
     anScrub(value) {
         const index = Number(value);
         if (!Number.isInteger(index) || !this.analyzer) return;
@@ -357,101 +343,6 @@ class UIManager {
         if (this.anResimSeekEntry(index)) return;
         this.analyzer.seek(index);
         this.anRender();
-        const slider = document.getElementById('anTimeline');
-        if (slider) slider.focus({ preventScroll: true });
-    }
-
-    anRenderWorkspaceTools(has) {
-        const tools = document.getElementById('anWorkspaceTools');
-        if (!tools) return;
-        tools.hidden = !has;
-        if (!has) return;
-        const esc = s => this.escapeHtml(String(s));
-        if (this._anToolsLanguage !== getUiLang()) {
-            this._anToolsLanguage = getUiLang();
-            const options = keys => keys.map(k => `<option value="${k}">${esc(t('view.' + k))}</option>`).join('');
-            tools.innerHTML = `<label>${esc(t('view.layout'))}<select id="anLayout" onchange="game.ui.anSetLayout(this.value)">${options(['balanced','watch','read','compare','custom'])}</select></label>
-                <label>${esc(t('view.text'))}<select id="anReadingSize" onchange="game.ui.setReadingSize(this.value)">${options(['comfortable','compact'])}</select></label>
-                <label>${esc(t('view.replayRate'))}<select id="anReplayRate" onchange="game.ui.anSetReplayRate(this.value)">${[0.5,1,2,4].map(n => `<option value="${n}">${n.toLocaleString(getUiLang())}</option>`).join('')}</select></label>
-`;
-            // The timeline sits above the panels it moves through (the decisions, the log,
-            // the charts), not up here among the view settings.
-            const bar = document.getElementById('anTimelineBar');
-            // Held while dragged (b1032): a replay redraws the panels every frame, and the
-            // thumb was put back under the pointer each time.
-            if (bar) bar.innerHTML = `<label class="an-timeline-label">${esc(t('view.timelineAll'))}<span class="an-timeline-wrap"><input id="anTimeline" type="range" min="0" step="1"
-                onpointerdown="game.ui._anScrubbing = true" oninput="game.ui.anScrubPreview(this.value)" onchange="game.ui._anScrubbing = false; game.ui.anScrub(this.value)"><span id="anSwimlane" class="an-swimlane"></span></span></label>
-                <output id="anTimelinePosition" for="anTimeline"></output>`;
-            if (!this._anScrubRelease) {
-                this._anScrubRelease = () => { this._anScrubbing = false; };
-                document.addEventListener('pointerup', this._anScrubRelease, true);
-                document.addEventListener('pointercancel', this._anScrubRelease, true);
-            }
-        }
-        const p = this.viewPreferences(), a = this.analyzer;
-        document.getElementById('anLayout').value = p.layout;
-        document.getElementById('anReadingSize').value = p.text;
-        document.getElementById('anReplayRate').value = p.rate;
-        const slider = document.getElementById('anTimeline');
-        slider.max = a.order.length - 1;
-        this.anRenderSwimlane(a);
-        if (this._anScrubbing) return;
-        slider.value = a.cursor;
-        const position = t('view.position', { n: a.cursor + 1, total: a.order.length });
-        slider.setAttribute('aria-valuetext', position);
-        document.getElementById('anTimelinePosition').textContent = position;
-    }
-
-    // U4: Clickable Event Swimlane ticks overlaid onto the Analyze Transcript scrubber
-    // (errors/hallucinations, battles, plan rewrites, age-ups, Wonders).
-    anRenderSwimlane(a) {
-        const host = document.getElementById('anSwimlane');
-        if (!host) return;
-        // A file with nothing to mark shows no marks, not those of the file before it.
-        if (!a || !a.order || a.order.length < 2) { host.innerHTML = ''; this._anSwimSig = null; return; }
-        const sig = (a.fileName || '') + ':' + a.order.length;
-        if (this._anSwimSig === sig) return;
-        this._anSwimSig = sig;
-        const total = a.order.length - 1, ticks = [];
-        const add = (idx, kind, label) => {
-            if (idx < 0 || idx > total) return;
-            ticks.push({ idx, pct: (idx / total) * 100, kind, label });
-        };
-        const nearestIdx = sec => {
-            let best = 0, diff = Infinity;
-            for (let i = 0; i < a.order.length; i++) {
-                const s = a.order[i]._sec;
-                if (s == null) continue;
-                const d = Math.abs(s - sec);
-                if (d < diff) { diff = d; best = i; }
-            }
-            return best;
-        };
-        // Entry-level errors & plan rewrites (thinned to <= 90 markers so scrubber stays crisp)
-        let lastErr = -99, lastPlan = -99;
-        for (let i = 0; i < a.order.length; i++) {
-            const r = a.order[i];
-            if (!r) continue;
-            if (r.type) continue;                    // a marker is no turn of a model
-            if (a.hasError(r) && i - lastErr >= Math.max(1, Math.floor(total / 70))) {
-                lastErr = i;
-                add(i, 'error', `#${i + 1} · ${r.name || r.playerId || ''} (${t('log.rejected')})`);
-            } else if (r._planNew && i - lastPlan >= Math.max(2, Math.floor(total / 50))) {
-                lastPlan = i;
-                add(i, 'plan', `#${i + 1} · ${r.name || r.playerId || ''} (${t('log.plan')})`);
-            }
-        }
-        // Chapter-level major milestones (battles, ages, wonders)
-        for (const ch of a.chapters || []) {
-            if (!ch || ch.t == null) continue;
-            const k = ch.kind === 'wonder' || ch.kind === 'wonder-raised' || ch.kind === 'wonder-countdown' || ch.kind === 'wonder-lost' ? 'wonder'
-                : ch.kind === 'battle' ? 'battle'
-                : ch.kind === 'age' ? 'age' : null;
-            if (k) add(nearestIdx(ch.t), k, ch.text || k);
-        }
-        host.innerHTML = ticks.map(tk =>
-            `<button type="button" class="an-swim-tick is-${tk.kind}" style="left:${tk.pct.toFixed(2)}%" title="${this.escapeHtml(tk.label)}" onclick="event.preventDefault(); event.stopPropagation(); game.ui.anScrub(${tk.idx})"></button>`
-        ).join('');
     }
 
     renderCameraControls() {
@@ -2995,11 +2886,12 @@ class UIManager {
     }
 
     updateResources(resources) {
-        document.getElementById('foodRes').textContent = `${t('res.food')}: ${Math.floor(resources.food)}`;
-        document.getElementById('woodRes').textContent = `${t('res.wood')}: ${Math.floor(resources.wood)}`;
-        document.getElementById('stoneRes').textContent = `${t('res.stone')}: ${Math.floor(resources.stone)}`;
-        document.getElementById('goldRes').textContent = `${t('res.gold')}: ${Math.floor(resources.gold)}`;
-        document.getElementById('popRes').textContent = `${t('res.pop')}: ${resources.population}/${resources.maxPopulation}`;
+        // An icon and a number each, no words (build 1481): the name is the tooltip.
+        const civ = this.game && this.game.player ? this.game.player.civilization : null;
+        for (const [id, icon, label] of HudIcons.ROW) {
+            const value = icon === 'worker' ? `${resources.population}/${resources.maxPopulation}` : String(Math.floor(resources[icon]));
+            HudIcons.show(id, icon, t(label), value, civ);
+        }
     }
 
     updateAge(age) {
@@ -7980,7 +7872,7 @@ class UIManager {
     // place for the age markers, the ran-dry ticks and the dead-player scrim to drift,
     // and this file has been fixing exactly that class of bug all week.
     //
-    // src (all optional): { timeline, players, mode, el, playheadSeconds, sigKey }.
+    // src (all optional): { timeline, players, mode, el, playheadSeconds, sigKey, width }.
     // Omitted, it reads the live match and the summary screen's boxes.
     renderSummaryChart(src) {
         const S = src || {};
@@ -8032,7 +7924,7 @@ class UIManager {
         if (titleEl) titleEl.textContent =
             t(mode === 'power' ? 'sum.chartTitlePower' : 'sum.chartTitleGathered');
 
-        const W = 900, H = 300, ML = 62, MR = 14, MT = 12, MB = 26;
+        const W = S.width || 900, H = 300, ML = 62, MR = 14, MT = 12, MB = 26;
         const tMax = samples[samples.length - 1].t || 1;
         let vMax = 0;
         samples.forEach(r => players.forEach(pl => {
@@ -8118,7 +8010,9 @@ class UIManager {
         // a player gathered 10k or 100k. Cumulative never falls, so running dry shows
         // as a band being squeezed while the others keep growing.
         const RES = [['f', 'food'], ['w', 'wood'], ['s', 'stone'], ['o', 'gold']];
-        const SW = 900, SH = 46;
+        // At the panel's own width a strip starts at its own left edge: its name stands beside
+        // it, so it never stood under the plot's axis anyway.
+        const SW = W, SH = 46, SL = S.width ? 0 : ML;
         let strips = '';
         players.forEach(pl => {
             let bands = '';
@@ -8129,7 +8023,7 @@ class UIManager {
                     const p = r.p[pl.id] || {};
                     const tot = (p.f || 0) + (p.w || 0) + (p.s || 0) + (p.o || 0);
                     const share = tot > 0 ? (p[k] || 0) / tot : 0;
-                    const x = (ML + (r.t / tMax) * (SW - ML - MR)).toFixed(1);
+                    const x = (SL + (r.t / tMax) * (SW - SL - MR)).toFixed(1);
                     const y0 = (SH - below[i] * SH).toFixed(1);
                     below[i] += share;
                     top.push(x + ',' + (SH - below[i] * SH).toFixed(1));
@@ -8138,7 +8032,7 @@ class UIManager {
                 bands += '<polygon class="c-band c-' + name + '" points="' + top.join(' ') + ' ' + bot.reverse().join(' ') + '"/>';
             });
             ((tl && tl.exhausted) || []).filter(e => e.id === pl.id).forEach(e => {
-                const x = (ML + (e.t / tMax) * (SW - ML - MR)).toFixed(1);
+                const x = (SL + (e.t / tMax) * (SW - SL - MR)).toFixed(1);
                 bands += '<line class="c-dry" x1="' + x + '" y1="0" x2="' + x + '" y2="' + SH + '"/>';
             });
             // A cumulative haul can only freeze, so an eliminated player's bands go
@@ -8147,7 +8041,7 @@ class UIManager {
             // final mix faintly visible rather than cutting the strip short.
             const gone = samples.find(r => r.p[pl.id] && r.p[pl.id].al === 0);
             if (gone) {
-                const gx = ML + (gone.t / tMax) * (SW - ML - MR);
+                const gx = SL + (gone.t / tMax) * (SW - SL - MR);
                 bands += '<rect class="c-dead" x="' + gx.toFixed(1) + '" y="0" width="'
                     + Math.max(0, SW - MR - gx).toFixed(1) + '" height="' + SH + '"/>'
                     + '<line class="c-gone" x1="' + gx.toFixed(1) + '" y1="0" x2="'
@@ -8210,9 +8104,8 @@ class UIManager {
     // moment or a decision was opened from there, else the choice of game mode. From the
     // results it used to lead to the game modes too, and the results were gone.
     anClose() {
-        // In showcase mode there is nowhere to go back TO -- the analyzer is the whole
-        // app -- so this is the one exit and it stays shut.
-        if (typeof WAR_DEMO_ONLY !== 'undefined' && WAR_DEMO_ONLY) return;
+        // On the public page the way back is its front page (js/opening.js), which tidies up here.
+        if (typeof WAR_DEMO_ONLY !== 'undefined' && WAR_DEMO_ONLY) { if (typeof WarOpening !== 'undefined') WarOpening.home(); return; }
         this.anStopPlay(); this.anResimStop(false); this.anUnmountStage();
         const toResults = !!this._anFromSummary;
         this._anFromSummary = false;
@@ -8224,7 +8117,7 @@ class UIManager {
     anBackLabel() {
         const b = document.querySelector('.an-back');
         if (!b) return;
-        const key = this._anFromSummary ? 'an.backResults' : 'common.back';
+        const key = this._anFromSummary ? 'an.backResults' : typeof WAR_DEMO_ONLY !== 'undefined' && WAR_DEMO_ONLY ? 'anv.frontPage' : 'common.back';
         b.setAttribute('data-i18n', key);
         b.textContent = t(key);
     }
@@ -8237,6 +8130,7 @@ class UIManager {
         // the same file is picked again, so a transcript saved anew under its old name, or
         // one opened again after a sample, did nothing.
         const done = () => { try { input.value = ''; } catch (e) {} };
+        this.anMatchesClose();
         fr.onload = () => {
             done();
             this.anStopPlay();   // a new file starts stopped, wherever the old one was
@@ -8279,44 +8173,6 @@ class UIManager {
             .catch(e => { console.warn('[analyzer] sample index unavailable', e); return []; });
     }
 
-    // One line per match, from the metadata already in the index: nothing here is
-    // derived from the transcript, so adding a match is an index entry and a file.
-    anFillSamplePicker(list) {
-        const sel = document.getElementById('anSampleSel');
-        if (!sel) return;
-        if (!list || !list.length) { sel.style.display = 'none'; return; }
-        const esc = v => this.escapeHtml(String(v == null ? '' : v));
-        // A menu of things to DO, not a label for what is loaded. The first entry is a
-        // permanent placeholder and the control returns to it after every pick, which
-        // settles two complaints at once. It used to open already showing a match it had
-        // not loaded -- and picking that same one did nothing, because a select only
-        // fires change when the value actually changes. And once you loaded your own
-        // file it carried on naming an example in the middle of the header, as if that
-        // were what you were looking at.
-        //
-        // Nothing is lost by not showing the loaded match here: anRender already puts
-        // the file name first in anMeta, right beside this control.
-        sel.innerHTML = `<option value="">${esc(t('an.samplesPick'))} (${list.length})</option>`
-            + list.map(m => {
-                const day = m.date ? new Date(m.date).toISOString().slice(0, 10) : '';
-                const tempo = m.turnBased ? t('an.turnBased') + (m.lockstepSliceMs ? ' · ' + t('lu.lockstep', { n: m.lockstepSliceMs / 1000 }) : '') : t('an.realTime');
-                const bits = [day, m.duration, tempo, m.winner].filter(Boolean);
-                return `<option value="${esc(m.file)}">${esc(bits.join(' \u00b7 '))}</option>`;
-              }).join('');
-        sel.value = '';
-        sel.style.display = '';
-    }
-
-    // Back to the placeholder straight away, before the load even starts. The value
-    // has to CHANGE for a change event to fire, so without this, picking the match you
-    // just picked is silence -- which is exactly what it was.
-    anPickSample(sel) {
-        if (!sel) return;
-        const file = sel.value;
-        sel.value = '';
-        if (file) this.anLoadSample(file);
-    }
-
     async anLoadLinkedMatch(matchId, moment = null) {
         // Resolve public IDs through the catalogue; never treat URL input as a path.
         const list = await this.anLoadSampleIndex();
@@ -8326,7 +8182,14 @@ class UIManager {
             return;
         }
         await this.anLoadSample(match.file);
-        if (moment) this.anApplyMoment(moment);
+        if (!moment) return;
+        this.anApplyMoment(moment);
+        if (moment.play && this.analyzer && this.analyzer.header && this.analyzer.header.matchId === matchId) {
+            // Playing from the start, where the recording can be; else decision by decision.
+            const why = await this.anResimCheck();
+            if (typeof why === 'string') this.anTogglePlay();
+            else await this.anResimStart(moment.t != null ? this.anResimStepAtSec(UIManager.parseMomentTime(moment.t) || 0) : 0);
+        }
     }
 
     // ---- Tale of the tape (review #11) -----------------------------------------------
@@ -8366,8 +8229,8 @@ class UIManager {
                 ? '<span class="tt-warn">' + Object.entries(r.adaptations).map(([kind, n]) => esc(kind) + ' ×' + n).join(', ') + '</span>' : null),
             line('tt.result', r => r.rank == null ? null : esc(t('tt.rank', { n: r.rank })) + (r.winner ? ' 🏆' : r.alive === false ? ' ✕' : '')),
         ].join('');
-        return '<details class="an-tale"><summary>' + esc(t('tt.title')) + '</summary><div class="an-tale-scroll"><table class="an-tale-table">'
-            + head + body + '</table></div></details>';
+        return '<section class="an-tale"><h2>' + esc(t('tt.title')) + '</h2><div class="an-tale-scroll"><table class="an-tale-table">'
+            + head + body + '</table></div></section>';
     }
 
     // ---- Moment links (review #11) ---------------------------------------------------
@@ -8406,6 +8269,8 @@ class UIManager {
             a.seek(a.order.indexOf(rec || s.turns[0]));
         }
         else if (sec != null) a.seekSeconds(sec);
+        this._anNear = sec != null || (s != null && k >= 1);
+        this._anStaged = null;
         this.anRender();
         return true;
     }
@@ -8518,16 +8383,15 @@ class UIManager {
             return this.anLoadSampleIndex().then(list => this.anLoadSample(
                 (list.find(m => m.default) || list[0] || {}).file || this.SAMPLE_MATCH));
         }
-        // Say what is happening while it happens. The placeholder underneath reads "load
-        // a .jsonl file the Arena saved", which is right for someone who opened an empty
-        // analyzer -- and exactly wrong for the seconds a hosted copy spends fetching
-        // four megabytes on its own. A visitor's entire first impression was the page
-        // announcing it was empty and implying that fixing it was their job.
-        const empty = document.getElementById('anEmpty');
-        if (empty) empty.textContent = t('an.loadingSample');
-        // Put the placeholder back either way, so a file loaded later that turns out to
-        // be unreadable shows its own message rather than this one, frozen mid-load.
-        const restore = () => { if (empty) empty.textContent = t('an.empty'); };
+        // Say what is happening while it happens: a match is some megabytes. In the empty
+        // analyzer that is the page's text; with a match open, a line across the top.
+        const busy = on => {
+            this._anLoading = on;
+            const screen = document.getElementById('analyzeScreen');
+            if (screen && screen.classList) screen.classList.toggle('is-loading', on);
+            if (!(this.analyzer && this.analyzer.order && this.analyzer.order.length)) this.anRender();
+        };
+        busy(true);
         // samples/ now holds more than one match, so the name lives in one place. The
         // set and its metadata are listed in samples/index.json, which is what a picker
         // has to read: GitHub Pages cannot list a directory.
@@ -8544,12 +8408,12 @@ class UIManager {
                 this.analyzer.load(text, file);
                 this._anFramed = false;
                 this.resetChartCache();
+                busy(false);
                 this.anRender();
-                restore();
             })
             .catch(e => {
                 console.warn('[analyzer] sample load failed', e);
-                restore();
+                busy(false);
                 this.showErrorMessage(t('an.sampleFail'));
             });
     }
@@ -8628,14 +8492,6 @@ class UIManager {
         }
         return this._anCheckpoints;
     }
-    async anResimOffer() {
-        const why = await this.anResimCheck();
-        const btn = document.getElementById('anResimBtn');
-        if (!btn || !why) return;
-        if (typeof why === 'object') { btn.title = t('an.resimCheckpoint', { b: why.build }); return; }
-        btn.disabled = true;
-        btn.title = t(why === 'noInputs' ? 'an.resimNoInputs' : 'an.resimRulesChanged');
-    }
     async anResimStart(fromStep = 0) {
         const a = this.analyzer;
         if (!a) return;
@@ -8657,13 +8513,12 @@ class UIManager {
         let worker;
         try { worker = new Worker('js/resim-worker.js' + (v ? '?' + v : '')); }
         catch (e) { this.showErrorMessage(t('an.resimFailed', { e: e.message || String(e) })); return; }
-        // A restart to seek backward keeps the world on screen until the new run reaches
-        // the step: the ids are seeded, so the same entities are simply moved on. Only a
-        // fresh start clears the stage.
-        const keep = !!(prev && prev.inputs === a.inputs && fromStep > 0);
+        // The recorded picture of the moment stays on the map until the world has got there
+        // (`peek`): the files, the seed and, for a late start, some minutes of recalculation
+        // used to be spent in front of an empty island.
         const rs = this._anResim = { worker, inputs: a.inputs, step: 0, target: fromStep, total: 0, busy: true,
-            playing: prev ? prev.playing : true, speed: prev ? prev.speed : 4, status: 'loading', checked: 0,
-            ents: keep ? prev.ents : new Map(), problem: null, seekTo: fromStep > 0 ? fromStep : null,
+            playing: prev ? prev.playing : true, speed: this.anReplaySpeed() * this.anPace(), status: 'loading', checked: 0, peek: 'jump',
+            ents: new Map(), problem: null, seekTo: fromStep > 0 ? fromStep : null,
             marks: this.anResimMarks(a), checkpoint, loaded: null };
         rs.markAt = new Map(rs.marks.map(m => [m.idx, m.step]));
         worker.onmessage = e => this.anResimMessage(rs, e.data);
@@ -8683,24 +8538,23 @@ class UIManager {
             this.game.renderer.poseSource = () => this.anDirectorPose();
             // Its age-up waves come from the replayed seats, and not while it jumps (b1032).
             this.game.renderer._ageSeen = null;
-            this.game.renderer.ageSource = () => { const x = this._anResim; return x && x.seekTo == null && x.world ? x.world.aiManager.aiPlayers : null; };
+            this.game.renderer.ageSource = () => { const x = this._anResim; return x && x.seekTo == null && !x.peek && x.world ? x.world.aiManager.aiPlayers : null; };
         }
         if (this.game.sound) this.game.sound.replayPace = () => this.anResimSoundPace();
-        if (!keep) this.anResimStage();
         this.anResimOverlays(rs);
-        this.anResimHud(true);
+        this.anRender();
     }
     // The replay sounds as the live match did (b1320): while it plays, at its speed, with
     // the viewer's own levels and mute. Not while paused or jumping, and not past 4x,
     // where the rules' sounds come too fast to be anything but noise. 0 is silence.
     anResimSoundPace() {
         const x = this._anResim;
-        return x && x.playing && x.status === 'running' && x.seekTo == null && x.speed <= 4 ? x.speed : 0;
+        return x && x.playing && x.status === 'running' && x.seekTo == null && !x.peek && x.speed <= 4 ? x.speed : 0;
     }
     anResimStop(render = true) {
         const rs = this._anResim;
         if (!rs) return;
-        this._anResim = null;
+        this._anResim = this._anStaged = null;
         if (this.game.renderer) { this.game.renderer.resimPlaying = false; this.game.renderer.poseSource = null; this.game.renderer.ageSource = null; }
         if (this.game.sound) this.game.sound.replayPace = null;
         this.anResimOverlaysOff(rs);
@@ -8769,11 +8623,15 @@ class UIManager {
         // another seat's decision played at the same step must not take the panel from it.
         const picked = rs.markAt ? rs.markAt.get(a.cursor) : undefined;
         if (m0 && picked === m0.step) return;
-        if (m0 && a.cursor !== m0.idx) {
-            a.seek(m0.idx);
+        // Before the first answer has landed it is the first question that is being thought
+        // about, not whatever decision was open when the match was sent back to its start.
+        const at = m0 ? m0.idx : 0;
+        if (a.cursor !== at) {
+            a.seek(at);
             // The replay's camera is the director's (anDirectorPose); the jump to a
             // turn's hotspot is for reading single turns.
-            this.anRender();
+            this.anRenderWonder(a.current());
+            this.anRenderTab();
         }
     }
 
@@ -8785,8 +8643,17 @@ class UIManager {
     // whose speed is the replay's, and whose followed unit is the one picked on stage.
     anDirectorPose() {
         const rs = this._anResim, a = this.analyzer;
-        if (!rs || !a || !a.autoCam || !rs.world || typeof Director !== 'function') return null;
+        if (!rs || rs.peek || !a || !a.autoCam || !rs.world || typeof Director !== 'function') return null;
         if (!rs.director) rs.director = new Director(rs.world);
+        // What the match's own auto camera showed, where the recording has it. A unit picked
+        // on stage goes before it, and the director takes the stretches it does not cover.
+        if (rs.camera === undefined) rs.camera = typeof RecordedCamera === 'function' ? RecordedCamera.from(a) : null;
+        if (rs.camera && !(this._anPicked && this._anPicked.ent)) {
+            const cv = this.game.renderer.canvas, pose = rs.camera.pose(rs.step, performance.now(),
+                { perSec: rs.playing && rs.status === 'running' && rs.seekTo == null ? 20 * rs.speed : 0, aspect: cv && cv.clientHeight ? cv.clientWidth / cv.clientHeight : null });
+            // The director, when its turn comes, begins with a cut of its own.
+            if (pose) { rs.world._camFollow = null; rs.director.shot = null; return pose; }
+        }
         // A unit or building picked on stage is followed, as a click follows one live.
         const p = this._anPicked, prev = rs.world._camFollow;
         const want = p && p.ent ? (p.kind === 'unit' ? { kind: 'units', units: [p.ent] } : { kind: 'ent', ent: p.ent }) : null;
@@ -8831,9 +8698,16 @@ class UIManager {
             if (Number.isFinite(m.indexed)) rs.indexed = Math.max(rs.indexed || 0, m.indexed);
             // Back before a divergence, or from the end: the world plays again.
             if (m.ok && (rs.status === 'diverged' || rs.status === 'certified')) { rs.status = 'running'; rs.problem = null; }
-            if (m.plots) this.game.renderer?.restoreGradedPlots?.(m.plots);
-            this.anResimDraw(rs, m.scene, landing ? null : m.fx, landing);
-            this.anResimFollow(rs);
+            // The world has arrived: the recorded picture makes way for it. A reader who put
+            // that picture there keeps it until they go back (anSetView).
+            const arrived = rs.peek === 'jump' && rs.seekTo == null;
+            if (arrived) { rs.peek = null; this.anResimStage(); rs.ents = new Map(); }
+            if (!rs.peek) {
+                if (m.plots) this.game.renderer?.restoreGradedPlots?.(m.plots);
+                this.anResimDraw(rs, m.scene, landing || arrived ? null : m.fx, landing || arrived);
+                this.anResimFollow(rs);
+                if (arrived) this.anRender();
+            }
             // A hash that differs is a divergence; anything else that stops it (the match
             // ending before an input, a seat no model played) is a replay that failed.
             if (!m.ok) { rs.status = m.divergedSeq != null ? 'diverged' : 'failed'; rs.problem = m.problem;
@@ -8850,12 +8724,15 @@ class UIManager {
         const tick = now => {
             if (rs !== this._anResim) return;
             const dt = Math.min(250, now - last); last = now;
+            // The match itself may have changed its speed here: "1x" goes with it (anPace).
+            const speed = this.anReplaySpeed() * this.anPace();
+            if (speed !== rs.speed) { rs.speed = speed; this.anRenderDeck(); }
             // The target may run ahead of the world by about a second of play and no more.
             // It used to grow for as long as the worker was busy, so after a long seek the
             // next request was for everything played "meanwhile" -- a second freeze, the
             // units standing still until that was worked through too.
             // Not while a jump is under way: the jump's step is the target until it lands.
-            if (rs.playing && rs.status === 'running' && rs.seekTo == null && document.visibilityState !== 'hidden') {
+            if (rs.playing && rs.status === 'running' && rs.seekTo == null && rs.peek !== 'view' && document.visibilityState !== 'hidden') {
                 const lead = Math.max(20, 20 * rs.speed);
                 rs.target = Math.min(rs.total, Math.max(rs.target, Math.min(rs.target + dt / 50 * rs.speed, rs.step + lead)));
             }
@@ -8874,7 +8751,7 @@ class UIManager {
         rs.playing = !rs.playing;
         this.anResimHud();
     }
-    anResimSpeed(v) { if (this._anResim) this._anResim.speed = Number(v) || 1; }
+
     // A jump of any length, either way, sent at once: the worker takes the newest request
     // and lands it from its nearest keyframe (b1145). A jump back used to rebuild the match
     // from its first second, and a jump made while the worker walked toward another was
@@ -8884,6 +8761,9 @@ class UIManager {
         if (!rs) return;
         rs.target = step;
         if (Math.abs(step - rs.step) > 40) rs.seekTo = step;   // a jump: shown as one, with its progress
+        // One beyond the worker's keyframes takes a while: the recorded picture of that
+        // moment is on the map until the world gets there.
+        if (rs.seekTo != null && !rs.peek && step > Math.max(rs.indexed || 0, rs.step) + 2400) rs.peek = 'jump';
         // A replay that has ended, or stopped at a divergence, still takes a jump: the frame
         // that answers it sets the world playing again. Nothing was sent then, and the
         // slider moved while the stage stood still.
@@ -8897,7 +8777,7 @@ class UIManager {
         const r = this.game.renderer;
         if (!r) return;
         this.anUseIdentity();
-        this._anPicked = null;
+        this._anPicked = this._anStaged = null;
         r.clearScene();
         const terrain = this.anTerrain();
         this.game.terrain = terrain;
@@ -9113,82 +8993,14 @@ class UIManager {
             if (ai && calls.length) rs.intent.add(ai, { toolCalls: calls, outcome: rec.harnessResult || '' }, now);
         });
     }
-    // The controls are built once per run and then only updated, so a slider being
-    // dragged is not rebuilt under the pointer.
-    anResimHud(build = false) {
-        const rs = this._anResim, hud = document.getElementById('anStageHud');
-        if (!rs || !hud) return;
-        const esc = s => this.escapeHtml(String(s == null ? '' : s));
-        if (build || !document.getElementById('anResimTxt')) {
-            hud.innerHTML = '<span class="an-chip is-on"' + (rs.checkpoint ? ' title="' + esc(t('an.resimCheckpoint', { b: rs.checkpoint.build })) + '"' : '') + '>'
-                + esc(t('an.resimMode')) + (rs.checkpoint ? ' · ' + esc(t('an.resimRulesOf', { b: rs.checkpoint.build })) : '') + '</span>'
-                + '<button id="anResimPlay" class="an-chip" onclick="game.ui.anResimToggle()"></button>'
-                + '<select id="anResimSpeed" class="an-chip" onchange="game.ui.anResimSpeed(this.value)" aria-label="' + esc(t('an.resimSpeed')) + '">'
-                + [1, 4, 16, 64].map(n => '<option value="' + n + '"' + (n === rs.speed ? ' selected' : '') + '>' + n + '×</option>').join('') + '</select>'
-                // The auto camera works here too: it follows the decision being played.
-                // No slider of its own: the timeline above the lists drives the replay.
-                + '<button id="anResimAuto" data-an-auto-camera class="an-chip" onclick="game.ui.anToggleAutoCam()">' + esc(t('an.autoCam')) + '</button>'
-                + '<span id="anResimTxt" class="an-cap-txt"></span>'
-                + '<span id="anResimBar" class="an-resim-bar" hidden><i></i></span>'
-                + '<button class="an-chip" onclick="game.ui.anResimStop()">' + esc(t('an.resimExit')) + '</button>';
-        }
-        // Steps are not seconds: a step is 50 ms of the rules' clock, and at normal speed 2
-        // (b1020) a match second is 40 of them, so "/ 20" showed a 98-minute match as 197.
-        // The world's own match clock where there is one, else its rate so far, else the
-        // header's speed as js/resim.js reads it.
-        const h = (this.analyzer && this.analyzer.header) || {};
-        const perStep = rs.step > 0 && Number.isFinite(rs.matchMs) && rs.matchMs > 0 ? rs.matchMs / rs.step
-            : 50 / (h.normalSimSpeed || h.wonderPace || (h.build >= 1020 ? 2 : 1));
-        const clock = steps => {
-            const sec = Math.floor((steps === rs.step && Number.isFinite(rs.matchMs) ? rs.matchMs : steps * perStep) / 1000);
-            return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-        };
-        const play = document.getElementById('anResimPlay');
-        if (play) {
-            play.textContent = rs.status === 'certified' ? '↺' : (rs.playing ? '❚❚' : '▶');
-            play.setAttribute('aria-label', t(rs.status === 'certified' ? 'an.resimAgain' : rs.playing ? 'an.resimPause' : 'an.resimPlay'));
-            play.disabled = rs.status === 'loading' || rs.status === 'failed' || rs.status === 'diverged';
-        }
-        const auto = document.getElementById('anResimAuto');
-        if (auto && this.analyzer) {
-            auto.classList.toggle('is-on', !!this.analyzer.autoCam);
-            auto.setAttribute('aria-pressed', String(!!this.analyzer.autoCam));
-        }
-        const txt = document.getElementById('anResimTxt');
-        if (txt) {
-            const n = rs.inputsTotal || (rs.inputs ? rs.inputs.length : 0);
-            txt.textContent = rs.seekTo != null && rs.status !== 'failed' && rs.status !== 'diverged'
-                    ? t('an.resimSeeking', { t: clock(rs.progress != null ? rs.progress : rs.step), total: clock(rs.seekTo) })
-                : rs.status === 'loading' && rs.loaded && rs.loaded.read < rs.loaded.files
-                    ? t(rs.checkpoint ? 'an.resimFetching' : 'an.resimReading', { b: rs.checkpoint && rs.checkpoint.build, n: rs.loaded.read, m: rs.loaded.files })
-                : rs.status === 'loading' ? t('an.resimLoading')
-                : rs.status === 'failed' ? t('an.resimFailed', { e: rs.problem || '?' })
-                : rs.status === 'diverged' ? t('an.resimDiverged', { t: clock(rs.divergedAt), s: rs.divergedAt, n: rs.divergedSeq })
-                : rs.status === 'certified' ? t('an.resimCertified', { n })
-                : t('an.resimStatus', { t: clock(rs.step), total: clock(rs.total), n: rs.checked, m: n });
-            txt.classList.toggle('is-bad', rs.status === 'diverged' || rs.status === 'failed');
-            // How far a jump lands at once: the worker's furthest keyframe.
-            if (rs.status === 'running' && rs.seekTo == null && rs.indexed > rs.step + 2400)
-                txt.textContent += ' · ' + t('an.resimIndexed', { t: clock(rs.indexed) });
-        }
-        // Every wait has a bar (asp67, 1 Nov): the files read, the match rebuilt from its
-        // seed (no measure, so it runs), and a jump from where it began to where it goes.
-        const bar = document.getElementById('anResimBar');
-        if (bar) {
-            const bad = rs.status === 'failed' || rs.status === 'diverged';
-            let frac = null, busy = false;
-            if (!bad && rs.status === 'loading') {
-                if (rs.loaded && rs.loaded.read < rs.loaded.files) frac = rs.loaded.read / rs.loaded.files;
-                else busy = true;
-            } else if (!bad && rs.seekTo != null) {
-                const from = rs.progressFrom != null ? rs.progressFrom : rs.step, at = rs.progress != null ? rs.progress : from;
-                frac = rs.seekTo > from ? (at - from) / (rs.seekTo - from) : null;
-                busy = frac == null;
-            }
-            bar.hidden = frac == null && !busy;
-            bar.classList.toggle('is-busy', busy);
-            bar.firstChild.style.width = frac == null ? '' : Math.round(100 * Math.max(0.02, Math.min(1, frac))) + '%';
-        }
+    // What the replay is doing, on the transport under the map (js/analyzer-view.js). Every
+    // frame ends here, so the reading beside the map is touched only when it has to be.
+    anResimHud() {
+        const rs = this._anResim;
+        if (!rs) return;
+        this.anRenderDeck();
+        const tab = this.anTab(), at = Math.floor(this.anClockSec() / (tab === 'charts' ? 5 : 1));
+        if ((tab === 'charts' || tab === 'match') && rs.shownAt !== at + rs.status) { rs.shownAt = at + rs.status; this.anRenderTab(); }
     }
     anSetMode(mode) {
         if (!this.analyzer) return;
@@ -9201,11 +9013,6 @@ class UIManager {
     anSetSeat(id) {
         if (!this.analyzer) return;
         this.analyzer.seatFilter = (id === '*' || !id) ? null : id;
-        // Picking is the menu's whole job, so it closes on the way out — including its
-        // outside-click listener, which would otherwise sit armed for a stale menu.
-        if (this._anSeatMenuAway) { document.removeEventListener('click', this._anSeatMenuAway); this._anSeatMenuAway = null; }
-        if (this._anSeatMenuKeys) { document.removeEventListener('keydown', this._anSeatMenuKeys, true); this._anSeatMenuKeys = null; }
-        this._anSeatMenuOpen = false;
         this.anRender();
     }
     // A deliberate jump takes over from playback rather than fighting it.
@@ -9214,8 +9021,10 @@ class UIManager {
     // While a re-simulation runs, choosing a decision -- in the list, on the timeline, by
     // stepping -- seeks the replay to the step it was played at; the panel then follows
     // the world there. Returns whether it did.
+    // Not while the reader has put a recorded picture in front of a paused replay: there a
+    // decision shows its own picture.
     anResimSeekEntry(i) {
-        const a = this.analyzer, step = this._anResim ? this.anResimStepOf(i) : null;
+        const a = this.analyzer, rs = this._anResim, step = rs && rs.peek !== 'view' ? this.anResimStepOf(i) : null;
         if (step == null || !a) return false;
         a.seek(i);
         this.anResimSeek(step);
@@ -9262,88 +9071,6 @@ class UIManager {
     }
 
 
-    // One 24x24 box for every control icon, so a row of them cannot drift.
-    anIcon(name) {
-        const P = {
-            prev: '<path d="M15 5l-7 7 7 7"/>',
-            next: '<path d="M9 5l7 7-7 7"/>',
-            chev: '<path d="M6 9.5l6 6 6-6"/>',
-            play: '<path d="M8 5.2l11 6.8-11 6.8z" fill="currentColor" stroke="none"/>',
-            pause: '<path d="M9 5h3.1v14H9zM16 5h3.1v14H16z" fill="currentColor" stroke="none"/>'
-        };
-        return '<svg class="an-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none"'
-            + ' stroke="currentColor" stroke-width="2.4" stroke-linecap="round"'
-            + ' stroke-linejoin="round">' + (P[name] || '') + '</svg>';
-    }
-
-    // The seat menu. Open state lives on the instance rather than in the DOM because
-    // the whole bar is rebuilt on every render — including once a second while playing
-    // — and a class set on the old node would vanish with it.
-    anSeatMenuToggle(ev) {
-        if (ev) ev.stopPropagation();
-        // Closing goes through the same door as every other close, so the outside-click
-        // and key listeners come down rather than staying armed for a menu that is gone.
-        if (this._anSeatMenuOpen) { this.anSeatMenuClose(); return; }
-        this._anSeatMenuOpen = true;
-        this.anRender();
-        if (this._anSeatMenuOpen) {
-            // Close on the next click anywhere else. Bound per opening and removed on
-            // close, so it never accumulates.
-            this._anSeatMenuAway = () => this.anSeatMenuClose();
-            setTimeout(() => document.addEventListener('click', this._anSeatMenuAway, { once: true }), 0);
-            // On the document, not on the bar: the filter bar sits outside .an-lower,
-            // so the analyzer's own arrow handler never sees these keys — and without
-            // this the arrows would fall through to the renderer and pan the camera
-            // while the reader is choosing a seat.
-            this._anSeatMenuKeys = (ev) => {
-                const k = String(ev.key || '').toLowerCase();
-                const opts = [...document.querySelectorAll('#analyzeScreen .an-seat-opt')];
-                if (!opts.length) return;
-                if (k === 'escape') {
-                    ev.preventDefault(); ev.stopPropagation();
-                    const btn = document.querySelector('#analyzeScreen .an-seat-btn');
-                    this.anSeatMenuClose();
-                    if (btn) btn.focus();
-                    return;
-                }
-                if (k === 'arrowdown' || k === 'arrowup' || k === 'home' || k === 'end') {
-                    ev.preventDefault(); ev.stopPropagation();
-                    const at = opts.indexOf(document.activeElement);
-                    let to;
-                    if (k === 'home') to = 0;
-                    else if (k === 'end') to = opts.length - 1;
-                    else if (at < 0) to = 0;
-                    else to = (at + (k === 'arrowdown' ? 1 : -1) + opts.length) % opts.length;
-                    if (opts[to]) opts[to].focus();
-                } else if (k === 'arrowleft' || k === 'arrowright') {
-                    // Swallowed rather than acted on: stepping the transcript under an
-                    // open menu moves the very thing being chosen for.
-                    ev.preventDefault(); ev.stopPropagation();
-                }
-            };
-            document.addEventListener('keydown', this._anSeatMenuKeys, true);
-            const first = document.querySelector('#analyzeScreen .an-seat-opt.is-on')
-                || document.querySelector('#analyzeScreen .an-seat-opt');
-            if (first) first.focus();
-        }
-    }
-    anSeatMenuClose() {
-        if (this._anSeatMenuAway) { document.removeEventListener('click', this._anSeatMenuAway); this._anSeatMenuAway = null; }
-        if (this._anSeatMenuKeys) { document.removeEventListener('keydown', this._anSeatMenuKeys, true); this._anSeatMenuKeys = null; }
-        if (!this._anSeatMenuOpen) return;
-        this._anSeatMenuOpen = false;
-        this.anRender();
-    }
-
-    // A moment picked on the chart or a chapter: in a re-simulation, the replay goes there
-    // too (b1032) -- it used to move only the list, and the next frame took it back.
-    anJumpSec(sec) {
-        this.anStopPlay();
-        if (!this.analyzer) return;
-        this.analyzer.seekSeconds(sec);
-        if (!this.anResimSeekEntry(this.analyzer.cursor)) this.anRender();
-    }
-
     // An event picked in the list (b1147, issue #4). The list names when things happened;
     // the decisions are when the seats were asked, and the last one before an event can be
     // a minute earlier: "35:13 wonder lost" opened the decision at 34:31, whose header still
@@ -9354,11 +9081,12 @@ class UIManager {
     // chronicle stamps a building lost after it fell, and at 35:14 the Akropolis was gone.
     anJumpEvent(sec) {
         this.anStopPlay();
-        const a = this.analyzer;
+        const a = this.analyzer, rs = this._anResim;
         if (!a) return;
-        const step = this._anResim ? this.anResimStepAtSec(Math.max(0, sec - UIManager.EVENT_LEAD)) : null;
-        if (step != null) { this._anEvent = null; this.anResimSeek(step); return; }
+        const step = rs && rs.peek !== 'view' ? this.anResimStepAtSec(Math.max(0, sec - UIManager.EVENT_LEAD)) : null;
         a.seekSeconds(sec);
+        this._anNear = true;
+        if (step != null) { this._anEvent = null; this.anResimSeek(step); this.anRender(); return; }
         const ev = this._anEvent = { t: sec, cursor: a.cursor, playable: false };
         this.anRender();
         this.anResimCheck().then(why => {
@@ -9384,17 +9112,43 @@ class UIManager {
             const at = UIManager.askIndex(a.order);
             const pairs = UIManager.timePairs(a.inputs.filter(x => x.kind === 'observe')
                 .map(x => [a.order[at.get(x.playerId + '#' + x.turnCount)]?._sec, x.step]).filter(([s]) => Number.isFinite(s)));
-            a._timeMap = { inputs: a.inputs, pairs };
+            a._timeMap = { inputs: a.inputs, pairs, ...UIManager.measuredPace(pairs, a.header),
+                changes: a.inputs.filter(x => x.kind === 'speed' && x.step >= 0 && x.speed > 0).map(x => [x.step, x.speed]) };
         }
-        const P = a._timeMap.pairs, h = a.header || {};
-        const perSec = 1000 / (50 / (h.normalSimSpeed || h.wonderPace || (h.build >= 1020 ? 2 : 1)));
+        const { pairs: P, perSec, atEnd } = a._timeMap;
         if (!P.length) return Math.round(sec * perSec);
         let i = -1;
         for (let k = 0; k < P.length && P[k][0] <= sec; k++) i = k;
         if (i < 0) return Math.max(0, Math.round(P[0][1] - (P[0][0] - sec) * perSec));
         const [s0, t0] = P[i], next = P.slice(i + 1).find(p => p[0] > s0);
-        const step = next ? t0 + (sec - s0) * (next[1] - t0) / (next[0] - s0) : t0 + (sec - s0) * perSec;
+        const step = next ? t0 + (sec - s0) * (next[1] - t0) / (next[0] - s0) : t0 + (sec - s0) * atEnd;
         return Math.max(0, Math.round(step));
+    }
+    // And back: the match second at a step, on the same marks.
+    anResimSecAtStep(step, a = this.analyzer) {
+        if (!a || !(step >= 0) || this.anResimStepAtSec(0, a) == null) return 0;
+        const { pairs: P, perSec, atEnd } = a._timeMap;
+        let i = -1;
+        for (let k = 0; k < P.length && P[k][1] <= step; k++) i = k;
+        if (i < 0) return P.length ? Math.max(0, P[0][0] - (P[0][1] - step) / perSec) : step / perSec;
+        const [s0, t0] = P[i], next = P.slice(i + 1).find(p => p[1] > t0);
+        return next ? s0 + (step - t0) * (next[0] - s0) / (next[1] - t0) : s0 + (step - t0) / atEnd;
+    }
+    // A step is 50 ms of the rules' clock; how many of them a match second holds is the speed
+    // the match was started at. One played at double speed (header: simSpeed 4, normal 2) has
+    // 80, not the 40 of the normal speed.
+    static stepsPerSec(h) { return 20 * ((h && (h.simSpeed || h.normalSimSpeed || h.wonderPace)) || (h && h.build >= 1020 ? 2 : 1)); }
+    // The pace a recording was played at, read off the recording: the usual steps a match
+    // second between two of its observations, and those of the last stretch (a Wonder's
+    // countdown runs slower). The header is asked only where there is nothing to measure: it has
+    // the speed a match was started at, and four of the autumn's matches were switched from 2
+    // to 4 in their first minute.
+    static measuredPace(pairs, header) {
+        const slopes = [];
+        for (let i = 0, k = 1; k < pairs.length; k++) if (pairs[k][0] - pairs[i][0] >= 20) { slopes.push((pairs[k][1] - pairs[i][1]) / (pairs[k][0] - pairs[i][0])); i = k; }
+        if (slopes.length < 3) { const perSec = UIManager.stepsPerSec(header); return { perSec, atEnd: perSec }; }
+        const plain = v => Math.max(10, Math.round(v / 10) * 10);
+        return { perSec: plain([...slopes].sort((x, y) => x - y)[slopes.length >> 1]), atEnd: plain(slopes[slopes.length - 1]) };
     }
     // Which match second belongs to which step, from the seats' observations: [second, step],
     // in step order, the seconds never going back.
@@ -9446,17 +9200,13 @@ class UIManager {
         if (!svg) return;
         const r = svg.getBoundingClientRect();
         if (!r.width) return;
-        const ML = 62, MR = 14, W = 900;
+        const ML = 62, MR = 14, W = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) || 900;
         const vx = ((ev.clientX - r.left) / r.width) * W;
         const frac = Math.max(0, Math.min(1, (vx - ML) / (W - ML - MR)));
         const samples = a.timeline.samples || [];
         const tMax = samples.length ? (samples[samples.length - 1].t || 1) : a.durationSec();
-        const sec = Math.round(frac * tMax);
         // In a replay the world goes to the second clicked, not to the decision before it.
-        const step = this._anResim ? this.anResimStepAtSec(sec) : null;
-        if (step != null) { this.anResimSeek(step); return; }
-        a.seekSeconds(sec);
-        if (!this.anResimSeekEntry(a.cursor)) this.anRender();
+        this.anGoTo(Math.round(frac * tMax));
     }
 
 
@@ -9465,273 +9215,30 @@ class UIManager {
     // in the analyzer the camera panned no matter where focus was, and pressing Down in
     // the turn list scrolled the map instead of the list. Worse, it did BOTH at once.
     //
-    // Fixed by owning the keys in the lower deck rather than by touching the engine: a
-    // CAPTURE listener on the reading half sees the event before it can bubble to
-    // document, acts on it, and stops it there. Focus in the stage is untouched, so the
-    // map keeps the full arena camera.
+    // Fixed by owning the keys in the reading half rather than by touching the engine: a
+    // CAPTURE listener there sees the event before it can bubble to document, acts on it,
+    // and stops it. Focus in the stage is untouched, so the map keeps the full arena camera.
+    // Up and down are the decisions'; in the other tabs they scroll, as anywhere.
     anBindKeys() {
-        const lower = document.querySelector('#analyzeScreen .an-lower');
-        if (!lower || this._anKeysBound) return;
+        const side = document.getElementById('anSide'), deck = document.getElementById('anDeck');
+        if (!side || this._anKeysBound) return;
         this._anKeysBound = true;
-        lower.addEventListener('keydown', (ev) => {
-            const k = String(ev.key || '').toLowerCase();
-            const arrows = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
-            // An open seat menu owns the keyboard — but it is not bound HERE. The filter
-            // bar sits outside .an-lower, so this listener never sees the menu's keys at
-            // all; the real handling is a document-level one armed while it is open (see
-            // anSeatMenuToggle). This is only the guard: never step the transcript underneath
-            // an open menu, since that moves the very thing being chosen for.
-            if (this._anSeatMenuOpen) return;
-            if (arrows.indexOf(k) === -1) return;
+        const arrow = ev => ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key);
+        side.addEventListener('keydown', (ev) => {
             // Typing in a control is not navigating: a select needs its own arrows.
-            const tag = (ev.target && ev.target.tagName) || '';
-            if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
-            ev.preventDefault();
-            ev.stopPropagation();   // ...and never reaches the renderer's document handler
+            const el = ev.target, tag = (el && el.tagName) || '';
+            if (!arrow(ev) || tag === 'SELECT' || tag === 'INPUT' || (el.closest && el.closest('[role="tablist"]'))) return;
+            ev.stopPropagation();   // never reaches the renderer's document handler
             // A key already held when focus moved in would otherwise pan forever, since
             // its keyup is about to be swallowed too.
             const r = this.game.renderer;
-            if (r && r.keysPressed) arrows.forEach(a2 => { r.keysPressed[a2] = false; });
-            if (k === 'arrowdown' || k === 'arrowright') this.anStep(1);
-            else this.anStep(-1);
+            if (r && r.keysPressed) for (const k of ['arrowup', 'arrowdown', 'arrowleft', 'arrowright']) r.keysPressed[k] = false;
+            if (this.anTab() !== 'decisions') return;
+            ev.preventDefault();
+            this.anStep(ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ? 1 : -1);
         }, true);
-    }
-    anRender() {
-        const a = this.analyzer;
-        const body = document.getElementById('anBody');
-        const empty = document.getElementById('anEmpty');
-        const meta = document.getElementById('anMeta');
-        if (!body || !empty) return;
-        const has = !!(a && a.order && a.order.length);
-        this.anRenderWorkspaceTools(has);
-        body.style.display = has ? '' : 'none';
-        empty.style.display = has ? 'none' : '';
-        if (meta) meta.innerHTML = '';
-        if (!has) {
-            // A file with a header but no turns is a match that recorded nothing, not a
-            // broken file — say which it is rather than showing empty furniture.
-            if (meta && a && a.fileName) meta.textContent = t('an.noTurns', { f: a.fileName, e: a.parseErrors });
-            return;
-        }
-        const esc = s => this.escapeHtml(String(s == null ? '' : s));
-        const mmss = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
-        const st = a.stats();
-        const h = a.header || {};
-
-        const bits = [esc(a.fileName || ''), t('an.turns', { n: st.total })];
-        if (st.markers) bits.push(t('an.missed', { n: st.markers }));
-        if (h.mapSeed) bits.push('seed ' + esc(h.mapSeed));
-        if (h.difficulty) bits.push(esc(h.difficulty));
-        if (h.turnBased != null) bits.push(h.turnBased ? t('an.turnBased') : t('an.realTime'));
-        if (h.turnBased && h.lockstepSliceMs) bits.push(esc(t('lu.lockstep', { n: h.lockstepSliceMs / 1000 })));
-        if (h.simSpeed) bits.push(this.simSpeedLabel(h.simSpeed) + '×');
-        if (h.promptVersion) bits.push(esc(h.promptVersion));
-        const build = h.build || (a.results && a.results.build);
-        if (build) bits.push('build ' + esc(build));
-        // A human played in a Campaign match, so it is never a record of models alone.
-        if (h.mode === 'campaign') bits.push('<b>' + esc(t('an.campaignMode')) + '</b>');
-        // The seats' conditions ids, as the results screen showed them. A file from before
-        // contracts were recorded says so rather than showing nothing.
-        if (typeof WarConditions !== 'undefined' && h.schema) {
-            const ids = a.contract ? [...new Set((a.contract.seats || []).map(s => WarConditions.id(WarConditions.seat(h, a.contract, s.playerId)) || '—'))] : [];
-            bits.push(esc(t('sum.condId', { id: ids.length ? ids.join(' / ') : t('sum.condNone') })));
-        }
-        if (st.interventions) bits.push(esc(t('an.interventions', { n: st.interventions })));
-        if (st.adaptations) bits.push(esc(t('an.adaptations', { n: st.adaptations })));
-        bits.push(mmss(st.duration));
-        if (st.parseErrors) bits.push(t('an.parseErrors', { n: st.parseErrors }));
-        // An interrupted match has turns but no tail. Better to say so than to leave a
-        // reader wondering why there is no graph.
-        if (!a.results || !a.timeline) bits.push(t('an.partial'));
-        if (meta) meta.innerHTML = bits.join(' · ');
-
-        const cur = a.current();
-        this.anRenderWonder(cur);
-
-        const chartBox = document.getElementById('anChartBox');
-        if (a.timeline) {
-            chartBox.style.display = '';
-            this.renderSummaryChart({
-                timeline: a.timeline, players: a.chartPlayers(), mode: a.mode,
-                el: this.AN_EL(), sigKey: 'an', playheadSeconds: cur ? cur._sec : null
-            });
-        } else {
-            chartBox.style.display = 'none';
-        }
-
-        const F = [['all', t('an.fAll')], ['battles', t('an.fBattles')],
-                   ['rejected', t('an.fRejected')], ['planned', t('an.fPlanned')],
-                   ['missed', t('an.fMissed')]];
-        let bar = F.map(function (kv) {
-            return '<button class="an-chip' + (a.filter === kv[0] ? ' is-on' : '')
-                + '" onclick="game.ui.anSetFilter(\'' + kv[0] + '\')">' + esc(kv[1]) + '</button>';
-        }).join('');
-        // The seat picker carries each seat's BADGE, not just its name. A native
-        // <select> cannot hold one — options take text only — so two seats running the
-        // same model read as one row repeated, and picking between them was guesswork.
-        // The badge is the same mark the board and every other panel use, so the choice
-        // is made on the thing the reader is already tracking rather than on a name.
-        const seatRows = [...a.seats.values()].sort((x, y) => (x.seat || 0) - (y.seat || 0));
-        const seatLabel = sm => esc(sm.name || sm.model || this.anCivName(sm.civ));
-        const sel = (a.seatFilter && a.seatFilter !== '*') ? a.seats.get(a.seatFilter) : null;
-        const face = sel
-            ? this.teamDotHtml(sel.seat, 8) + '<span class="an-seat-label">' + seatLabel(sel) + '</span>'
-            // No badge on 'All seats': it is the ABSENCE of a seat choice, and a row of
-            // every mark reads as one seat that somehow owns all four.
-            : '<span class="an-seat-label">' + esc(t('an.allSeats')) + '</span>';
-        let menu = '<button type="button" role="option" aria-selected="' + (!sel)
-            + '" class="an-seat-opt' + (sel ? '' : ' is-on')
-            + '" onclick="game.ui.anSetSeat(\'*\')">'
-            + '<span class="an-seat-label">' + esc(t('an.allSeats')) + '</span></button>';
-        menu += seatRows.map(sm => {
-            const on = a.seatFilter === sm.id;
-            return '<button type="button" role="option" aria-selected="' + on
-                + '" class="an-seat-opt' + (on ? ' is-on' : '')
-                + '" onclick="game.ui.anSetSeat(' + this.jsArg(sm.id) + ')">'
-                + this.teamDotHtml(sm.seat, 8)
-                + '<span class="an-seat-label">' + seatLabel(sm) + '</span>'
-                // The civ is what tells two seats on one model apart on the board.
-                + '<i class="an-seat-civ">' + esc(this.anCivName(sm.civ)) + '</i></button>';
-        }).join('');
-        bar += '<span class="an-seat' + (this._anSeatMenuOpen ? ' is-open' : '') + '">'
-            + '<button type="button" class="an-seat-btn" aria-haspopup="listbox"'
-            + ' aria-expanded="' + (!!this._anSeatMenuOpen) + '"'
-            + ' onclick="game.ui.anSeatMenuToggle(event)">'
-            + face + this.anIcon('chev') + '</button>'
-            + '<span class="an-seat-menu" role="listbox">' + menu + '</span></span>';
-        const playing = !!this._anPlayTimer;
-        // Icons, not glyphs: ‹ ▶ › are three different type designs and measured 19.7 /
-        // 25.7 / 19.7px wide, so the row of them sat unequal and a pixel off the picker.
-        // Drawn shapes in equal square buttons line up because they are the same box.
-        bar += '<span class="an-nav">'
-            + '<button class="an-chip an-ico" title="' + esc(t('an.prevStep'))
-            + '" aria-label="' + esc(t('an.prevStep')) + '" onclick="game.ui.anStep(-1)">'
-            + this.anIcon('prev') + '</button>'
-            + '<button class="an-chip an-ico' + (playing ? ' is-on' : '') + '" title="'
-            + esc(playing ? t('an.pause') : t('view.playRate', { n: this.viewPreferences().rate })) + '" aria-label="'
-            + esc(playing ? t('an.pause') : t('view.playRate', { n: this.viewPreferences().rate })) + '" onclick="game.ui.anTogglePlay()">'
-            + this.anIcon(playing ? 'pause' : 'play') + '</button>'
-            + '<button class="an-chip an-ico" title="' + esc(t('an.nextStep'))
-            + '" aria-label="' + esc(t('an.nextStep')) + '" onclick="game.ui.anStep(1)">'
-            + this.anIcon('next') + '</button></span>';
-        // Search, next to the step buttons and behaving like the arena's log search:
-        // it narrows the list the steppers walk, so typing and then stepping moves
-        // between matches. Rebuilt with the bar each render, so the value and the
-        // caret are restored below rather than trusted to survive.
-        const q = a.textFilter || '';
-        // Search and its match count are ONE group, so a narrow panel wraps them
-        // together. Loose in the bar the count orphaned onto a row of its own, reading
-        // like a stray number with nothing to do with the box above it.
-        bar += '<span class="an-find">'
-            + '<input id="anSearch" class="an-search" type="search" autocomplete="off"'
-            + ' value="' + esc(q) + '"'
-            + ' data-i18n-ph="log.search" placeholder="' + esc(t('log.search')) + '"'
-            + ' oninput="game.ui.anSetSearch(this.value)">'
-            + (q ? '<span class="an-count">' + a.visible().length + '/' + a.order.length + '</span>' : '')
-            + '</span>';
-        // Focus and caret first, because setting innerHTML destroyed the input the
-        // reader is typing into. Without this every keystroke lost focus after one
-        // character — the search would look broken while working perfectly.
-        const prevBox = document.getElementById('anSearch');
-        const hadFocus = prevBox && document.activeElement === prevBox;
-        const caret = hadFocus ? prevBox.selectionStart : null;
-        document.getElementById('anFilters').innerHTML = bar;
-        if (hadFocus) {
-            const box = document.getElementById('anSearch');
-            if (box) { box.focus(); try { box.setSelectionRange(caret, caret); } catch (e) {} }
-        }
-
-        const vis = a.visible();
-        const rows = vis.map(r => {
-            const i = a.order.indexOf(r);
-            const sm = a.seats.get(r.playerId) || {};
-            const on = r === cur ? ' is-cur' : '';
-            if (r.type === 'round_missed') {
-                return '<div class="an-row is-missed' + on + '" onclick="game.ui.anSeek(' + i + ')">'
-                    + '<span class="an-t">' + esc(mmss(r._sec)) + '</span>'
-                    + this.teamDotHtml(sm.seat, 8)
-                    + '<span class="an-act">⏱ ' + esc(t('an.rowMissed')) + '</span></div>';
-            }
-            // A closing statement has no "parsed", so the ordinary label read it as
-            // (malformed) — which is the one thing it is not. Its own row, like a missed
-            // round: this is not a move and must not be dressed as one.
-            if (r.type === 'final_word') {
-                return '<div class="an-row is-final' + on + '" onclick="game.ui.anSeek(' + i + ')">'
-                    + '<span class="an-t">' + esc(mmss(r._sec)) + '</span>'
-                    + this.teamDotHtml(sm.seat, 8)
-                    + '<span class="an-act">\uD83D\uDCAC ' + esc(t('an.rowFinal')) + '</span></div>';
-            }
-            // A batched turn is labelled by its first command with a count beside it —
-            // three rows all reading "train unit" would say less than one saying +2.
-            const cmds = a.commandsOf ? a.commandsOf(r) : [];
-            const act = cmds.length ? cmds[0].action : (r.parsed && r.parsed.action);
-            const more = cmds.length > 1 ? cmds.length - 1 : 0;
-            const bad = a.hasError(r);
-            // A turn with no game command is named for what it was -- a plan save, a
-            // reply with no tool call, an empty reply -- and only a genuinely broken
-            // one is still called malformed.
-            const label = typeof act === 'string' ? act.replace(/_/g, ' ') : this.anTurnKindLabel(a.turnKind(r));
-            const fight = !!(r.state && r.state.battles && r.state.battles.length);
-            return '<div class="an-row' + on + (bad ? ' is-bad' : '') + '" onclick="game.ui.anSeek(' + i + ')">'
-                + '<span class="an-t">' + esc(mmss(r._sec)) + '</span>'
-                + this.teamDotHtml(sm.seat, 8)
-                + '<span class="an-act">' + esc(label) + '</span>'
-                + (more ? '<span class="an-more" title="' + esc(t('an.plusMore', { n: more })) + '">+' + more + '</span>' : '')
-                + (fight ? '<span class="an-flag">⚔️</span>' : '')
-                + (r._planNew ? '<span class="an-flag">🪶</span>' : '')
-                + (bad ? '<span class="an-flag">✕</span>' : '') + '</div>';
-        }).join('');
-        document.getElementById('anList').innerHTML = rows
-            || '<div class="an-none">' + esc(t('an.noneMatch')) + '</div>';
-        const curEl = document.querySelector('#anList .is-cur');
-        if (curEl && curEl.scrollIntoView) curEl.scrollIntoView({ block: 'nearest' });
-
-        document.getElementById('anDetail').innerHTML = this.anDetailHtml(cur);
-        this.anBindDetail();
-
-        // The board, plus a caption naming whose view it is. A single seat is what that
-        // model could see; the union is an overview no player ever had. Those are
-        // different claims and the label says which is on screen.
-        // The stage: the engine's own canvas, showing this moment.
-        this.anMountStage();
-        // A re-simulation belongs to the file it was started on; a new file ends it.
-        if (this._anResim && this._anResim.inputs !== a.inputs) this.anResimStop(false);
-        if (this._anResim) this.anResimHud();
-        else this.anBuildStage(cur);
-        const hud = document.getElementById('anStageHud');
-        if (hud && !this._anResim) {
-            const sn = a.seats.get(cur && cur.playerId) || {};
-            hud.innerHTML = '<button class="an-chip' + (a.union ? ' is-on' : '')
-                + '" onclick="game.ui.anToggleUnion()">' + esc(t('an.union')) + '</button>'
-                + '<button data-an-auto-camera aria-pressed="' + !!a.autoCam + '" class="an-chip' + (a.autoCam ? ' is-on' : '')
-                + '" onclick="game.ui.anToggleAutoCam()">' + esc(t('an.autoCam')) + '</button>'
-                + '<span class="an-cap-txt">' + esc(a.union ? t('an.viewAll')
-                    : t('an.viewSeat', { s: sn.name || sn.model || sn.civ || '?' })) + '</span>'
-                + (a.inputs && a.inputs.length ? '<button id="anResimBtn" class="an-chip" onclick="game.ui.anResimStart()" title="'
-                    + esc(t('an.resimTip')) + '">' + esc(t('an.resim')) + '</button>' : '');
-            if (a.inputs && a.inputs.length) this.anResimOffer();
-        }
-
-        // The events: highlights by default, or fights, buildings, all (b1146); the seat
-        // filter applies here too.
-        const f = this._anChFilter || 'key';
-        const shown = a.chapters.filter(c => this.anChapterShown(c, f));
-        const chips = a.chapters.length ? '<div class="an-ch-filters" role="group">' + ['key', 'fights', 'buildings', 'all'].map(k =>
-            '<button type="button" class="an-chip' + (k === f ? ' is-on' : '') + '" aria-pressed="' + (k === f) + '" onclick="game.ui.anSetChFilter(\'' + k + '\')"'
-            + (k === 'key' ? ' title="' + esc(t('an.chKeyTip')) + '"' : '') + '>'
-            + esc(t('an.ch_' + k)) + ' <span class="an-ch-n">' + a.chapters.filter(c => this.anChapterShown(c, k)).length + '</span></button>').join('') + '</div>' : '';
-        const ch = shown.map(c => '<button class="an-chapter an-ch-' + esc(c.kind) + '" onclick="game.ui.anJumpEvent(' + Number(c.t) + ')">'
-            + '<span class="an-t">' + esc(mmss(c.t)) + '</span>' + esc(c.icon) + ' <span class="an-ch-txt">' + this.anChapterHtml(c) + '</span>'
-            + '</button>').join('') || (a.chapters.length ? '<div class="an-none">' + esc(t('an.noneMatch')) + '</div>' : '');
-        const link = this.anMomentLink();
-        const tools = '<div class="an-ch-tools">'
-            + (link ? '<button type="button" class="an-chip" onclick="game.ui.anCopyLink()" title="' + esc(t('an.copyLinkTip')) + '">' + esc(t('an.copyLink')) + '</button>' : '')
-            + (ch ? '<label class="an-ch-offset" title="' + esc(t('an.chOffsetTip')) + '">' + esc(t('an.chOffset')) + ' <input type="number" id="anChapterOffset" step="1" value="'
-                + esc(this._anChapterOffset || 0) + '" onchange="game.ui._anChapterOffset=this.value"></label>'
-                + '<button type="button" class="an-chip" onclick="game.ui.anCopyChapters()" title="' + esc(t('an.copyChaptersTip')) + '">' + esc(t('an.copyChapters')) + '</button>' : '')
-            + '</div>';
-        document.getElementById('anChapters').innerHTML = this.anTaleHtml()
-            + (a.chapters.length ? '<div class="an-ch-title">' + esc(t('an.chapters')) + '</div>' + tools + chips + ch : (link ? tools : ''));
+        // The timeline's own arrows used to pan the map as well.
+        if (deck) deck.addEventListener('keydown', ev => { if (arrow(ev)) ev.stopPropagation(); });
     }
 
     // ---- the stage: the real engine, showing a finished match -----------------
@@ -9808,7 +9315,7 @@ class UIManager {
         const r = this.game.renderer;
         if (r) {
             r.replayMode = false;
-            this._anPicked = null;
+            this._anPicked = this._anStaged = null;
             this.game.selectedBuilding = null;
             if (r.clearScene) r.clearScene();
             if (r.onWindowResize) r.onWindowResize();
@@ -10191,10 +9698,16 @@ class UIManager {
             const rend = this.game.renderer;
             if (rend && rend.frameWholeMap) rend.frameWholeMap();
             this._anFramed = true;
+            // The island in the middle of the map, then: aiming at the first decision from
+            // this far put half of it in the sea.
+            if (!this._anNear) return;
         }
         if (a.autoCam) this.anAimCamera(rec, sc);
+        // Somebody who asked for a moment -- a link, a chapter -- is shown its place, not the
+        // island it is somewhere on.
+        if (this._anNear && a.autoCam && r._halfH > 48) r._halfH = 48;
+        this._anNear = false;
     }
-
 
     // Fog, per seat, for the moment being read. Without this the stage showed the whole
     // island lit — which is not what any model saw, and quietly turns the honest view
@@ -10301,50 +9814,34 @@ class UIManager {
         this.anRender();
     }
 
-    anToggleUnion() {
-        if (!this.analyzer) return;
-        this.analyzer.union = !this.analyzer.union;
-        this.anRender();
-    }
-
-    // Drag the seam to decide how much room the action gets versus the reading.
-    anSplitStart(ev) {
-        const body = document.getElementById('anBody');
-        if (!body) return;
-        ev.preventDefault();
-        const move = (e) => {
-            const r = body.getBoundingClientRect();
-            const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
-            const pct = Math.max(20, Math.min(80, (y / r.height) * 100));
-            const p = this.viewPreferences();
-            p.split = pct; p.layout = 'custom';
-            this.applyViewPreferences();
-            if (this.game.renderer && this.game.renderer.onWindowResize) this.game.renderer.onWindowResize();
-        };
-        const up = () => {
-            this.saveViewPreferences();
-            this.anRenderWorkspaceTools(true);
-            window.removeEventListener('mousemove', move);
-            window.removeEventListener('mouseup', up);
-            window.removeEventListener('touchmove', move);
-            window.removeEventListener('touchend', up);
-        };
-        window.addEventListener('mousemove', move);
-        window.addEventListener('mouseup', up);
-        window.addEventListener('touchmove', move, { passive: false });
-        window.addEventListener('touchend', up);
-    }
-
-    anSplitKey(ev) {
-        if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(ev.key)) return;
-        ev.preventDefault(); ev.stopPropagation();
+    // The seam between the map and the reading beside it, by pointer or by keyboard. The
+    // width is the panel's, in percent of the page.
+    anSplit(width) {
         const p = this.viewPreferences();
-        p.split = ev.key === 'Home' ? 20 : ev.key === 'End' ? 80
-            : Math.max(20, Math.min(80, p.split + (ev.key === 'ArrowUp' ? -5 : 5)));
-        p.layout = 'custom';
-        this.saveViewPreferences(); this.applyViewPreferences();
-        this.anRenderWorkspaceTools(true);
-        this.game.renderer.onWindowResize();
+        p.sideWidth = Math.max(22, Math.min(62, width));
+        this.applyViewPreferences();
+        if (this.game.renderer && this.game.renderer.onWindowResize) this.game.renderer.onWindowResize();
+    }
+    anSplitStart(ev) {
+        const body = document.getElementById('anBody'), seam = ev.currentTarget;
+        if (!body || !seam.setPointerCapture) return;
+        ev.preventDefault();
+        seam.setPointerCapture(ev.pointerId);
+        const move = e => { const r = body.getBoundingClientRect(); this.anSplit(100 * (r.right - e.clientX) / r.width); };
+        seam.addEventListener('pointermove', move);
+        seam.addEventListener('lostpointercapture', () => {
+            seam.removeEventListener('pointermove', move);
+            this.saveViewPreferences();
+            this.anRenderTab();
+        }, { once: true });
+    }
+    anSplitKey(ev) {
+        const d = { ArrowLeft: 4, ArrowRight: -4 }[ev.key];
+        if (!d && ev.key !== 'Home' && ev.key !== 'End') return;
+        ev.preventDefault(); ev.stopPropagation();
+        this.anSplit(ev.key === 'Home' ? 62 : ev.key === 'End' ? 22 : this.viewPreferences().sideWidth + d);
+        this.saveViewPreferences();
+        this.anRenderTab();
     }
 
 
@@ -10364,11 +9861,11 @@ class UIManager {
         if (!r) return '';
         const a = this.analyzer;
         const esc = s => this.escapeHtml(String(s == null ? '' : s));
-        const mmss = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+        const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
         const s = a.seats.get(r.playerId) || {};
         const who = esc(s.name || s.model || s.civ || r.playerId);
         const head = '<div class="an-d-head">' + this.teamDotHtml(s.seat, 12) + ' ' + who
-            + '<span class="an-d-t">' + esc(mmss(r._sec)) + '</span></div>';
+            + '<span class="an-d-t"><span title="' + esc(t('anv.entry', { n: a.order.indexOf(r) + 1, total: a.order.length })) + '">' + (a.order.indexOf(r) + 1) + ' / ' + a.order.length + '</span> ' + esc(mmss(r._sec)) + '</span></div>';
 
         if (r.type === 'round_missed') {
             return head + '<div class="an-d-missed">⏱ ' + esc(r.note || t('an.rowMissed')) + '</div>';

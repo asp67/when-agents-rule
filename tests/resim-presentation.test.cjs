@@ -58,9 +58,9 @@ test("the rules' renderer calls are replayed on the stage's own entities", () =>
 test('the daylight runs on the world clock, and a picked decision stays picked at its step', () => {
     const u = ui();
     u.game = {};
-    u.anRender = () => {};
+    u.anRenderWonder = u.anRenderTab = () => {};
     u.anResimIntents = () => {};
-    const a = { order: [{ _sec: 30 }, { _sec: 5 }, { _sec: 40 }], cursor: 0, seek(i) { this.cursor = i; } };
+    const a = { order: [{ _sec: 30 }, { _sec: 5 }, { _sec: 40 }], cursor: 0, seek(i) { this.cursor = i; }, current() { return this.order[this.cursor]; } };
     u.analyzer = a;
     // Two seats' decisions landed at step 10 (the second was asked earlier: _sec 5).
     const rs = { marks: [{ step: 10, idx: 0 }, { step: 10, idx: 1 }, { step: 20, idx: 2 }], step: 12, matchMs: 61000 };
@@ -71,6 +71,9 @@ test('the daylight runs on the world clock, and a picked decision stays picked a
     a.cursor = 2;
     u.anResimFollow(rs);
     assert.equal(a.cursor, 1, 'a pick the world has not reached yet gives way to where the world is');
+    a.cursor = 2; rs.step = 4;
+    u.anResimFollow(rs);
+    assert.equal(a.cursor, 0, 'before the first answer has landed: the first decision');
     rs.step = 25; rs.matchMs = 62000;
     u.anResimFollow(rs);
     assert.deepEqual([a.cursor, u.game._environmentSeconds], [2, 62]);

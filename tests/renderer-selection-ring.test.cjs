@@ -14,7 +14,7 @@ function load() {
         GLCore: { createMeshBuffers: () => ({}), drawMesh() {}, instancingOf: () => false },
         TexGen: { TERRAIN_SEED: 1, TERRAIN_WORLD: 1000, TERRAIN_LAND: 400, MAP_SIZE: 800 } });
     ctx.window = ctx;
-    for (const f of ['math3d', 'mesh', 'units', 'atmosphere', 'fx', 'gamerenderer']) vm.runInContext(read('js/engine/' + f + '.js'), ctx);
+    for (const f of ['math3d', 'mesh', 'units', 'sky', 'atmosphere', 'fx', 'gamerenderer']) vm.runInContext(read('js/engine/' + f + '.js'), ctx);
     return ctx;
 }
 // The rules' own numbers, from the rules' own files.

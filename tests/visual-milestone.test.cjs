@@ -11,7 +11,7 @@ function context() {
     vm.createContext(scope);
     vm.runInContext(fs.readFileSync(path.join(root,'js/simulation/rng.js'),'utf8'),scope);
     vm.runInContext(fs.readFileSync(path.join(root,'js/simulation/math.js'),'utf8'),scope);vm.runInContext(fs.readFileSync(path.join(root,'js/simulation/island.js'),'utf8'),scope);
-    for(const name of ['math3d','mesh','texgen','atmosphere','units','buildings','gamerenderer']) {
+    for(const name of ['math3d','mesh','texgen','sky','atmosphere','units','buildings','gamerenderer']) {
         vm.runInContext(fs.readFileSync(path.join(root,'js/engine',name+'.js'),'utf8'),scope);
         Object.assign(scope,scope.window);
     }
@@ -94,7 +94,8 @@ test('all civilization/unit tiers produce outward, finite geometry within WebGL 
                 assert.equal(s.EngineMesh.auditWinding(b.mesh),0,label);
                 assert.ok(b.mesh.indices.every(i=>i>=0 && i<65536 && i<b.mesh.positions.length/3),label);
             }
-            if(type==='infantry' && tier>=2) assert.ok(batches.length<=22,'armor, mouth and hair detail must stay batched');
+            // What is drawn is a draw per material (EngineUnits.skinned), whatever the number of bones.
+            if(type==='infantry' && tier>=2) assert.ok(s.EngineUnits.skinned(parts).batches.length<=16,'armor, mouth, hair, shield and cape must stay batched');
         }
     }
     // The standing chariot rider uses a separate composition from mounted cavalry.
@@ -181,7 +182,8 @@ test('every handheld assembly tilts away from the body and stays anchored to its
         ['cavalry',1,'javelin'],['cavalry',2,'spear'],['cavalry',3,'lance'],['cavalry',1,'chariot-spear','horse_carriage']];
     for(const [type,tier,name,unit] of cases) {
         const parts=s.EngineUnits.parts(type,{civ:'egyptian',tier,unit});
-        const held=parts.filter(p=>p.attachment===name);
+        // The arrow on the string and the string's two halves move of themselves (build 1482).
+        const held=parts.filter(p=>p.attachment===name && p.bone!=='arrow' && p.bone!=='nock');
         assert.ok(held.length,name);
         const {grip,gripFrame:frame,bone}=held[0];
         const palm=parts.find(p=>p.tex==='skin' && p.bone===bone && grip.every((v,i)=>Math.abs(v-p.m[12+i])<1e-6));
@@ -215,7 +217,7 @@ test('civilization facial hair covers every human class, with stable color varia
         for(const variant of variants) for(const type of s.EngineUnits.TYPES) {
             const parts=s.EngineUnits.parts(type,{civ,variant});
             assert.equal(parts.filter(p=>p.tex==='mouth'||p.tex==='cleanFace').length,0,civ+'/'+type);
-            const beard=parts.filter(p=>p.tex===colors[variant] && p.kind==='sphere' && p.bone===(type==='cavalry'?'rider':null) && p.m[13]<(type==='cavalry'?1.78:1.42));
+            const beard=parts.filter(p=>p.tex===colors[variant] && p.kind==='sphere' && p.bone===(type==='cavalry'?'rider':'body') && p.m[13]<(type==='cavalry'?1.78:1.42));
             assert.ok(beard.length,civ+'/'+type+' beard');
         }
     }
@@ -247,7 +249,7 @@ test('Roman and Maya faces use a painted mouth, leaving hands and noses unpainte
         const painted=parts.filter(p=>p.tex==='cleanFace');
         assert.equal(painted.length,1);
         assert.equal(painted[0].kind,'sphere');
-        assert.equal(painted[0].bone,type==='cavalry'?'rider':null);
+        assert.equal(painted[0].bone,type==='cavalry'?'rider':'body');
         assert.ok(parts.some(p=>p.tex==='skin'));
         assert.ok(!parts.some(p=>p.tex==='mouth'));
     }
@@ -300,7 +302,7 @@ test('mounted riders have complete, equally substantial arms and connected seate
             const upper=limbs.get('upperArm'+side),forearm=limbs.get('forearm'+side);
             assert.ok(upper.args[1]>=.08 && forearm.args[1]>=.07,'arms comparable to foot soldiers');
             near(upper.jointEnd,forearm.jointStart,'joined elbow');
-            const palm=parts.find(p=>p.tex==='skin' && p.kind==='sphere' && p.bone===forearm.bone
+            const palm=parts.find(p=>p.tex==='skin' && p.kind==='sphere' && p.bone===(side==='R'?'wristR':forearm.bone)
                 && point(p.m,[0,0,0]).every((v,i)=>Math.abs(v-forearm.jointEnd[i])<1e-6));
             assert.ok(palm,'hand meets forearm');
             for(const anim of ['idle','walk','attack']) for(const t of [0,.2,.6]) {
@@ -308,6 +310,7 @@ test('mounted riders have complete, equally substantial arms and connected seate
                 const a=pose.mats[upper.bone]||m.identity(),b=pose.mats[forearm.bone]||m.identity();
                 near(point(m.multiply(a,upper.m),[0,upper.args[2]/2,0]),
                     point(m.multiply(b,forearm.m),[0,-forearm.args[2]/2,0]),'animated elbow');
+                near(point(pose.mats[palm.bone]||m.identity(),forearm.jointEnd),point(b,forearm.jointEnd),'the hand that holds the lance stays on its arm');
                 near(point(a,upper.jointStart),point(pose.mats.rider||m.identity(),upper.jointStart),'shoulder pivot stays attached to the torso');
             }
             const thigh=limbs.get('thigh'+side),calf=limbs.get('calf'+side);
@@ -602,7 +605,7 @@ test('horse joints connect at the bend and the ankle through an entire stride',(
     const start=pose(1,0),end=pose(1+U.TROT.cycle,2);
     for(const [key,m] of Object.entries(start.mats))
         assert.ok(m.every((v,i)=>Math.abs(v-end.mats[key][i])<1e-6),key+' repeats');
-    assert.ok(U.skinned(parts).bones.length<=U.MAX_BONES);
+    assert.ok(U.skinned(parts).bones.filter(b=>b && b!=='cape').length<=U.MAX_BONES);
 });
 
 
@@ -676,7 +679,8 @@ test('a halt eases out of the last stride, and replay jumps reset the turn',()=>
     for(let i=0;i<12;i++){
         const ride=motion(false);
         const {mats,bob}=U.pose('cavalry','idle',0,0,{stride:.64*U.TROT.cycle,ride});
-        const lift=(mats.footA?.[13]||0)+bob;
+        // Each hoof has its own bone since the gallop (build 1482); in a trot they still move in pairs.
+        const lift=(mats.footFL?.[13]||0)+bob;
         assert.ok(lift>=-1e-6 && lift<=height+1e-6);
         height=lift;
     }
@@ -885,7 +889,7 @@ test('double-speed cavalry absorbs the trot without shifting foot contact or the
             const {bob,mats}=U.pose('cavalry','walk',0,0,{stride,ride});
             heights.push(bob);pitch.push(mats.rider[6]);
             assert.ok(Math.abs(U.pose('cavalry','walk',0,0,{stride,ride,far:true}).bob-bob)<1e-6);
-            if(i/120<U.TROT.contact) assert.ok(Math.abs(mats.footA[13]+bob)<1e-6);
+            if(i/120<U.TROT.contact) for (const foot of ['footFL','footBR']) assert.ok(Math.abs(mats[foot][13]+bob)<1e-6,foot);
             const seat=point(mats.rider,0,1.28,-.04);
             assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<1e-6);
         }
@@ -982,7 +986,7 @@ test('militia clubs progress through all four ages on every LOD with extended ir
         for (const lod of [parts,U.distanceParts(parts),U.distanceParts(parts,true)]) {
             const grip=lod.filter(p=>p.attachment==='club');
             assert.ok(grip.length,age);
-            assert.ok(grip.every(p=>p.bone==='armR'));
+            assert.ok(grip.every(p=>p.bone==='wristR'));   // a wrist of its own since the charge (build 1482)
             assert.ok(grip.some(p=>p.kind==='propStrip' && p.tex===haftTex),age+' haft');
             const inlay=grip.find(p=>p.kind==='propStrip' && ['rock','bronze','iron'].includes(p.tex));
             if (inlayTex) {
@@ -1000,7 +1004,8 @@ test('militia clubs progress through all four ages on every LOD with extended ir
         const blade=parts.find(p=>p.attachment==='sword' && p.kind==='propStrip');
         assert.ok(blade,unit+' blade');
         assert.ok(blade.args[0][0][3] > blade.args[0][0][2]*2,unit+' cutting edge faces +Z strike plane');
-        assert.ok(blade.gripFrame[6] > 0.65 && blade.gripFrame[4] > 0.2,unit+' doubled weapon-to-arm angle');
+        // (The samurai's two hands turn the hilt themselves: tests/charge-and-capes.test.cjs.)
+        if (unit!=='samurai') assert.ok(blade.gripFrame[6] > 0.65 && blade.gripFrame[4] > 0.2,unit+' doubled weapon-to-arm angle');
     }
 });
 
@@ -1014,13 +1019,15 @@ test('ranged silhouettes, wrists and low-detail meshes stay intact across poses'
             const bits=lod.filter(p=>p.attachment===name);
             assert.ok(bits.length,unit);
             if(name==='bow'||name==='crossbow') {
-                const limb=bits.find(p=>p.kind==='propStrip'),string=bits.find(p=>p.kind==='box'&&p.tex==='leather');
-                assert.ok(limb&&string);
+                // A bow's string is two halves that meet where the hand draws it (build 1482).
+                const limb=bits.find(p=>p.kind==='propStrip'),strings=bits.filter(p=>p.kind==='box'&&p.tex==='leather'&&p.args[1]>.2);
+                assert.ok(limb&&strings.length===(name==='bow'?2:1));
                 const rows=limb.args[0];
                 assert.ok(rows[0][1] < -.1 && rows.at(-1)[1]===rows[0][1]);
                 for(const sign of [-1,1]) {
                     const tip=rows.at(sign===1?-1:0);
-                    const end=point(string.m,[0,sign*string.args[1]/2,0]);
+                    const string=strings.at(sign===1?-1:0), end=point(string.m,[0,sign*string.args[1]/2,0]);
+                    if(name==='bow') point(string.m,[0,-sign*string.args[1]/2,0]).forEach((v,i)=>assert.ok(Math.abs(v-point(strings[0].m,[0,strings[0].args[1]/2,0])[i])<1e-5));
                     point(limb.m,[0,tip[0],tip[1]]).forEach((v,i)=>assert.ok(Math.abs(v-end[i])<1e-5));
                 }
                 const grip=limb.grip,bone=limb.bone;
