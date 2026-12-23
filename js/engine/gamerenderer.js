@@ -4230,12 +4230,14 @@
                     }
                     if(strength>0){
                         // Its light (build 1480): two pools on the grass (one from far off), and round the flame one glow
-                        // with a core bright enough for the bloom to find. From far off the glow stays
-                        // a few pixels wide, so that workers can be found by it.
-                        const wide=TexGen.LANTERN[0][0]*Math.max(1,this._halfH/26);
+                        // with a core bright enough for the bloom to find. It shrinks with the worker as
+                        // the camera rises, and from LANTERN_FAR on it keeps a few pixels, fainter, so that
+                        // workers can still be found by it. Kept at full strength and size from a
+                        // half-height of 26 on, a group's glows piled up into one blob (until build 1489).
+                        const grow=Math.max(1,this._halfH/EngineRenderer.LANTERN_FAR),wide=TexGen.LANTERN[0][0]*grow;
                         for(const [y0,w,tint,alpha]of lampFar?EngineRenderer.LANTERN_POOLS.slice(0,1):EngineRenderer.LANTERN_POOLS)
                             dl.blended.push({buf:ringBuf,tex:this.tex.mote,tint,alpha:strength*alpha,additive:true,model:fm.multiply(fm.translation(x,y0,z),fm.scaling(w,1,w))});
-                        dl.blended.push({buf:quad,tex:this.tex.lantern,alpha:Math.min(1,strength),additive:true,model:fm.multiply(fm.multiply(fm.translation(x,y+.015,z),bb),fm.scaling(wide,wide,1))});
+                        dl.blended.push({buf:quad,tex:this.tex.lantern,alpha:Math.min(1,strength)/grow,additive:true,model:fm.multiply(fm.multiply(fm.translation(x,y+.015,z),bb),fm.scaling(wide,wide,1))});
                     }
                 }
                 const parts = this._halfH > EngineRenderer.FAR_UNIT_HALF_H ? (ue.farEntries || (ue.farEntries = ue.far()))
@@ -5361,6 +5363,7 @@
     EngineRenderer.FOREST_BARK = 6.25;
     EngineRenderer.LANTERN_POOLS = [[.045, 3.1, [1, .47, .12], .17], [.035, 1.6, [1, .47, .10], .18]];   // height, width, colour, strength
     EngineRenderer.LANTERN_LIGHT = .74;   // a worker's lantern: a fifth less light in the picture than at 1 (asp67, 23 December 2026)
+    EngineRenderer.LANTERN_FAR = 60;      // half-height from which its glow stops shrinking on screen
     // Watching from above (build 1488). Heights are halfH.
     EngineRenderer.CALM = .55;                // how much the hills' light and shade steps back (asp67: half) ...
     EngineRenderer.CALM_HEIGHT = [28, 72];    // ... from nothing at the first height to all of it at the second

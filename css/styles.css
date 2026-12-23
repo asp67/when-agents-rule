@@ -322,6 +322,8 @@ body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; 
 /* An icon and a number (js/hud-icons.js): the pill stays as high as the line of text was. */
 .resource, .population { display: inline-flex; align-items: center; gap: 7px; padding-top: 2px; padding-bottom: 2px; min-height: 30px; box-sizing: border-box; }
 .res-icon { width: 24px; height: 24px; flex: none; }
+/* The same pictures in a line of text (HudIcons.html). */
+.res-ink { display: inline-block; width: 1.5em; height: 1.5em; margin: -.2em .25em -.2em 0; vertical-align: -.2em; background: center / contain no-repeat; flex: none; }
 .age-indicator {
     font-size: 1.02em; font-weight: 800; color: var(--gold-2);
     background: rgba(240,165,0,0.12); border: 1px solid rgba(240,165,0,0.3);

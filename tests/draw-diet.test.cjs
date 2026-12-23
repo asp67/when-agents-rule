@@ -195,6 +195,13 @@ test('a worker\'s lantern is drawn as far as it can be seen: all of it up close,
     assert.deepEqual(at(MID - 5), { solid: 'iron+white', casts: 2, flame: 1, glow: 3 }, 'up close: as it was');
     assert.deepEqual(at(MID + 20), { solid: 'iron', casts: 0, flame: 1, glow: 3 }, 'from the middle distance');
     assert.deepEqual(at(FAR + 50), { solid: '', casts: 0, flame: 0, glow: 2 }, 'from far off: the glow on the ground and around the flame');
+    // Its glow shrinks on screen with the worker, so that a group stays a group of lights
+    // (build 1489); from high up it keeps its few pixels and gives up strength for them.
+    const glowAt = half => { r._halfH = half; r._assembleFrame(3, 0.016, m3.identity()); const e = r._dl.blended.find(x => x.tex && x.tex.name === 'lantern'); return { px: Math.hypot(e.model[0], e.model[1], e.model[2]) / half, alpha: e.alpha }; };
+    const low = glowAt(20), mid = glowAt(60), high = glowAt(120), top = glowAt(240);
+    assert.ok(Math.abs(mid.px * 3 - low.px) < 1e-4 && Math.abs(mid.alpha - low.alpha) < 1e-6, 'three times as high: a third as wide, as bright');
+    assert.ok(Math.abs(high.px - mid.px) < 1e-4 && Math.abs(top.px - mid.px) < 1e-4, 'never lost');
+    assert.ok(high.alpha < mid.alpha * .7 && top.alpha < high.alpha * .7, 'and fainter for it');
     // By day the lantern is out: nothing glows, the frame is still on the belt.
     r.game._environmentSeconds = 0;
     assert.deepEqual(at(MID + 20), { solid: 'iron', casts: 0, flame: 0, glow: 0 });

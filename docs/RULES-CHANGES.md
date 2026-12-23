@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1489: lamps that stay small from above, and the sculpted icons in the arena (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **A group of workers at night is a group of lights again** (asp67: "a bright blob of light moving over the map"). From a half-height of 26 up, each lantern's glow had kept its width on the screen while the workers shrank under it, so the glows of a group lay on top of each other and the bloom spread them. The glow now shrinks with the worker up to a half-height of 60. From there it keeps its few pixels and loses strength instead, so that workers can still be found by it. Close by nothing changes.
+- **The resource icons of build 1481 are in the arena.** Only the player's own row had them. The leaderboard's cards, the broadcast board, the fly-out, the results and the analyzer's decision row still wrote emoji.
+
+**Tests:** `tests/draw-diet.test.cjs`, `tests/hud-icons.test.cjs`.
+
 ## Build 1488: watching a match, from closer, over calmer land, with light in the villages (23 December 2026)
 
 **Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.

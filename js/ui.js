@@ -2894,6 +2894,9 @@ class UIManager {
         }
     }
 
+    // One resource in a line of text: its picture, named by its tooltip, and the figure.
+    resFigure(kind, value) { return HudIcons.html(kind, t('res.' + kind)) + value; }
+
     updateAge(age) {
         const key = 'age.' + age;
         document.getElementById('currentAge').textContent = t(key) !== key ? t(key) : age;
@@ -5204,8 +5207,7 @@ class UIManager {
             const thinkSec = thinkMs >= 1000 ? Math.floor(thinkMs / 1000) + 's' : '';
             const sub = '<span class="bb-sub">' + (rank ? '<span class="lb-rank bb-rank rank-' + rank + '" title="' + this.escapeHtml(t('spec.bbRank', { n: rank })) + '">' + rank + '</span>' : '')
                 + '<span class="bb-civ">' + this.escapeHtml(this.anCivName(ai.civilization)) + '</span>'
-                + ' <span class="bb-n">\u{1F356} ' + bank('food') + '</span> <span class="bb-n">\u{1F332} ' + bank('wood') + '</span>'
-                + ' <span class="bb-n">\u{1FAA8} ' + bank('stone') + '</span> <span class="bb-n">\u{1F947} ' + bank('gold') + '</span>'
+                + ['food', 'wood', 'stone', 'gold'].map(k => ' <span class="bb-n">' + this.resFigure(k, bank(k)) + '</span>').join('')
                 + (ctrl && ctrl.pending ? '<span class="bb-think' + (thinkUrg ? ' is-urgent' : '') + '" title="' + this.escapeHtml(t('spec.thinking')) + '"><span class="dot" style="animation-delay:-'
                     + (Date.now() % 1100) + 'ms"></span>' + (thinkSec ? '<span class="bb-think-t">' + thinkSec + '</span>' : '') + '</span>' : '')
                 + '</span>';
@@ -5899,10 +5901,10 @@ class UIManager {
                             <span class="lb-stat" title="${this.escapeHtml(t('spec.bbBuildings'))}">\u{1F3DB}\uFE0F ${ai.buildings.length}</span>
                         </div>
                         <div class="lb-emp-grp lb-emp-res">
-                            <span class="lb-stat">\u{1F356} ${this.compactNum(ai.resources.food)}</span>
-                            <span class="lb-stat">\u{1F332} ${this.compactNum(ai.resources.wood)}</span>
-                            <span class="lb-stat">\u{1FAA8} ${this.compactNum(ai.resources.stone)}</span>
-                            <span class="lb-stat">\u{1F947} ${this.compactNum(ai.resources.gold)}</span>
+                            <span class="lb-stat">${this.resFigure('food', this.compactNum(ai.resources.food))}</span>
+                            <span class="lb-stat">${this.resFigure('wood', this.compactNum(ai.resources.wood))}</span>
+                            <span class="lb-stat">${this.resFigure('stone', this.compactNum(ai.resources.stone))}</span>
+                            <span class="lb-stat">${this.resFigure('gold', this.compactNum(ai.resources.gold))}</span>
                         </div>
                     </div>
                     ${(r.isLLM && r.alive && showAdvice) ? `
@@ -6248,7 +6250,7 @@ class UIManager {
             ? (ai._lastNodeCounts || { food: 0, wood: 0, stone: 0, gold: 0 })
             : this.game.discoveredNodeCounts(ai);
         const nodeChips = ['food', 'wood', 'stone', 'gold'].map(k =>
-            `<span class="lb-fly-chip">${esc(t('res.' + k))} ×${known[k] || 0}</span>`).join('');
+            `<span class="lb-fly-chip">${this.resFigure(k, esc(HudIcons.name(t('res.' + k))) + ' ×' + (known[k] || 0))}</span>`).join('');
 
         const colorHex = ai ? this.identityHex(ai.id, ai.civilization, ai.seat) : '#' + ((civ && civ.color) || 0xffffff).toString(16).padStart(6, '0');
         const obj = controller && String(controller.objective || '').trim();
@@ -6692,7 +6694,7 @@ class UIManager {
                     </div>
                     <div class="sum-actions">${topActions || `<span class="sum-chip">${t('sum.noActions')}</span>`}</div>
                     ${m.finalWord ? `<div class="sum-word"><span class="sum-word-h">\u{1F5E3}\uFE0F ${t('sum.finalWord')}</span><p>${this.escapeHtml(m.finalWord.text || m.finalWord.error || t('sum.finalWordNone'))}</p></div>` : ''}
-                    <div class="sum-final">${r.ageName} · \u{1F477} ${r.workers} · ⚔️ ${r.military} · \u{1F3DB}️ ${r.buildings} · \u{1F356}${r.food} \u{1F332}${r.wood} \u{1FAA8}${r.stone} \u{1F947}${r.gold}</div>
+                    <div class="sum-final">${r.ageName} · \u{1F477} ${r.workers} · ⚔️ ${r.military} · \u{1F3DB}️ ${r.buildings} · ${['food', 'wood', 'stone', 'gold'].map(k => this.resFigure(k, r[k])).join(' ')}</div>
                 </div>`;
         });
         document.getElementById('summaryGrid').innerHTML = html;
@@ -9940,7 +9942,7 @@ class UIManager {
             withIcon('res.pop', res.population + '/' + (res.maxPopulation != null ? res.maxPopulation : '?'));
         }
         ['food', 'wood', 'stone', 'gold'].forEach(k => {
-            if (res[k] != null) withIcon('res.' + k, Math.round(res[k]));
+            if (res[k] != null) num.push({ html: this.resFigure(k, Math.round(res[k])) });
         });
         if (wk.total != null) withIcon('res.workers', wk.total);
         if (Array.isArray(stt.friendlyUnits)) {
@@ -9994,7 +9996,7 @@ class UIManager {
         // Pinned here it stays put and can be read while the rest scrolls beneath it.
         return head
             + '<div class="an-d-nums">' + num.map(x => '<span'
-                + (x.title ? ' title="' + esc(x.title) + '"' : '') + '>' + esc(x.txt) + '</span>').join('')
+                + (x.title ? ' title="' + esc(x.title) + '"' : '') + '>' + (x.html || esc(x.txt)) + '</span>').join('')
             + '</div>'
             + '<div class="an-d-stale">' + stale + '</div>'
             + plan

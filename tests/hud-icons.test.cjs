@@ -62,3 +62,25 @@ test('the page loads the icons before the interface, and the interface uses them
     for (const [id] of HudIcons.ROW) assert.match(html, new RegExp(`id="${id}"`));
     assert.match(ui, /for \(const \[id, icon, label\] of HudIcons\.ROW\)/);
 });
+
+test('in a line of text the picture comes from one style sheet, and its name is safe to put in a page', () => {
+    const { made } = page();
+    const head = []; global.document.head = { appendChild: n => head.push(n) };
+    try {
+        const food = HudIcons.html('food', '🍖 Food');
+        assert.match(food, /class="res-ink res-ink-food"/); assert.match(food, /title="Food" aria-label="Food"/);
+        assert.doesNotMatch(food, /data:/, 'the picture itself is not in the line');
+        assert.doesNotMatch(HudIcons.html('gold', 'a"><b>'), /"><b>/);
+        assert.equal(head.length, 1, 'one sheet, however many figures');
+        for (const [k, src] of Object.entries(HudIcons.RESOURCE)) assert.ok(made[0].textContent.includes('.res-ink-' + k + '{background-image:url("' + src + '")}'));
+    } finally { delete global.document; HudIcons._sheet = null; }
+});
+
+// Until build 1489 only the player's own row had the pictures: the arena's cards, the broadcast
+// board, the fly-out, the results and the analyzer still wrote emoji.
+test('no place that shows a seat\'s resources writes them as emoji', () => {
+    const ui = read('js/ui.js');
+    assert.doesNotMatch(ui, /\\u\{1F356\}|\\u\{1F332\}|\\u\{1FAA8\}|\\u\{1F947\}/);
+    assert.equal((ui.match(/this\.resFigure\(/g) || []).length, 8, 'board, four on a card, fly-out, results, analyzer');
+    assert.match(read('css/styles.css'), /\.res-ink \{/);
+});
