@@ -53,6 +53,9 @@ const DIR_RECENT = 6;                      // shots remembered for anti-repeat
 // A fight's frame (halfH), as the other shots have one. Framed from who is fighting now
 // (b1046), it is rarely reached; it is the backstop for a battle that really is that wide.
 const DIR_FIGHT_MAX_HALF = 90;
+// A town, its workers, and the sweep that holds one town against the next (halfH). They were
+// 62, up to 80, and 90, from where a town is a few roofs in a landscape (build 1488).
+const DIR_TOWN_HALF = 46, DIR_COMPARE_HALF = 64, DIR_CROWD_REACH = 50;
 // How much of the way to a fight's new frame size one update moves. Fighters join and
 // break off every second; followed exactly, the zoom would pump with them.
 const DIR_FIGHT_ZOOM_EASE = 0.08;
@@ -331,7 +334,27 @@ class Director {
         });
     }
 
-    fightHalf(f) { return Math.min(DIR_FIGHT_MAX_HALF, Math.max(24, f.r * 1.5 + 18)); }
+    // Closer since build 1488 (asp67), and so are the towns: steering by hand they stand at a
+    // half-height of about 28, and this camera stood at 40 for a fight and up to 80 for a town.
+    fightHalf(f) { return Math.min(DIR_FIGHT_MAX_HALF, this.fitted(Math.max(14, f.r * 1.3 + 8))); }
+
+    // A picture narrower than 16:9 (a phone, the analyzer with its panel open) shows less to
+    // the sides: step back for it, by half at most, as the recorded camera does.
+    fitted(half) {
+        const c = this.game.renderer && this.game.renderer.canvas, aspect = c && c.clientHeight > 0 ? c.clientWidth / c.clientHeight : 16 / 9;
+        return half * Math.min(1.5, Math.max(1, 16 / 9 / (aspect || 16 / 9)));
+    }
+
+    // The largest group within reach of one of its own. The middle of everybody can be an empty
+    // field between two mines, which a close picture would then show.
+    crowd(list, reach) {
+        let best = list, most = 0;
+        for (const u of list) {
+            const near = list.filter(v => Math.hypot(v.x - u.x, v.z - u.z) <= reach);
+            if (near.length > most) { most = near.length; best = near; }
+        }
+        return best;
+    }
 
     // ---- geometry ----------------------------------------------------------
     // "Stand behind this vector and look up it." The one composition primitive.
@@ -574,7 +597,7 @@ class Director {
                         // Sit the building in the near frame and look past it.
                         x: b.x + (dx / L) * 14, z: b.z + (dz / L) * 14,
                         yaw: this.snapYaw(this.yawAlong(dx, dz)),
-                        halfH: Math.max(26, Math.min(70, L * 0.9 + 20)),
+                        halfH: this.fitted(Math.max(18, Math.min(50, L * 0.6 + 10))),
                         subject: { kind: 'ent', ent: b }, second: threat
                     };
                 }, b);
@@ -605,7 +628,7 @@ class Director {
                     push(wide ? 'follow' : 'walk', 'march:' + ai.id, 58 + Math.min(20, cluster.length * 2), () => ({
                         x: c.x, z: c.z,
                         yaw: this.snapYaw(this.yawAlong(head.x, head.z)),
-                        halfH: wide ? Math.max(40, this.spread(cluster, c) * 1.6 + 30) : 20,
+                        halfH: wide ? this.fitted(Math.max(28, this.spread(cluster, c) * 1.4 + 16)) : 20,
                         subject: { kind: 'units', units: cluster }
                     }), c);
                 }
@@ -664,12 +687,13 @@ class Director {
             if (wrk.length >= 4) {
                 const c = this.centroid(wrk);
                 push('economy', 'eco:' + ai.id, 32 + Math.min(14, wrk.length), () => {
-                    const h = this.horizonFor(ai, c);
+                    const busy = this.crowd(wrk, DIR_CROWD_REACH), at = this.centroid(busy);
+                    const h = this.horizonFor(ai, at);
                     return {
-                        x: c.x, z: c.z,
-                        yaw: this.snapYaw(h ? this.yawAlong(h.x - c.x, h.z - c.z) : 0),
-                        halfH: Math.max(34, Math.min(80, this.spread(wrk, c) * 1.3 + 26)),
-                        subject: { kind: 'units', units: wrk }
+                        x: at.x, z: at.z,
+                        yaw: this.snapYaw(h ? this.yawAlong(h.x - at.x, h.z - at.z) : 0),
+                        halfH: this.fitted(Math.max(26, Math.min(DIR_TOWN_HALF, this.spread(busy, at) + 12))),
+                        subject: { kind: 'units', units: busy }
                     };
                 }, c);
             }
@@ -683,7 +707,7 @@ class Director {
                     return {
                         x: tc.x, z: tc.z,
                         yaw: this.snapYaw(h ? this.yawAlong(h.x - tc.x, h.z - tc.z) : Math.PI / 4),
-                        halfH: 62, subject: { kind: 'ent', ent: tc }
+                        halfH: this.fitted(DIR_TOWN_HALF), subject: { kind: 'ent', ent: tc }
                     };
                 }, tc);
             }
@@ -743,9 +767,9 @@ class Director {
                         x: mine.x + dx * 0.5,
                         z: mine.z + dz * 0.5,
                         yaw: this.snapYaw(this.yawAlong(dx, dz)),
-                        // 26 is the scout shot's exact value; this opens a little with
-                        // the gap and stops well short of where it was.
-                        halfH: Math.max(26, Math.min(42, 24 + L * 0.22)),
+                        // Round the scout shot's 26: a little closer for a meeting at arm's
+                        // length, a little wider for one across a valley.
+                        halfH: this.fitted(Math.max(18, Math.min(30, 16 + L * 0.15))),
                         subject: { kind: 'ent', ent: mine }, second: them
                     };
                 }, { x: (mine.x+them.x)/2, z: (mine.z+them.z)/2 });
@@ -763,7 +787,7 @@ class Director {
             if (tc) {
                 push('compare', 'cmp:' + ai.id, 84, () => {
                     this.compareQueue.shift();
-                    return { x: tc.x, z: tc.z, yaw: 0, halfH: 90, subject: { kind: 'ent', ent: tc } };
+                    return { x: tc.x, z: tc.z, yaw: 0, halfH: this.fitted(DIR_COMPARE_HALF), subject: { kind: 'ent', ent: tc } };
                 }, tc);
             } else this.compareQueue.shift();
         }

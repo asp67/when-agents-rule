@@ -119,15 +119,15 @@ test('grass shader mask reveals both explored and currently visible cells',()=>{
         texImage2D:(...args)=>uploads.push(Array.from(args.at(-1)))};
     const fow={numTiles:2,visibilityVersion:1,fogGrid:new Float32Array([0,1,2,0])};
     r.game={fogOfWar:fow};r._syncFog();
-    assert.deepEqual(uploads,[[0,255,255,0]]);
+    assert.deepEqual(uploads,[[0,0, 255,255, 255,255, 0,0]],'two channels a square: explored at all, explored in full (b1488)');
     fow.fogGrid[2]=1;fow.visibilityVersion++;r._syncFog();
-    assert.deepEqual(uploads[1],[0,255,255,0],'leaving sight does not hide grass fragments');
+    assert.deepEqual(uploads[1],[0,0, 255,255, 255,255, 0,0],'leaving sight does not hide grass fragments');
     fow.fogGrid.set([0,0.97,0.05,0]);fow.visibilityVersion++;r._syncFog();
-    assert.deepEqual(uploads[2],[0,128,128,0],'the analyzer\'s explored fractions: a level of their own (b1231)');
+    assert.deepEqual(uploads[2],[0,0, 255,0, 255,0, 0,0],'the analyzer\'s explored fractions: grass, but no marks (b1231)');
     // The grass stands on both explored levels; the ground map's marks only on the full one.
     const shader=read('js/engine/atmosphere.js');
-    assert.match(shader,/texture2D\(uClutterVisibility,fogUv\)\.r < 0\.25\) discard;/);
-    assert.match(shader,/ground \*= step\(0\.99, texture2D\(uClutterVisibility, vWorld\.xz\/uClutterMapSize \+ 0\.5\)\.r\);/);
+    assert.match(shader,/texture2D\(uClutterVisibility,fogUv\)\.r < mix\(0\.06,0\.90,/);
+    assert.match(shader,/ground \*= step\(0\.5, texture2D\(uClutterVisibility, vWorld\.xz\/uClutterMapSize \+ 0\.5\)\.a\);/);
 });
 test('the tiles obey upload, draw and cache budgets on both tiers and give back all buffers',()=>{
     const {G,renderer:r,deleted,later}=setup();const grass=new G.Grass(r);

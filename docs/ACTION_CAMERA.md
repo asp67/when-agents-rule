@@ -26,6 +26,23 @@ decisive combat, other combat, imminent attacks, then ambient scenes.
 - Manual follow remains authoritative. Cinematic timelapse settings retain
   ambient pacing but do not multiply urgent combat delays.
 
+## How close it stands
+
+Half the height of the picture at the point looked at, in world units (since build 1488):
+
+| Shot | Half-height |
+| --- | --- |
+| A fight | 1.3 × its radius + 8, between 14 and 90 |
+| Two seats meeting | 18 to 30, by the gap between them |
+| A building under attack | 18 to 50, by the distance of the attacker |
+| Workers | the largest group of them, 26 to 46 |
+| A town | 46; 64 in the sweep that compares the towns |
+| An army on the march | 1.4 × its radius + 16, at least 28; 20 when walking with it |
+| A scout, a building site, a Wonder | 26, 34, 48 |
+| The overview | the whole island |
+
+A picture narrower than 16:9 steps back, up to one and a half times, for all but the last two rows, the scout and the walk.
+
 ## Diagnostics
 
 Open the arena with `?dir=1` (or append `&dir=1`) to see shot candidates and

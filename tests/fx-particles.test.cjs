@@ -267,7 +267,7 @@ test('chips: once a swing a worker\'s tool throws up what it strikes', () => {
 test('the renderer asks once a frame for a unit that is seen whole', () => {
     const r = read('js/engine/gamerenderer.js');
     assert.match(r, /if \(fxP && !inset && !still && !\(u\._fade != null && u\._fade < 1\)\) \{/);
-    assert.match(r, /EngineFx\.unitMotion\(fxP, u, ue, \{ moved, tSec, level: fxLevel, theme: this\._theme, world, far, marching \}\);/);
+    assert.match(r, /EngineFx\.unitMotion\(fxP, u, ue, \{ moved, tSec, level: fxLevel, theme: this\._theme, world, far, marching, close: this\._halfH < EngineRenderer\.CLOSE_DUST \}\);/);
     assert.match(r, /if \(!inset\) this\._marching = onTheMove;/);
 });
 

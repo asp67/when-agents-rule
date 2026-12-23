@@ -105,7 +105,7 @@ test('the fog of war is drawn as mist: it drifts, it is darker by night, and it 
     // gives nothing away.
     const least = Number(block.match(/float thin = mix\(([\d.]+), 1\.04, dense\);/)[1]);
     assert.ok(least >= 0.5 && least < 0.8, 'at its thinnest ' + least);
-    assert.match(src, /if \(uClutterFog > 0\.5\) ground \*= step\(0\.99, texture2D\(uClutterVisibility, vWorld\.xz\/uClutterMapSize \+ 0\.5\)\.r\);/);
+    assert.match(src, /if \(uClutterFog > 0\.5\) ground \*= step\(0\.5, texture2D\(uClutterVisibility, vWorld\.xz\/uClutterMapSize \+ 0\.5\)\.a\);/);
     assert.match(block, /t\.a = min\(1\.0, t\.a\*\(1\.0 \+ 0\.16\*bank\)\);/);
     assert.deepEqual(block.match(/t\.a\s*[-*+/]?=[^;=]+;/g), ['t.a *= thin;', 't.a = min(1.0, t.a*(1.0 + 0.16*bank));']);
     assert.match(block, /bank = 2\.2\*\(1\.0 - t\.a\)\*dense;/, 'torn at the edge by thickening');

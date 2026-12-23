@@ -20,6 +20,9 @@
         return 0.5 * night * night * (0.17 + gain * wide);
     };
 
+    // What a unit in a fight gets on top (build 1488), more in the dark.
+    EngineAtmosphere.fightFill = night => 0.42 + 0.42 * night;
+
     // Twelve unpaused real-time minutes, starting at noon. Cosmetic only; exploration
     // and unit sight never depend on this clock. Remap the existing light curve so
     // its full-day/full-night thresholds land on the exact seasonal boundaries.
@@ -53,6 +56,9 @@
         // squaring a warm sun instead turned desert sand orange.
         skyUp: [0.44, 0.49, 0.54], sunUp: 0.696,
         moonGain: 4.6,                      // at night: the night's light squared, times this. A moon that models shapes
+        moonBright: [0.62, 0.66, 0.60],     // the moon itself on top of that (asp67, build 1488); the moonless hours stay as dark as they were
+        moonFill: 0.22,                     // and how much more its sky gives
+        moonShare: { summer: 1, desert: 1, winter: 0.5 },   // snow throws so much of it back that all of it was no longer night
         fillSky: 0.55, fillFloor: 0.03,     // how much of the sky's colour comes down as fill, and a floor under it
         nightFill: [0.04, 0.065, 0.13],     // what a clear night adds, so shade is dark blue and not black
         darkFill: 0.62,                     // with neither sun nor moon up: how much of the moon's light the sky gives instead
@@ -112,7 +118,7 @@
     EngineAtmosphere.lighting = (seconds, sun, sky, theme='summer', lower=1, heavens=null) => {
         const L=EngineAtmosphere.LIGHT, day=EngineAtmosphere.daylight(seconds,sun,sky,theme);
         const sunk=lower>1?Math.pow(lower,EngineAtmosphere.SUN.comp):1;
-        const n=day.night, dusk=4*n*(1-n), ground=L.ground[theme]||L.ground.summer;
+        const n=day.night, dusk=4*n*(1-n), share=L.moonShare[theme]??1, ground=L.ground[theme]||L.ground.summer;
         const fillHigh=day.sky.map((v,i)=>v*v*L.fillSky+L.fillFloor+n*L.nightFill[i]);
         const key=day.sun.map((v,i)=>{
             const sunlit=L.skyUp[i]+v*L.sunUp;                           // flat ground in full sun, as it looked
@@ -120,9 +126,11 @@
             if(heavens){
                 const sunIn=heavens.sun.lit, moonIn=heavens.moon.lit;
                 fillHigh[i]+=byNight*n*(1-moonIn)*(1-sunIn)*L.darkFill;
-                return (byDay*sunIn*Math.pow(1-n,.55)*(1+dusk*L.duskKey[i]*1.6)+byNight*n*moonIn)*sunk;
+                fillHigh[i]*=1+share*L.moonFill*n*moonIn;
+                return (byDay*sunIn*Math.pow(1-n,.55)*(1+dusk*L.duskKey[i]*1.6)+byNight*(1+share*L.moonBright[i])*n*moonIn)*sunk;
             }
-            return (byDay+(byNight-byDay)*n)*(1+dusk*L.duskKey[i])*sunk;
+            fillHigh[i]*=1+share*L.moonFill*n;
+            return (byDay+(byNight*(1+share*L.moonBright[i])-byDay)*n)*(1+dusk*L.duskKey[i])*sunk;
         });
         const fillLow=key.map((v,i)=>v*ground[i]*L.bounce+fillHigh[i]*L.fillLow);
         return { night:n, sun:day.sun, sky:day.sky, key, fillHigh, fillLow, air:EngineAtmosphere.air(day), airRate:EngineAtmosphere.AIR.rate,
@@ -379,6 +387,7 @@
         uniform vec2 uGroundVary;
         uniform vec4 uSoil;
         uniform float uCloudShadow, uReliefStrength;
+        uniform float uCalm, uPane;   // from high up: quieter hills, more lit windows (build 1488)
         uniform float uBuildHeight;
         uniform sampler2D uSightMap;
         uniform vec2 uSight;   // land out of sight (b1345): one over the fog's span, how much colour it loses; 0 off
@@ -450,6 +459,11 @@
                 vec2 pulse = max(vec2(0.0), max(0.8 - 0.875*d, 0.75 - 0.75*d));
                 vec3 light = vec3(1.0, 0.22, 0.16) * (0.55 * pulse.x)
                            + vec3(0.85, 0.10, 0.08) * (0.35 * pulse.y);
+                // The light round a house at night: the same draped disc, warm (build 1488).
+                if (uTint.z > 1.5) {
+                    vec2 near = 1.0 - clamp(d, 0.0, 1.0);
+                    light = vec3(0.30,0.132,0.039)*near.x*near.x + vec3(0.34,0.204,0.0816)*near.y*near.y;
+                }
                 gl_FragColor = vec4(light, uAlpha);
                 return;
             }
@@ -480,7 +494,7 @@
             if (uVegetation > 0.5 && uClutterFog > 0.5) {
                 vec2 fogUv = vWorld.xz / uClutterMapSize + 0.5;
                 if (min(fogUv.x,fogUv.y) < 0.0 || max(fogUv.x,fogUv.y) > 1.0
-                    || texture2D(uClutterVisibility,fogUv).r < 0.25) discard;   // unexplored (b1231: was < 0.99)
+                    || texture2D(uClutterVisibility,fogUv).r < mix(0.06,0.90,waveHash(floor(vRoot*7.0)+3.0))) discard;   // unexplored: fewer blades toward the fog, not a cut edge
             }
             // The top-down map of the ground (EngineOcclusion): what stands on it here and
             // how worn it is. Read by the ground and the grass; nothing under fog, which
@@ -501,7 +515,7 @@
                 vec4 trodden = texture2D(uOccl, spot*uOcclMap.x + 0.5);
                 ground = vec2(standing.r, max(trodden.a, trodden.g));
                 yardOnly = smoothstep(0.0, 0.15, trodden.g - trodden.a);
-                if (uClutterFog > 0.5) ground *= step(0.99, texture2D(uClutterVisibility, vWorld.xz/uClutterMapSize + 0.5).r);
+                if (uClutterFog > 0.5) ground *= step(0.5, texture2D(uClutterVisibility, vWorld.xz/uClutterMapSize + 0.5).a);
             }
             // Grass does not grow where it is walked on: clump by clump it gives out as the
             // ground wears, the first at the faintest track, the last well inside the path
@@ -722,12 +736,13 @@
             if (onGround) {
                 float dry = smoothstep(1.0,7.3,vAltitude);
                 vec3 tint = mix(vec3(.79,.90,.94),vec3(1.16,1.08,.88),dry);
-                base *= mix(vec3(1.0), tint, smoothstep(0.0,1.0,vAltitude)*groundCover*(1.0-water));
+                base *= mix(vec3(1.0), tint, smoothstep(0.0,1.0,vAltitude)*groundCover*(1.0-water)*(1.0-0.45*uCalm));
             }
             // Emphasise the sun-facing slopes from the actual mesh normals.
             if (uMaterial > 0.5 && uMaterial < 1.5)
                 base *= 1.0 + mix(3.2,1.65,smoothstep(650.0,1700.0,vDepth))
-                    * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water) * uShine;
+                    * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water) * uShine * (1.0-0.62*uCalm);
+            if (onGround && uCalm > 0.0) n = normalize(mix(n, vec3(0.0,1.0,0.0), 0.55*uCalm*(1.0-water)));
             #endif
             float sun = max(dot(n,uSunDir),0.0);
             vec3 legacy = base*(uAmbient + uSunColor*sun);
@@ -792,7 +807,7 @@
             if (uAtmosphere > 0.5 && uCloudShadow > 0.0 && uMaterial > 0.5 && uMaterial < 1.5) {
                 vec2 cp = vWorld.xz * 0.014 + uTime * vec2(0.06, 0.035);
                 float cl = 0.5 + 0.28 * sin(cp.x + 0.6 * sin(cp.y * 0.8)) + 0.22 * sin(cp.y * 1.15 - cp.x * 0.55 + uTime * 0.025);
-                relief *= 1.0 - uCloudShadow * smoothstep(0.56, 0.90, cl);
+                relief *= 1.0 - uCloudShadow * smoothstep(0.56, 0.90, cl) * (1.0-0.6*uCalm);
             }
             vec3 light = mix(uFillLow,uFillHigh,n.y*0.5+0.5)*contact + uKey*sun*relief*visibility(n)*mix(1.0,contact,0.75);
             vec3 col = albedo*light + uSky*uSky*wetSand*0.07;
@@ -845,11 +860,11 @@
             // breathes a little, like a flame. Nobody is in while the house is being built.
             if (uMaterial > 9.5 && uNight > 0.12 && uBuildHeight <= 0.0) {
                 vec2 room = vec2(vWorld.x*0.55 + vWorld.y*0.9, vWorld.z*0.55 - vWorld.y*0.7);
-                float awake = smoothstep(0.20, 0.32, waveField(room + 40.0).x + 0.16*(1.0 - uNight));
+                float awake = smoothstep(0.20 - 0.10*uPane, 0.32 - 0.12*uPane, waveField(room + 40.0).x + 0.16*(1.0 - uNight));
                 float lamp = smoothstep(0.12, 0.62, uNight)*awake;
                 float flame = 0.92 + 0.06*sin(uTime*5.1 + room.x*3.0) + 0.04*sin(uTime*8.7 + room.y*5.0);
                 if (uMaterial > 10.5) col = mix(col, vec3(1.75,0.86,0.30)*(0.80 + 0.20*flame), lamp*0.80);
-                else col = mix(col, vec3(3.1,1.25,0.27)*(0.70 + 0.50*waveField(vWorld.xy*2.3 + vWorld.zy*1.9).x)*flame, lamp);
+                else col = mix(col, vec3(3.1,1.25,0.27)*(1.0 + 0.8*uPane)*(0.70 + 0.50*waveField(vWorld.xy*2.3 + vWorld.zy*1.9).x)*flame, lamp);
             }
             if (water > 0.01) {
                 // World coordinates keep offshore and coastal waves continuous.

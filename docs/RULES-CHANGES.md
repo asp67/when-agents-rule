@@ -6,6 +6,23 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1488: watching a match, from closer, over calmer land, with light in the villages (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+Eight proposals were shown side by side; asp67 took six, two of them with changes.
+
+- **The auto camera goes closer** (`js/director.js`). Steering by hand asp67 stands at a half-height of about 28; the auto camera stood at 24 and more for a fight, up to 80 for a town's workers, 62 for a town. Now a fight starts at 14, workers and towns end at 46, the sweep that compares the towns goes from 90 to 64, and a meeting, an army on the march and a building under attack come closer too. The economy shot goes to the largest group of workers instead of the middle of them all, which could be an empty field. A picture narrower than 16:9 steps back, by half at most. The view of the whole island, scouts, close-ups and Wonders are as they were, and so is a recorded camera when a match is played back.
+- **From high up the land is calmer.** The light and shade of the hills outweighed the towns. From a half-height of 28 up to 72 they step back by about half of what was tried ("Half"). Nearby nothing changes.
+- **Villages glow at night.** Each house throws a pool of light on the ground, drawn on the land's own grid so that no hill cuts it, and more windows are lit. It comes in as the camera rises; close by the night is as it was. **The moon is brighter**, by about 60% (half of that on snow, which would no longer have been night). The hours without a moon are as dark as before.
+- **Fighters stand in the light, not in a red patch.** Whoever strikes or is struck carries a little light. The red of an alarm is at full strength only from far away; nearby an eighth of it is left by day and a third at night.
+- **Quieter marks.** Order lines are thinner and less than half as bright, at every height. The bar over a field shows only below 30% food. The diamonds over carried goods are unchanged (asp67: they and the order lines are how one reads a model's tactics).
+- **Two repairs.** The grass thins out toward the fog; it had ended in a staircase of map squares. Footsteps seen from close by raise fine low dust in place of one pale ball.
+
+Skipped: larger people from high up, and longer winter sunsets. Simple lighting keeps its light, being the comparison it is. Frame time on a Radeon 890M: no measurable difference on High or Low.
+
+**Tests:** `tests/watching.test.cjs`, `tests/grass.test.cjs`, `tests/air-and-mist.test.cjs`, `tests/occlusion.test.cjs`, `tests/fx-particles.test.cjs`.
+
 ## Build 1487: the analyzer's auto camera follows the recorded one, and a smaller moon (23 December 2026)
 
 **Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.

@@ -633,7 +633,11 @@
             if (land && ue.dustWalk >= every) {
                 ue.dustWalk = 0;
                 const [tint, alpha] = EngineFx.GROUND_DUST[o.theme] || EngineFx.GROUND_DUST.summer;
-                P.emit({ ambient:'dust', x: trot ? x : x + rand(-0.3, 0.3), y: trot ? .065 : .15,
+                // Seen from close by one puff was a pale ball beside the foot (build 1488): five
+                // small ones, low and brief, are dust.
+                if (o.close) for (let i = 0; i < 5; i++) P.emit({ ambient:'dust', x: x + rand(-.16, .16), y: rand(.03, .1), z: z + rand(-.16, .16),
+                    vx: rand(-.35, .35), vy: rand(.1, .45), vz: rand(-.35, .35), life: rand(.35, .8), size: rand(.14, .34), grow: .55, tint, alpha: alpha * rand(.22, .5), drag: 1.6 });
+                else P.emit({ ambient:'dust', x: trot ? x : x + rand(-0.3, 0.3), y: trot ? .065 : .15,
                     z: trot ? z : z + rand(-0.3, 0.3), vx: rand(-0.3, 0.3), vy: rand(0.35, 0.8), vz: rand(-0.3, 0.3),
                     life: trot ? rand(.46,.79) : rand(1.0, 1.7), size: (kind === 'engine' ? 3.4 : gallop ? 2.3 : trot ? 1.65 : kind === 'cavalry' ? 2.8 : 2.2) * EngineFx.MARCH_DUST, grow: 2.3 * EngineFx.MARCH_DUST, tint, alpha, drag: 1 });
             }

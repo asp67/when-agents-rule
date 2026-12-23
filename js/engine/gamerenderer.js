@@ -3191,6 +3191,24 @@
             };
         }
 
+        // 0 at a camera height (halfH) of range[0] and below, 1 from range[1] up, eased between.
+        _rise(range) {
+            const t = Math.max(0, Math.min(1, (this._halfH - range[0]) / (range[1] - range[0])));
+            return t * t * (3 - 2 * t);
+        }
+
+        // The light a house throws on the ground at night, seen from above (build 1488): drawn
+        // like the alarm, on the land's own grid, so that no hill cuts it off. Material 9 with
+        // a third tint of 2 is the warm one. A field has no lamp.
+        _villagePool(b, strength) {
+            const V = EngineRenderer.VILLAGE_POOL, g = b._grassFootprint;
+            const alpha = strength * (b.isWonder ? V.town_center : V[b.type] ?? V.other);
+            if (!(alpha > .01)) return null;
+            const w = Math.max(g.ex, g.ez) + 1.6, e = this._terrainAlarm(b.x, b.z, w * 2.9, w * 1.6, alpha);
+            e.tint[2] = 2;
+            return e;
+        }
+
         spawnBattleRing(x, z) {
             const cells = this._pingCells || (this._pingCells = new Map());
             const key = Math.round(x / 35) + ':' + Math.round(z / 35), now = performance.now();
@@ -3880,6 +3898,7 @@
             const ambientTime=this.game?._environmentSeconds||0;
             const lightTime=this.game?._showcaseCivilization?(this.game._showcaseLightSeconds||0):ambientTime;
             const lampNight=window.EngineAtmosphere.daylight(lightTime,[1,1,1],[1,1,1],this._theme).night;
+            const villageLight=this.visualStyle==='classic'||!this._land?0:lampNight*this._rise(EngineRenderer.VILLAGE);
             let hearths=0, courtyards=0, burning=0;
             // An age-up wave (review #12): the moment the director starts its comparison
             // sweep, a golden ring runs out from that seat's Town Center. Not in Simple
@@ -3983,6 +4002,12 @@
                     }
                 }
                 if (eb.structure) this._setBuildHeight(b, eb);
+                // From high up a village at night was a dark spot: each house throws a pool of light (build 1488).
+                if (villageLight > 0 && b.health > 0 && !b.underConstruction && b._grassFootprint && !(bFade != null && bFade < 1)
+                    && (!this._fow() || this._fow().isPositionVisible(b.x, b.z)) && !this._cull(b.x, b.z, 30)) {
+                    const pool = this._villagePool(b, villageLight * (1 + .03 * Math.sin(ambientTime * 3 + b.x)));
+                    if (pool) dl.blended.push(pool);
+                }
                 const flash = b._flashUntil && now < b._flashUntil;
                 const hpct = b.health / b.maxHealth;
                 // Damage must be readable in every lighting style. Only
@@ -4016,7 +4041,8 @@
                 const lift=Math.max(0,clearance-by*bb[5]);
                 if (showHealth) pushBar(b.x, by, b.z, 4.6, hpct, this._barColor(hpct), lift);
                 if (!(bFade != null && bFade < 1)) {
-                    if (b.type === 'farm' && !b.underConstruction && b.maxFoodAmount > 0) {
+                    // Only once a field runs low (asp67, build 1488): over every field it was the loudest thing in a town.
+                    if (b.type === 'farm' && !b.underConstruction && b.foodAmount < b.maxFoodAmount * EngineRenderer.FIELD_LOW) {
                         pushBar(b.x, 3.1, b.z, 3.4, b.foodAmount / b.maxFoodAmount, [0.85, 0.66, 0.2]);
                     }
                 }
@@ -4170,8 +4196,12 @@
                 if (fxP && !inset && !still && !(u._fade != null && u._fade < 1)) {
                     const far = this._halfH > EngineRenderer.FAR_UNIT_HALF_H;
                     if (u.isMoving) onTheMove++;
-                    EngineFx.unitMotion(fxP, u, ue, { moved, tSec, level: fxLevel, theme: this._theme, world, far, marching });
+                    EngineFx.unitMotion(fxP, u, ue, { moved, tSec, level: fxLevel, theme: this._theme, world, far, marching, close: this._halfH < EngineRenderer.CLOSE_DUST });
                 }
+                // Whoever fights carries a little light of their own (build 1488), up in a third of
+                // a second and gone within two after the last blow.
+                const hot = (u.isAttacking && u.attackTarget?.health > 0) || (u._flashUntil && now - u._flashUntil < 2500);
+                ue.fightLight = Math.max(0, Math.min(1, (ue.fightLight || 0) + (hot ? udt * 3 : -udt * .8)));
                 let workerLights=null;
                 const lampFade=lightDetailFade(Math.hypot(u.x-this.cameraTarget.x,u.z-this.cameraTarget.z),this._halfH);
                 if(ue.lampLights)ue.lampLights.fill(0);
@@ -4241,7 +4271,7 @@
                         dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, alpha: u._fade, bones: rigged });
                     } else if (e.blend) dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, bones: rigged });
                     // noShadow: a rigged unit casts as one shape (its caster, above), not batch by batch.
-                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: flash ? UNIT_FLASH : e.tint, model, figure: !flash, localLights:workerLights, bones: rigged, noShadow: !!rigged });
+                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: flash ? UNIT_FLASH : e.tint, model, figure: !flash, fight: flash ? 0 : ue.fightLight, localLights:workerLights, bones: rigged, noShadow: !!rigged });
                 }
                 if (u.selected) {
                     // Deliberately the same shape as the building ring above: same texture,
@@ -4439,12 +4469,14 @@
                     model: fm.multiply(fm.translation(x, y, z), fm.multiply(fm.rotationY(yaw),
                         pitch ? fm.multiply(fm.rotationX(pitch), fm.scaling(wid, 0.05, len)) : fm.scaling(wid, 0.03, len)))
                 });
-                const siegeTargets = [];
-                for (const mk of marks) {
+                const siegeTargets = [], Q = EngineRenderer.ORDER;
+                for (const order of marks) {
+                    // Thinner and less bright than the world they lie on, at every height (asp67, build 1488).
+                    const mk = Object.assign({}, order, { alpha: order.alpha * (order.refused ? Q.refused : Q.alpha) });
                     const tint = mk.refused
                         ? (mk.verdict === 'contended' ? [0.92, 0.72, 0.34] : [0.90, 0.36, 0.30])
                         : this._tintOf(parseInt(String(mk.color).slice(1), 16));
-                    const r = mk.marker ? 5 : 2.5;
+                    const r = (mk.marker ? 5 : 2.5) * Q.ring;
                     const stops = mk.waypoints && mk.waypoints.length ? [mk.to].concat(mk.waypoints) : [mk.to];
                     const stopRad = idx => (stops.length > 1 && idx < stops.length - 1) ? r * 0.78 : r;
                     for (let si = 0; si < stops.length; si++) {
@@ -4497,7 +4529,7 @@
                             if (this._cull(px, pz, 3)) continue;
                             const a = route ? route(s) : .16, b = route ? route(s+dash) : .16;
                             flat(px,(a+b)/2,pz,yaw,-Math.atan2(b-a,dash),Math.hypot(dash,b-a),
-                                mk.refused ? .24 : .27,tint,mk.alpha*(mk.refused ? .82 : .9),!mk.refused,route ? -2 : -1);
+                                (mk.refused ? .24 : .27) * Q.width,tint,mk.alpha*(mk.refused ? .82 : .9),!mk.refused,route ? -2 : -1);
                         }
                         // Continuous traveling pulse orb across the full leg chain
                         if (pulsePhase >= li && pulsePhase < li + 1) {
@@ -4514,7 +4546,7 @@
                         const ex = leg.a.x + ux * end, ez = leg.a.z + uz * end;
                         for (const side of [0.55, -0.55]) {
                             const bx = -(ux * Math.cos(side) - uz * Math.sin(side)), bz = -(ux * Math.sin(side) + uz * Math.cos(side));
-                            flat(ex + bx * 0.65, 0.18, ez + bz * 0.65, Math.atan2(bx, bz), 0, 1.35, 0.26, tint, mk.alpha, !mk.refused);
+                            flat(ex + bx * 0.65, 0.18, ez + bz * 0.65, Math.atan2(bx, bz), 0, 1.35, 0.26 * Q.width, tint, mk.alpha, !mk.refused);
                         }
                     }
                 }
@@ -4635,13 +4667,17 @@
 
             // Damage alerts remain readable through fog at every zoom.
             // Both red pulses share one draw. Reduced motion holds their radii.
+            // They say where a fight is, and from nearby the picture itself does (build 1488): the
+            // red draws back as the camera comes closer, less so at night.
             this._ringEntries = [];
+            const alarmNear = EngineRenderer.ALARM.day + (EngineRenderer.ALARM.night - EngineRenderer.ALARM.day) * lampNight;
+            const alarm = alarmNear + (1 - alarmNear) * Math.max(0, Math.min(1, (this._halfH - EngineRenderer.ALARM.near) / (EngineRenderer.ALARM.far - EngineRenderer.ALARM.near)));
             for (const r of this._rings) {
                 if (!r.active) continue;
                 r.t += dt;
                 const k = r.t / r.dur;
                 if (k >= 1) { r.active = false; continue; }
-                const fade = Math.sin(Math.PI * Math.min(1, k * 1.4)) * (1 - k);
+                const fade = Math.sin(Math.PI * Math.min(1, k * 1.4)) * (1 - k) * alarm;
                 const r0 = r.r0 || 4;
                 const s = this._reducedMotion ? r0 + 6 : r0 + 38 * Math.sqrt(k);
                 const si = r0 + (s - r0) * 0.6;   // the inner ring trails it, also from the walls
@@ -4738,8 +4774,10 @@
             const fow = this._fow();
             this._clutterFogActive = !!fow?.fogGrid;
             if (this._clutterFogActive && (this._clutterFow!==fow || this._clutterFogVersion!==fow.visibilityVersion)) {
-                const gl=this.gl,n=fow.numTiles,bytes=new Uint8Array(n*n);
-                // Three levels (build 1231): 0 unexplored, 128 a fraction, 255 explored or in sight.
+                const gl=this.gl,n=fow.numTiles,bytes=new Uint8Array(n*n*2);
+                // Two channels: explored at all, and fully explored. Read smoothly, so the grass can
+                // thin out toward the fog; square by square it ended in a staircase (build 1488).
+                // Three levels in the fog's grid (build 1231): unexplored, a fraction, explored or in sight.
                 // The live game knows only 0, 1 and 2, but the transcript analyzer learns just how
                 // much of each map square a seat uncovered and writes that fraction, at most 0.97
                 // (ui.js, graded fog). Held against 1, every such square lost its grass while its
@@ -4749,14 +4787,14 @@
                 // spot under a tree, a worn path) only on the full one, the test the rest of the
                 // game makes (FogOfWarManager.isPositionVisible, a rule file), so a tree the
                 // analyzer keeps hidden on a part-explored square leaves no spot behind.
-                for(let i=0;i<bytes.length;i++){const v=fow.fogGrid[i];bytes[i]=v>=1?255:v>0?128:0;}
+                for(let i=0;i<n*n;i++){const v=fow.fogGrid[i];bytes[2*i]=v>0?255:0;bytes[2*i+1]=v>=1?255:0;}
                 if(!this._clutterVisibilityTex)this._clutterVisibilityTex=gl.createTexture();
                 gl.bindTexture(gl.TEXTURE_2D,this._clutterVisibilityTex);
                 gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
-                gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,n,n,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,bytes);
+                gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,n,n,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,bytes);
                 gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
                 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
                 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
                 this._clutterFow=fow;this._clutterFogVersion=fow.visibilityVersion;
@@ -5007,6 +5045,10 @@
             this._nightFactor = atmosphere.night || 0;
             const atmoActive = this.visualStyle !== 'classic' && this.graphicsQuality !== 'low';
             gl.uniform1f(this.prog.uniforms.uCloudShadow, atmoActive && this.cloudShadows !== false ? (this.graphicsQuality === 'cinematic' ? 0.17 : 0.13) : 0);
+            // Seen from high up the light and shade of the hills outweighed the towns (build 1488).
+            const plain = this.visualStyle === 'classic';
+            gl.uniform1f(this.prog.uniforms.uCalm, plain ? 0 : EngineRenderer.CALM * this._rise(EngineRenderer.CALM_HEIGHT));
+            gl.uniform1f(this.prog.uniforms.uPane, plain ? 0 : this._rise(EngineRenderer.VILLAGE));
             gl.uniform1f(this.prog.uniforms.uReliefStrength, atmoActive ? (this.graphicsQuality === 'cinematic' ? 1.0 : 0.65) : 0);
             gl.uniform3fv(this.prog.uniforms.uSky, this._sky);
             gl.uniform2fv(this.prog.uniforms.uHaze, cam.haze);
@@ -5077,6 +5119,7 @@
             // once it is gone it is not drawn at all (EngineRenderer.DISC_UNDER_SHADOW).
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
             const figureFill = this.visualStyle === 'classic' ? 0 : window.EngineAtmosphere.figureFill(atmosphere.night, this._halfH, this._theme);
+            const fightFill = this.visualStyle === 'classic' ? 0 : window.EngineAtmosphere.fightFill(atmosphere.night);
             let foundation = -1, buildHeight = 0;
             gl.uniform1f(U.uBuildHeight, 0);
             const draw = (list, unlit) => {
@@ -5120,7 +5163,7 @@
                     const metal = obj.tex === this.tex.gold || obj.tex === this.tex.iron || obj.tex === this.tex.bronze;
                     const m = obj.material || (obj.tex && obj.tex._mat) || (metal ? 3 : 0);
                     if (m !== mat) { gl.uniform1f(U.uMaterial, m); mat = m; }
-                    const nextFill = obj.figure ? figureFill : 0;
+                    const nextFill = obj.figure ? figureFill + fightFill * (obj.fight || 0) : 0;
                     if (nextFill !== fill) { gl.uniform1f(U.uFigureFill, nextFill); fill = nextFill; }
                     const bp = obj.bump || 0;
                     if (bp !== bump) { gl.uniform1f(U.uBump, bp); bump = bp; }
@@ -5318,6 +5361,15 @@
     EngineRenderer.FOREST_BARK = 6.25;
     EngineRenderer.LANTERN_POOLS = [[.045, 3.1, [1, .47, .12], .17], [.035, 1.6, [1, .47, .10], .18]];   // height, width, colour, strength
     EngineRenderer.LANTERN_LIGHT = .74;   // a worker's lantern: a fifth less light in the picture than at 1 (asp67, 23 December 2026)
+    // Watching from above (build 1488). Heights are halfH.
+    EngineRenderer.CALM = .55;                // how much the hills' light and shade steps back (asp67: half) ...
+    EngineRenderer.CALM_HEIGHT = [28, 72];    // ... from nothing at the first height to all of it at the second
+    EngineRenderer.VILLAGE = [14, 60];        // the same for the light round the houses at night
+    EngineRenderer.VILLAGE_POOL = { town_center: 1.25, house: .85, farm: 0, other: .8 };
+    EngineRenderer.ALARM = { near: 34, far: 94, day: .12, night: .34 };   // the red of a fight: what is left of it nearby, by day and at night
+    EngineRenderer.ORDER = { alpha: .42, refused: .6, ring: .62, width: .7 };   // order lines, against what they were
+    EngineRenderer.FIELD_LOW = .3;
+    EngineRenderer.CLOSE_DUST = 16;
     EngineRenderer.YOUNG_FELLED = 2;
     EngineRenderer.BERRY_CLUSTERS = 8;
     EngineRenderer.RUBBLE = 4;
