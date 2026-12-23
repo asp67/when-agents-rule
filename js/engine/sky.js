@@ -139,7 +139,7 @@
         #endif
         varying highp vec2 vAt;
         uniform vec3 uRight, uUp, uFwd;
-        uniform float uTime, uNight, uDusk, uDawn;
+        uniform float uTime, uNight, uDusk, uDawn, uDip;
         ${EngineSky.glsl}
         float hash(vec2 p) { p = fract(p*vec2(.1031,.11369)); p += dot(p, p.yx+19.19); return fract((p.x+p.y)*p.x); }
         float noise(vec2 p) {
@@ -163,6 +163,7 @@
         }
         void main() {
             vec3 d = normalize(uFwd + uRight*vAt.x + uUp*vAt.y);
+            d = normalize(vec3(d.x, d.y + uDip, d.z));      // from the horizon that is seen (EngineSky.dip)
             vec3 c = skyColour(d);
             float az = atan(d.x, d.z)/6.2831853, el = max(d.y, 0.0);      // az: once round is 1
             float body = 0.0;
@@ -185,7 +186,7 @@
             if (uMoonDisc.w > 0.0) {
                 vec3 p = onDisc(d, uMoonDisc.xyz, ${EngineSky.MOON_SIZE});
                 float disc = 1.0 - smoothstep(0.955, 1.02, p.z), seas = smoothstep(.42,.66, noise(p.xy*2.1 + 4.7)*.65 + noise(p.xy*5.3 + 1.3)*.35);
-                vec3 face = mix(vec3(0.90,0.66,0.40), vec3(0.84,0.86,0.84), smoothstep(0.005, 0.085, d.y))*(1.0 - 0.24*seas)*(1.0 - 0.14*p.z*p.z);
+                vec3 face = vec3(0.83,0.88,0.95)*(1.0 - 0.24*seas)*(1.0 - 0.14*p.z*p.z);
                 c = mix(c, face, disc*uMoonDisc.w); body = max(body, disc*uMoonDisc.w);
             }
             // The air right round the disc burns with it.
@@ -231,10 +232,21 @@
             c += (hash(gl_FragCoord.xy + fract(uTime)*61.0) - .5)/160.0;   // no bands in a long gradient
             gl_FragColor = vec4(c, 1.0);
         }`;
+    // How far below the level of the eye the sea ends for this camera (the sine of it). An endless
+    // sea would end at 0; this one ends where the picture does, and from high up that is several
+    // degrees lower. The whole sky is hung from there: the sun went out by its height above 0 and
+    // was gone in mid-air, well above the water (build 1492, asp67: "the sun faded out before it
+    // could even touch the horizon").
+    EngineSky.dip = cam => {
+        const v = cam.view, level = Math.hypot(v[2], v[10]), high = Math.max(0, cam.eye[1] + .35);   // the sea lies .35 below 0
+        const far = (cam.haze ? cam.haze[1] + 64 : 2000) - high * v[6];
+        return far > 0 ? Math.min(.3, Math.sin(Math.atan(high * level / far))) : .3;
+    };
     // Where the sun's disc is in this picture (middle and half size, 0 to 1), or null: the
     // bloom leaves it alone, the disc has a glow of its own and would drown in a second one.
     EngineSky.discOnScreen = (cam, sun) => {
-        const d = sun.dir, v = cam.view, x = v[0]*d[0]+v[4]*d[1]+v[8]*d[2], y = v[1]*d[0]+v[5]*d[1]+v[9]*d[2], z = -(v[2]*d[0]+v[6]*d[1]+v[10]*d[2]);
+        const dip = EngineSky.dip(cam), s = sun.dir, far = dip * s[1] + Math.sqrt(1 - dip * dip * (1 - s[1] * s[1]));
+        const d = [s[0] * far, s[1] * far - dip, s[2] * far], v = cam.view, x = v[0]*d[0]+v[4]*d[1]+v[8]*d[2], y = v[1]*d[0]+v[5]*d[1]+v[9]*d[2], z = -(v[2]*d[0]+v[6]*d[1]+v[10]*d[2]);
         if (z < .2 || sun.el < -3.4) return null;
         const t = cam.tanHalf, a = cam.aspect, R = EngineSky.SUN_SIZE/z;
         return [.5 + x/z/(t*a)/2, .5 + y/z/t/2, R/(t*a)/2, R/t/2];
@@ -272,7 +284,7 @@
                 gl.uniform3f(U.uUp, v[1]*t, v[5]*t, v[9]*t);
                 gl.uniform3f(U.uFwd, -v[2], -v[6], -v[10]);
                 gl.uniform1f(U.uTime, now / 1000); gl.uniform1f(U.uNight, night);
-                gl.uniform1f(U.uDusk, col.dusk); gl.uniform1f(U.uDawn, col.dawn);
+                gl.uniform1f(U.uDip, EngineSky.dip(cam)); gl.uniform1f(U.uDusk, col.dusk); gl.uniform1f(U.uDawn, col.dawn);
                 EngineSky.send(gl, U, heavens, col);
                 gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
                 gl.bindBuffer(gl.ARRAY_BUFFER, quad);

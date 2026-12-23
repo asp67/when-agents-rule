@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1492: the sun sets into the sea from every height (23 December 2026)
+
+**No rule, prompt or model-facing text changed.** The sky only.
+
+- The sun and its glow went out by the sun's height above a level horizon. The sea ends about 2,000
+  units out, so from a high camera its edge lies up to five degrees lower, and the sun faded in the
+  open sky. The sky now hangs from the edge of the sea the camera sees (`EngineSky.dip`); clouds,
+  stars and the moon with it. When the sun sets, and the light on the ground, are as before.
+- The moon is a cold silver disc at every height. It used to turn amber near the horizon.
+
 ## Build 1491: two signs of the race chart (23 December 2026)
 
 **No rule, prompt or model-facing text changed.** Pictures only.

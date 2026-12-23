@@ -135,3 +135,31 @@ test('one description of the sky for the sky, the sea and the haze', () => {
     assert.ok((A.fragment.match(/skyColour\(/g) || []).length >= 3, 'the sea and the far haze ask it');
     assert.ok(page.indexOf('js/engine/sky.js') > 0 && page.indexOf('js/engine/sky.js') < page.indexOf('js/engine/atmosphere.js'), 'loaded first');
 });
+
+// Build 1492. asp67, from a high camera: "the glow vanished well above the horizon and the sun
+// faded out before it could even touch the horizon". The sea ends where the picture does, and
+// from high up that is degrees below 0, where the sun went out.
+test('whatever the height of the camera, a body at 0 degrees stands on the edge of the sea it sees', () => {
+    const M = scope.M3D, tanHalf = Math.tan(10 * Math.PI / 180), dips = [];
+    for (const [halfH, pitch] of [[14, 5], [62, 7], [150, 9], [300, 12]]) for (const yaw of [0, 1, 4]) {
+        const dist = halfH / tanHalf, c = M.dimetricView(0, 0, dist, yaw, pitch * Math.PI / 180, 0), v = c.view;
+        const cam = { view: v, eye: c.eye, dir: c.dir, tanHalf, aspect: 1.6, haze: [dist + 1200, dist + 2136] };
+        // The last of the sea: a point on the water as deep in the picture as the picture goes.
+        const flat = Math.hypot(c.dir[0], c.dir[2]), ahead = [c.dir[0] / flat, c.dir[2] / flat];
+        const depth = dist + 2200, r = (depth + (c.eye[1] + .35) * c.dir[1]) / flat, p = [c.eye[0] + ahead[0] * r, -.35, c.eye[2] + ahead[1] * r];
+        const edge = .5 + (v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13]) / depth / tanHalf / 2;
+        const sun = el => ({ el, dir: [ahead[0] * Math.cos(el / 57.29578), Math.sin(el / 57.29578), ahead[1] * Math.cos(el / 57.29578)] });
+        const at0 = K.discOnScreen(cam, sun(0)), at2 = K.discOnScreen(cam, sun(2));
+        assert.ok(Math.abs(at0[1] - edge) < at0[3] * .1, `${halfH}/${pitch}: ${at0[1]} on ${edge}`);
+        assert.ok(at2[1] > edge + 2 * at2[3], 'two degrees up it is clear of the water');
+        if (!yaw) dips.push(deg(Math.asin(K.dip(cam))));
+    }
+    assert.ok(dips[0] < .5 && dips[3] > 4 && dips.every((d, i) => !i || d > dips[i - 1]), dips.join());
+    assert.match(read('js/engine/sky.js'), /d = normalize\(vec3\(d\.x, d\.y \+ uDip, d\.z\)\);/, 'and the sky is painted from there');
+});
+
+test('the moon is cold silver from the horizon to the top of its way', () => {
+    const face = read('js/engine/sky.js').match(/vec3 face = ([^;]+);/)[1], [r, g, b] = face.match(/vec3\(([\d.]+),([\d.]+),([\d.]+)\)/).slice(1).map(Number);
+    assert.ok(r < g && g < b && r > .8, 'bright, and cooler than white');
+    assert.doesNotMatch(face, /d\.y|mix/, 'its colour does not go by its height');
+});
