@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1493: the sun turns from a red-orange disc into white light (23 December 2026)
+
+**No rule, prompt or model-facing text changed.** The sky only.
+
+- The rising and setting sun had a dark ring: the glow began outside the disc and was brighter than
+  its rim. The glow now lies over the disc as well, and the disc never darkens it.
+- The sun is red-orange on the horizon, gold about two degrees up and white from four degrees. It
+  used to stay yellow with an orange rim well above that. Its glow goes the same way, and white
+  light burns through the clouds in front of it.
+
 ## Build 1492: the sun sets into the sea from every height (23 December 2026)
 
 **No rule, prompt or model-facing text changed.** The sky only.

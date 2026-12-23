@@ -62,7 +62,7 @@ test('the sky burns until just before the last of the sun is gone', () => {
     assert.equal(K.SUN_SIZE, 0.0245 / 2);
     const rim = K.SUN_SIZE * 180 / Math.PI, s = read('js/engine/sky.js');
     assert.doesNotMatch(s, /0?\.0245/, 'its size is written down once');
-    assert.equal((s.match(/uSunDisc\.xyz, \$\{EngineSky\.SUN_SIZE\}/g) || []).length, 2);
+    assert.equal((s.match(/uSunDisc\.xyz, \$\{EngineSky\.SUN_SIZE\}/g) || []).length, 1, 'the disc and its glow share one outline');
     assert.match(s, /R = EngineSky\.SUN_SIZE\/z;/, 'the bloom leaves out the disc that is drawn');
     // The moon goes by the sun (build 1487, asp67: "60% of the sunsize"), its halo by the moon.
     assert.equal(K.MOON_SIZE, K.SUN_SIZE * .6);
@@ -162,4 +162,25 @@ test('the moon is cold silver from the horizon to the top of its way', () => {
     const face = read('js/engine/sky.js').match(/vec3 face = ([^;]+);/)[1], [r, g, b] = face.match(/vec3\(([\d.]+),([\d.]+),([\d.]+)\)/).slice(1).map(Number);
     assert.ok(r < g && g < b && r > .8, 'bright, and cooler than white');
     assert.doesNotMatch(face, /d\.y|mix/, 'its colour does not go by its height');
+});
+
+// Build 1493. asp67: "it has a visible dark rim when it rises and stays orange red too long. It
+// should convert from a red orange disk to a bright white light."
+test('the sun is red-orange on the horizon and white light four degrees up', () => {
+    const s = read('js/engine/sky.js'), [lo, hi] = s.match(/float sunHeat\(\) \{ return smoothstep\(([\d.]+), ([\d.]+), uSunDisc\.y\); \}/).slice(1).map(Number);
+    const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const num = t => t.split(',').map(Number), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    const low = s.match(/vec3 fire = mix\(mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), limb\), vec3\(([^)]+)\), smoothstep\(([\d.]+), ([\d.]+), heat\)\);/);
+    const top = s.match(/fire = mix\(fire, vec3\(([^)]+)\), smoothstep\(([\d.]+), ([\d.]+), heat\)\);/);
+    const middle = el => { const heat = step(lo, hi, Math.sin(el / 57.29578)); return mix(mix(num(low[2]), num(low[3]), step(+low[4], +low[5], heat)), num(top[1]), step(+top[2], +top[3], heat)); };
+    const [r, g, b] = middle(0);
+    assert.ok(r > .95 && g < .7 && b < .3, 'red-orange: ' + middle(0));
+    assert.ok(middle(4).every(v => v > .92), 'white: ' + middle(4));
+    for (let el = 0; el < 6; el += .5) assert.ok(middle(el + .5)[2] >= middle(el)[2] - 1e-9, 'and never back');
+});
+
+test('the glow lies over the rim of the sun, so no dark ring stands between the two', () => {
+    const s = read('js/engine/sky.js'), glow = s.match(/c \+= uSunDisc\.w\*uDusk\*\([^;]+;/)[0];
+    assert.doesNotMatch(glow, /body|disc/, 'not cut out where the disc is');
+    assert.ok(s.indexOf(glow) < s.indexOf('c = mix(c, max(c, fire), disc*uSunDisc.w)'), 'the disc is laid on it, and never darkens it');
 });

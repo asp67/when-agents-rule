@@ -107,6 +107,9 @@
         uniform float uDuskNow;
         uniform vec4 uSunDisc, uMoonDisc;   // where each stands; w: how much of it there is
         uniform vec2 uBody;                 // the bearing of the one that shines
+        // How far the sun has burnt through the thick air: 0 as a red-orange disc on the horizon, 1 a few
+        // degrees up, as white light. Its disc and its glow go by this together.
+        float sunHeat() { return smoothstep(0.004, 0.066, uSunDisc.y); }
         vec3 skyColour(vec3 d) {
             float h = max(d.y, 0.0);
             vec3 c = mix(mix(uSkyLo, uSkyMid, smoothstep(0.0, 0.085, h)), uSkyHi, smoothstep(0.035, 0.30, h));
@@ -119,10 +122,11 @@
             // Its glow in the air: tight and golden at the rim, wide and orange beyond, lying flatter than
             // it is high, as haze over water does.
             float off_ = length(vec2(acos(min(near_, 1.0)), (d.y - uSunDisc.y)*0.9));
-            c += uSunDisc.w*(vec3(1.0,0.58,0.16)*0.42*exp(-max(0.0, off_ - ${(EngineSky.SUN_SIZE*1.06).toFixed(5)})*26.0) + vec3(0.62,0.22,0.035)*0.42*exp(-off_*6.0));
+            float heat_ = sunHeat();
+            c += uSunDisc.w*(mix(vec3(0.80,0.33,0.07), vec3(1.0,0.86,0.60), heat_)*0.42*exp(-max(0.0, off_ - ${(EngineSky.SUN_SIZE*1.06).toFixed(5)})*26.0) + mix(vec3(0.62,0.20,0.03), vec3(0.62,0.44,0.20), heat_)*0.42*exp(-off_*6.0));
             c += vec3(0.16,0.20,0.27)*uMoonDisc.w*(0.45*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.061)}) + 0.9*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.61)}));
             // At dusk the sky keeps its deep colour round the sun and leaves the white to it.
-            c /= 1.0 + 1.25*uDuskNow*max(0.0, max(c.r, max(c.g, c.b)) - 0.68 - 0.26*uSunDisc.w*exp(-off_*8.0));
+            c /= 1.0 + 1.25*uDuskNow*(1.0 - 0.8*heat_*uSunDisc.w*exp(-off_*6.0))*max(0.0, max(c.r, max(c.g, c.b)) - 0.68 - 0.26*uSunDisc.w*exp(-off_*8.0));
             return c;
         }`;
 
@@ -166,7 +170,7 @@
             d = normalize(vec3(d.x, d.y + uDip, d.z));      // from the horizon that is seen (EngineSky.dip)
             vec3 c = skyColour(d);
             float az = atan(d.x, d.z)/6.2831853, el = max(d.y, 0.0);      // az: once round is 1
-            float body = 0.0;
+            float body = 0.0, heat = sunHeat(), blaze = 0.0;
             // The sun: large and low, gold above and red where the thick air is.
             if (uSunDisc.w > 0.0) {
                 // Low over the sea the air bends its light: the disc sinks into itself, and its lower
@@ -175,13 +179,18 @@
                 vec3 p = onDisc(d, uSunDisc.xyz, ${EngineSky.SUN_SIZE});
                 p.y *= 1.0 + 0.17*low;
                 p.x += (noise(vec2(d.y*520.0, uTime*.35)) - .5)*0.055*sea_;
-                float rr = length(p.xy), disc = 1.0 - smoothstep(0.975 - .30*smoothstep(.055, .125, uSunDisc.y), 1.012 + .22*smoothstep(.055, .125, uSunDisc.y), rr);
-                // White gold in the middle, yellow toward the rim, orange where the thick air is.
-                float limb = sqrt(max(0.0, 1.0 - rr*rr)), high = smoothstep(.055, .125, uSunDisc.y);
-                vec3 fire = mix(vec3(1.0,0.76,0.22), vec3(1.0,1.0,0.80), smoothstep(0.0, 0.74, limb));
-                fire = mix(fire, vec3(1.0,0.99,0.90), high);
-                fire = mix(fire, fire*vec3(1.0,0.74,0.36), (1.0 - smoothstep(-0.004, 0.032, d.y))*0.66);
-                c = mix(c, fire, disc*uSunDisc.w); body = disc*uSunDisc.w;
+                float rr = length(p.xy), soft = smoothstep(.03, .10, uSunDisc.y);
+                float disc = 1.0 - smoothstep(0.975 - .30*soft, 1.012 + .22*soft, rr);
+                // The air right round the disc burns with it, and lies over the disc too: with the glow
+                // only outside, it was brighter than the rim and drew a dark ring (build 1493).
+                float out_ = max(0.0, rr - 1.0);
+                c += uSunDisc.w*uDusk*(mix(vec3(.12,.05,.0), vec3(.34,.31,.20), heat)*exp(-out_*3.4) + mix(vec3(.06,.02,.0), vec3(.20,.16,.09), heat)*exp(-out_*.9));
+                // Red-orange on the horizon, gold a finger's breadth above it, then white.
+                float limb = sqrt(max(0.0, 1.0 - rr*rr));
+                vec3 fire = mix(mix(vec3(1.0,0.47,0.11), vec3(1.0,0.63,0.20), limb), vec3(1.0,0.90,0.54), smoothstep(0.0, 0.5, heat));
+                fire = mix(fire, vec3(1.0,0.995,0.95), smoothstep(0.3, 1.0, heat));
+                c = mix(c, max(c, fire), disc*uSunDisc.w); body = disc*uSunDisc.w;
+                blaze = heat*uSunDisc.w*exp(-out_*1.3);      // where white light burns through a cloud
             }
             if (uMoonDisc.w > 0.0) {
                 vec3 p = onDisc(d, uMoonDisc.xyz, ${EngineSky.MOON_SIZE});
@@ -189,9 +198,6 @@
                 vec3 face = vec3(0.83,0.88,0.95)*(1.0 - 0.24*seas)*(1.0 - 0.14*p.z*p.z);
                 c = mix(c, face, disc*uMoonDisc.w); body = max(body, disc*uMoonDisc.w);
             }
-            // The air right round the disc burns with it.
-            float rim_ = uSunDisc.w > 0.0 ? length(onDisc(d, uSunDisc.xyz, ${EngineSky.SUN_SIZE}).xy) : 9.0;
-            c += (1.0 - body)*uSunDisc.w*uDusk*(vec3(.34,.27,.08)*exp(-max(0.0, rim_ - 1.0)*3.4) + vec3(.16,.09,.01)*exp(-max(0.0, rim_ - 1.0)*.9));
             // Banks of cloud standing on the horizon, and through the sun's hour long thin bars.
             vec2 q = vec2(az*80.0 + uTime*.006, el*42.0);
             float n = puffs(q, 80.0);
@@ -218,9 +224,9 @@
             float before = pow(max(dot(d, uSunDisc.xyz), 0.0), 34.0)*uDusk*uSunDisc.w;
             vec3 dark = mix(vec3(.34,.135,.10), vec3(.40,.20,.20), uDawn), edge = mix(vec3(1.0,.66,.26), vec3(1.0,.74,.52), uDawn);
             vec3 body_ = mix(mix(shade, bright, lit), mix(dark*(1.0 + .5*lit), edge, smoothstep(.55,.0,cloud)*.8), before*.85);
-            c = mix(c, body_, cloud*mix(.86,.55,uNight)*(1.0 - .90*body));
+            c = mix(c, body_, cloud*mix(.86,.55,uNight)*(1.0 - .90*body)*(1.0 - .92*blaze));
             c = mix(c, mix(uSkyHi*.9 + vec3(.16,.03,.05), mix(vec3(.96,.45,.28), vec3(.97,.58,.52), uDawn), toward*.75), bars*.55*(1.0 - before)*(1.0 - body));
-            c = mix(c, mix(dark*1.05, edge, .30*body), streak*mix(.62, .90, max(body, before)));
+            c = mix(c, mix(dark*1.05, edge, .30*body), streak*mix(.62, .90, max(body, before))*(1.0 - .85*blaze));
             if (uNight > .35) {
                 vec2 g = vec2(az*1320.0, el*210.0), cell = floor(g);
                 cell.x = mod(cell.x, 1320.0);
