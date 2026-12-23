@@ -6,6 +6,75 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1485: land remembered is faded, a fog that drifts, no line in the sea (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves. The fog lies where it lay, and with every tree and mine taken away the picture of unscouted land is the same to the last pixel.
+
+- **Land out of sight is drawn in faded colour** (asp67: it "helped with understanding that the state of this area resembles the last remembered state"). For a player build 1484 had put a bright haze there in place of the dark veil; a player now sees what a spectator sees, no veil and a third of the colour. For a spectator it was half of the colour, which was hard to see beside a light fog.
+- **The fog is drifting sheets and no longer a surface** (asp67: "like a solid snow cover"). Its relief had a lit side and a far side. It has none now: three sheets one above the other pass at their own pace, and where they are thin the ground shows faintly through.
+- **The dark line across the sea is gone** (asp67: "What is this line?"). The open sea lies a little below the island's own water, and the shade in corners of build 1479 took that step for a corner. The open sea is drawn after it now.
+
+**Tests:** `tests/fog-sight.test.cjs`, `tests/air-and-mist.test.cjs`, `tests/lit-windows-corner-shade.test.cjs`.
+
+## Build 1484: a smaller sun, a fog that is fog (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves. The fog lies where it lay and hides what it hid.
+
+- **The sun is half the size** (asp67), and its halo and the last moments of its setting go by the smaller disc.
+- **The fog of war is a light to medium grey fog** (asp67: "much more like a fog than a veil"). It was a dark sheet. It billows, with lighter crests and darker hollows, is torn at its edge, and turns a darker grey by night. Land seen once and out of sight lies in a thin haze of the same fog. The ghost light in it is as strong as in build 1483. Low has the same grey without the billows.
+
+**Tests:** `tests/sky.test.cjs`, `tests/air-and-mist.test.cjs`, `tests/fog-sight.test.cjs`.
+
+## Build 1483: the sky without a seam, the ghost light only where nobody has been (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **The seam in the sky is gone** (asp67). Clouds and stars were laid out by the bearing, which starts again in the north, and there they were cut from the horizon up. They close into a ring now.
+- **The ghost light stays on unexplored land** (asp67). It also lay over land seen once and out of sight, at two thirds of its strength. That land has its grey veil and nothing else.
+- **The light is half as strong** (asp67).
+
+**Tests:** `tests/sky.test.cjs`, `tests/air-and-mist.test.cjs`.
+
+## Build 1482: a sky, a charge, soft capes, a look for each people (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves. A charge is how the last steps to the enemy look; speed, reach and the moment of the blow are the rules' own, as before.
+
+- **The sun and the moon cross a sky.** Both rise in the east and set in the west, on a straight line that leans 30 degrees from the upright from the horizon on (asp67). The sky burns until just before the last of the sun is gone, the moon comes up some 46 seconds later, and the sea mirrors all of it. The shadows follow the same body. Noon light is what it was. Drawn from Balanced up in the two lit styles, and only when the horizon is in the picture; Low has the new path without a sky, Simple lighting is unchanged.
+- **Run and gallop on the attack.** A melee unit that closes in on its enemy breaks into a run with the weapon raised, a horse gallops, the lances come down.
+- **Soft capes** that lag, stream and swing through. They cost no extra draw.
+- **A shield for each people.** Rome keeps its scutum.
+- **The samurai holds his sword with both hands, the jaguar warrior wears the jaguar's head and spots, and an archer has an arrow on the string**, which points where the arrow will fly.
+
+Measured at 1600 × 900: about 1 ms more a frame while the horizon is in view, and 1.5 ms more than build 1478 with 120 soldiers charging at once.
+
+**Tests:** `tests/sky.test.cjs`, `tests/charge-and-capes.test.cjs`.
+
+## Build 1481: ghost light in the fog, icons without words, weapons held right (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** Neither the rules hash nor the harness hash moves.
+
+- **A pale blue light in the fog of war**, faint and drifting, a little stronger along the edge. In the two lit styles, from Balanced up; on Low the fog is as it was.
+- **The resource row is icons and numbers.** Four small sculptures and the player's own worker, all seven peoples drawn at one scale. The name is the tooltip and is read aloud by a screen reader.
+- **Every weapon was checked in the hand** (asp67: the phalanx's spears ended at the hand). A spear now runs through the fist with a butt spike behind; spearmen, riders and the charioteer thrust instead of slashing or tipping the shaft backwards; the priest's staff stands upright as he heals; the sling is whirled twice and let go; the elite archer's quiver lies over the cape. The blow lands at the same moment as before.
+
+**Tests:** `tests/weapon-grip.test.cjs`, `tests/hud-icons.test.cjs`, `tests/air-and-mist.test.cjs`.
+
+## Builds 1479 and 1480: light and sound (23 December 2026)
+
+**Nothing in a match changes, no score, and nothing a model reads.** The rules hash and the harness hash stay as they are. asp67 chose each of these from side-by-side comparisons.
+
+- **Walls in the sun are clean (1479).** The shadow map read its depth from `gl_FragCoord`, which on some cards has only 11 bits: sunlit walls were striped. It now comes with full precision.
+- **Lit windows by night (1479)**, where a building has panes. Greek buildings and the houses of Egypt and the Maya have none and stay dark.
+- **Shade in corners and under eaves (1479)**, on High, from the scene's own depth.
+- **A wide glow round lights (1480)** in the Cinematic style: the bright parts are halved six times and added back up. A worker's lantern has a halo and a pool of light, in as many draws as before. On High the colours get a finishing touch.
+- **Distance (1480):** a far sound loses some of its brightness and nothing else.
+- **Trebuchets and the fallen (1480):** the throw, the stone landing, and a soft tumble when someone falls. The renderer and the sound know of it, the rules do not, so replays of older matches have it too.
+- **A living background (1480):** surf, birds, crickets, an owl, gusts. The wind steps back for them.
+
+Measured on the game's own sound, before and after: quieter by 0.2 to 2.8 LU in eleven of thirteen scenes, 0.4 louder on a quiet day inland (the birds) and 1.0 at a siege, where the throw used to be silent.
+
+**Tests:** `tests/lit-windows-corner-shade.test.cjs`, `tests/wide-glow-living-sound.test.cjs`.
+
 ## Build 1478: an MCP seat chooses between the full state and what changed (23 December 2026)
 
 **No rule changes, no score, and nothing for library seats.** The prompt stays `agents-rule-v119`, and neither the rules hash nor the harness hash moves. MCP seats are offered something new, so do not pool their matches from before and after. **Restart the hub (0.4.0) and let the harness reload its tools.**

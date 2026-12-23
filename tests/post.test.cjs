@@ -9,7 +9,7 @@ const src = f => fs.readFileSync(path.join(__dirname, '../js/engine/' + f + '.js
 // A card that writes down what it is asked. Constants answer with their own names.
 function card({ version = 2, complete = true, maxSamples = 8 } = {}) {
     const calls = []; let id = 0;
-    const own = { warVersion: version, calls,
+    const own = { warVersion: version, calls, getExtension: () => ({}),
         getParameter: () => maxSamples, isEnabled: () => true,
         checkFramebufferStatus: () => (complete ? 'FRAMEBUFFER_COMPLETE' : 'FRAMEBUFFER_UNSUPPORTED') };
     for (const k of ['Buffer', 'Renderbuffer', 'Framebuffer', 'Texture']) own['create' + k] = () => ({ kind: k, id: ++id });
@@ -98,7 +98,8 @@ test('the bloom reads the scene it is handed and copies the frame only when it i
     const gl = card(), bloom = B.create(gl), scene = { tex: { kind: 'Texture', id: 'scene' }, w: 1344, h: 756 };
     assert.equal(bloom.apply(1920, 1080, 0.3, scene), true);
     assert.equal(named(gl, 'copyTexSubImage2D').length, 0, 'no copy of the frame');
-    assert.deepEqual(named(gl, 'texImage2D').map(c => [c[3], c[4]]), [[480, 270], [480, 270]], 'the two quarter targets, and no texture of the frame\'s size');
+    assert.deepEqual(named(gl, 'texImage2D').map(c => [c[3], c[4]]), [[960, 540], [480, 270], [240, 135], [120, 67], [60, 33], [30, 16]], 'each half of the last, and no texture of the frame\'s size');
+    assert.ok(named(gl, 'texImage2D').every(c => c[2] === 'RGBA16F' && c[7] === 'HALF_FLOAT'), 'fine enough for a faint wide glow');
     assert.deepEqual(named(gl, 'uniform2f').find(c => c[0] === 'uTexel'), ['uTexel', 1 / 1344, 1 / 756]);
     assert.ok(named(gl, 'bindTexture').some(c => c[1] === scene.tex));
     // As before where the scene went straight into the canvas.
@@ -106,11 +107,18 @@ test('the bloom reads the scene it is handed and copies the frame only when it i
     direct.apply(1920, 1080, 0.3);
     assert.deepEqual(named(gl2, 'copyTexSubImage2D'), [['TEXTURE_2D', 0, 0, 0, 0, 0, 1920, 1080]]);
     assert.deepEqual(named(gl2, 'uniform2f').find(c => c[0] === 'uTexel'), ['uTexel', 1 / 1920, 1 / 1080]);
-    assert.equal(named(gl2, 'texImage2D').length, 3);
+    assert.equal(named(gl2, 'texImage2D').length, 7);
+    // Every size is added to the next larger one, the last to the canvas, and by night it begins lower.
+    const to = named(gl, 'bindFramebuffer').slice(-6).map(c => c[1]);
+    assert.equal(to[5], null); assert.equal(new Set(to).size, 6);
+    assert.ok(B.threshold(1) < B.threshold(0.5) && B.threshold(0.5) === B.threshold(0) && B.threshold() === B.FROM.day);
+    // A card without half floats has the same glow in eight bits.
+    const old = card({ version: 1 }); B.create(old).apply(640, 360, 0.3);
+    assert.ok(named(old, 'texImage2D').every(c => c[2] === 'RGBA' && c[7] === 'UNSIGNED_BYTE'));
 });
 
 test('what the governor takes off the resolution comes off the scene where there is a target, off the canvas where there is none', () => {
-    const scope = load(['js/simulation/island.js', 'math3d', 'mesh', 'texgen', 'buildings', 'units', 'atmosphere', 'post', 'gamerenderer']);
+    const scope = load(['js/simulation/island.js', 'math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'post', 'gamerenderer']);
     const R = scope.window.EngineRenderer;
     scope.window.devicePixelRatio = 1.25;
     const r = Object.assign(Object.create(R.prototype), { gl: card(), qualityChoice: 'auto', _governor: { scale: 0.75 }, graphicsQuality: 'cinematic', postUpscale: true });
@@ -141,8 +149,8 @@ test('what the governor takes off the resolution comes off the scene where there
 test('the frame: a picture of its own only when one is wanted, never for the second picture', () => {
     const s = src('gamerenderer');
     const body = s.slice(s.indexOf('        _drawPicture(cam, atmosphere, now, rect, inset) {'), s.indexOf('        _drawSecond(view, now, deltaTime, atmosphere) {'));
-    assert.match(body, /if \(!inset\) \{\s+const s = this\.sceneScale > 0 && this\.sceneScale < 1 \? this\.sceneScale : 1, focus = this\._focusAmount\(\);\s+if \(\(s < 1 \|\| focus > 0 \|\| this\.postAlways\) && this\._post\(\)\) \{/);
-    assert.match(body, /const sw = Math\.max\(1, Math\.round\(CW \* s\)\), sh = Math\.max\(1, Math\.round\(CH \* s\)\);\s+if \(this\._postFx\.begin\(sw, sh\)\) \{ own = \{ s, focus, sh \}; rect = \[0, 0, sw, sh\]; \}/);
+    assert.match(body, /if \(!inset\) \{\s+const s = this\.sceneScale > 0 && this\.sceneScale < 1 \? this\.sceneScale : 1, focus = this\._focusAmount\(\);\s+const shade = this\._cornerShade\(\), tone = this\._finish\(atmosphere\.night, now\), wanted = s < 1 \|\| focus > 0 \|\| this\.postAlways \|\| !!tone;\s+if \(\(wanted \|\| shade > 0\) && this\._post\(\)\) \{/);
+    assert.match(body, /const sw = Math\.max\(1, Math\.round\(CW \* s\)\), sh = Math\.max\(1, Math\.round\(CH \* s\)\);\s+if \(this\._postFx\.begin\(sw, sh\)\) \{ own = \{ s, focus, sh, shade, tone, wanted \}; rect = \[0, 0, sw, sh\]; \}/);
     assert.match(body, /else \{ this\._postFx = null; this\._postFailed = true; \}/, 'a card that refuses: the canvas shrinks again');
     // Onto the canvas after the fog and the rings, before the bloom, and the bars after both at the canvas's size.
     const at = t => { const i = body.indexOf(t); assert.ok(i > 0, t); return i; };
@@ -151,14 +159,14 @@ test('the frame: a picture of its own only when one is wanted, never for the sec
     assert.ok(at('this._bloom.apply(') < at('draw(this._dl.bars, 1);'));
     assert.match(body, /sharpen: own\.s < 1 \? EnginePost\.SHARPEN : 0,/);
     assert.match(body, /focus: own\.focus > 0 \? \[this\._focusNow == null \? F\.line : this\._focusNow, F\.band, F\.blur \* own\.focus \* own\.sh \/ 1080\] : null/);
-    assert.match(body, /_bloom\.apply\(this\.PW \|\| this\.W, this\.PH \|\| this\.H, 0\.22 \+ 0\.3 \* atmosphere\.night, own \? this\._postFx\.scene : null\)/);
+    assert.match(body, /_bloom\.apply\(this\.PW \|\| this\.W, this\.PH \|\| this\.H, 0\.22 \+ 0\.42 \* atmosphere\.night, own \? this\._postFx\.scene : null, atmosphere\.night,\s+sky \? EngineSky\.discOnScreen\(cam, heavens\.sun\) : null\)/);
     assert.match(s, /if \(this\._postFailed\) \{ this\._postFailed = false; this\._sizeCanvas\(\); \}/);
     // Focus is on (build 1190, switched on from stills); the measuring switch is not.
     assert.match(s, /this\.postUpscale = true;\s+this\.tiltShift = true;\s+this\.postAlways = false;/);
 });
 
 test('a short exposure affects moving bodies only and is bounded across zoom and cuts',()=>{
-    const s=load(['js/simulation/island.js','math3d','mesh','texgen','buildings','units','atmosphere','post','gamerenderer']);
+    const s=load(['js/simulation/island.js','math3d','mesh','texgen','buildings','units','sky','atmosphere','post','gamerenderer']);
     const r=Object.create(s.EngineRenderer.prototype);
     r.PH=1080;
     const view=s.M3D.identity();
@@ -185,7 +193,7 @@ test('a short exposure affects moving bodies only and is bounded across zoom and
 });
 
 test('swing interpolation crosses the timer wrap but ignores target resets and frozen views',()=>{
-    const s=load(['js/simulation/island.js','math3d','mesh','texgen','buildings','units','atmosphere','post','gamerenderer']);
+    const s=load(['js/simulation/island.js','math3d','mesh','texgen','buildings','units','sky','atmosphere','post','gamerenderer']);
     const r=Object.create(s.EngineRenderer.prototype);
     const u={isAttacking:true,attackTimer:950};
     r.units=[u]; r.beginSimStep(); u.attackTimer=0;

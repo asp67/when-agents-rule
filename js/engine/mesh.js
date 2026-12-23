@@ -1707,6 +1707,38 @@
      }
      return parts;
     }
+    // A slice of a low cone facing +Z, from angle a0 to a1: a painted quarter of a round shield.
+    EngineMesh.wedge = (r, h, a0, a1, n = 6) => {
+        const positions=[],normals=[],uvs=[],indices=[];
+        const corner=(x,y,z,normal)=>{ positions.push(x,y,z); normals.push(...normal); uvs.push(x/r*.5+.5,y/r*.5+.5); return positions.length/3-1; };
+        const tip=corner(0,0,h,[0,0,1]);
+        for (let i=0,last;i<=n;i++) {
+            const a=a0+(a1-a0)*i/n, x=Math.cos(a), y=Math.sin(a), q=corner(x*r,y*r,h*.35,[x*.35,y*.35,.87]);
+            if (i) indices.push(tip,last,q);
+            last=q;
+        }
+        return {positions,normals,uvs,indices};
+    };
+    // A cape cut from one piece of cloth: gathered at the shoulders, three soft folds, a round
+    // hem, a front and a back. It hangs straight here; the shader bends it (drape in
+    // atmosphere.js, EngineUnits.capeMotion). hang: how far down each corner lies, 0 to 1.
+    EngineMesh.capeSheet = (top,hem,L,cols=8,rows=6) => {
+        const positions=[],normals=[],uvs=[],indices=[],hang=[],at=(i,j)=>{
+            const u=i/cols*2-1, c=j/rows, w=(top+(hem-top)*Math.pow(c,.75))/2;
+            const wrap=.115*u*u*(1-.62*c), fold=.046*Math.cos(u*Math.PI*2.5)*(.10+.90*c)*(1-.35*u*u);
+            return [u*w,-L*c*(1-.075*u*u*c),wrap+fold];
+        };
+        const n=(cols+1)*(rows+1);
+        for (const back of [0,1]) for (let j=0;j<=rows;j++) for (let i=0;i<=cols;i++) {
+            const a=at(Math.max(0,i-1),j),b=at(Math.min(cols,i+1),j),d=at(i,Math.max(0,j-1)),e=at(i,Math.min(rows,j+1)),q=at(i,j);
+            const x=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],y=[d[0]-e[0],d[1]-e[1],d[2]-e[2]];
+            let m=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]]; const l=(Math.hypot(...m)||1)*(back?-1:1); m=m.map(v=>v/l);
+            const edge=(i===0||i===cols||j===rows)?0:1, t=.011*edge;
+            positions.push(q[0]+m[0]*t,q[1]+m[1]*t,q[2]+m[2]*t); normals.push(...m); uvs.push(i/cols,j/rows); hang.push(j/rows);
+        }
+        for (let j=0;j<rows;j++) for (let i=0;i<cols;i++) { const a=j*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1; indices.push(a,c,b,b,c,d, a+n,b+n,c+n,b+n,d+n,c+n); }
+        return {positions,normals,uvs,indices,hang};
+    };
     // Riders and coats share the same component meshes. Build only on first use.
     let mount;
     EngineMesh.mountParts = () => mount || (mount = makeMount());

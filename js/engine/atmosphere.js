@@ -55,6 +55,7 @@
         moonGain: 4.6,                      // at night: the night's light squared, times this. A moon that models shapes
         fillSky: 0.55, fillFloor: 0.03,     // how much of the sky's colour comes down as fill, and a floor under it
         nightFill: [0.04, 0.065, 0.13],     // what a clear night adds, so shade is dark blue and not black
+        darkFill: 0.62,                     // with neither sun nor moon up: how much of the moon's light the sky gives instead
         bounce: 0.10,                       // how much of the key light the ground sends back up
         fillLow: 0.25,                      // how much of the sky fill reaches a face that looks down
         ground: { summer: [0.55, 0.70, 0.35], desert: [0.90, 0.75, 0.50], winter: [0.85, 0.90, 1.0] },
@@ -106,7 +107,9 @@
     // saturation) and the strength of the rim.
     // lower: how many times lower the light stands than at noon (noon's height over this
     // hour's), where it moves; left out, it stands where it always has.
-    EngineAtmosphere.lighting = (seconds, sun, sky, theme='summer', lower=1) => {
+    // heavens: what stands in the sky (EngineSky.heavens). The key light is then the sun's or
+    // the moon's own and is gone while neither is up; the dark sky fills in for part of it.
+    EngineAtmosphere.lighting = (seconds, sun, sky, theme='summer', lower=1, heavens=null) => {
         const L=EngineAtmosphere.LIGHT, day=EngineAtmosphere.daylight(seconds,sun,sky,theme);
         const sunk=lower>1?Math.pow(lower,EngineAtmosphere.SUN.comp):1;
         const n=day.night, dusk=4*n*(1-n), ground=L.ground[theme]||L.ground.summer;
@@ -114,6 +117,11 @@
         const key=day.sun.map((v,i)=>{
             const sunlit=L.skyUp[i]+v*L.sunUp;                           // flat ground in full sun, as it looked
             const byDay=Math.max(0,(sunlit*sunlit-fillHigh[i])/L.sunUp), byNight=v*v*L.moonGain;
+            if(heavens){
+                const sunIn=heavens.sun.lit, moonIn=heavens.moon.lit;
+                fillHigh[i]+=byNight*n*(1-moonIn)*(1-sunIn)*L.darkFill;
+                return (byDay*sunIn*Math.pow(1-n,.55)*(1+dusk*L.duskKey[i]*1.6)+byNight*n*moonIn)*sunk;
+            }
             return (byDay+(byNight-byDay)*n)*(1+dusk*L.duskKey[i])*sunk;
         });
         const fillLow=key.map((v,i)=>v*ground[i]*L.bounce+fillHigh[i]*L.fillLow);
@@ -157,6 +165,24 @@
             return uFoundation < 0.0 ? h : mix(h, uFoundation, smoothstep(0.0,1.5,p.y));
         }
         #endif`;
+    // Cloth (build 1482). The fraction of a corner's bone number says how far down a cape it
+    // lies; bent like that, one sheet hangs, streams and swings. k is how this unit's cape
+    // hangs now and no bone (EngineUnits.capeMatrix), in the slot behind the last of them:
+    // [height, depth, length, sway] [tilt, curl, flutter, phase].
+    const CLOTH = EngineAtmosphere.CLOTH_SLOT = 20;
+    const drape = `
+        uniform mat4 uBones[${CLOTH + 1}];
+        float hangs(float b) { return max(0.0, b - floor(b + 0.5))/0.48; }
+        vec3 drape(vec3 p, float c, out float bend) {
+            mat4 k = uBones[${CLOTH}];
+            float A = k[1].y + (k[1].y < 0.0 ? -0.001 : 0.001), B = k[1].x, L = k[0].z, a = B + A*c;
+            float at = c*4.6 - k[1].w + p.x*3.0, q = p.z - k[0].y + k[1].z*c*sin(at);
+            p.y += L*(c - (sin(a) - sin(B))/A) - sin(a)*q;
+            p.z = k[0].y - L*(cos(B) - cos(a))/A + cos(a)*q;
+            p.x += k[0].w*L*c*c;
+            bend = a - k[1].z*(sin(at) + 4.6*c*cos(at))/L;
+            return p;
+        }`;
     EngineAtmosphere.vertex = `
         ${landHeight}
         attribute vec3 aPosition, aNormal;
@@ -179,7 +205,7 @@
         // A unit's limbs (overhaul step A4): each vertex names the bone it hangs on and is
         // moved by that bone's matrix before the unit's own. Bone 0 is none. uSkin says
         // whether the mesh being drawn has bones at all.
-        uniform mat4 uBones[17];
+        ${drape}
         uniform float uSkin;
         uniform vec2 uUvOffset;
         uniform mediump float uGrassTime, uVegetation, uGust;
@@ -212,6 +238,13 @@
             vec3 normal = aNormal;
             if (uSkin > 0.5) {
                 mat4 bone = uBones[int(aBone + 0.5)];
+                float hang = hangs(aBone);
+                if (hang > 0.0) {
+                    float bend;
+                    local.xyz = drape(local.xyz, hang, bend);
+                    float c = cos(bend), s = sin(bend);
+                    normal = vec3(normal.x, c*normal.y - s*normal.z, s*normal.y + c*normal.z);
+                }
                 local = bone * local;
                 normal = mat3(bone) * normal;      // a bone turns about a pivot: no scale to undo
             }
@@ -328,6 +361,10 @@
         uniform vec4 uLocalLights[3];
         uniform vec3 uShadowRight, uShadowUp;
         uniform float uShadowDepthPerTexel;
+        // The sky (js/engine/sky.js). uSkyOn: it is drawn, so the sea mirrors it and the far
+        // sea goes into it. uShine: how much of the sun or the moon is up, 0 between the two.
+        uniform float uSkyOn, uShine;
+        ${window.EngineSky.glsl}
         uniform float uUnlit, uAlpha, uTime, uNight, uMaterial, uAtmosphere, uShadowStrength, uShadowTexel;
         uniform vec2 uHaze;
         uniform vec4 uAir;
@@ -488,7 +525,62 @@
             if (uMist > 0.5) {
                 vec2 q = vWorld.xz*0.026;
                 float bank = waveField(q + uTime*vec2(0.021,0.012)).x*0.62 + waveField(q*2.4 - uTime*vec2(0.017,0.029)).x*0.38;
-                t.rgb *= (0.86 + 0.30*bank)*mix(vec3(1.0), vec3(0.34,0.40,0.56), uNight);
+                if (uMist > 1.5) {
+                    // A bank of cloud with a ghost light in it (build 1481): three sizes of billow,
+                    // turned to the hour's light, greyer than the land by night.
+                    vec3 a = waveField(q*0.62 + uTime*vec2(0.012,0.007)), b = waveField(q*1.55 - uTime*vec2(0.010,0.016)), c = waveField(q*4.1 + uTime*vec2(0.020,-0.011));
+                    float billow = a.x*0.5 + b.x*0.33 + c.x*0.17;
+                    vec3 up = normalize(vec3(-(a.yz*0.75 + b.yz*0.85 + c.yz*0.55)*0.62, 1.0)).xzy;
+                    vec3 sky_ = mix(uFillLow,uFillHigh,0.75), light = sky_*(1.02 + 0.34*billow) + uKey*max(dot(up, uSunDir), 0.0)*(0.70 + 0.50*billow);
+                    const vec3 eye_ = vec3(0.30,0.45,0.25);
+                    // The fog itself (build 1485; asp67 on the one before: "like a solid snow
+                    // cover"). It has no lit side and no far side, which is what made a surface of
+                    // it. It is three soft sheets one above the other, seen past each other as the
+                    // camera moves, each pushed about by the one below, drifting at its own pace.
+                    // Where they are thin the ground shows faintly through. The smallest wisps go
+                    // with distance, or the far fog would be wool.
+                    vec2 lean = (uEye.xz - vWorld.xz)/max(uEye.y - vWorld.y, 1.0); lean *= min(1.0, 2.5/max(length(lean), 0.001));
+                    mat2 drift = mat2(0.90,-0.44,0.44,0.90);        // the way the wind goes; the sheets are drawn out along it
+                    vec2 f0 = drift*vWorld.xz, fl = drift*lean;
+                    vec3 s1 = waveField((f0 + fl*2.0)*vec2(0.0085,0.0140) + uTime*vec2(-0.006,0.001) + 9.0);
+                    vec3 s2 = waveField((f0 + fl*7.0)*vec2(0.0180,0.0330) + vec2(s1.z,-s1.y)*0.70 + uTime*vec2(-0.022,0.004) + 23.0);
+                    vec3 s3 = waveField((f0 + fl*13.0)*vec2(0.0400,0.0780) + vec2(s1.z,-s1.y)*0.80 + vec2(s2.z,-s2.y)*0.90 + uTime*vec2(-0.066,0.010) + 51.0);
+                    float s4 = waveField((f0 + fl*16.0)*vec2(0.0900,0.1850) + vec2(s2.z,-s2.y)*1.20 + vec2(s3.z,-s3.y)*0.90 + uTime*vec2(-0.200,0.030) + 77.0).x;
+                    float near_ = 1.0 - smoothstep(120.0, 460.0, vDepth);
+                    float body = mix(s1.x*0.40 + s2.x*0.36 + s3.x*0.24, s1.x*0.24 + s2.x*0.27 + s3.x*0.29 + s4*0.20, near_);
+                    float dense = smoothstep(0.31, 0.66, body);
+                    vec3 fog = t.rgb*(0.78 + 0.18*dense)*mix(vec3(1.0), light/max(dot(light, eye_),0.001), 0.08*(1.0 - uNight))*mix(vec3(1.0), vec3(0.62,0.63,0.63), uNight);
+                    // What the ghost light is measured on: the dark mist it was made for and
+                    // approved over. What it adds there it adds here, no more and no less.
+                    vec3 lit = vec3(0.0567,0.0665,0.0897)*light;
+                    lit = mix(lit, dot(lit, eye_)*vec3(0.86,0.99,1.14), 0.62*uNight)*(1.0 - 0.34*uNight);
+                    // Threads of cold blue wander through the bank, dim, widen and gather again, and
+                    // more of it comes through along the shore of what is known, where the bank is
+                    // thin. All of it is made of place and time and of how thick the fog is drawn
+                    // there anyway, so it tells nothing of what lies under it.
+                    float n = waveField(q*1.25 + (a.yz + b.yz)*0.30 + uTime*vec2(-0.013,0.010) + 17.0).x*0.68
+                        + waveField((q*1.25 + (a.yz + b.yz)*0.30 + uTime*vec2(-0.013,0.010))*2.4 + 5.0).x*0.32;
+                    float thread = max(0.0, 1.0 - abs(n - 0.5)*(4.6 + 5.0*b.x))*smoothstep(0.18, 0.66, c.x*0.55 + b.x*0.45);
+                    float where = 0.18 + 0.82*smoothstep(0.26, 0.62, waveField(q*0.42 + uTime*vec2(0.006,-0.009) + 41.0).x);
+                    float breath = 0.68 + 0.32*sin(uTime*0.55 + a.x*9.0);
+                    float thick = t.a*0.913, shore = 1.0 - smoothstep(0.66,0.98,thick);
+                    float glow = ((thread*thread*thread*0.84 + thread*0.19)*where + shore*(0.19 + 0.64*waveField(q*2.6 + uTime*vec2(0.03,-0.02)).x))*breath;
+                    vec3 ghost = mix(vec3(0.17,0.60,1.28), vec3(0.38,0.84,1.28), smoothstep(0.30,0.72,waveField(q*0.37 + 71.0).x));
+                    lit *= 0.90 + 0.10*uNight;
+                    vec3 haunted = lit + ghost*glow*mix(0.42, 0.30, uNight);
+                    // The bank lies over all of the fog, its light only over land nobody has seen.
+                    // How thick the fog is drawn tells them apart: .91 there (.80 for a
+                    // spectator), nothing over land seen once (FogOfWarManager.FOG_TONES), and in
+                    // between the soft edge. Half of the light it had at first, as the eye sees
+                    // it: taken after the root (asp67, build 1483).
+                    float unseen = smoothstep(0.72, 0.88, t.a);
+                    float thin = mix(0.58, 1.04, dense);           // how much of the fog's thickness is here
+                    t.rgb = fog + 0.5*unseen*0.913/thin*(sqrt(haunted/(1.0 + 0.35*haunted)) - sqrt(lit/(1.0 + 0.35*lit)));
+                    // Thicker where the sheets lie over each other, thinner between them; and its
+                    // edge is torn like fog and not drawn like a line.
+                    bank = 2.2*(1.0 - t.a)*dense;
+                    t.a *= thin;
+                } else t.rgb *= (0.86 + 0.30*bank)*mix(vec3(1.0), vec3(0.54,0.57,0.62), uNight);
                 t.a = min(1.0, t.a*(1.0 + 0.16*bank));
             }
             vec3 base = t.rgb * uTint * vInst.rgb;
@@ -635,7 +727,7 @@
             // Emphasise the sun-facing slopes from the actual mesh normals.
             if (uMaterial > 0.5 && uMaterial < 1.5)
                 base *= 1.0 + mix(3.2,1.65,smoothstep(650.0,1700.0,vDepth))
-                    * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water);
+                    * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water) * uShine;
             #endif
             float sun = max(dot(n,uSunDir),0.0);
             vec3 legacy = base*(uAmbient + uSunColor*sun);
@@ -747,6 +839,18 @@
                 float wrap = max(0.0, (dot(n, uSunDir) + 0.35) / 1.35) * 0.16;
                 col += albedo * uKey * (back * 0.38 + wrap) * uReliefStrength;
             }
+            // Lit windows: a building's panes are a batch of their own (EngineBuildings, pane):
+            // 10 the dark opening, 11 a paper screen. From dusk some rooms are up and some
+            // asleep, by where they are, so a house keeps its own from night to night; each
+            // breathes a little, like a flame. Nobody is in while the house is being built.
+            if (uMaterial > 9.5 && uNight > 0.12 && uBuildHeight <= 0.0) {
+                vec2 room = vec2(vWorld.x*0.55 + vWorld.y*0.9, vWorld.z*0.55 - vWorld.y*0.7);
+                float awake = smoothstep(0.20, 0.32, waveField(room + 40.0).x + 0.16*(1.0 - uNight));
+                float lamp = smoothstep(0.12, 0.62, uNight)*awake;
+                float flame = 0.92 + 0.06*sin(uTime*5.1 + room.x*3.0) + 0.04*sin(uTime*8.7 + room.y*5.0);
+                if (uMaterial > 10.5) col = mix(col, vec3(1.75,0.86,0.30)*(0.80 + 0.20*flame), lamp*0.80);
+                else col = mix(col, vec3(3.1,1.25,0.27)*(0.70 + 0.50*waveField(vWorld.xy*2.3 + vWorld.zy*1.9).x)*flame, lamp);
+            }
             if (water > 0.01) {
                 // World coordinates keep offshore and coastal waves continuous.
                 // Both scales ride the same current instead of fighting each
@@ -771,7 +875,26 @@
                 body=mix(body,body*vec3(1.24,1.30,1.10)+vec3(0.015,0.035,0.025),shallow);
                 float caustic=waveField(p*0.46).x*waveField(turn*p*0.39+vec2(3.1,7.7)).x;
                 body*=1.0+0.55*shallow*detail*smoothstep(0.28,0.52,caustic);
-                vec3 sea=mix(body*mix(vec3(1.0),vec3(0.38,0.48,0.65),uNight),uSky*0.72,fresnel*0.8*(1.0-0.5*shallow));
+                vec3 sea=mix(body*mix(vec3(1.0),vec3(0.38,0.48,0.65),uNight),
+                    uSkyOn > 0.5 ? skyColour(normalize(reflect(-eye,wn)*vec3(1.0,0.55,1.0)))*mix(0.90,0.46,uDuskNow) : uSky*0.72,
+                    fresnel*(uSkyOn > 0.5 ? 0.88 : 0.8)*(1.0-0.5*shallow));
+                if (uSkyOn > 0.5) {
+                    sea *= mix(1.0, 0.60, uDuskNow);   // the water itself is dark by then
+                    // The road of light on the water, toward the sun or the moon wherever it stands:
+                    // it lies on the sea below the camera even when the sky itself is out of the picture.
+                    float spark_ = waveField(turn*p*0.83+vec2(5.3,1.7)).x;
+                    vec3 back = reflect(-eye, normalize(vec3(wn.x*2.6, wn.y, wn.z*2.6)));
+                    vec2 way = normalize(back.xz + vec2(1e-5));
+                    float level_ = 0.30 + 0.70*smoothstep(0.75, 0.10, back.y);
+                    float toSun = max(dot(way, normalize(uSunDisc.xz)), 0.0), low_ = uSunDisc.w*smoothstep(0.20, 0.03, uSunDisc.y);
+                    // Broken gold: a few facets of the water flash, most stay dark, more of them the nearer
+                    // they lie to the line below the sun.
+                    float facet = smoothstep(0.62 - 0.30*pow(toSun, 90.0), 0.86, spark_*0.62 + waveField(turn*p*vec2(0.42,1.9) + uTime*vec2(0.05,0.11)).x*0.46);
+                    float road = (pow(toSun, 34.0)*0.55 + pow(toSun, 420.0)*0.75)*low_;
+                    sea += (vec3(1.0,0.46,0.11)*0.22 + vec3(1.0,0.74,0.32)*facet*1.9)*road*level_;
+                    road = pow(max(dot(way, normalize(uMoonDisc.xz)), 0.0), 60.0)*uMoonDisc.w*uNight;
+                    sea += vec3(0.62,0.72,0.86)*road*level_*(0.25 + 0.85*smoothstep(0.35,0.75,spark_))*0.42;
+                }
                 // The sun on the sea: the tight glint it always had, and with it glitter --
                 // a finer set of ripples whose facets flash where they happen to mirror the
                 // sun to the eye, twinkling as they pass. Both show only when the camera
@@ -782,7 +905,7 @@
                 vec2 facet=grad+vec2(dot(turn[0],fine.yz),dot(turn[1],fine.yz))*0.22*detail;
                 float flash=pow(max(dot(normalize(vec3(-facet.x,1.0,-facet.y)),normalize(eye+uSunDir)),0.0),160.0);
                 float twinkle=0.30+0.70*smoothstep(0.45,0.80,waveField(p*2.7+vec2(uTime*0.6,0.0)).x);
-                sea += uSunColor*(glint*0.42 + flash*twinkle*detail*0.85);
+                sea += uShine*uSunColor*(glint*0.42 + flash*twinkle*detail*0.85);
                 sea *= 0.98+swell.x*0.04;
                 // The sea keeps the look it was tuned to: its own shoulder, then into
                 // linear with the rest.
@@ -830,7 +953,7 @@
             col = mix(col, uAir.rgb, uAir.a*(1.0-exp(-beyond*uAirDist.y))*(1.0-uUnlit)*uAtmosphere);
             float haze = clamp((vDepth-uHaze.x)/max(1.0,uHaze.y-uHaze.x),0.0,1.0);
             float alpha = uMaterial > 0.5 && uMaterial < 2.5 ? 1.0 : t.a;
-            gl_FragColor = vec4(mix(col,uSky,haze),alpha*uAlpha*vInst.a);
+            gl_FragColor = vec4(mix(col,uSkyOn > 0.5 ? skyColour(vec3(-eye.x,0.0,-eye.z))*(1.0-0.15*uAtmosphere) : uSky,haze),alpha*uAlpha*vInst.a);
         }`;
     // Reuse the posed, single-mesh shadow caster as the moving silhouette.
     // Keep the colour pass's transform order for the depth equality test.
@@ -838,9 +961,13 @@
         ${landHeight}
         attribute vec3 aPosition;
         attribute float aBone;
-        uniform mat4 uProj, uView, uModel, uBones[17];
+        uniform mat4 uProj, uView, uModel;
+        ${drape}
         void main() {
-            vec4 local = uBones[int(aBone + 0.5)] * vec4(aPosition, 1.0);
+            vec4 local = vec4(aPosition, 1.0);
+            float hang = hangs(aBone), bend;
+            if (hang > 0.0) local.xyz = drape(local.xyz, hang, bend);
+            local = uBones[int(aBone + 0.5)] * local;
             vec4 world = uModel * local;
             #ifdef ROLLING_GROUND
             world.y += landLift(world.xyz);
@@ -853,18 +980,27 @@
         attribute vec3 aPosition;
         attribute float aBone;
         uniform mat4 uLightMatrix, uModel;
-        uniform mat4 uBones[17];
+        ${drape}
         uniform float uSkin;
         varying mediump float vBuildY;
+        varying highp float vLightZ;
         void main() {
             vec4 local = vec4(aPosition,1.0);
-            if (uSkin > 0.5) local = uBones[int(aBone + 0.5)] * local;
+            if (uSkin > 0.5) {
+                float hang = hangs(aBone), bend;
+                if (hang > 0.0) local.xyz = drape(local.xyz, hang, bend);
+                local = uBones[int(aBone + 0.5)] * local;
+            }
             vec4 world = uModel * local;
             vBuildY = world.y;
             #ifdef ROLLING_GROUND
             world.y += landLift(world.xyz);
             #endif
             gl_Position = uLightMatrix * world;
+            // The depth the map stores. gl_FragCoord is mediump by the language, whatever the
+            // shader asks for, and a driver may take that at its word (Mesa on Radeon does):
+            // 11 bits of depth, and every wall facing the sun shaded itself in stripes.
+            vLightZ = gl_Position.z*0.5 + 0.5;
         }`;
     EngineAtmosphere.shadowFragment = `
         #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -873,12 +1009,15 @@
         precision mediump float;
         #endif
         varying mediump float vBuildY;
+        #ifdef GL_FRAGMENT_PRECISION_HIGH
+        varying highp float vLightZ;
+        #endif
         uniform float uBuildHeight;
         void main() {
             if (uBuildHeight > 0.0 && vBuildY > uBuildHeight) discard;
             // The far plane must not wrap back to encoded zero.
             #ifdef GL_FRAGMENT_PRECISION_HIGH
-            float depth = min(gl_FragCoord.z,1.0-1.0/65025.0);
+            float depth = min(vLightZ,1.0-1.0/65025.0);
             #else
             float depth = min(gl_FragCoord.z,1.0-1.0/1024.0);
             #endif

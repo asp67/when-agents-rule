@@ -1,8 +1,8 @@
 // Build 1345: the spectator's fog in three plain tiers (asp67: "in some places hard to tell
 // what is revealed and what not"). Unscouted land is a thick, light cloud the land's colours
 // no longer show through; land seen and now out of sight has no veil but is drawn in faded
-// colour, from a feathered map of where nothing is in sight; in sight is full colour. A
-// player's fog is as it was. Presentation only: the fog's grid and what it hides are the rules'.
+// colour, from a feathered map of where nothing is in sight; in sight is full colour. Since
+// build 1485 a player sees the same three tiers. Presentation only: the fog's grid and what it hides are the rules'.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -24,27 +24,35 @@ function fogFor(spectatorMode) {
     return { Fog, f, N, puts };
 }
 
-test('a spectator sees unscouted land as a thick cloud, and land out of sight without a veil', () => {
+test('unscouted land lies in a thick grey fog, and land out of sight has no veil but faded colour', () => {
     const { Fog } = fogFor(true), T = Fog.FOG_TONES;
     assert.ok(T.spectator.unexplored[3] >= 200, 'thick enough that the land does not show through: ' + T.spectator.unexplored[3]);
     assert.ok(T.spectator.unexplored.slice(0, 3).every((c, i) => c > [92, 101, 116][i]), 'lighter than it was');
     assert.equal(T.spectator.explored[3], 0, 'no veil over land seen');
-    assert.deepEqual(Array.from(T.player.unexplored), [46, 49, 56, 212], 'a player\'s fog is as it was');
-    assert.deepEqual(Array.from(T.player.explored), [64, 68, 76, 110]);
+    // Fog, not a dark veil: a light to medium grey, the same for both (build 1484, asp67).
+    for (const [who, tone] of Object.entries(T)) for (const [what, c] of Object.entries(tone)) {
+        const rgb = Array.from(c).slice(0, 3);
+        assert.ok(Math.min(...rgb) >= 128 && Math.max(...rgb) <= 192, `${who} ${what}: ${rgb}`);
+        assert.ok(Math.max(...rgb) - Math.min(...rgb) <= 14, `${who} ${what} is grey`);
+    }
+    assert.deepEqual(Array.from(T.player.unexplored).slice(0, 3), Array.from(T.spectator.unexplored).slice(0, 3));
+    assert.ok(T.player.unexplored[3] >= 212, 'and hides no less than it did');
+    assert.equal(T.player.explored[3], 0, 'nor for a player: it is remembered, not misty (build 1485)');
     assert.equal(Fog.sightFade({ spectatorMode: true }), Fog.OUT_OF_SIGHT);
-    assert.equal(Fog.sightFade({ spectatorMode: false }), 0);
-    assert.equal(Fog.OUT_OF_SIGHT, 0.50, 'spectator terrain retains half its colour outside sight');
+    assert.equal(Fog.sightFade({ spectatorMode: false }), Fog.OUT_OF_SIGHT, 'the same for a player');
+    assert.equal(Fog.sightFade(null), 0);
+    assert.equal(Fog.OUT_OF_SIGHT, 0.65, 'a third of its colour is left, enough to know the land by');
 });
 
-test('the out-of-sight map is opaque wherever nothing is in sight, and drawn for a spectator only', () => {
+test('the out-of-sight map is opaque wherever nothing is in sight, for a player as for a spectator', () => {
     const { f, N, puts } = fogFor(true);
     const sight = puts.find(p => p.canvas === f.sightCanvas);
     assert.ok(sight, 'drawn');
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) assert.equal(sight.data[(z * N + x) * 4 + 3], x < 10 ? 0 : 255, x + ',' + z);
     assert.equal(f.sightDisplayCanvas.width, f.fogDisplayCanvas.width / 2, 'a fade needs no sharper edge than the mist');
     assert.equal(f.fogDirty, true);
-    const player = fogFor(false);
-    assert.ok(!player.puts.some(p => p.canvas === player.f.sightCanvas), 'not for a player');
+    const player = fogFor(false), own = player.puts.find(p => p.canvas === player.f.sightCanvas);
+    assert.deepEqual(Array.from(own.data), Array.from(sight.data));
 });
 
 test('the shader fades the land out of sight from that map, not the mist and not what is drawn unlit', () => {

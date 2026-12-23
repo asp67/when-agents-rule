@@ -5356,6 +5356,12 @@ for(const [lang,labels] of Object.entries({
     es:['Golpe en madera','Golpe en mampostería','Derrumbe de madera','Derrumbe de piedra'],
     zh:['击中木材','击中砖石','木楼倒塌','石楼倒塌']
 })) ['timber','stone','frame','collapse'].forEach((kind,i)=>I18N[lang]['audio.sample.'+kind]=labels[i]);
+for(const [lang,labels] of Object.entries({
+    en:['Trebuchet throws','Boulder lands','Someone falls','Sparrow','Thrush','Owl','Gust of wind'],
+    de:['Tribock wirft','Felsbrocken schlägt ein','Jemand fällt','Spatz','Drossel','Eule','Windbö'],
+    es:['El trabuquete lanza','Impacta la roca','Alguien cae','Gorrión','Zorzal','Búho','Ráfaga de viento'],
+    zh:['投石机发射','巨石落地','有人倒下','麻雀','画眉','猫头鹰','阵风']
+})) ['sling','boulder','fallen','sparrow','thrush','owl','gust'].forEach((kind,i)=>I18N[lang]['audio.sample.'+kind]=labels[i]);
 for(const [lang,label] of Object.entries({en:'Action confirmed',de:'Aktion bestätigt',es:'Acción confirmada',zh:'行动确认'})) I18N[lang]['audio.sample.commandAction']=label;
 for(const [lang,labels] of Object.entries({en:['Double right-click','Issue order immediately without formation; Guard stays active'],de:['Doppel-Rechtsklick','Befehl sofort ohne Formation; Bewachen bleibt aktiv'],es:['Doble clic derecho','Orden inmediata sin formación; la guardia sigue activa'],zh:['双击右键','立即下令，不使用阵型；保持警戒']})) {
     I18N[lang]['help.rmbDouble']=labels[0];I18N[lang]['help.act.quickCommand']=labels[1];

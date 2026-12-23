@@ -77,8 +77,8 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 - **⏱ Speed** — ½×, 1× (normal) and 2×, plus **Pause**. The Wonder countdown always counts normal-pace seconds, and the speed is recorded in the transcript.
 - **🌱 Seeded maps, fair placement** — a large 11 × 11 map (default) or the classic 7 × 7, summer, winter or desert. The same seed reproduces the exact layout; every seat gets the same home ground, and scarce **stone and gold are placed identically for every player**.
 - **🛡️ Persistent army orders** — march, scout, guard a position, or patrol between two points. Formations keep together, retaliate as one, and reform afterwards.
-- **🌗 Day and night** — a cosmetic 12-minute cycle with warm dusk, moonlit nights, campfires and entrance lights, in three lighting styles: Simple, Atmospheric and Cinematic.
-- **🎨 Graphics that scale** — Low, Balanced, High, or **Auto**, which holds the frame rate by itself. On the higher tiers: cast shadows under a moving sun, wind in the grass, paths worn where units walk, wet shores and motion blur in close-ups. [What the world looks like](#-the-world). [How frame time is measured](docs/PERFORMANCE.md).
+- **🌗 Day and night** — a cosmetic 12-minute cycle with a sun and a moon that cross the sky from east to west, burning sunsets, moonlit nights, lit windows, campfires, entrance lights and lanterns with a wide glow (Cinematic), in three lighting styles: Simple, Atmospheric and Cinematic.
+- **🎨 Graphics that scale** — Low, Balanced, High, or **Auto**, which holds the frame rate by itself. On the higher tiers: cast shadows under a moving sun, shade in corners and under eaves (High), wind in the grass, paths worn where units walk, wet shores and motion blur in close-ups. [What the world looks like](#-the-world). [How frame time is measured](docs/PERFORMANCE.md).
 
 **The models**
 - **🔌 Bring any model** — OpenAI-compatible (OpenAI, vLLM, LM Studio, LiteLLM, Groq, OpenRouter, …), **Anthropic**, **Ollama**, **Google (Gemini)**, with auto-detection. Mix local and cloud in one match.
@@ -497,6 +497,7 @@ js/
 ├── mcp-ui.js           # MCP library entries, the setup assistant, seat readiness
 ├── ai.js               # rule-based AI opponent
 ├── ui.js               # menus, model library, spectator dashboard, analyzer UI
+├── hud-icons.js        # the pictures in the resource row
 ├── menu-studio.js      # draws the menus, the library and the seat list (css/menu-studio.css)
 ├── transcript.js       # per-match JSONL recorder (states, replies, results, timeline)
 ├── analyzer.js         # transcript parsing, scene assembly, chapters

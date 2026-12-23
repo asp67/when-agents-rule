@@ -610,8 +610,16 @@
             // A rider's rear hoof contacts at each half stride. With a slow
             // frame, place the puff back at the contact point, not at the body.
             const trot = kind === 'cavalry' && !o.far && window.EngineUnits?.TROT;
+            // At a gallop (build 1482) the hind feet come down almost together, once a stride.
+            const gallop = trot && ue.charge > .5 && window.EngineUnits.GALLOP;
             let x = u.x, z = u.z, land = true;
-            if (trot) {
+            if (gallop) {
+                const at = ue.gallopPhase, down = Math.floor(at);
+                land = down !== Math.floor(at - o.moved / gallop.cycle);
+                const side = down % 2 ? -.174 : .174, back = -.46 + gallop.cycle * (gallop.contact / 2 - (at - down)), m = o.world;
+                x = m[12] + side*m[0] + back*m[8];
+                z = m[14] + side*m[2] + back*m[10];
+            } else if (trot) {
                 const half = trot.cycle / 2;
                 const d = ue.stride + (ue.phase || 0) * trot.cycle / (2*Math.PI);
                 const beat = Math.floor(d / half);
@@ -627,7 +635,7 @@
                 const [tint, alpha] = EngineFx.GROUND_DUST[o.theme] || EngineFx.GROUND_DUST.summer;
                 P.emit({ ambient:'dust', x: trot ? x : x + rand(-0.3, 0.3), y: trot ? .065 : .15,
                     z: trot ? z : z + rand(-0.3, 0.3), vx: rand(-0.3, 0.3), vy: rand(0.35, 0.8), vz: rand(-0.3, 0.3),
-                    life: trot ? rand(.46,.79) : rand(1.0, 1.7), size: (kind === 'engine' ? 3.4 : trot ? 1.65 : kind === 'cavalry' ? 2.8 : 2.2) * EngineFx.MARCH_DUST, grow: 2.3 * EngineFx.MARCH_DUST, tint, alpha, drag: 1 });
+                    life: trot ? rand(.46,.79) : rand(1.0, 1.7), size: (kind === 'engine' ? 3.4 : gallop ? 2.3 : trot ? 1.65 : kind === 'cavalry' ? 2.8 : 2.2) * EngineFx.MARCH_DUST, grow: 2.3 * EngineFx.MARCH_DUST, tint, alpha, drag: 1 });
             }
         }
         // Chips: a worker's tool comes down once in a swing (EngineUnits.pose, 'harvest': the

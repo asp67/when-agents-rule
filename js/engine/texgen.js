@@ -801,6 +801,23 @@
         g.addColorStop(1,'rgba(255,255,255,0)');
         ctx.fillStyle=g;ctx.fillRect(0,0,size,size);return c;
     };
+    // The light round a worker's lantern (build 1480): a hot core, the body of the flame and
+    // a wide faint halo, each on softMote's slope, baked into one sprite. Drawn additively,
+    // so one draw gives what a stack of them would. LANTERN: width in the world, colour,
+    // strength; the sprite is as wide as its widest.
+    TexGen.LANTERN = [[1.75, [1, .42, .09], .34], [.70, [1, .56, .16], .50], [.43, [1, .38, .06], .28], [.19, [1, .92, .66], 1], [.115, [1, .80, .38], .9]];
+    TexGen.moteAt = r => r < .4 ? .8 - r*.875 : Math.max(0, .75*(1 - r));
+    TexGen.lanternGlow = (size = 256) => {
+        const c = canvas(size), ctx = c.getContext('2d'), img = ctx.createImageData(size, size), wide = TexGen.LANTERN[0][0];
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+            const r = Math.hypot(x + .5 - size/2, y + .5 - size/2)/(size/2)*wide, sum = [0, 0, 0];
+            for (const [width, tint, strength] of TexGen.LANTERN) { const a = TexGen.moteAt(r/width)*strength; for (let k = 0; k < 3; k++) sum[k] += tint[k]*a; }
+            const top = Math.min(1, Math.max(...sum)), i = (y*size + x)*4;
+            for (let k = 0; k < 3; k++) img.data[i + k] = top > 0 ? 255*Math.min(1, sum[k]/top) : 0;
+            img.data[i + 3] = 255*top;
+        }
+        ctx.putImageData(img, 0, 0); return c;
+    };
     TexGen.shadowBlob = (size = 128) => {
         const c = canvas(size), ctx = c.getContext('2d');
         const g = ctx.createRadialGradient(size / 2, size / 2, size * 0.1, size / 2, size / 2, size / 2);

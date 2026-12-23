@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const scope={window:{}};vm.createContext(scope);
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../js/engine/sky.js'),'utf8'),scope);
 vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../js/engine/atmosphere.js'),'utf8'),scope);
 const sun=[.96,.84,.66],sky=[.42,.60,.79],at=t=>scope.window.EngineAtmosphere.daylight(t,sun,sky);
 test('day cycle preserves noon, stays readable at night and wraps continuously',()=>{

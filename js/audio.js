@@ -163,14 +163,14 @@ class WarAudio {
     // Four turns per sound. The age call shares one buffer across all turns.
     lazyVariants(kind) {
         const made = [], variants = [];
-        const structural=['timber','stone','frame','collapse','wonderLost'].includes(kind);
+        const structural=['timber','stone','frame','collapse','wonderLost'].includes(kind)||kind in WarAudio.SMALL;
         // Keep the original generators for standalone builds and seed audits.
         const samples=typeof WAR_AUDIO_SAMPLES!=='undefined' && WAR_AUDIO_SAMPLES[kind];
         const slot=i=>samples ? i%samples.length : i;
         for (let i = 0; i < 4; i++) Object.defineProperty(variants, i, { enumerable: true,
             get: () => {
                 if(samples)return made[slot(i)] ??= this.decodeSample(samples[slot(i)]);
-                return made[i] ??= structural ? this.makeStructure(kind,i) : this.seeded(WAR_AUDIO_SEEDS[kind][i], () => this.makeBuffer(kind));
+                return made[i] ??= structural ? this.makeStructure(kind,i) : kind in WarAudio.NATURE ? this.makeNature(kind,i) : this.seeded(WAR_AUDIO_SEEDS[kind][i], () => this.makeBuffer(kind));
             } });
         Object.defineProperty(variants, 'ready', { value: i => !!made[slot(i)] });
         return variants;
@@ -222,7 +222,9 @@ class WarAudio {
         table.after = this.seed;
         return table;
     }
-    static get KINDS() { return [...WarAudio.SEEDED,'timber','frame']; }
+    static get KINDS() { return [...WarAudio.SEEDED,'timber','frame',...Object.keys(WarAudio.SMALL),...WarAudio.CALLS]; }
+    // The living background's single sounds; surf and crickets are loops (startNature).
+    static get CALLS() { return ['sparrow','thrush','owl','gust']; }
     static get SEED0() { return 0x574152; }
     static get SEEDED() { return ['step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning','ageUp','underAttack']; }
 
@@ -236,10 +238,10 @@ class WarAudio {
         return ['bow','crossbow'].includes(kind)?.8:1;
     }
     makeStructure(kind,variant) {
-        const wood=kind==='timber', wonder=kind==='wonderLost';
+        const wood=kind==='timber', wonder=kind==='wonderLost', small=WarAudio.SMALL[kind];
         const fall=kind==='collapse'||kind==='frame'||wonder, heavy=fall&&kind!=='frame';
         const R=24000, TAU=2*Math.PI;
-        const seconds=fall?(wonder?2.40:heavy?2.02:1.76):.22;
+        const seconds=small?small.seconds:fall?(wonder?2.40:heavy?2.02:1.76):.22;
         const buffer=this.ctx.createBuffer(1,Math.round(seconds*R),R);
         const out=buffer.getChannelData(0);
         let seed=((0xB3079E47+variant*51347+kind.length*1129)>>>0)||1;
@@ -383,7 +385,33 @@ class WarAudio {
             }
         }
 
-        if(!fall){
+        if(small){
+            if(kind==='sling'){
+                // A miniature engine lets go: the frame takes the strain, the arm swings
+                // through a little air, claps on its stop, and the pins rattle once.
+                timberStrain(.004,.24,.12,.98*p);
+                noiseBurst(.10,.20,.055,170,780,.060,300,.35);
+                plankSlap(.205*(2-p),.86,.86*p,true);
+                noiseBurst(.207,.50,.030,62,250,.005,115);
+                bouncePiece(.262,.20,false,1.22*p,.062,2);
+                bouncePiece(.300,.10,false,1.55*p,.050,1);
+            }else if(kind==='boulder'){
+                // A pebble-sized boulder comes down: one dull knock, a crumble, two small bounces.
+                noiseBurst(.002,1.20,.034,58,250,.0040,112);
+                stoneClick(.002,.92,.70*p,.72);
+                stoneClick(.017,.40,.98*p,.20);
+                gritShower(.026,.26,.24,9,true,2300);
+                bouncePiece(.098,.30,true,1.12*p,.082,2);
+            }else{
+                // A figure tips over in the grass: cloth and body, a tap of the wooden shield,
+                // the grass closing. Nothing else: no voice, no blow.
+                noiseBurst(.002,.85,.026,72,300,.0070,130);
+                noiseBurst(.004,.40,.022,180,640,.0080,300);
+                plankSlap(range(.060,.078),.20,.98*p);
+                plankSlap(range(.118,.140),.085,1.12*p);
+                noiseBurst(.050,.055,.050,320,1100,.025,600);
+            }
+        }else if(!fall){
             if(wood){
                 // Compact, soft-edged timber wall strike matching chop/impact diorama warmth.
                 noiseBurst(.002,1.25,.034,58,240,.0042,110);
@@ -466,7 +494,7 @@ class WarAudio {
         }
         // Pass through the exact same two-stage softTexture low-pass filter as chop, mine,
         // impact and steel (muffled + smooth), plus a gentle 48 Hz DC/sub high-pass.
-        const cutoff=fall?(heavy?.36:.30):wood?.25:.38;
+        const cutoff=small?small.cutoff:fall?(heavy?.36:.30):wood?.25:.38;
         const khp=1-Math.exp(-TAU*48/R);
         let hp=0, muffled=0, smooth=0;
         for(let i=0;i<out.length;i++){
@@ -490,8 +518,8 @@ class WarAudio {
             energy+=(v*.42+(v-lo)*.62+(v-mid)*.36)**2;
             peak=Math.max(peak,Math.abs(v));
         }
-        const target=fall?(wonder?.034:heavy?.028:.024):wood?.0072:.0082;
-        const peakCap=fall?(wonder?.35:heavy?.33:.31):wood?.135:.155;
+        const target=small?small.target:fall?(wonder?.034:heavy?.028:.024):wood?.0072:.0082;
+        const peakCap=small?small.peak:fall?(wonder?.35:heavy?.33:.31):wood?.135:.155;
         const gain=Math.min(target/(Math.sqrt(energy/R)||1),peakCap/(peak||1));
         for(let i=0;i<out.length;i++)out[i]*=gain;
         // Round off isolated sample spikes, keeping hits strictly below the anti-click slew ceiling.
@@ -518,6 +546,98 @@ class WarAudio {
         }
         return buffer;
     }
+
+    // The small wooden and stone cues, made by makeStructure like every other blow. The filter
+    // openings are the ones their neighbours have: sling as a falling wooden frame, boulder as
+    // a falling stone house, the fallen as a knock on timber.
+    static get SMALL() { return {
+        sling:{seconds:.62,cutoff:.30,target:.0066,peak:.120},
+        boulder:{seconds:.50,cutoff:.36,target:.0084,peak:.145},
+        fallen:{seconds:.36,cutoff:.22,target:.0036,peak:.066}}; }
+
+    // The two gentle low-pass stages of the everyday sounds, for a finished buffer.
+    softTexture(data,cutoff) {
+        let muffled=0,smooth=0;
+        for(let i=0;i<data.length;i++){muffled+=cutoff*(data[i]-muffled);smooth+=cutoff*(muffled-smooth);data[i]=smooth;}
+        return data;
+    }
+    // The living background. Every one of them goes through softTexture and begins and ends
+    // on the same sin^2 slope as the rest of the diorama.
+    static get NATURE() { return {
+        surf:{seconds:24,cutoff:.30,loop:true},gust:{seconds:6,cutoff:.19},crickets:{seconds:12,cutoff:.50,loop:true},
+        sparrow:{seconds:1.1,cutoff:.50},thrush:{seconds:1.8,cutoff:.50},owl:{seconds:2.4,cutoff:.32}}; }
+    makeNature(kind,variant=0) {
+        const rate=24000, TAU=2*Math.PI, spec=WarAudio.NATURE[kind];
+        let seed=((0x51F15EED+variant*7919+kind.length*104729+kind.charCodeAt(0)*31)>>>0)||1;
+        const rnd=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296;};
+        const range=(a,b)=>a+(b-a)*rnd(), slope=u=>Math.sin(Math.max(0,Math.min(1,u))*Math.PI/2)**2;
+        const buffer=this.ctx.createBuffer(1,Math.round(spec.seconds*rate),rate), data=buffer.getChannelData(0), n=data.length;
+        // A note with a soft start and a soft end, sliding from one pitch to another.
+        const note=(at,length,f0,f1,amp,trill=0)=>{
+            const from=Math.round(at*rate), m=Math.round(length*rate);let phase=0;
+            for(let i=0;i<m;i++){
+                const j=spec.loop?(from+i)%n:from+i;if(j>=n)break;
+                const u=i/m, wave=trill?Math.sin(TAU*trill*i/rate):0;
+                phase+=TAU*(f0+(f1-f0)*u*u+wave*45)/rate;
+                data[j]+=Math.sin(phase)*amp*slope(u/.30)*slope((1-u)/.45)*(trill?.7+.3*wave:1);
+            }
+        };
+        // Slow values, given for a time in seconds, read back for a sample.
+        const curve=at=>{
+            const knots=[],now=[0,0];for(let i=0;i<=Math.ceil(n/64);i++)knots.push(at(i*64/rate));
+            return i=>{const j=i>>6,u=(i&63)/64,a=knots[j],b=knots[j+1];now[0]=a[0]+(b[0]-a[0])*u;now[1]=a[1]+(b[1]-a[1])*u;return now;};
+        };
+        if(kind==='surf'){
+            // A sea the size of a table: small waves run up, turn and draw back over the sand.
+            const waves=[];for(let t=0;t<spec.seconds-3;t+=range(5.6,7.6))waves.push([t,range(.6,1)]);
+            // The slopes are worked out sixty-four samples apart and joined by lines: nobody
+            // hears the difference, and it takes a tenth of the time.
+            const swell=curve(t=>{
+                let run=.13,hiss=.03;
+                for(const [at,size] of waves)for(const wrap of [0,spec.seconds]){
+                    const u=t-at+wrap;if(u<0||u>9)continue;
+                    run+=size*(u<2.2?slope(u/2.2)**1.6:Math.exp(-(u-2.2)/1.3))*.62;
+                    hiss+=size*slope((u-1.9)/1.0)*Math.exp(-Math.max(0,u-2.9)/1.7)*.40;
+                }
+                return [run,hiss];
+            });
+            let low=0,deep=0,cut=0;
+            for(let i=0;i<n;i++){
+                const noise=rnd()*2-1,[run,hiss]=swell(i);
+                low+=.085*(noise-low);deep+=.012*(low-deep);cut+=.20*(noise-cut);
+                data[i]=(low-deep)*1.25*run+(noise-cut)*.34*hiss;
+            }
+        }else if(kind==='gust'){
+            const top=range(330,560),blow=curve(t=>{
+                const u=t*rate/n,e=slope(u/.45)*slope((1-u)/.55);
+                return [1-Math.exp(-TAU*(130+top*e*(1+.12*Math.sin(u*19+variant)))/rate),e];
+            });
+            let a=0,b=0;
+            for(let i=0;i<n;i++){
+                const noise=rnd()*2-1,[k,e]=blow(i);
+                a+=k*(noise-a);b+=k*.22*(a-b);data[i]=(a-b)*e;
+            }
+        }else if(kind==='crickets'){
+            for(let c=0;c<3;c++){
+                const f=range(3300,3900),step=spec.seconds/Math.round(spec.seconds*range(1.3,1.9)),off=rnd()*step,amp=range(.35,1);
+                for(let k=0;k<Math.round(spec.seconds/step);k++)for(let q=0;q<3;q++)note(off+k*step+q*.036,.026,f,f*.985,amp*(.75+.12*q));
+            }
+        }else if(kind==='sparrow'){
+            let t=.02;const f=range(2700,3300);for(let k=3+Math.floor(rnd()*3);k>0&&t<spec.seconds-.12;k--){const g=f*range(.88,1.12),l=range(.050,.085);note(t,l,g,g*range(.82,1.10),range(.6,1));t+=l+range(.045,.11);}
+        }else if(kind==='thrush'){
+            let t=.02;const f=range(1700,2100);for(let k=3+Math.floor(rnd()*2);k>0&&t<spec.seconds-.3;k--){const g=f*range(.84,1.20),l=range(.14,.26);note(t,l,g,g*range(.86,1.14),range(.6,1),rnd()<.35?range(18,26):0);t+=l+range(.07,.16);}
+        }else for(const [at,length,amp] of [[.03,.36,.8],[.86,.15,.45],[1.08,.13,.42],[1.30,.62,1]])note(at,length,338,322,amp);
+        this.softTexture(data,spec.cutoff);
+        let peak=0;for(const v of data)peak=Math.max(peak,Math.abs(v));
+        for(let i=0;i<n;i++)data[i]*=.35/(peak||1)*(spec.loop?1:Math.min(1,(n-1-i)/(.018*rate)));
+        if(spec.loop&&kind==='surf'){const seam=2400;for(let i=0;i<seam;i++){const u=i/seam;data[n-seam+i]=data[n-seam+i]*(1-u)+data[i]*u;}buffer._loopStart=seam/rate;}
+        return buffer;
+    }
+
+    // How the air takes the edge off a sound on its way: a shelf that only ever turns the
+    // highs down, by nothing beside the camera and by up to 13 dB at the edge of hearing.
+    static airShelf(near) { return -13*(1-Math.sqrt(Math.max(0,Math.min(1,near)))); }
+    static get AIR_HZ() { return 1300; }
 
     // Only on a destruction. Keep the impact and each bouncing fragment intact.
     // The animation uses real seconds even during accelerated games and replays.
@@ -816,9 +936,12 @@ class WarAudio {
     loop(kind, frequency) {
         const source=this.ctx.createBufferSource(), filter=this.ctx.createBiquadFilter();
         const gain=this.ctx.createGain(), pan=this.ctx.createStereoPanner();
-        source.buffer=this.seeded(WAR_AUDIO_SEEDS[kind],()=>this.makeBuffer(kind));source.loop=true;source.loopStart=source.buffer._loopStart || 0;
-        filter.type='lowpass';filter.frequency.value=frequency;gain.gain.value=0;
-        source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.ambience);source.start();
+        source.buffer=kind in WarAudio.NATURE?this.makeNature(kind):this.seeded(WAR_AUDIO_SEEDS[kind],()=>this.makeBuffer(kind));
+        source.loop=true;source.loopStart=source.buffer._loopStart || 0;
+        filter.type='lowpass';if(frequency)filter.frequency.value=frequency;gain.gain.value=0;
+        // The background's own loops have been through their filters already.
+        if(kind in WarAudio.NATURE)source.connect(gain);else{source.connect(filter);filter.connect(gain);}
+        gain.connect(pan);pan.connect(this.ambience);source.start();
         return {source,filter,gain,pan};
     }
 
@@ -838,6 +961,7 @@ class WarAudio {
     visible(entity) {
         if (!entity || entity.mesh?.visible === false || (entity.health != null && entity.health <= 0)) return false;
         if (entity.audioPreview && this.game._showcaseCivilization) return true;
+        if (entity.nature) return true;   // a bird or a gust: nobody's, so it gives nothing away
         const fow=this.game.fogOfWar;
         // Spectators see every living entity. Players must have current vision;
         // explored land alone must not reveal new enemy activity through sound.
@@ -846,6 +970,8 @@ class WarAudio {
     spatial(entity) {
         const r=this.game.renderer, camera=r?.cameraTarget;
         const half=r?._halfH ?? 80, yaw=r?._yaw ?? 0;
+        // A gust has no place: it is as loud wherever the camera goes, and only the height takes from it.
+        if (entity?.nature==='gust'&&half>0) return {gain:Math.min(1,65/half),pan:entity.pan};
         if (![entity?.x,entity?.z,camera?.x,camera?.z,half,yaw].every(Number.isFinite) || half<=0)
             return {gain:0,pan:0,invalid:true};
         const dx=entity.x-camera.x,dz=entity.z-camera.z;
@@ -854,9 +980,10 @@ class WarAudio {
         const pan=Math.max(-.85,Math.min(.85,(dx*Math.cos(r._yaw||0)-dz*Math.sin(r._yaw||0))/Math.max(25,half)));
         return Number.isFinite(gain)&&Number.isFinite(pan)?{gain,pan}:{gain:0,pan:0,invalid:true};
     }
+    // Simulated time per real time. A replay's speed is in the same unit.
+    pace() { return this.replaySpeed() || (this.game.effectiveSimSpeed?.() ?? this.game.simSpeed ?? 1) || 1; }
     movementCadence() {
-        // A replay's speed is in the same unit: simulated ms per real ms.
-        const speed=this.replaySpeed() || (this.game.effectiveSimSpeed?.() ?? this.game.simSpeed ?? 1);
+        const speed=this.pace();
         return speed>=4?2:speed>=2?1.5:speed>=1.5?1.25:1;
     }
     allow(kind,entity,now) {
@@ -866,7 +993,7 @@ class WarAudio {
         // Chopping and mining every 0.5 s (b1038, one gap for both in b1039): the gap is per
         // kind per 14-unit cell, so twenty miners on one node used to share one click a second.
         const spacing=['step','snow','gravel'].includes(kind) ? .42/this.movementCadence() : kind.startsWith('hoof') ? .28/this.movementCadence()
-            : kind==='chop' || kind==='mine' ? .5 : kind==='harvest' ? 1.6 : kind==='build' ? 1.25 : kind==='heal' ? 1.8 : ['built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(group) ? 1 : .11;
+            : kind==='chop' || kind==='mine' ? .5 : kind==='harvest' ? 1.6 : kind==='build' ? 1.25 : kind==='heal' ? 1.8 : ['built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(group) ? 1 : kind==='fallen' ? .9 : .11;
         if (now-(this.cells.get(cell) ?? -Infinity)<spacing) return false;
         this.recent=this.recent.filter(t=>now-t<1);
         // A building falling always gets through (asp67, b1464): a missing collapse is heard at
@@ -888,7 +1015,8 @@ class WarAudio {
         try{victim.source.stop(this.ctx.currentTime+.06);}catch(_){}
     }
     suppressed(reason) { this.diagnostics.suppressed[reason]=(this.diagnostics.suppressed[reason]||0)+1; return false; }
-    emit(kind,entity,volume=.35) {
+    // delay: seconds until it sounds, where the picture shows the blow a moment later.
+    emit(kind,entity,volume=.35,delay=0) {
         if(!this.ctx || !this.active() || this.ctx.state!=='running') return this.suppressed('inactiveOrMuted');
         if(!this.visible(entity))return this.suppressed('visibility');
         if(!Number.isFinite(volume) || volume<0 || volume>3.402823466e38)return this.suppressed('invalidVolume');
@@ -907,7 +1035,7 @@ class WarAudio {
         if(spatial.gain<.015)return this.suppressed('distance');
         if(!this.allow(kind,entity,now))return this.suppressed('cooldownOrBudget');
         const choices=this.buffers[kind];if(!choices)return;
-        const source=this.ctx.createBufferSource(),gain=this.ctx.createGain(),pan=this.ctx.createStereoPanner();
+        const source=this.ctx.createBufferSource(),air=this.ctx.createBiquadFilter(),gain=this.ctx.createGain(),pan=this.ctx.createStereoPanner();
         const sample=choices[Math.floor(this.random()*choices.length)];
         const falling=kind==='frame'||kind==='collapse'||kind==='wonderLost';
         const base=WarAudio.pitchOf(kind);
@@ -915,12 +1043,13 @@ class WarAudio {
         const pitch=.96+this.random()*.08;
         source.playbackRate.value=falling?base:base*pitch; // never multiplied by game speed
         gain.gain.value=spatial.gain*volume;pan.pan.value=spatial.pan;
-        source.connect(gain);gain.connect(pan);
+        air.type='highshelf';air.frequency.value=WarAudio.AIR_HZ;air.gain.value=WarAudio.airShelf(spatial.gain);
+        source.connect(air);air.connect(gain);gain.connect(pan);
         pan.connect(['chop','harvest','mine','build'].includes(kind)?(this.workBus||this.ambience)
-            :['crackle','heal'].includes(kind)?this.ambience:moving?(this.moveBus||this.effects):this.effects);
-        const voice={source,gain,pan,entity,volume,falling};this.voices.add(voice);
-        source.onended=()=>{source.disconnect();gain.disconnect();pan.disconnect();this.voices.delete(voice);};
-        source.start();this.diagnostics.played++;return true;
+            :['crackle','heal',...WarAudio.CALLS].includes(kind)?this.ambience:moving?(this.moveBus||this.effects):this.effects);
+        const voice={source,air,gain,pan,entity,volume,falling};this.voices.add(voice);
+        source.onended=()=>{source.disconnect();air.disconnect();gain.disconnect();pan.disconnect();this.voices.delete(voice);};
+        source.start(delay>0?now+delay:0);this.diagnostics.played++;return true;
     }
     combat(attacker,target) {
         if(!this.enabled || !target)return;
@@ -935,7 +1064,7 @@ class WarAudio {
         // These are the two infantry meshes carrying swords. Militia retain
         // clubs; mounted units use javelins/spears/lances and keep their impact.
         const sword=attacker&&(attacker.type==='warrior'||attacker.type==='champion');
-        const kind=target.unitType?(sword?'steel':'impact'):(this.timber(target)?'timber':'stone');
+        const kind=target.unitType?(sword?'steel':'impact'):WarAudio.throwsStones(attacker)?'boulder':(this.timber(target)?'timber':'stone');
         this.emit(kind,hit,kind==='steel'?.264:.28);
     }
     footstepKind(unit,theme) {
@@ -954,16 +1083,26 @@ class WarAudio {
     }
     projectile(from,kind,shooter) {
         if(kind==='arrow'||kind==='fireArrow')this.emit(shooter?.type==='crossbowman'?'crossbow':'bow',from,.21);
+        // The arm claps on its stop as the stone leaves it (Game.TREB_RELEASE_MS into the
+        // swing, in simulation time), a fifth of a second into the sound.
+        else if(kind==='boulder')this.emit('sling',from,.28,Math.max(0,(typeof Game!=='undefined'&&Game.TREB_RELEASE_MS||380)/1000/this.pace()-.205));
+    }
+    static throwsStones(e) { return !!e&&(e.unitType==='siege'||e.type==='trebuchet'||e.type==='trebuchet_advanced'); }
+    // A soldier or a worker falls: called by the renderer as the figure tips over, in a match
+    // and in a replay alike, so the rules know nothing of it. The engines are not figures.
+    unitLost(unit) {
+        if(!this.enabled||!unit||unit.unitType==='siege')return;
+        this.emit('fallen',{x:unit.x,z:unit.z,mesh:{visible:unit.mesh?.visible!==false}},.28,.2);
     }
     async audition(kind) {
-        if (!this.game._showcaseCivilization || !['timber','frame','step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind)) return;
+        if (!this.game._showcaseCivilization || !['timber','frame','sling','boulder','fallen','sparrow','thrush','owl','gust','step','snow','gravel','hoof','hoofSnow','hoofGravel','bow','crossbow','impact','steel','stone','crackle','chop','harvest','mine','build','built','research','trained','collapse','wonderLost','heal','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind)) return;
         if (!this.enabled) return;
         await this.setEnabled(true);
         this.update();
         if(['built','research','trained','wonderLost','command','commandAction','start','elimination','victory','defeat','warning'].includes(kind))return this.notify(kind);
         const camera = this.game.renderer.cameraTarget;
         this.emit(kind, {x:camera.x,z:camera.z,audioPreview:true},
-            ['step','snow','gravel','hoof','hoofSnow','hoofGravel'].includes(kind)?.13:['chop','harvest','mine','build'].includes(kind)?.32:kind==='heal'?.18:['frame','collapse'].includes(kind)?.4:kind==='crackle'?.06:['bow','crossbow'].includes(kind)?.21:kind==='steel'?.264:['impact','stone','timber'].includes(kind)?.28:.20);
+            ['step','snow','gravel','hoof','hoofSnow','hoofGravel'].includes(kind)?.13:['chop','harvest','mine','build'].includes(kind)?.32:kind==='heal'?.18:['frame','collapse'].includes(kind)?.4:kind==='crackle'?.06:['bow','crossbow'].includes(kind)?.21:kind==='steel'?.264:['impact','stone','timber','sling','boulder','fallen'].includes(kind)?.28:{sparrow:.0288,thrush:.0288,owl:.044,gust:.042}[kind]??.20);
     }
     notify(kind, persist=false, caption=null, point=null) {
         if(!this.enabled||!this.ctx||this.ctx.state!=='running'||document.hidden||(this.game.renderer?.replayMode&&!this.replaySpeed())||(!persist&&!this.active()))return this.suppressed('inactiveNotice');
@@ -1068,6 +1207,54 @@ class WarAudio {
         if(unit.task!=='harvesting' || !unit.isHarvesting || !node || !(node.amount>0))return null;
         return {wood:'chop',food:'harvest',stone:'mine',gold:'mine'}[node.type] || null;
     }
+    // The living background: surf where the camera is near the sea, birds by day, crickets
+    // and now and then an owl by night, gusts in winter. Quiet, and none of it the wind's
+    // equal. Returns how much of the wind is left: it steps back for them, so that the whole
+    // is no louder than the wind alone was.
+    nature(now,theme,zoom) {
+        const night=Math.max(0,Math.min(1,this.game.renderer?._nightFactor||0)), winter=theme==='winter';
+        const dark=Math.max(0,Math.min(1,(night-.45)/.4)), shore=this.shore(), sea=shore?this.spatial(shore).gain:0;
+        if(sea>.02)this.startNature('surf');
+        if(dark>0&&!winter)this.startNature('crickets');
+        const crickets=winter||!this.crickets?0:dark;
+        if(this.surf){this.ramp(this.surf.gain.gain,sea*.036*(1-.5*dark),.7);if(shore)this.ramp(this.surf.pan.pan,this.spatial(shore).pan*.6,.5);}
+        if(this.crickets)this.ramp(this.crickets.gain.gain,crickets*.0062*zoom,1.2);
+        if(this.natureLand!==theme){this.natureLand=theme;this.nextBird=now+3;this.nextOwl=now+6;this.nextGust=now+4;}
+        // One at a time, somewhere round the camera; none is made up for after a pause.
+        const due=(key,least,more)=>{
+            if(!(now>=(this[key]??0)))return false;
+            const late=now-(this[key]??0)>5;this[key]=now+least+this.random()*more;return !late;
+        };
+        if(winter){
+            if(due('nextGust',3.8,3))this.emit('gust',{nature:'gust',pan:this.random()*.8-.4},.042);
+        }else if(dark<.1){
+            // Half as many as first tried, and a fifth quieter (asp67, 23 December 2026).
+            if(due('nextBird',2,5.2))this.emit(this.random()<.35?'thrush':'sparrow',this.nearby(.35,.85),.0288);
+        }else if(dark>.9&&theme==='summer'&&due('nextOwl',9,16))this.emit('owl',this.nearby(.4,.6),.044);
+        return winter?.62:1-.28*Math.max(crickets,this.surf?sea:0);
+    }
+    // A place round the camera from which a sound arrives with a loudness between the two.
+    nearby(least,most) {
+        const r=this.game.renderer, half=r._halfH||80, angle=this.random()*2*Math.PI;
+        const away=(1-Math.sqrt(least+(most-least)*this.random()))*Math.min(150,Math.max(45,half*1.7));
+        return {nature:true,x:r.cameraTarget.x+Math.cos(angle)*away,z:r.cameraTarget.z+Math.sin(angle)*away};
+    }
+    // Where the sea begins, straight ahead of the side of the island the camera is nearest to.
+    shore() {
+        const at=this.game.renderer?.cameraTarget, land=this.game.terrain?.landLimit?.(at.x,at.z);
+        if(!Number.isFinite(land))return null;
+        const wide=Math.abs(at.x)>=Math.abs(at.z), out=Math.max(Math.abs(at.x),Math.abs(at.z),land);
+        return wide?{x:(Math.sign(at.x)||1)*out,z:at.z}:{x:at.x,z:(Math.sign(at.z)||1)*out};
+    }
+    // The two loops are long: each is made once, in idle time, when it is first wanted.
+    startNature(kind) {
+        this.asked=this.asked||{};
+        if(!this.ctx||this.asked[kind])return;
+        this.asked[kind]=true;
+        const make=()=>this.joinNature(kind);
+        if(typeof requestIdleCallback==='function')requestIdleCallback(make,{timeout:1500});else make();
+    }
+    joinNature(kind) { this[kind]=this.loop(kind); }
     silence() {
         if(!this.ctx)return;
         this.master.gain.cancelScheduledValues(this.ctx.currentTime);
@@ -1081,7 +1268,7 @@ class WarAudio {
         if(!this.active()) {
             if(document.hidden||!this.enabled){if(this.wasActive)this.silence();return;}
             for(const v of [...this.voices])if(!v.notice||!v.persist)v.source.stop();
-            if(this.wind)this.ramp(this.wind.gain.gain,0,.1);if(this.fire)this.ramp(this.fire.gain.gain,0,.1);
+            for(const loop of [this.wind,this.fire,this.surf,this.crickets])if(loop)this.ramp(loop.gain.gain,0,.1);
             if(![...this.voices].some(v=>v.notice))this.ramp(this.master.gain,0,.1);
             this.wasActive=false;this.cells.clear();this.recent=[];this.positions=new WeakMap();return;
         }
@@ -1093,7 +1280,7 @@ class WarAudio {
         const r=this.game.renderer, theme=r._theme||'summer';
         const zoom=Math.min(1,100/(r._halfH||80));
         if(this.wind){
-        this.ramp(this.wind.gain.gain,(theme==='winter'?.05:theme==='desert'?.04:.03)*zoom,.7);
+        this.ramp(this.wind.gain.gain,(theme==='winter'?.05:theme==='desert'?.04:.03)*zoom*this.nature(now,theme,zoom),.7);
         this.ramp(this.wind.filter.frequency,theme==='winter'?1250:theme==='desert'?750:950,.8);
         }
         // Reposition active effects when the director cuts; do not drag old battles
@@ -1103,6 +1290,7 @@ class WarAudio {
             const s=this.spatial(voice.entity);
             this.ramp(voice.gain.gain,this.visible(voice.entity)?s.gain*voice.volume:0,.06);
             this.ramp(voice.pan.pan,s.pan,.08);
+            if(voice.air)this.ramp(voice.air.gain,WarAudio.airShelf(s.gain),.08);
         }
         let nearest=null,fireGain=0;
         for(const b of r.buildings||[]){
@@ -1143,7 +1331,7 @@ class WarAudio {
 
 // Optional sound is a presentation boundary: a device/API failure mutes audio,
 // records one diagnostic and must not stop Game.gameLoop or the renderer.
-for (const method of ['emit','notify','update','startAmbience']) {
+for (const method of ['emit','notify','update','startAmbience','joinNature']) {
     const operation=WarAudio.prototype[method];
     WarAudio.prototype[method]=function(...args) {
         try { return operation.apply(this,args); }

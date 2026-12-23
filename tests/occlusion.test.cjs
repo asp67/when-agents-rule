@@ -140,7 +140,7 @@ function renderer() {
     const context = vm.createContext({ console, Math, Float32Array, Uint8Array, WeakMap, Map, Set, GLCore: { drawMesh() {} },
         document: { addEventListener() {}, createElement: () => canvas() }, TexGen: { TERRAIN_SEED: 1, TERRAIN_WORLD: 1000, TERRAIN_LAND: 400 }, performance: { now: () => 0 } });
     context.window = context;
-    for (const f of ['js/engine/math3d.js', 'js/engine/atmosphere.js', 'js/engine/occlusion.js', 'js/engine/gamerenderer.js']) vm.runInContext(read(f), context);
+    for (const f of ['js/engine/math3d.js', 'js/engine/sky.js', 'js/engine/atmosphere.js', 'js/engine/occlusion.js', 'js/engine/gamerenderer.js']) vm.runInContext(read(f), context);
     const r = Object.create(context.EngineRenderer.prototype), { gl, log } = card();
     const res = (type, x, z, amount = 100) => ({ type, x, z, amount });
     const house = (x, z, o = {}) => Object.assign({ x, z, _engine: {}, _grassFootprint: { ex: 5, ez: 4 }, mesh: { visible: true } }, o);

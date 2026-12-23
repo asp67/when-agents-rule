@@ -11,7 +11,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 function load() {
     const scope = { window: {}, console, performance: { now: () => 1000 } }; scope.window.window = scope.window; vm.createContext(scope);
     for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js']) vm.runInContext(read(f), scope);
-    for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'atmosphere']) vm.runInContext(read('js/engine/' + f + '.js'), scope);
+    for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere']) vm.runInContext(read('js/engine/' + f + '.js'), scope);
     scope.window.GLCore = { createMeshBuffers: () => ({}), createShadowBuffers: () => ({}), deleteMeshBuffers() {}, drawMesh() {} };
     vm.runInContext('Object.assign(globalThis, window);' + read('js/engine/gamerenderer.js'), scope);
     return vm.runInContext('window.EngineRenderer', scope);

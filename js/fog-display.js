@@ -61,14 +61,20 @@
     // lighter cloud now; land seen and out of sight has no veil but is drawn in faded
     // colour (OUT_OF_SIGHT, the renderer's uSight), so the three read apart: colour in
     // sight, faded out of it, cloud where nobody has been.
+    // b1484 (asp67: "The Fog of war is too dark ... make it much more like a fog than a veil.
+    // light to medium gray"): one grey fog for both, drifting sheets with thin spots between
+    // them (the shader's mist).
+    // b1485 (asp67: the faded colour "helped with understanding that the state of this area
+    // resembles the last remembered state"): a player sees land out of sight as a spectator
+    // does, faded and without a veil, and it is faded more, to stand out beside a light fog.
     FogOfWarManager.FOG_TONES = {
-        player: { unexplored: [46, 49, 56, 212], explored: [64, 68, 76, 110] },
-        spectator: { unexplored: [104, 113, 128, 205], explored: [96, 104, 118, 0] }
+        player: { unexplored: [150, 154, 162, 232], explored: [146, 149, 153, 0] },
+        spectator: { unexplored: [150, 154, 162, 205], explored: [146, 149, 153, 0] }
     };
-    // How much colour the land out of sight loses, 0 to 1 (the renderer's uSight): the
-    // spectator's only; a player keeps the veil over what his seat no longer sees.
-    FogOfWarManager.OUT_OF_SIGHT = 0.50;
-    FogOfWarManager.sightFade = game => (game && game.spectatorMode ? FogOfWarManager.OUT_OF_SIGHT : 0);
+    // How much colour the land out of sight loses, 0 to 1 (the renderer's uSight).
+    // It was a spectator's only, and .50, until build 1485.
+    FogOfWarManager.OUT_OF_SIGHT = 0.65;
+    FogOfWarManager.sightFade = game => (game ? FogOfWarManager.OUT_OF_SIGHT : 0);
     FogOfWarManager.fogTones = game => FogOfWarManager.FOG_TONES[game && game.spectatorMode ? 'spectator' : 'player'];
 
     const P = FogOfWarManager.prototype;

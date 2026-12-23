@@ -82,7 +82,7 @@ function renderer() {
         document: { addEventListener() {}, createElement: () => canvas() },
         TexGen: { TERRAIN_SEED: 1, TERRAIN_WORLD: 1000, TERRAIN_LAND: 400 }, performance: { now: () => 0 } });
     context.window = context;
-    for (const f of ['js/engine/math3d.js', 'js/engine/atmosphere.js', 'js/engine/occlusion.js', 'js/engine/gamerenderer.js']) vm.runInContext(read(f), context);
+    for (const f of ['js/engine/math3d.js', 'js/engine/sky.js', 'js/engine/atmosphere.js', 'js/engine/occlusion.js', 'js/engine/gamerenderer.js']) vm.runInContext(read(f), context);
     const r = Object.create(context.EngineRenderer.prototype), { gl } = card();
     const unit = (x, z, type = 'infantry', o = {}) => Object.assign({ x, z, health: 10, _engine: { type }, mesh: { visible: true } }, o);
     Object.assign(r, { gl, visualStyle: 'cinematic', graphicsQuality: 'balanced', buildings: [], units: [], terrain: { size: 800, resources: [] },

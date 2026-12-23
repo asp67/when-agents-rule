@@ -2995,11 +2995,12 @@ class UIManager {
     }
 
     updateResources(resources) {
-        document.getElementById('foodRes').textContent = `${t('res.food')}: ${Math.floor(resources.food)}`;
-        document.getElementById('woodRes').textContent = `${t('res.wood')}: ${Math.floor(resources.wood)}`;
-        document.getElementById('stoneRes').textContent = `${t('res.stone')}: ${Math.floor(resources.stone)}`;
-        document.getElementById('goldRes').textContent = `${t('res.gold')}: ${Math.floor(resources.gold)}`;
-        document.getElementById('popRes').textContent = `${t('res.pop')}: ${resources.population}/${resources.maxPopulation}`;
+        // An icon and a number each, no words (build 1481): the name is the tooltip.
+        const civ = this.game && this.game.player ? this.game.player.civilization : null;
+        for (const [id, icon, label] of HudIcons.ROW) {
+            const value = icon === 'worker' ? `${resources.population}/${resources.maxPopulation}` : String(Math.floor(resources[icon]));
+            HudIcons.show(id, icon, t(label), value, civ);
+        }
     }
 
     updateAge(age) {

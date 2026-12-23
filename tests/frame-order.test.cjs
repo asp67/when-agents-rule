@@ -14,7 +14,7 @@ function context() {
         document: { createElement: () => ({ getContext: () => ({}) }) }, requestAnimationFrame: () => {} };
     vm.createContext(scope);
     for (const f of ['simulation/rng', 'simulation/math', 'simulation/island', 'engine/math3d', 'engine/mesh', 'engine/texgen',
-        'engine/atmosphere', 'engine/units', 'engine/buildings', 'engine/perf', 'engine/gamerenderer']) {
+        'engine/sky', 'engine/atmosphere', 'engine/units', 'engine/buildings', 'engine/perf', 'engine/gamerenderer']) {
         vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), scope);
         Object.assign(scope, scope.window);
     }

@@ -38,6 +38,8 @@
     // in its own plane, ry(π/2) finally lays the axis along Z. With vertex 0 at
     // angle 0, a 3-segment cap lands point-up with no roll at all.
     const HPI = Math.PI / 2;
+    // The height of a man's knee: his leg is two bones, for the run.
+    const KNEE = .365;
     const badgeParts = (shape, o) => {
         const p = [];
         const y = o.y || 0, z = o.z || 0;
@@ -139,7 +141,7 @@
         const frame=m.multiply(m.translation(...grip),m.multiply(m.rotationX(pitch),m.rotationZ(out)));
         for(const piece of pieces) {
             piece.m=m.multiply(frame,piece.m);
-            piece.bone=bone;
+            piece.bone=piece.arrow?'arrow':bone;
             piece.attachment=name;piece.grip=grip;piece.gripFrame=frame;
             p.push(piece);
         }
@@ -216,7 +218,7 @@
         band(q,.530,.080,.028,tex);
         band(q,-.108,.043,.046,iron?'iron':'leather');
     }
-    const BOW_REST=.88;
+    const BOW_REST=.88, SPEAR_REST=.42, HAND_GRIP=[.37,.77,.045];
     function stave(q,elite,horizontal=false) {
         const reach=horizontal?.39:elite?.72:.64, curve=horizontal?.134:elite?.234:.205;
         const path=elite ? [[0,0,.033],[.28,.02,.031],[.59,.34,.026],[.87,1.08,.018],[1,1,.012]]
@@ -228,7 +230,14 @@
         strip(q,horizontal?'iron':'wood',rows,base,false,
             [rows[0],rows[center-2],rows[center],rows[center+2],rows[rows.length-1]]);
         // The chord meets the terminating stations on every LOD.
-        part(q,'box',[.012,reach*2,.012],'leather',{...base,z:(base.z||0)-curve});
+        if (!horizontal) {
+            // A longbow's string is two halves that meet at the nock, where a hand can draw it,
+            // and an arrow lies on it. The pose hides the arrow while there is none.
+            for (const s of [-1,1]) { part(q,'box',[.012,reach,.012],'leather',{y:s*reach/2,z:-curve}); const k=q[q.length-1], ys=window.EngineMesh.box(.012,reach,.012).positions; k.vertexBones=[]; for(let i=1;i<ys.length;i+=3)k.vertexBones.push(ys[i]*s<0?'nock':'wristL'); }
+            const n=q.length; part(q,'cylinder',[.011,.011,.60,5],'wood',{rx:HPI,z:-curve+.30}); strip(q,'iron',[[0,0,.022,.010],[.085,0,.003,.003]],{rx:HPI,z:-curve+.59},true);
+            for (const a of [0,1,2]) part(q,'box',[.004,.050,.105],'cloth',{z:-curve+.075,x:Math.sin(a*2.094)*.022,y:Math.cos(a*2.094)*.022,rz:-a*2.094,team:true});
+            for (let i=n;i<q.length;i++) q[i].arrow=true;
+        } else part(q,'box',[.012,reach*2,.012],'leather',{...base,z:(base.z||0)-curve});
         if(!horizontal) {
             band(q,0,.047,.224);
             for(const side of [-1,1]) {
@@ -240,16 +249,26 @@
             }
         }
     }
-    function pole(q,length,elite=false) {
-        part(q,'cylinder',[.022,.027,length,6],'wood',{y:length/2-.12});
-        strip(q,'iron',[[0,0,.025,.025],[.064,0,.065,.028],[.217,0,.004,.004]],{y:length-.128},true);
-        band(q,length-.15,.032,.066);
+    // A spear is held by its shaft (build 1481): `reach` in front of the palm, `butt`
+    // behind it, shod with a spike. Until then the shaft began in the fist.
+    function pole(q,reach,butt,elite=false) {
+        part(q,'cylinder',[.022,.028,reach+butt,6],'wood',{y:(reach-butt)/2});
+        strip(q,'iron',[[0,0,.025,.025],[.064,0,.065,.028],[.217,0,.004,.004]],{y:reach-.008},true);
+        strip(q,'iron',[[-.13,0,.004,.004],[-.02,0,.034,.034],[.05,0,.031,.031]],{y:-butt},true);
+        band(q,reach-.03,.032,.066);
+        band(q,0,.033,.24);
         if(elite) strip(q,'cloth',[[0,0,.016,.083],[.245,.04,.008,.006]],
-            {y:length-.23,rx:HPI,team:true});
+            {y:reach-.11,rx:HPI,team:true});
     }
+    const SPEARS={hoplite:[1.02,.52],phalanx:[1.30,.60],javelin:[.98,.34],spear:[1.18,.38],lance:[1.33,.42],chariot:[1.20,.36]};
+    // The palm that carries a long shaft turns with the shaft, on a wrist of its own.
+    const onWrist=(p,grip,bone='armR')=>{
+        const palm=p.find(q=>q.bone===bone && q.tex==='skin' && grip.every((v,i)=>Math.abs(v-q.m[12+i])<1e-6));
+        return palm.bone='wristR';
+    };
     function sidearm(q,o) {
         if(o.unit==='berserker') return axe(q,'iron',true);
-        if(o.unit==='hoplite'||o.unit==='phalanx') return pole(q,o.unit==='phalanx'?1.42:1.14);
+        if(o.unit==='hoplite'||o.unit==='phalanx') return pole(q,...SPEARS[o.unit]);
         part(q,'cylinder',[.035,.035,.23,6],'leather',{});
         const curved=o.unit==='samurai', short=o.unit==='legionary', mac=o.unit==='jaguar_warrior';
         const length=short?.65:.82;
@@ -268,6 +287,71 @@
         }
     }
 
+    // Each people its own shield (build 1482), painted in the owner's colour as before. Rome
+    // keeps its scutum, further down.
+    const disc=(p,tex,x,y,z,rx,ry,d,t={})=>part(p,'cylinder',[1,1,d,18],tex,{x,y,z,rx:HPI,sx:rx,sz:ry,...t});
+    const ownShield = (p,civ) => {
+        const x=-.43,y=.99,L={bone:'armL'},T={team:true,...L};
+        if (civ==='egyptian') {                         // the hide shield: round above, square below
+            const w=.255,h=.40; part(p,'box',[w*2+.05,h*1.42,.05],'leather',{x,y:y-.18,z:.19,...L}); disc(p,'leather',x,y+.10,.19,w+.025,.285,.05,L);
+            part(p,'box',[w*2,h*1.36,.05],'cloth',{x,y:y-.172,z:.212,...T}); disc(p,'cloth',x,y+.10,.212,w,.26,.05,T);
+            part(p,'box',[w*2,.055,.02],'bronze',{x,y:y-.05,z:.243,...L}); part(p,'box',[w*2,.055,.02],'bronze',{x,y:y-.27,z:.243,...L}); oval(p,'bronze',x,y+.16,.24,.085,.085,.035,L);
+        } else if (civ==='persian') {                          // the shield of the guard: an oval with two bites out of it
+            for (const s of [-1,1]) { oval(p,'bronze',x,y+s*.215,.185,.275,.255,.060,L); oval(p,'cloth',x,y+s*.215,.215,.238,.218,.060,T); }
+            part(p,'box',[.27,.24,.05],'bronze',{x,y,z:.19,...L}); part(p,'box',[.20,.26,.055],'cloth',{x,y,z:.222,...T});
+            part(p,'box',[.045,.74,.02],'bronze',{x,y,z:.262,...L}); oval(p,'bronze',x,y,.262,.080,.105,.050,L);
+        } else if (civ==='viking') {                           // painted quarters, an iron boss, a hide edge
+            disc(p,'leather',x,y,.185,.365,.365,.055,L);
+            for (let i=0;i<4;i++) part(p,'wedge',[.335,.075,i*HPI,(i+1)*HPI],i%2?'cloth':'white',{x,y,z:.200,rz:.35,...(i%2?T:L)});
+            oval(p,'iron',x,y,.262,.095,.095,.070,L);
+        } else if (civ==='yamato') {                           // a board of planks with the owner's band
+            for (const s of [-1,0,1]) part(p,'box',[.168,.80-Math.abs(s)*.05,.045],'wood',{x:x+s*.172,y:y-.05,z:.195-Math.abs(s)*.022,ry:s*.22,...L});
+            part(p,'box',[.50,.30,.03],'cloth',{x,y:y+.02,z:.232,...T}); disc(p,'bronze',x,y+.02,.25,.095,.095,.02,L);
+            for (const s of [-1,1]) part(p,'box',[.53,.045,.035],'iron',{x,y:y-.05+s*.31,z:.225,...L});
+        } else if (civ==='maya') {                             // a small round shield fringed with feathers
+            const F=['featherGreen','featherBlue','featherGreen','featherYellow','featherGreen','featherBlue','featherGreen'];
+            F.forEach((tex,i)=>{const a=(i-3)*.30; part(p,'propStrip',[[[-.27,0,.012,.010],[-.17,0,.042,.012],[0,0,.032,.012]],false],tex,{x:x+Math.sin(a)*.24,y:y+.03-Math.cos(a)*.24,z:.195,rz:a,...L});});
+            disc(p,'bronze',x,y+.05,.20,.300,.300,.05,L); oval(p,'cloth',x,y+.05,.215,.255,.255,.070,T);
+            disc(p,'bronze',x,y+.05,.272,.135,.135,.02,L); oval(p,'featherGreen',x,y+.05,.275,.080,.080,.035,L);
+        } else {                                               // the aspis: a broad bronze rim, a sun on the face
+            disc(p,'bronze',x,y,.185,.385,.385,.05,L); oval(p,'cloth',x,y,.20,.325,.325,.085,T);
+            for (let i=0;i<8;i++) { part(p,'propStrip',[[[.085,0,.030,.012],[.225,0,.004,.010]],false],'bronze',{x,y,z:.268,rz:i*Math.PI/4,rx:.10,...L}); }
+            oval(p,'bronze',x,y,.275,.072,.072,.030,L);
+        }
+    };
+    // Egypt's khopesh: straight from the guard, then a sickle that cuts with its outer edge.
+    const khopesh = q => {
+        part(q,'cylinder',[.032,.036,.26,6],'leather',{y:.02}); part(q,'box',[.07,.045,.11],'bronze',{y:.15}); band(q,-.12,.046,.05,'bronze');
+        strip(q,'iron',[[.15,0,.022,.036],[.33,-.012,.021,.036],[.42,.034,.020,.048],[.52,.105,.018,.060],[.62,.140,.016,.062],[.72,.120,.013,.050],[.79,.050,.006,.018]],{},true);
+    };
+    // The samurai (build 1482): both hands on a long blade, plates at shoulder and hip, the
+    // owner's banner on his back.
+    const katana = q => {
+        part(q,'cylinder',[.028,.030,.40,6],'hairBlack',{y:-.06}); band(q,-.25,.036,.035,'bronze'); part(q,'cylinder',[.082,.082,.022,10],'bronze',{y:.155});
+        strip(q,'iron',[[.165,0,.016,.040],[.45,-.012,.015,.038],[.78,-.045,.013,.034],[1.02,-.088,.010,.028],[1.12,-.118,.003,.004]],{},true);
+    };
+    const plates = p => {
+        for (const s of [-1,1]) for (let i=0;i<3;i++) {
+            const L={bone:s<0?'armL':'armR'}; part(p,'box',[.050,.105,.30],'cloth',{x:s*(.435+i*.026),y:1.235-i*.095,rz:s*(.42-.05*i),team:true,...L}); part(p,'box',[.056,.024,.31],'iron',{x:s*(.452+i*.026),y:1.186-i*.095,rz:s*(.42-.05*i),...L});
+        }
+        for (let i=0;i<10;i++) { const a=(i-4.5)*.628; for (const k of [0,1]) part(p,'box',[.17,.105,.032],k?'iron':'cloth',{x:Math.sin(a)*(.285+k*.022),y:.655-k*.10,z:Math.cos(a)*(.235+k*.020),ry:a,team:!k}); }
+        for (let i=0;i<3;i++) part(p,'box',[.42-.03*i,.020,.05],'bronze',{y:1.20-i*.11,z:.200+.004*i});
+        part(p,'cylinder',[.015,.017,1.22,5],'bark',{x:.0,y:1.56,z:-.29}); part(p,'cylinder',[.011,.011,.29,5],'bark',{x:.13,y:2.16,z:-.29,rz:HPI});
+        part(p,'box',[.26,.54,.016],'cloth',{x:.142,y:1.875,z:-.29,team:true}); disc(p,'white',.142,1.96,-.29,.080,.080,.024);
+    };
+    // The jaguar's own head over the warrior's brow; his fan of feathers stands behind it as before.
+    const jaguarHead = p => {
+        const S='hairBlond', y=1.49;
+        part(p,'dome',[1,14],S,{y:y+.075,z:-.01,sx:.275,sy:.255,sz:.265}); oval(p,S,0,y+.235,.205,.115,.070,.135); oval(p,'white',0,y+.200,.275,.098,.050,.082); oval(p,'hairBlack',0,y+.255,.335,.045,.030,.022);
+        for (const s of [-1,1]) {
+            oval(p,S,s*.165,y+.315,-.015,.066,.070,.034); oval(p,'hairBlack',s*.165,y+.310,.012,.036,.040,.016);
+            oval(p,'featherGreen',s*.088,y+.285,.215,.030,.024,.016); part(p,'cylinder',[.014,.002,.075,4],'white',{x:s*.072,y:y+.150,z:.305});
+            oval(p,S,s*.225,y-.055,-.02,.060,.17,.14);
+            for (const [a,b,c] of [[.150,.235,.125],[.215,.165,.060],[.225,.150,-.080],[.105,.300,-.130],[.175,.225,-.150],[.255,.055,.020],[.262,-.02,-.05],[.255,-.12,.03],[.245,-.16,-.10],[.09,.155,-.245]]) oval(p,'hairBlack',s*a,y+b,c,.034,.030,.030);
+        }
+        oval(p,'hairBlack',0,y+.335,.02,.028,.018,.040); oval(p,'hairBlack',0,y+.30,-.20,.034,.030,.028);
+        part(p,'cylinder',[.262,.266,.040,12],'bronze',{y:y+.085,z:-.005});
+    };
     const headgear = (p,civ,kind,x,y,z,s=1) => {
         const S=v=>v*s, military=kind==='military';
         y+=S(.075); // brow clears the eyes; the shell still overlaps the skull
@@ -333,14 +417,17 @@
         }
     };
 
+    // A cape is one piece of cloth (EngineMesh.capeSheet) that the shader bends: how, the
+    // unit carries in the slot behind its bones (EngineUnits.capeMotion).
     const cape = (p,y=1.25,z=-.22,s=1) => {
-        // Flared cloth mantle; folds carry a silhouette from the rear view too.
-        part(p,'frustum',[.64*s,.09*s,.40*s,.065*s,.72*s],'cloth',
-            {y:y-.72*s,z:z-.13*s,rx:.12,team:true});
-        // Mark the broad fabric panel; the narrow edge folds stay plain cloth.
-        p[p.length-1].capePaint={y:y-.34*s,width:.60*s};
-        for(const side of [-1,1]) part(p,'cylinder',[.025*s,.045*s,.68*s,6],'cloth',
-            {x:side*.19*s,y:y-.35*s,z:z-.09*s,rz:side*-.14,rx:.12,team:true});
+        const q={y:y+.035*s,z:z-.045*s,length:(s<.8?1.02:.80)*s};
+        part(p,'capeSheet',[.50*s,.76*s,q.length],'cloth',{y:q.y,z:q.z,team:true});
+        Object.assign(p[p.length-1],{cloth:q,capePaint:{y:y-.40*s,width:.62*s}});
+        // the roll of cloth at the collar and a clasp on either side
+        for (const side of [-1,1]) {
+            part(p,'cylinder',[.040*s,.034*s,.27*s,6],'cloth',{x:side*.135*s,y:y+.045*s,z:z+.035*s,rz:side*(HPI-.16),ry:side*.42,team:true});
+            oval(p,'bronze',side*.215*s,y+.018*s,z+(.205+.18)*s*.98,.042*s,.042*s,.026*s);
+        }
     };
     // Pads sit where they always did; asp67 had them made 0.8 of their old size (b1018; 0.7 was too small).
     const PAD = .8;
@@ -352,8 +439,11 @@
         shadow(p,.72);
         for(const side of [-1,1]) {
             const bone=side<0?'legL':'legR';
-            part(p,'cylinder',[.10,.115,.55,10],'leather',{x:side*.13,y:.37,bone});
-            part(p,'shoe',[.23,.20,.38],'leather',{x:side*.13,z:.055,bone});
+            const shin=side<0?'shinL':'shinR';
+            part(p,'cylinder',[.10,.1075,.29,10],'leather',{x:side*.13,y:.50,bone});
+            oval(p,'leather',side*.13,KNEE,0,.1065,.095,.1065,{bone:shin});
+            part(p,'cylinder',[.1075,.115,.27,10],'leather',{x:side*.13,y:.23,bone:shin});
+            part(p,'shoe',[.23,.20,.38],'leather',{x:side*.13,z:.055,bone:shin});
             const arm=side<0?'armL':'armR';
             part(p,'cylinder',[.10,.085,.42,10],opts.sleeves||'leather',
                 {x:side*.34,y:1.0,rz:side*.10,bone:arm});
@@ -380,6 +470,9 @@
         return hash%HORSE_COATS.length;
     };
     const AXLE_Z=-1.85, WHEEL_RADIUS=.35;
+    // Where a rider and a charioteer hold their spears. The rider's fist is out from the
+    // knee, so that the butt passes the thigh and the saddlecloth.
+    const RIDER_GRIP=[.42,1.31,.14], CART_GRIP=[.24,1.07,AXLE_Z+.14];
     const horse=(p,tier,coatIndex=0,cart=false)=>{
         const coat=HORSE_COATS[coatIndex]||'leather';
         const materials={coat, mane:coat==='hairBlack'||coat==='hairWhite'?'hairBrown':'hairBlack',
@@ -444,6 +537,7 @@
             const tier=o.tier||2, p=[];
             humanoid(p,o);
             headgear(p,o.civ,tier===1?'civil':'military',0,1.49,0);
+            if(o.unit==='jaguar_warrior') jaguarHead(p);
             if(o.unit==='engineer') {
                 // The engineer (b1110): a team-colour tabard under a leather apron, a
                 // mallet in hand and a timber beam slung across the back -- a builder
@@ -460,17 +554,19 @@
                 part(p,'box',[.07,.95,.07],'wood',{y:1.08,z:-.21,rz:.6});
             } else if(tier===1) {
                 shoulders(p,'leather');
-                held(p,'club','armR',[.37,.77,.045],q=>club(q,o.age),.70,-.24);
+                held(p,'club',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>club(q,o.age),.70,-.24);
             } else {
                 shoulders(p);
                 // Polished breastplate behind a team-colour tabard.
                 oval(p,'iron',0,1.15,0,.27,.19,.235);
                 part(p,'frustum',[.30,.04,.25,.04,.53],'cloth',{y:.67,z:.22,team:true});
                 badge(p,o.badge,1.12,0,.08,.61,.58);
-                cape(p);
+                const samurai=o.unit==='samurai';
+                if(samurai) plates(p); else cape(p);
                 // Convex shield: rim, painted face and raised boss follow the left arm.
                 const shieldX=-.43, shieldY=.99;
-                if(o.civ==='roman') {
+                if(samurai) ;                                  // no hand free for one
+                else if(o.civ==='roman') {
                     // The scutum (b1070): a tall curved rectangle in the owner's colour,
                     // gold-edged, a gold boss, and the gold wings above and below it.
                     const L={bone:'armL'};
@@ -483,24 +579,14 @@
                     oval(p,'gold',shieldX,.93,.27,.075,.075,.045,L);                                  // the boss
                     for(const dy of [-1,1]) for(const side of [-1,1])   // the wings
                         part(p,'box',[.025,.24,.02],'gold',{x:shieldX+side*.05,y:.93+dy*.22,z:.255,rz:side*dy*.55,...L});
-                } else {
-                    const round=o.unit==='hoplite'||o.unit==='phalanx'||o.civ==='viking';
-                    const w=round?.334:.29, h=round?.334:.37;
-                    oval(p,'iron',shieldX,shieldY,.19,w,h,.085,{bone:'armL'});
-                    oval(p,'cloth',shieldX,shieldY,.23,w*.88,h*.88,.072,{bone:'armL',team:true});
-                    oval(p,'iron',shieldX,shieldY,.29,.075,.075,.045,{bone:'armL'});
-                    for(const [x,y] of [[-1,0],[1,0],[0,1],[0,-1]]) {
-                        part(p,'cylinder',[.018,.024,.026,4],'gold',{bone:'armL',rx:HPI,
-                            x:shieldX+w*x*.68,y:shieldY+h*y*.68,z:.28});
-                        detail(p);
-                    }
-                }
+                } else ownShield(p,o.civ);
                 const name=o.unit==='berserker'?'axe':o.unit==='hoplite'||o.unit==='phalanx'?'spear':o.unit==='jaguar_warrior'?'club':'sword';
                 const wide=name!=='spear';
-                held(p,name,'armR',[.37,.77,.045],q=>sidearm(q,o),wide?.84:.42,wide?-.24:null);
+                held(p,name,onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>samurai?katana(q):o.civ==='egyptian'&&name==='sword'?khopesh(q):sidearm(q,o),
+                    wide?.84:SPEAR_REST,samurai?0:wide?-.24:null);
                 if(tier>=3) {
                     part(p,'cylinder',[.245,.25,.035,12],'gold',{y:1.28,sz:.80});
-                    for(const side of [-1,1]) oval(p,'iron',side*.13,.38,.07,.105,.19,.09,{bone:side<0?'legL':'legR'});
+                    for(const side of [-1,1]) oval(p,'iron',side*.13,.33,.07,.105,.16,.09,{bone:side<0?'shinL':'shinR'});
                 }
             }
             return p;
@@ -516,7 +602,7 @@
             const throwing=o.unit==='axe_thrower'||o.unit==='slinger';
             if (throwing) {
                 if(o.unit==='axe_thrower') held(p,'axe','armR',[.37,.77,.045],q=>axe(q,'neolithic'),.52);
-                else held(p,'sling','armR',[.37,.77,.045],q=>{
+                else held(p,'sling',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>{
                     for(const side of [-1,1]) riderLimb(q,null,'leather',[0,0,0],[0,-.35,side*.075],.014,.014);
                     part(q,'sphere',[1,6,4],'leather',{y:-.35,sx:.054,sy:.049,sz:.096});
                 });
@@ -532,11 +618,12 @@
                     stave(q,false,true);
                 },-.22);
                 else held(p,'bow',palm.bone,grip,q=>stave(q,tier>=3||o.unit==='plumed_archer'),BOW_REST);
-                part(p,'cylinder',[.082,.066,.46,6],'bark',{x:.10,y:1.12,z:-.28,rz:-.5});
+                const back=tier>=3?-.385:-.28;   // over the cape, not through it
+                part(p,'cylinder',[.082,.066,.46,6],'bark',{x:.10,y:1.12,z:back,rz:-.5});
                 for(const j of [-1,0,1]){
-                    part(p,'box',[.026,.22,.022],'wood',{x:.25+.042*j,y:1.39-.025*j*j,z:-.28,rz:-.5-j*.13});
+                    part(p,'box',[.026,.22,.022],'wood',{x:.25+.042*j,y:1.39-.025*j*j,z:back,rz:-.5-j*.13});
                     detail(p);
-                    part(p,'box',[.038,.082,.046],'cloth',{x:.282+.051*j,y:1.45-.025*j*j,z:-.28,rz:-.5-j*.13,team:true});
+                    part(p,'box',[.038,.082,.046],'cloth',{x:.282+.051*j,y:1.45-.025*j*j,z:back,rz:-.5-j*.13,team:true});
                     detail(p);
                 }
             }
@@ -551,7 +638,7 @@
             part(p,'frustum',[.18,.035,.15,.035,.85],'cloth',{y:.12,z:.27,team:true});
             cape(p,1.25,-.23,1.12);
             headgear(p,o.civ,'priest',0,1.49,0);
-            held(p,'staff','armR',[.37,.77,.045],q=>{
+            held(p,'staff',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>{
                 part(q,'cylinder',[.035,.035,1.42,10],'wood',{y:.07});
                 strip(q,'gold',[[.73,0,.041,.041],[.82,0,.117,.086],[.96,0,.019,.016]],{},true);
                 band(q,.713,.053,.058,'gold');
@@ -595,13 +682,13 @@
                 for(const side of [-1,1]) {
                     const suffix=side<0?'L':'R', shoulder=[side*.18,1.24,z];
                     const elbow=[side*.24,1.10,z+.06];
-                    const hand=side<0?[-.20,1.10,z+.27]:[.22,1.07,z+.14];
-                    riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.070,.064);
-                    oval(p,'leather',...elbow,.066,.067,.066);
-                    riderLimb(p,'forearm'+suffix,'skin',elbow,hand,.061,.052);
-                    oval(p,'skin',...hand,.065,.075,.067);
+                    const hand=side<0?[-.20,1.10,z+.27]:CART_GRIP, arm=side<0?null:'armR';
+                    riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.070,.064,arm);
+                    oval(p,'leather',...elbow,.066,.067,.066,{bone:arm});
+                    riderLimb(p,'forearm'+suffix,'skin',elbow,hand,.061,.052,arm);
+                    oval(p,'skin',...hand,.065,.075,.067,{bone:arm});
                 }
-                held(p,'chariot-spear',null,[.22,1.07,z+.14],q=>pole(q,1.35));
+                held(p,'chariot-spear',onWrist(p,CART_GRIP),CART_GRIP,q=>pole(q,...SPEARS.chariot));
                 return p;
             }
             const tier = o.tier || 2;
@@ -633,16 +720,15 @@
             for(const side of [-1,1]) {
                 const suffix=side<0?'L':'R',bone=side<0?'rider':'armR';
                 const shoulder=[side*.25,1.66,0],elbow=[side*.34,1.46,.06];
-                const hand=side<0?[-.29,1.40,.25]:[.35,1.31,.14];
+                const hand=side<0?[-.29,1.40,.25]:RIDER_GRIP;
                 riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.092,.083,bone);
                 oval(p,'leather',...elbow,.085,.085,.085,{bone});
                 riderLimb(p,'forearm'+suffix,tier>=3?'leather':'skin',elbow,hand,.078,.068,bone);
                 oval(p,'skin',...hand,.082,.090,.085,{bone});
                 oval(p,tier>=2?'iron':'leather',...shoulder,.125*PAD,.10*PAD,.15*PAD,{bone});
             }
-            held(p,tier===1?'javelin':tier===2?'spear':'lance','armR',[.35,1.31,.14],q=>{
-                pole(q,tier===1?1.1:tier===2?1.3:1.45,tier>=3);
-            });
+            const weapon=tier===1?'javelin':tier===2?'spear':'lance';
+            held(p,weapon,onWrist(p,RIDER_GRIP),RIDER_GRIP,q=>pole(q,...SPEARS[weapon],tier>=3));
             return p;
         }
     };
@@ -863,6 +949,8 @@
         // height. Left out, the metal is iron, as it always was.
         if (o.metal === 'bronze') for (const p of parts) if (p.tex === 'iron' && p.attachment !== 'club') p.tex = 'bronze';
         if (type === 'infantry' && (o.unit === 'scout' || o.unit === 'spotter')) parrot(parts);   // 'spotter' until b1077
+        // What hangs on no limb leans with the trunk when a man runs.
+        if(type!=='cavalry')for(const p of parts)if(!p.bone&&!p.blend&&!p.vertexBones)p.bone='body';
         if(o.badge)for(const p of parts)if(p.capePaint)p.badgePaint=p.capePaint;
         return parts;
     };
@@ -934,7 +1022,7 @@
     // bone it hangs on, the shader moves it, and a unit is a draw per material: nine or
     // ten. Bone 0 is "none"; the names of the others come back in order. \`caster\` is
     // every solid part in one mesh, for the shadow pass, which has no materials.
-    EngineUnits.MAX_BONES = 16;
+    EngineUnits.MAX_BONES = 19;
     EngineUnits.skinned = (parts, rig=[]) => {
         // A reduced model must use the full rig's indices even if removing
         // details changed the order in which the materials first occur.
@@ -951,7 +1039,10 @@
                     for (const name of p.vertexBones) bones[offset++]=boneOf(name);
                 } else {
                     const n=p.mesh.positions.length/3;
-                    bones.fill(boneOf(p.bone),offset,offset+n);
+                    const own=boneOf(p.bone);
+                    bones.fill(own,offset,offset+n);
+                    // Cloth: the fraction says how far down it a corner lies, .48 at the hem.
+                    if (p.cloth) for (let i=0;i<n;i++) bones[offset+i]=own+.48*p.mesh.hang[i];
                     offset+=n;
                 }
             }
@@ -971,7 +1062,12 @@
         });
         const solid=items.filter(p=>!p.blend);
         const caster=solid.length?withBones(window.EngineMesh.mergeMeshes(solid),solid):null;
-        if(names.length>EngineUnits.MAX_BONES) throw new Error('A unit model has '+names.length+' bones; the shader holds '+EngineUnits.MAX_BONES);
+        // How a cape hangs is no bone. It goes into the slot behind the last one a unit can
+        // have, where the shader looks for it (a reduced model is handed its rig with that).
+        if(!names.includes('cape')) {
+            if(names.length>EngineUnits.MAX_BONES) throw new Error('A unit model has '+names.length+' bones; the shader holds '+EngineUnits.MAX_BONES);
+            if(parts.some(p=>p.cloth)) { while(names.length<EngineUnits.MAX_BONES) names.push(null); names.push('cape'); }
+        }
         return {batches,bones:names,caster};
     };
 
@@ -988,6 +1084,44 @@
         part(p,'box',[.11,.018,.02],'iron',{x:x+.035,y:y+.19,z});
         for(const dx of[-.02,.08])part(p,'box',[.018,.08,.02],'iron',{x:x+dx,y:y+.155,z});
         return p;
+    };
+
+    // Capes (build 1482). Where each is gathered at the shoulders, and how long it is: the
+    // same numbers the model was cut with (cape(), above).
+    EngineUnits.CAPES = {
+        infantry: { y:1.285, z:-.265, length:.80 }, ranged: { y:1.285, z:-.265, length:.80 },
+        priest: { y:1.2892, z:-.2804, length:.896 }, cavalry: { y:1.7045, z:-.1915, length:.714 }
+    };
+    const CAPE_AT_REST = { tilt:.10, curl:.12, side:0, flutter:0, phase:0 };
+    // How the cloth hangs now. Three springs: it lags behind what the shoulders do, streams
+    // when they hurry, swings through when they stop, and never quite stands still in the wind.
+    // o: speed (units a second), turn (radians a second), bounce (how fast the shoulders
+    // rise), t (seconds), held (a quiver lies on it: it moves less). dt 0: it hangs as it is.
+    EngineUnits.capeMotion = (ue,o,dt) => {
+        const c=ue.cape||(ue.cape={ ...CAPE_AT_REST, vTilt:0, vCurl:0, vSide:0, phase:ue.phase||0 });
+        if (!(dt>0)) return c;
+        const k=o.held?.38:1, hurry=o.speed/(o.speed+5.2), wind=(.6+.4*Math.sin(o.t*.83+(ue.phase||0)))*(1-hurry);
+        const tilt=(.08+.82*hurry+.10*wind)*k, curl=(.10+.62*hurry+.26*wind-.030*(o.bounce||0))*k;
+        const side=Math.max(-.5,Math.min(.5,-(o.turn||0)*.11))+.05*wind;
+        for (let left=Math.min(dt,.1);left>1e-5;left-=1/120) {      // short steps: a slow frame must not make it jump
+            const h=Math.min(left,1/120);
+            c.vTilt+=((tilt-c.tilt)*70-c.vTilt*8.5)*h; c.tilt+=c.vTilt*h;
+            c.vCurl+=((curl-c.curl)*46-c.vCurl*5.4)*h; c.curl+=c.vCurl*h;
+            c.vSide+=((side-c.side)*40-c.vSide*6)*h; c.side+=c.vSide*h;
+        }
+        c.phase+=dt*(1.7+9.5*hurry);
+        c.flutter=(.016+.062*hurry+.020*wind)*k;
+        return c;
+    };
+    // The same for the shader (drape in atmosphere.js), as one matrix behind the bones.
+    EngineUnits.capeMatrix = (type,c) => {
+        const q=EngineUnits.CAPES[type];
+        if (!q) return null;
+        const h=c||CAPE_AT_REST, m=(c && c.matrix) || new Float32Array(16);
+        if (c) c.matrix=m;
+        m[0]=q.y; m[1]=q.z; m[2]=q.length; m[3]=h.side;
+        m[4]=Math.max(.02,h.tilt); m[5]=Math.max(-.9,h.curl); m[6]=h.flutter; m[7]=h.phase%(2*Math.PI);
+        return m;
     };
 
     // Per-type render metadata: health-bar height above the ground.
@@ -1008,13 +1142,12 @@
     ];
     // Each six-sided leg is a continuous strip. The ring below the joint
     // follows the shin, and the final ring moves with the planted hoof.
-    const footName = pair => pair ? 'footB' : 'footA';
     function bindLeg(p, label) {
         const match = /^(foreleg|hindleg|hoofF|hoofB)(L|R)$/.exec(label);
         if (!match) return;
         const id = (match[1]==='foreleg'||match[1]==='hoofF' ? 'F' : 'B') + match[2];
         const leg = horseLegs.find(l => l.id===id);
-        const foot = footName(leg.pair);
+        const foot = 'foot'+id;                   // at a gallop each hoof has a beat of its own
         if (label.startsWith('hoof')) { p.bone=foot; return; }
         const points=window.EngineMesh.horsePart(p.args[0]).positions;
         p.vertexBones=[];
@@ -1036,46 +1169,9 @@
 
     // A shorter vertical throw at high playback rates keeps the seat
     // quiet. The leg solver still plants every hoof at its original phase.
+    const ROCK_Y = .90;
+    EngineUnits.ROCK_Y = ROCK_Y;
     const trotLift = (beat,weight,fast) => weight*(.006-(.024-.016*fast)*Math.cos(beat-2*Math.PI*CONTACT));
-    function trot(m3, mats, cycles, cart, weight, fast) {
-        const phase=cycles-Math.floor(cycles);
-        const bob=cart ? 0 : trotLift(phase*4*Math.PI,weight,fast);
-        for (let pair=0;pair<2;pair++) {
-            const p=(phase+pair*.5)%1;
-            let dz, lift=0, flex=0;
-            if (p<=CONTACT) {
-                // In support the hoof travels backwards at exactly ground speed.
-                dz=CYCLE*(CONTACT*.5-p);
-            } else {
-                const f=(p-CONTACT)/(1-CONTACT);
-                const smooth=f*f*(3-2*f);
-                // Match ground velocity at both ends without an abrupt reversal.
-                dz=CYCLE*(CONTACT*(smooth-.5)-(1-CONTACT)*f*(1-f)*(1-2*f)**5);
-                const arc=Math.sin(Math.PI*f);
-                lift=.176*arc*arc;
-                flex=arc*arc*(1.22-.44*f);
-            }
-            dz*=weight;
-            flex*=weight;
-            const dy=lift*weight-bob;
-            mats[footName(pair)]=m3.translation(0,dy,dz);
-            for (let j=pair*2;j<pair*2+2;j++) {
-                const leg=horseLegs[j], hip=HORSE_HIP_Y, ankleY=.082;
-                const endY=ankleY+dy, endZ=leg.ankle+dz;
-                const t=(hip-leg.kneeY)/(hip-ankleY);
-                const bend=leg.kneeZ-leg.root-(leg.ankle-leg.root)*t+leg.bend*flex;
-                const slope=(endZ-leg.root)/(hip-endY);
-                const offset=bend/Math.sqrt(1+slope*slope);
-                const ky=hip+(endY-hip)*t+offset*slope;
-                const kz=leg.root+(endZ-leg.root)*t+offset;
-                mats['leg'+leg.id]=segmentPose(m3,hip,leg.root,leg.kneeY,leg.kneeZ,
-                    hip,leg.root,ky,kz);
-                mats['shin'+leg.id]=segmentPose(m3,leg.kneeY,leg.kneeZ,ankleY,leg.ankle,
-                    ky,kz,endY,endZ);
-            }
-        }
-        return bob;
-    }
 
 
     // Renderer-only history. Ease out of the last stride on a halt. A
@@ -1112,6 +1208,26 @@
         if (p < 0.82) { const k = (p - 0.12) / 0.7; return -0.35 - 1.1 * k * k; }
         return -1.45 + (0.2 + 1.45) * ((p - 0.82) / 0.18);
     };
+    // A spear does not slash: the arm draws back, the shaft stays level, and the point
+    // goes home with the damage (build 1481).
+    EngineUnits.thrustAngle = (p) => {
+        p = ((p % 1) + 1) % 1;
+        if (p < 0.16) return -0.95 + 0.85 * (p / 0.16);
+        if (p < 0.82) { const k = (p - 0.16) / 0.66; return -0.10 + 0.62 * k * k * (3 - 2 * k); }
+        return 0.52 - 1.47 * ((p - 0.82) / 0.18);
+    };
+    // A sling whirls beside the head and lets go with the damage: the arm's angle, and the
+    // pouch's from hanging straight down (build 1481; it stood out stiff before).
+    EngineUnits.slingAngles = (p) => {
+        p = ((p % 1) + 1) % 1;
+        const ease = k => k * k * (3 - 2 * k);
+        if (p < 0.20) { const k = ease(p / 0.20); return [-1.15 + 0.95 * k, -2.2 * (1 - k)]; }
+        if (p < 0.40) { const k = ease((p - 0.20) / 0.20); return [-0.20 - 2.10 * k, 0]; }
+        if (p < 0.88) { const k = (p - 0.40) / 0.48; return [-2.30, -4 * Math.PI * k * k]; }
+        const k = (p - 0.88) / 0.12;
+        return [-2.30 + 1.15 * k, -4 * Math.PI - 2.2 * k];
+    };
+    EngineUnits.SPEARMEN = Object.freeze({ hoplite: true, phalanx: true });
     // opts.m3: the matrix makers to use. The renderer passes its frame's scratch row
     // (M3D.scratch), since it copies a pose into the unit's bones at once; anyone who
     // keeps a pose leaves it out and gets matrices of its own.
@@ -1119,12 +1235,16 @@
         const m3 = opts.m3 || M();
         const P = PIVOTS[type] || {};
         const mats = {};
-        let bob = 0;
+        let bob = 0, pitch = 0;      // pitch: how far a galloping horse rocks, about ROCK_Y
         const swing = (bone, R) => {
             const pv = P[bone];
             if (pv) mats[bone] = m3.rotateAround(R, pv[0], pv[1], pv[2]);
         };
         const strike = opts.strike != null ? opts.strike : null;
+        // Turn the wrist against the arm, so that the shaft in the palm stands `lean` from
+        // upright, whatever the arm does.
+        const shaft = (grip, arm, lean, rest = SPEAR_REST) =>
+            m3.multiply(mats.armR, m3.rotateAround(m3.rotationX(lean - rest - arm), grip[0], grip[1], grip[2]));
         const gait = (perUnit, perSecond) => (opts.stride != null ? opts.stride * perUnit : t * perSecond) + phase;
         if (type === 'cavalry') {
             const walk=anim==='walk', cart=opts.cart;
@@ -1141,17 +1261,20 @@
                 const distance=opts.stride ?? t*6;
                 mats.wheels=m3.rotateAround(m3.rotationX(distance/WHEEL_RADIUS),0,WHEEL_RADIUS,AXLE_Z);
             }
-            if (w>0) bob=trot(m3,mats,cycles,cart,w,fast);
+            // On the attack (opts.charge, 0 to 1) the trot becomes a gallop.
+            const c=(opts.charge || 0)*w;
+            if (w>0) ({ bob, pitch }=horseGait(m3,mats,opts.trotPhase ?? cycles,opts.gallopPhase ?? 0,cart,w,fast,c));
+            const leap=2*Math.PI*(opts.gallopPhase || 0);
             const turn=opts.ride?.turn || 0;
             const idle=walk || opts.still ? 0 : t*.9+phase;
             const bow=anim==='idle' ? Math.max(0,Math.sin(idle))*.04*(1-w) : 0;
-            const nod=.024*Math.sin(beat+.4)*w+bow;
+            const nod=(.024*Math.sin(beat+.4)*w+bow)*(1-c)+c*(.20+.105*Math.sin(leap-2.7));
             swing('head', m3.rotationX(nod));
             if (turn) mats.head=m3.multiply(m3.rotateAround(m3.rotationY(turn*.10),0,.98,.50),mats.head);
             if (!opts.still) {
                 // Flex just the free edge. A solid strip rotating away from
                 // the coat would leave daylight between mane and crest.
-                const flutter=.034*w*Math.sin(beat-.55)+.008*(1-w)*Math.sin(idle*2);
+                const flutter=.034*w*Math.sin(beat-.55)*(1-c)+.055*c*Math.sin(leap*2-.55)+.008*(1-w)*Math.sin(idle*2);
                 mats.mane=m3.multiply(mats.head,m3.translation(flutter,0,-.02*w));
             } else mats.mane=mats.head;
             if (!cart && !opts.still) {
@@ -1159,9 +1282,9 @@
                 // horse, and the right shoulder inherits the body lean.
                 // Follow one full stride through the hips, absorbing the
                 // second impact instead of throwing the head forward twice.
-                const pitch=w*(.105+(.032-.019*fast)*Math.sin(step-.58));
+                const sit=(w*(.105+(.032-.019*fast)*Math.sin(step-.58)))*(1-c)+c*(.36-.055*Math.sin(leap-1.6));
                 const roll=(.032-.019*fast)*w*Math.sin(step-.15)-.18*turn;
-                mats.rider=m3.rotateAround(m3.multiply(m3.rotationZ(roll),m3.rotationX(pitch)),0,1.28,-.04);
+                mats.rider=m3.rotateAround(m3.multiply(m3.rotationZ(roll*(1-.6*c)),m3.rotationX(sit)),0,1.28,-.04);
                 mats.armR=mats.rider;
             }
             if (!opts.still) {
@@ -1169,27 +1292,40 @@
                 // phase lag, and swings outwards through a bend.
                 const swish=(1-w)*.16*Math.sin(idle*3)*Math.max(0,Math.sin(idle));
                 const sweep=w*.145*Math.sin(step-.8)-.22*turn+swish;
-                const lift=w*(.21+.068*Math.sin(beat-1.08));
+                const lift=w*(.21+.068*Math.sin(beat-1.08))*(1-c)+c*(.62+.10*Math.sin(leap-1.0));
                 mats.tail=m3.rotateAround(m3.multiply(m3.rotationZ(sweep),m3.rotationX(lift)),0,1.244,-.73);
                 const tip=w*.18*Math.sin(step-1.72)+swish*.65;
-                const trail=w*(.08+.11*Math.sin(beat-2.1));
+                const trail=w*(.08+.11*Math.sin(beat-2.1))*(1-c)+c*(.12+.16*Math.sin(leap-2.0));
                 mats.tailTip=m3.multiply(mats.tail,m3.rotateAround(m3.multiply(m3.rotationZ(tip),m3.rotationX(trail)),0,.745,-.93));
             }
             if (anim === 'attack') {
-                const thrust = strike != null ? (strike < 0.8 ? strike / 0.8 * 0.2 : 0.2 + (strike - 0.8) / 0.2 * 0.6)
-                    : Math.max(0, Math.sin(t * 7.5 + phase)) * 0.5;
-                swing('armR', m3.rotationX(-0.3 - thrust));
-                if (mats.rider) mats.armR=m3.multiply(mats.rider,mats.armR);
-            }
+                // Couched level beside the horse's neck, driven home from the shoulder.
+                const arm=EngineUnits.thrustAngle(strike != null ? strike : t*1.2+phase)*.8;
+                const grip=cart ? CART_GRIP : RIDER_GRIP;
+                mats.armR=cart ? m3.rotateAround(m3.rotationX(arm),.18,1.24,AXLE_Z)
+                    : m3.rotateAround(m3.rotationX(arm),P.armR[0],P.armR[1],P.armR[2]);
+                mats.wristR=shaft(grip,arm,cart ? 1.50 : 1.60);
+                if (mats.rider) { mats.armR=m3.multiply(mats.rider,mats.armR); mats.wristR=m3.multiply(mats.rider,mats.wristR); }
+            } else if (c>.001) {
+                // Down come the lances: level beside the neck, whatever the rider's back does.
+                const arm=.30*c, grip=cart ? CART_GRIP : RIDER_GRIP, sit=cart?0:.33*c;
+                mats.armR=cart ? m3.rotateAround(m3.rotationX(arm),.18,1.24,AXLE_Z)
+                    : m3.rotateAround(m3.rotationX(arm),P.armR[0],P.armR[1],P.armR[2]);
+                mats.wristR=shaft(grip,arm,SPEAR_REST+(1.52-sit-SPEAR_REST)*c);
+                if (mats.rider) { mats.armR=m3.multiply(mats.rider,mats.armR); mats.wristR=m3.multiply(mats.rider,mats.wristR); }
+            } else mats.wristR=mats.armR;
         } else if (anim === 'walk' || (anim==='idle' && opts.stepWeight>.005)) {
             const w=opts.stepWeight ?? 1;
-            const beat=gait(2.2,6.5);
+            const beat=opts.beat ?? gait(2.2,6.5), c=(opts.charge||0)*w;
             const s = Math.sin(beat)*w;
+            if (c>.001) return run(m3, mats, P, beat, s, c, w, opts, t, phase);
             swing('legL', m3.rotationX(s * 0.55)); swing('legR', m3.rotationX(-s * 0.55));
             // Hands trail the feet slightly. Keep the standing arm sway
             // continuous as a worker comes to rest.
             const arm=Math.sin(beat-.18)*.35*w - Math.sin(t*1.6+phase)*.06*(1-w);
             swing('armL', m3.rotationX(-arm)); swing('armR', m3.rotationX(arm));
+            // A spear or a staff is carried: it hardly rocks with the arm.
+            if (opts.spear || type==='priest') mats.wristR=shaft(HAND_GRIP,arm,SPEAR_REST+arm*.2);
             // Ground the lower sole throughout the stride instead of lifting both feet.
             const angle=Math.abs(s*.55);
             const soleY=.68+(-.02-.68)*Math.cos(angle)-(.055+.19*.8)*Math.sin(angle);
@@ -1201,7 +1337,17 @@
             swing('armL', m3.rotationX(-0.1 - s * 0.15));
         } else if (anim === 'attack') {
             // the slash lands with the damage: slow wind-up, fast down-stroke, recovery
-            if (strike != null) {
+            if (opts.spear) {
+                const arm=EngineUnits.thrustAngle(strike != null ? strike : t*1.2+phase);
+                swing('armR', m3.rotationX(arm));
+                swing('armL', m3.rotationX(-0.25));
+                mats.wristR=shaft(HAND_GRIP,arm,1.46);
+            } else if (opts.sling) {
+                const [arm,pouch]=EngineUnits.slingAngles(strike != null ? strike : t*.9+phase);
+                swing('armR', m3.rotationX(arm));
+                swing('armL', m3.rotationX(-0.6));
+                mats.wristR=shaft(HAND_GRIP,arm,pouch);
+            } else if (strike != null) {
                 swing('armR', m3.rotationX(EngineUnits.swingAngle(strike)));
                 swing('armL', m3.rotationX(-0.25));   // the guard hand stays up
             } else {
@@ -1225,7 +1371,27 @@
                     m3.multiply(m3.rotationY(-turn),m3.rotationX(-rest)));
                 return m3.multiply(mats[side],m3.rotateAround(correction,x,.77,.045));
             };
-            if(opts.crossbow) {
+            if (!opts.crossbow) {
+                // Loose; a hand goes over the shoulder for the next arrow, lays it on the string, and
+                // the bow arm pushes the bow away from the hand that holds it.
+                const S=(a,b)=>{const k=Math.max(0,Math.min(1,(p-a)/(b-a)));return k*k*(3-2*k);}, fetch=strike==null?0:S(.07,.24)*(1-S(.30,.46)), pull=strike==null?1:p<.02?1-p*50:S(.52,.84);
+                const yawL=turn-.31*pull, tL=yawL; arm('armL',tL,reach);
+                arm('armR',(-1.20-.10*pull)*(1-fetch)+(-.10)*fetch,(-1.46)*(1-fetch)+(-2.95)*fetch);
+                const undo=m3.multiply(m3.rotationX(-reach),m3.multiply(m3.rotationY(-tL),m3.rotationX(-BOW_REST)));
+                mats.wristL=m3.multiply(mats.armL,m3.rotateAround(undo,-.37,.77,.045));
+                const long=opts.longbow, curve=long?.234:.205, F=m3.multiply(m3.translation(-.37,.77,.045),m3.multiply(m3.rotationX(BOW_REST),m3.rotationZ(.175)));
+                const at=(m,q)=>[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i]), nock=at(F,[0,0,-curve]), rest=at(mats.wristL,nock), hand=at(mats.armR,[.37,.77,.045]);
+                const on=p>.46||p<.02||strike==null, N=on?hand:rest, G=at(mats.wristL,at(F,[0,.03,0]));
+                mats.nock=m3.multiply(m3.translation(N[0]-rest[0],N[1]-rest[1],N[2]-rest[2]),mats.wristL);
+                const aim=d=>[Math.atan2(d[0],d[2]),-Math.asin(d[1]/Math.hypot(...d))], [y1,p1]=aim([G[0]-N[0],G[1]-N[1],G[2]-N[2]]), [y0,p0]=aim([F[8],F[9],F[10]]);
+                mats.arrow=on&&(p>.46||strike==null) ? m3.multiply(m3.translation(...N),m3.multiply(m3.multiply(m3.rotationY(y1),m3.rotationX(p1)),m3.multiply(m3.multiply(m3.rotationX(-p0),m3.rotationY(-y0)),m3.translation(-nock[0],-nock[1],-nock[2])))) : m3.scaling(0,0,0);
+                // The draw comes from the back: chest and arms turn with it, just so far (twenty
+                // degrees) that the arrow, which the bow arm alone would push off to the left,
+                // points at the target.
+                const twist=m3.rotationY(.349*(strike==null?1:p<.52?1-S(.02,.24):pull));
+                mats.body=twist;
+                for (const k of ['armL','armR','wristL','nock','arrow']) mats[k]=m3.multiply(twist,mats[k]);
+            } else if(opts.crossbow) {
                 arm('armL',.86,reach);
                 arm('armR',turn,elbow);
                 mats.wristR=wrist('armR',.37,elbow,-.22);
@@ -1239,17 +1405,111 @@
             const s = Math.sin(t * 2 + phase);
             swing('armL', m3.rotationX(-1.05 + s * 0.08));
             swing('armR', m3.rotationX(-1.05 - s * 0.08));
+            // The staff stands upright in the raised hand, clear of the face.
+            mats.wristR=shaft(HAND_GRIP,-1.05 - s * 0.08,.16);
         } else { // idle: barely-there arm sway
             const s = Math.sin(t * 1.6 + phase);
             swing('armL', m3.rotationX(s * 0.06));
             swing('armR', m3.rotationX(-s * 0.06));
         }
+        if(opts.twohand && type==='infantry') twoHands(m3, mats, P, anim, strike, t, phase, opts);
+        if (type!=='cavalry') for (const k of ['L','R']) if (!mats['shin'+k] && mats['leg'+k]) mats['shin'+k]=mats['leg'+k];
         if(type==='ranged' && anim!=='shoot') {
+            mats.nock=mats.armL; mats.arrow=m3.scaling(0,0,0);
             mats.wristL=mats.armL;
-            mats.wristR=mats.armR;
+            mats.wristR=mats.wristR || mats.armR;
         }
-        return { mats, bob };
+        if((type==='infantry' || type==='priest') && !mats.wristR) mats.wristR=mats.armR;
+        const hanging=EngineUnits.capeMatrix(type, opts.cape);
+        if (hanging) mats.cape=hanging;
+        return { mats, bob, pitch };
     };
+
+    // Both hands at the hilt: before the belly at rest, over the head for the blow. The sword
+    // says where the hands are and the arms go there; the shoulders come forward for it.
+    function twoHands(m3, mats, P, anim, strike, t, phase, o) {
+        const p=strike==null?null:((strike%1)+1)%1, body=mats.body||m3.translation(0,0,0), run=anim==='attack' ? 0 : o.charge || 0;
+        let up=0, hit=0;                              // over the head, and the blow
+        if (anim==='attack' && p!=null) {
+            const w=p<.14?0:p<.82?(p-.14)/.68:1-(p-.82)/.18;
+            up=w*w*(3-2*w); hit=p>=.82?(p-.82)/.18:p<.14?1-p/.14:0;
+        }
+        const lean=.62-1.20*up+1.00*hit-.75*run;      // how far the blade leans from the upright
+        const y=1.10+.012*Math.sin(t*1.6+phase)+.52*up+.02*hit+.30*run, z=.42-.08*up+.02*hit;
+        for (const [side,down] of [['R',0],['L',.17]]) {
+            const pv=P['arm'+side], x=side==='R'?.03:-.03, deep=.045, long=pv[1]-.77;      // from the shoulder to the palm as built
+            let to=[-pv[0],y-down*Math.cos(lean)-pv[1],z-down*Math.sin(lean)-pv[2]];
+            const far=Math.hypot(...to), shift=Math.max(0,Math.min(.07,far-.46))/far, at=to.map((v,i)=>pv[i]+v*shift);
+            to=to.map(v=>v*(1-shift));
+            const s=Math.sqrt(Math.max(.01,to[0]**2+to[1]**2+to[2]**2-x*x-deep*deep))/long, L=Math.hypot(long*s,deep);
+            const pitch=Math.acos(Math.max(-1,Math.min(1,-to[1]/L)))-Math.atan2(deep,long*s);
+            const yaw=Math.atan2(to[0],to[2])-Math.atan2(x,L*Math.sin(pitch+Math.atan2(deep,long*s)));
+            mats['arm'+side]=m3.multiply(body,m3.multiply(m3.translation(...at),m3.multiply(m3.multiply(m3.rotationY(yaw),m3.rotationX(-pitch)),
+                m3.multiply(m3.scaling(1,s,1),m3.translation(-pv[0],-pv[1],-pv[2])))));
+        }
+        mats.wristR=m3.multiply(body,m3.multiply(m3.translation(0,y,z),m3.multiply(m3.rotationX(lean-.84),m3.translation(-HAND_GRIP[0],-HAND_GRIP[1],-HAND_GRIP[2]))));
+    }
+    // A run has a knee, a lean and a moment in the air; the walk it grows out of has none.
+    function run(m3, mats, P, beat, s, c, w, o, t, phase) {
+        const mix=(a,b)=>a+(b-a)*c, sin=Math.sin(beat), body=m3.rotateAround(m3.multiply(m3.rotationX(.25*c),m3.rotationY(.20*sin*c)),0,.70,0);
+        let low=9;
+        for (const [side,ph,walk] of [['L',beat+Math.PI,s*.55],['R',beat,-s*.55]]) {
+            const swing=Math.max(0,Math.cos(ph+.34));
+            const hip=mix(walk,-(.20+.80*Math.sin(ph))), knee=mix(0,.20+1.45*Math.pow(swing,1.4)), pv=P['leg'+side];
+            mats['leg'+side]=m3.rotateAround(m3.rotationX(hip),pv[0],pv[1],pv[2]);
+            mats['shin'+side]=m3.multiply(mats['leg'+side],m3.rotateAround(m3.rotationX(knee),pv[0],KNEE,0));
+            const ky=.68-(.68-KNEE)*Math.cos(hip), a=hip+knee;
+            for (const z of [-.12,mix(.207,.24)]) low=Math.min(low,ky-(KNEE+.02)*Math.cos(a)-z*Math.sin(a));
+        }
+        const air=.085*Math.sin(beat)**2*c, arm=Math.sin(beat-.18)*.35*w;
+        const left=mix(-arm, o.shield ? -.42-.14*sin : -.25-.85*sin);
+        const pump=mix(arm, .05+.80*sin), raised=-2.34+.12*Math.sin(beat+.6);
+        const right=o.spear ? mix(arm,.34+.10*sin) : pump+(raised-pump)*c;
+        const at=(bone,R)=>{const pv=P[bone];mats[bone]=m3.rotateAround(R,pv[0],pv[1],pv[2]);};
+        at('armL',m3.rotationX(left)); at('armR',m3.rotationX(right));
+        const wrist=o.spear ? m3.multiply(mats.armR,m3.rotateAround(m3.rotationX(mix(SPEAR_REST+arm*.2,1.22+.18*c)-SPEAR_REST-right),...HAND_GRIP)) : m3.multiply(mats.armR,m3.rotateAround(m3.rotationX(c*(-.10+.10*Math.sin(beat)-(o.club?.70:.84)-right)),...HAND_GRIP));
+        mats.body=body; mats.armL=m3.multiply(body,mats.armL); mats.armR=m3.multiply(body,mats.armR); mats.wristR=m3.multiply(body,wrist);
+        mats.cape=EngineUnits.capeMatrix('infantry', o.cape);
+        if (o.twohand) twoHands(m3, mats, P, 'walk', null, t, phase, o);
+        return { mats, bob:air-low-.02*(1-c), pitch:0 };
+    }
+    // How a horse goes: a trot, and on the attack a gallop (build 1482), mixed by charge. A
+    // trot puts down the legs in diagonal pairs. A gallop has four beats, hind feet, then
+    // fore feet, then a moment with none on the ground, so every hoof has a bone of its own.
+    // cycle: the ground one stride covers; contact: the part of it a hoof stays down; start:
+    // when each comes down.
+    const GALLOP = { cycle:4.1, contact:.23, start:{ BL:0, BR:.11, FL:.42, FR:.54 } };
+    EngineUnits.GALLOP = Object.freeze(GALLOP);
+    // Where a hoof is, p through its stride: along the ground, above it, and how far the leg folds.
+    const hoof = (p,cycle,contact,high,bend) => {
+        // In support the hoof travels backwards at exactly ground speed.
+        if (p<=contact) return [cycle*(contact*.5-p),0,0];
+        const f=(p-contact)/(1-contact), smooth=f*f*(3-2*f), arc=Math.sin(Math.PI*f)**2;
+        // Match ground velocity at both ends without an abrupt reversal.
+        return [cycle*(contact*(smooth-.5)-(1-contact)*f*(1-f)*(1-2*f)**5), high*arc, arc*(bend-.44*f)];
+    };
+    function horseGait(m3, mats, trotAt, gallopAt, cart, w, fast, c) {
+        const wrap=v=>v-Math.floor(v), pt=wrap(trotAt), pg=wrap(gallopAt), ankleY=.082, hip=HORSE_HIP_Y;
+        const trotBob=cart ? 0 : trotLift(pt*4*Math.PI,w,fast), gallopBob=cart ? 0 : .03+.085*Math.cos(2*Math.PI*(pg-.89));
+        const bob=trotBob+(gallopBob-trotBob)*c;
+        // The whole horse rocks about its middle; the hooves stay on the ground for it.
+        const pitch=cart ? 0 : c*.075*Math.sin(2*Math.PI*(pg-.30)), cos=Math.cos(pitch), sin=Math.sin(pitch);
+        for (const leg of horseLegs) {
+            const fore=leg.id[0]==='F', a=hoof((pt+leg.pair*.5)%1,CYCLE,CONTACT,.176,1.22);
+            const b=c>0 ? hoof(wrap(pg-GALLOP.start[leg.id]),GALLOP.cycle,GALLOP.contact,fore ? .36 : .30,fore ? 1.75 : 1.45) : a;
+            const at=k=>(a[k]+(b[k]-a[k])*c)*w, dz=at(0)+(fore ? .13 : .05)*c*w, flex=at(2);
+            const y=ankleY+at(1)-bob-ROCK_Y, z=leg.ankle+dz;
+            const endY=ROCK_Y+y*cos+z*sin, endZ=-y*sin+z*cos;       // the ground, seen from the rocking horse
+            mats['foot'+leg.id]=m3.multiply(m3.translation(0,endY,endZ),
+                m3.multiply(m3.rotationX(-pitch+flex*.62*c),m3.translation(0,-ankleY,-leg.ankle)));
+            const t=(hip-leg.kneeY)/(hip-ankleY), bend=leg.kneeZ-leg.root-(leg.ankle-leg.root)*t+leg.bend*flex;
+            const slope=(endZ-leg.root)/(hip-endY), offset=bend/Math.sqrt(1+slope*slope);
+            const ky=hip+(endY-hip)*t+offset*slope, kz=leg.root+(endZ-leg.root)*t+offset;
+            mats['leg'+leg.id]=segmentPose(m3,hip,leg.root,leg.kneeY,leg.kneeZ,hip,leg.root,ky,kz);
+            mats['shin'+leg.id]=segmentPose(m3,leg.kneeY,leg.kneeZ,ankleY,leg.ankle,ky,kz,endY,endZ);
+        }
+        return { bob, pitch };
+    }
 
     EngineUnits.TYPES = Object.keys(builders);
 

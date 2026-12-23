@@ -7,6 +7,7 @@ const vm = require('node:vm'), fs = require('node:fs'), path = require('node:pat
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 function atmosphere() {
     const scope = { window: {} }; scope.window.window = scope.window; vm.createContext(scope);
+    vm.runInContext(read('js/engine/sky.js'), scope);
     vm.runInContext(read('js/engine/atmosphere.js'), scope);
     return scope.window.EngineAtmosphere;
 }
@@ -64,8 +65,11 @@ test('a lower light is made up for in part, and not at all at noon or where the 
 test('on since build 1193, and off still means exactly as before', () => {
     const r = read('js/engine/gamerenderer.js');
     assert.match(r, /this\.movingSun = true;/);
-    assert.match(r, /const rest = this\._sunRest \|\| \(this\._sunRest = this\.sunDir\);\s+this\.sunDir = this\.movingSun\s+\? EngineAtmosphere\.sunDirection\(rest, EngineAtmosphere\.sunPhase\(hour, this\._theme\)\) : rest;/);
-    assert.match(r, /this\.movingSun \? rest\[1\] \/ this\.sunDir\[1\] : 1\);/);
+    assert.match(r, /const rest = this\._sunRest \|\| \(this\._sunRest = this\.sunDir\);\s+[\s\S]{0,420}?this\.sunDir = heavens \? heavens\.light : this\.movingSun\s+\? EngineAtmosphere\.sunDirection\(rest, EngineAtmosphere\.sunPhase\(hour, this\._theme\)\) : rest;/);
+    assert.match(r, /this\.movingSun \? rest\[1\] \/ this\.sunDir\[1\] : 1, heavens\);/);
+    // Since build 1482 the light follows the sun and the moon that are drawn (tests/sky.test.cjs);
+    // with the switch off, and in Simple lighting, there are none and it is as described here.
+    assert.match(r, /const heavens = this\._heavens = this\.movingSun && this\.visualStyle !== 'classic' \? EngineSky\.heavens\(hour, this\._theme, rest\) : null;/);
     // The shadow map and the shader read the same direction, the one of this frame.
     assert.match(r, /EngineAtmosphere\.shadowCamera\(M\(\),this\.cameraTarget,this\._halfH,target\.size,this\.sunDir\)/);
     assert.match(r, /gl\.uniform3fv\(this\.prog\.uniforms\.uSunDir, this\.sunDir\);/);

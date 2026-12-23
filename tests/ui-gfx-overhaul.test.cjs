@@ -168,7 +168,7 @@ test('G2 & G4 runtime smoke: EngineRenderer._assembleFrame executes cleanly with
         TexGen: { TERRAIN_SEED: 1, TERRAIN_WORLD: 1000, TERRAIN_LAND: 400 }
     });
     ctx.window = ctx;
-    for (const f of ['js/engine/math3d.js', 'js/engine/mesh.js', 'js/engine/units.js', 'js/engine/atmosphere.js', 'js/engine/fx.js', 'js/engine/gamerenderer.js']) {
+    for (const f of ['js/engine/math3d.js', 'js/engine/mesh.js', 'js/engine/units.js', 'js/engine/sky.js', 'js/engine/atmosphere.js', 'js/engine/fx.js', 'js/engine/gamerenderer.js']) {
         vm.runInContext(read(f), ctx);
     }
     const r = Object.create(ctx.EngineRenderer.prototype);

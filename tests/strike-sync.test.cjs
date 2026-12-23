@@ -56,7 +56,15 @@ test('strides follow the ground covered: standing still, the legs do not cycle',
 test('archers draw and release, the bow arm held on the target; priests channel', () => {
     const U = units();
     const shoot = s => U.pose('ranged', 'shoot', 0, 0, { strike: s });
-    assert.equal(arm(shoot(0.2), 'armL'), arm(shoot(0.9), 'armL'), 'the bow arm stays on target');
+    // The bow arm gives way while a hand fetches the arrow and pushes the bow out for the
+    // shot (build 1482); what stays on the target is the arrow itself, flat and straight ahead.
+    const shaft = U.parts('ranged', { civ: 'greek', unit: 'archer' }).filter(p => p.arrow).sort((a, b) => a.m[14] - b.m[14]);
+    for (const s of [0.6, 0.84, 0.95, 0.999]) {
+        const m = shoot(s).mats.arrow, at = q => [0, 1, 2].map(r => m[r] * q[12] + m[4 + r] * q[13] + m[8 + r] * q[14] + m[12 + r]);
+        const a = at(shaft[0].m), b = at(shaft.at(-1).m), d = b.map((v, i) => v - a[i]);
+        assert.ok(d[2] / Math.hypot(...d) > (s < 0.8 ? 0.99 : 0.998), 'the arrow points at the target at ' + s + ': ' + d.map(v => v.toFixed(3)));
+    }
+    assert.deepEqual([shoot(0.2), shoot(0.35)].map(p => p.mats.arrow[0]), [0, 0], 'no arrow on the string until one is laid there');
     assert.notEqual(arm(shoot(0.2)), arm(shoot(0.9)), 'the string hand draws back');
     const ch = U.pose('priest', 'channel', 3, 0);
     assert.ok(ch.mats.armL && ch.mats.armR, 'both hands raised');

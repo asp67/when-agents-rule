@@ -8,7 +8,7 @@ const src = f => fs.readFileSync(path.join(__dirname, '../js/engine/' + f + '.js
 function load() {
     const scope = { window: {}, console, performance: { now: () => 1000 } }; scope.window.window = scope.window; vm.createContext(scope);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/simulation/island.js'), 'utf8'), scope);   // the island the painters read (build 1188)
-    for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'atmosphere']) vm.runInContext(src(f), scope);
+    for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere']) vm.runInContext(src(f), scope);
     let made = 0;
     scope.window.GLCore = { createMeshBuffers: (gl, mesh) => { made++; return { mesh, n: mesh.positions.length / 3 }; },
         createShadowBuffers: (gl, mesh) => { made++; return { mesh, n: mesh.positions.length / 3, shadowOnly: true }; }, drawMesh: (gl, prog, buf) => gl.drawn.push(buf) };
@@ -64,8 +64,9 @@ test('the shadow pass draws what casts for itself, and each building once', () =
 test('a finished building: batches for the picture, a caster for the shadow, its dressing merged with the model', () => {
     const s = src('gamerenderer');
     // The batches say they cast nothing; the caster carries the building's own matrix.
-    // (Between them, since b1329, the relief of a patterned material: entry.bump.)
-    assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true, foundation \};\s+\/\/[^\n]*\n\s+if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, model: world, foundation \}\)\);/);
+    // (Between them, since b1329, the relief of a patterned material, entry.bump, and since b1479
+    // what a window is made of, entry.material.)
+    assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true, foundation \};\s+\/\/[^\n]*\n\s+if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;\s+if \(g\.pane\) entry\.material = EngineRenderer\.PANES\[g\.pane\];[^\n]*\n\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, model: world, foundation \}\)\);/);
     // Temporary works share a caster. The clipped structure uses the final model's own caster.
     const site = s.slice(s.indexOf('const frame = EngineBuildings.siteFor'), s.indexOf('// a team-color banner post'));
     assert.match(site, /_buildingBatches\(siteKey,\s*frame\)/);

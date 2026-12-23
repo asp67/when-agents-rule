@@ -25,6 +25,7 @@ function harness(saved = null) {
     });
     vm.runInContext(source('js/ui.js') + '\nthis.UIManager = UIManager;', context);
     vm.runInContext(source('js/analyzer.js') + '\nthis.TranscriptAnalyzer = TranscriptAnalyzer;', context);
+    vm.runInContext(source('js/engine/sky.js'), context);
     vm.runInContext(source('js/engine/atmosphere.js'), context);
     vm.runInContext(source('js/engine/gamerenderer.js'), context);
     const renderer = Object.create(context.window.EngineRenderer.prototype);

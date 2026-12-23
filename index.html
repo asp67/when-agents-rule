@@ -6,7 +6,7 @@
     <title>When Agents Rule</title>
     <link rel="icon" href="favicon.ico?v=793" sizes="16x16 32x32 48x48 64x64 256x256">
     <link rel="icon" href="favicon.svg?v=793" type="image/svg+xml" sizes="any">
-    <link rel="stylesheet" href="css/styles.css?v=1473">
+    <link rel="stylesheet" href="css/styles.css?v=1481">
     <link rel="stylesheet" href="css/antiquity.css?v=1473">
     <link rel="stylesheet" href="css/menu-studio.css?v=1475">
     <!-- ?diag=1 -- the console, on the page.
@@ -345,11 +345,11 @@
         <!-- Top HUD -->
         <div id="topHUD" class="hud">
             <div class="resource-bar">
-                <span class="resource" id="foodRes">🍖 Nahrung: 200</span>
-                <span class="resource" id="woodRes">🌲 Holz: 200</span>
-                <span class="resource" id="stoneRes">🪨 Stein: 100</span>
-                <span class="resource" id="goldRes">🥇 Gold: 50</span>
-                <span class="population" id="popRes">👥 Bevölkerung: 0/10</span>
+                <span class="resource" id="foodRes"></span>
+                <span class="resource" id="woodRes"></span>
+                <span class="resource" id="stoneRes"></span>
+                <span class="resource" id="goldRes"></span>
+                <span class="population" id="popRes"></span>
             </div>
             <div class="hud-right">
                 <div class="age-indicator">
@@ -845,19 +845,20 @@
     <script src="js/simulation/rng.js?v=936"></script>
     <script src="js/simulation/math.js?v=939"></script>
     <script src="js/simulation/island.js?v=1188"></script>
-    <script src="js/engine/texgen.js?v=1438"></script>
-    <script src="js/engine/mesh.js?v=1460"></script>
-    <script src="js/engine/buildings.js?v=1402"></script>
-    <script src="js/engine/units.js?v=1460"></script>
-    <script src="js/engine/atmosphere.js?v=1427"></script>
+    <script src="js/engine/texgen.js?v=1480"></script>
+    <script src="js/engine/mesh.js?v=1482"></script>
+    <script src="js/engine/buildings.js?v=1479"></script>
+    <script src="js/engine/units.js?v=1482"></script>
+    <script src="js/engine/sky.js?v=1484"></script>
+    <script src="js/engine/atmosphere.js?v=1485"></script>
     <script src="js/engine/occlusion.js?v=1427"></script>
     <script src="js/engine/grass.js?v=1425"></script>
-    <script src="js/engine/bloom.js?v=1189"></script>
-    <script src="js/engine/post.js?v=1406"></script>
-    <script src="js/engine/fx.js?v=1410"></script>
+    <script src="js/engine/bloom.js?v=1482"></script>
+    <script src="js/engine/post.js?v=1480"></script>
+    <script src="js/engine/fx.js?v=1482"></script>
     <script src="js/engine/perf.js?v=1202"></script>
-    <script src="js/engine/gamerenderer.js?v=1477"></script>
-    <script src="js/i18n.js?v=1474"></script>
+    <script src="js/engine/gamerenderer.js?v=1485"></script>
+    <script src="js/i18n.js?v=1480"></script>
     <script src="js/civilizations.js?v=1467"></script>
     <script src="js/identity.js?v=962"></script>
     <script src="js/buildings.js?v=1417"></script>
@@ -865,7 +866,7 @@
     <script src="js/resources.js?v=781"></script>
     <script src="js/terrain.js?v=1188"></script>
     <script src="js/fogofwar.js?v=1365"></script>
-    <script src="js/fog-display.js?v=1411"></script>
+    <script src="js/fog-display.js?v=1485"></script>
     <script src="js/simulation/position-rules.js?v=1365"></script>
     <script src="js/ai.js?v=1271"></script>
     <script src="js/sha256.js?v=922"></script>
@@ -882,11 +883,12 @@
     <script src="js/director.js?v=1477"></script>
     <script src="js/camera-log.js?v=1477"></script>
     <script src="js/audio-samples.js?v=1421"></script>
-    <script src="js/audio.js?v=1464"></script>
+    <script src="js/audio.js?v=1480"></script>
     <script src="js/chronicle.js?v=1233"></script>
     <script src="js/intent-layer.js?v=1385"></script>
     <script src="js/strategic-layer.js?v=973"></script>
-    <script src="js/ui.js?v=1478"></script>
+    <script src="js/hud-icons.js?v=1481"></script>
+    <script src="js/ui.js?v=1481"></script>
     <script src="js/eval/recap-report.js?v=1465"></script>
     <script src="js/eval/seat-survey-spec.js?v=1447"></script>
     <script src="js/eval/seat-survey-engine.js?v=1458"></script>
@@ -902,10 +904,10 @@
     <script src="js/season-page.js?v=1432"></script>
     <script src="js/mcp-ui.js?v=1472"></script>
     <script src="js/menu-studio.js?v=1475"></script>
-    <script src="js/game.js?v=1478"></script>
+    <script src="js/game.js?v=1485"></script>
     <script src="js/boot.js?v=1149"></script>
     <script src="js/standing-orders.js?v=1449"></script>
-    <script src="js/showcase.js?v=1417"></script>
+    <script src="js/showcase.js?v=1480"></script>
     <script src="js/perf-bench.js?v=1179"></script>
     <script src="js/update-notice.js?v=836"></script>
 </body>

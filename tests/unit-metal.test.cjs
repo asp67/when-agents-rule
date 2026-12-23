@@ -25,7 +25,9 @@ test('bronze changes the metal and nothing else: the same parts in the same plac
         assert.deepEqual(same.map(p => p.tex), iron.map(p => p.tex), name + ': iron is what it always was');
         assert.equal(bronze.some(p => p.tex === 'iron'), false, name + ': no iron left on a bronze unit');
         for (let i = 0; i < iron.length; i++) assert.equal(bronze[i].tex, iron[i].tex === 'iron' ? 'bronze' : iron[i].tex, name + ': only the metal changed');
-        assert.equal(iron.some(p => p.tex === 'bronze'), false);
+        // Bronze on an iron unit is trim, the same on both: a clasp, the face of a shield, and
+        // the khopesh, which was never anything else (build 1482).
+        for (const p of iron) if (p.tex === 'bronze') assert.ok(p.kind === 'sphere' || p.bone === 'armL' || (civ === 'egyptian' && p.attachment === 'sword'), name + ': ' + p.kind + ' on ' + p.bone);
     }
     // The line trooper has plenty of metal to show it: helmet, breastplate, shoulders, shield rim, blade.
     const warrior = U.parts('infantry', { civ: 'greek', unit: 'warrior', metal: 'bronze' });
