@@ -50,13 +50,15 @@
         const half = span / 2, v = EngineSky.PATH.pace, early = k => v * k + (k > 0 ? (90 - v * half) * Math.pow(k / half, 4) : 0);
         return since < half ? early(since) : 180 - early(span - since);
     };
-    // The sun's disc, from its middle to its rim, in radians: .7 of a degree. asp67 had it halved
-    // (23 December 2026: "The sun is still way too big, change size to 0.5 of current"). Its
-    // halo, the bloom's mask and the moments below at which it is gone all go by this.
-    EngineSky.SUN_SIZE = .01225;
-    // The moon's, from its middle to its rim: 60% of the sun's (asp67, build 1487; it had kept
-    // its size when the sun was halved and was the larger of the two). Its halo goes by it.
-    EngineSky.MOON_SIZE = EngineSky.SUN_SIZE * .6;
+    // The sun's disc, from its middle to its rim, in radians: .56 of a degree on the horizon. Its
+    // halo and the bloom's mask go by this.
+    // It is largest on the horizon and shrinks on its way up, fastest at first, to the size of the
+    // moon, as the real ones are the same size to the eye. fall: how fast, by the sine of its height
+    // (build 1495, asp67: "20% smaller at horizon and then apply a realistic shrink while it rises").
+    EngineSky.SUN_SIZE = { low: .0098, high: .00735, fall: 9 };
+    EngineSky.sunSize = y => { const S = EngineSky.SUN_SIZE; return S.high + (S.low - S.high) * Math.exp(-Math.max(0, y) * S.fall); };
+    // The moon's, from its middle to its rim (asp67, build 1487: 60% of the sun of that time). Its halo goes by it.
+    EngineSky.MOON_SIZE = EngineSky.SUN_SIZE.high;
     const halo = k => (k / EngineSky.MOON_SIZE ** 2).toFixed(1);   // an exponent: the narrower the higher
     EngineSky.place = degrees => {
         const P = EngineSky.PATH, a = degrees * RAD, t = P.tilt * RAD, e = P.east * RAD;
@@ -109,6 +111,7 @@
         uniform vec2 uBody;                 // the bearing of the one that shines
         // How far the sun has burnt through the thick air: 0 as a red-orange disc on the horizon, 1 a few
         // degrees up, as white light. Its disc and its glow go by this together.
+        float sunSize() { return ${EngineSky.SUN_SIZE.high.toFixed(5)} + ${(EngineSky.SUN_SIZE.low - EngineSky.SUN_SIZE.high).toFixed(5)}*exp(-max(0.0, uSunDisc.y)*${EngineSky.SUN_SIZE.fall.toFixed(2)}); }      // EngineSky.sunSize
         float sunHeat() { return smoothstep(0.004, 0.066, uSunDisc.y); }
         vec3 skyColour(vec3 d) {
             float h = max(d.y, 0.0);
@@ -123,7 +126,7 @@
             // it is high, as haze over water does.
             float off_ = length(vec2(acos(min(near_, 1.0)), (d.y - uSunDisc.y)*0.9));
             float heat_ = sunHeat();
-            c += uSunDisc.w*(mix(vec3(0.80,0.33,0.07), vec3(1.0,0.86,0.60), heat_)*0.42*exp(-max(0.0, off_ - ${(EngineSky.SUN_SIZE*1.06).toFixed(5)})*26.0) + mix(vec3(0.62,0.20,0.03), vec3(0.62,0.44,0.20), heat_)*0.42*exp(-off_*6.0));
+            c += uSunDisc.w*(mix(vec3(0.80,0.33,0.07), vec3(0.62,0.50,0.32), heat_)*0.42*exp(-max(0.0, off_ - 1.06*sunSize())*26.0) + mix(vec3(0.62,0.20,0.03), vec3(0.62,0.44,0.20), heat_)*0.42*exp(-off_*6.0));
             c += vec3(0.16,0.20,0.27)*uMoonDisc.w*(0.45*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.061)}) + 0.9*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.61)}));
             // At dusk the sky keeps its deep colour round the sun and leaves the white to it.
             c /= 1.0 + 1.25*uDuskNow*(1.0 - 0.8*heat_*uSunDisc.w*exp(-off_*6.0))*max(0.0, max(c.r, max(c.g, c.b)) - 0.68 - 0.26*uSunDisc.w*exp(-off_*8.0));
@@ -143,7 +146,7 @@
         #endif
         varying highp vec2 vAt;
         uniform vec3 uRight, uUp, uFwd;
-        uniform float uTime, uNight, uDusk, uDawn, uDip;
+        uniform float uTime, uNight, uDusk, uDawn, uDip, uShines;
         ${EngineSky.glsl}
         float hash(vec2 p) { p = fract(p*vec2(.1031,.11369)); p += dot(p, p.yx+19.19); return fract((p.x+p.y)*p.x); }
         float noise(vec2 p) {
@@ -176,15 +179,15 @@
                 // Low over the sea the air bends its light: the disc sinks into itself, and its lower
                 // rim trembles in thin layers.
                 float low = smoothstep(0.075, -0.01, uSunDisc.y), sea_ = smoothstep(0.045, 0.0, d.y);
-                vec3 p = onDisc(d, uSunDisc.xyz, ${EngineSky.SUN_SIZE});
+                vec3 p = onDisc(d, uSunDisc.xyz, sunSize());
                 p.y *= 1.0 + 0.17*low;
                 p.x += (noise(vec2(d.y*520.0, uTime*.35)) - .5)*0.055*sea_;
                 float rr = length(p.xy), soft = smoothstep(.03, .10, uSunDisc.y);
-                float disc = 1.0 - smoothstep(0.975 - .30*soft, 1.012 + .22*soft, rr);
+                float disc = 1.0 - smoothstep(0.975 - .16*soft, 1.012 + .02*soft, rr);
                 // The air right round the disc burns with it, and lies over the disc too: with the glow
                 // only outside, it was brighter than the rim and drew a dark ring (build 1493).
                 float out_ = max(0.0, rr - 1.0);
-                c += uSunDisc.w*uDusk*(mix(vec3(.32,.16,.03), vec3(.34,.31,.20), heat)*exp(-out_*mix(2.2, 3.4, heat)) + mix(vec3(.15,.07,.01), vec3(.20,.16,.09), heat)*exp(-out_*.9));
+                c += uSunDisc.w*uDusk*(mix(vec3(.32,.16,.03), vec3(.17,.12,.06), heat)*exp(-out_*mix(2.2, 3.4, heat)) + mix(vec3(.15,.07,.01), vec3(.15,.11,.06), heat)*exp(-out_*.9));
                 // Red-orange on the horizon with a brighter middle, gold a finger's breadth above it, then white.
                 float gold = smoothstep(0.0, 0.5, heat);
                 vec3 fire = mix(vec3(1.0,0.60,0.18), vec3(1.0,0.90,0.54), gold);
@@ -215,7 +218,10 @@
             }
             streak *= max(uDusk, 0.0)*uSunDisc.w;
             vec2 a = normalize(d.xz), s = uBody;
-            float side = clamp((a.x*s.y - a.y*s.x)*7.0, -1.0, 1.0), toward = pow(max(dot(a, s), 0.0), 6.0);
+            // The side a cloud is lit from goes with the light itself: where the sun hands over to the
+            // moon, on the other side of the sky, neither gives any, and nothing jumps (build 1495,
+            // asp67: "a visual jump in the skybox"). The red of the evening stays with the sun.
+            float side = clamp((a.x*s.y - a.y*s.x)*7.0, -1.0, 1.0)*uShines, toward = pow(max(dot(a, normalize(uSunDisc.xz + vec2(1e-5))), 0.0), 6.0);
             float lit = clamp((n - puffs(q + vec2(side*-.35, mix(.55, -.45, uDusk)), 80.0))*2.6 + .55, 0.0, 1.0);   // at dusk from below
             vec3 shade = mix(mix(uSkyHi, uSkyLo, .55)*mix(.94,.80,uNight), uSkyHi*1.05 + vec3(.08,.02,.05), uDusk*.75);
             vec3 bright = mix(uSkyLo + uSkyGlow*.55, vec3(1.0), .42*(1.0-uNight));
@@ -254,7 +260,7 @@
         const dip = EngineSky.dip(cam), s = sun.dir, far = dip * s[1] + Math.sqrt(1 - dip * dip * (1 - s[1] * s[1]));
         const d = [s[0] * far, s[1] * far - dip, s[2] * far], v = cam.view, x = v[0]*d[0]+v[4]*d[1]+v[8]*d[2], y = v[1]*d[0]+v[5]*d[1]+v[9]*d[2], z = -(v[2]*d[0]+v[6]*d[1]+v[10]*d[2]);
         if (z < .2 || sun.el < -3.4) return null;
-        const t = cam.tanHalf, a = cam.aspect, R = EngineSky.SUN_SIZE/z;
+        const t = cam.tanHalf, a = cam.aspect, R = EngineSky.sunSize(s[1])/z;
         return [.5 + x/z/(t*a)/2, .5 + y/z/t/2, R/(t*a)/2, R/t/2];
     };
     // The lowest line of the picture (-1 to 1) that needs sky: a little below the horizon, as
@@ -290,7 +296,7 @@
                 gl.uniform3f(U.uUp, v[1]*t, v[5]*t, v[9]*t);
                 gl.uniform3f(U.uFwd, -v[2], -v[6], -v[10]);
                 gl.uniform1f(U.uTime, now / 1000); gl.uniform1f(U.uNight, night);
-                gl.uniform1f(U.uDip, EngineSky.dip(cam)); gl.uniform1f(U.uDusk, col.dusk); gl.uniform1f(U.uDawn, col.dawn);
+                gl.uniform1f(U.uDip, EngineSky.dip(cam)); gl.uniform1f(U.uShines, heavens.shine); gl.uniform1f(U.uDusk, col.dusk); gl.uniform1f(U.uDawn, col.dawn);
                 EngineSky.send(gl, U, heavens, col);
                 gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
                 gl.bindBuffer(gl.ARRAY_BUFFER, quad);

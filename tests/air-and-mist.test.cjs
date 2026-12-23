@@ -61,10 +61,11 @@ test('the fog of war is drawn as mist: it drifts, it is darker by night, and it 
     const src = read('js/engine/atmosphere.js'), r = read('js/engine/gamerenderer.js');
     const block = src.slice(src.indexOf('if (uMist > 0.5) {'), src.indexOf('vec3 base = t.rgb * uTint;'));
     assert.match(block, /waveField\(q \+ uTime\*vec2\([\d.]+,[\d.]+\)\)\.x\*0\.62 \+ waveField\(q\*2\.4 - uTime\*vec2\([\d.]+,[\d.]+\)\)\.x\*0\.38/, 'two fields drifting across each other');
-    // Darker by night, and grey, not a black sheet (build 1484).
+    // Darker by night, and grey, not a black sheet (build 1484); a third darker still since build
+    // 1495 (asp67, on a summer night that was too bright: "softer moon, darker fog").
     const nights = [...block.matchAll(/mix\(vec3\(1\.0\), vec3\(([\d.,]+)\), uNight\)/g)].map(m => m[1].split(',').map(Number));
     assert.equal(nights.length, 2, 'the thick fog and the plain one of Low');
-    for (const v of nights) for (const c of v) assert.ok(c > 0.5 && c < 0.7, 'night ' + v);
+    for (const v of nights) for (const c of v) assert.ok(c > 0.3 && c < 0.45, 'night ' + v);
     // The ghost light (build 1481): blue, never green, made of place, time and the fog's own
     // thickness, so it tells nothing of what lies under it; Low keeps the plain mist.
     assert.match(block, /if \(uMist > 1\.5\) \{/);

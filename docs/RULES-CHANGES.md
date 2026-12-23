@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1495: darker nights, a sun that shrinks as it rises, and no jump in the sky (23 December 2026)
+
+**No rule, prompt or model-facing text changed.** Light and sky only.
+
+- **Darker nights.** Build 1488 had made the moon about 60% brighter, on snow half of that. On summer
+  and desert land about 20% is left of it. The night in every land is another tenth darker, and the
+  fog of war is a third darker at night. The day is unchanged.
+- **The sun is a fifth smaller on the horizon** and shrinks as it rises, fastest at first, to the size
+  of the moon; it grows again on its way down. The glow at its rim is tighter once it is white, or it
+  would have hidden this.
+- **No jump after sunset.** 23 seconds after the sun was gone, and again shortly before it rose, the
+  clouds changed the side they are lit from in a single frame, which looked as if the sky had turned.
+  That side now fades out with the sun and in with the moon, and the evening's red stays in the west.
+
 ## Build 1494: the sun keeps its shine down to the horizon (23 December 2026)
 
 **No rule, prompt or model-facing text changed.** The sky only.

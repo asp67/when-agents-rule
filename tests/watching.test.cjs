@@ -47,16 +47,20 @@ test('at night a house throws light on the ground, a field does not, and nothing
     assert.equal(r._terrainAlarm(0, 0, 20, 10, 1).tint[2], 1, 'the alarm itself stays red');
 });
 
-test('the moon is brighter, and the hours without a moon are as dark as before', () => {
+test('the moon is a little brighter, and the hours without a moon are as dark as before', () => {
     const { A } = engine(), L = A.LIGHT, sun = [1, .95, .86], sky = [.53, .7, .86];
     const night = A.previewTime('summer', 'night'), look = lit => A.lighting(night, sun, sky, 'summer', 1, { sun: { lit: 0 }, moon: { lit } });
     const now = [look(1), look(0)], was = L.moonBright.slice(), fill = L.moonFill;
     L.moonBright = [0, 0, 0]; L.moonFill = 0;
     const old = [look(1), look(0)];
     L.moonBright = was; L.moonFill = fill;
-    now[0].key.forEach((v, i) => assert.ok(v > old[0].key[i] * 1.5 && v < old[0].key[i] * 1.8));
+    now[0].key.forEach((v, i) => assert.ok(v > old[0].key[i] * 1.1 && v < old[0].key[i] * 1.3, 'all of it, 1.6 times, was harsh on summer land (build 1495)'));
     assert.deepEqual(Array.from(now[1].key), Array.from(old[1].key));
     assert.deepEqual(Array.from(now[1].fillHigh), Array.from(old[1].fillHigh));
+    // A tenth darker to the eye, which is a fifth of the light (build 1495); by day nothing.
+    const less = L.dark; L.dark = 0; const full = look(1), day = A.lighting(0, sun, sky, 'summer'); L.dark = less;
+    full.key.forEach((v, i) => assert.ok(Math.abs(Math.sqrt(now[0].key[i] / v) - .9) < .02));
+    assert.deepEqual(Array.from(A.lighting(0, sun, sky, 'summer').key), Array.from(day.key));
     // By day there is nothing of it.
     const noon = A.lighting(0, sun, sky, 'summer');
     L.moonBright = [9, 9, 9]; L.moonFill = 9;

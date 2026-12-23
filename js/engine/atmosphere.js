@@ -58,7 +58,8 @@
         moonGain: 4.6,                      // at night: the night's light squared, times this. A moon that models shapes
         moonBright: [0.62, 0.66, 0.60],     // the moon itself on top of that (asp67, build 1488); the moonless hours stay as dark as they were
         moonFill: 0.22,                     // and how much more its sky gives
-        moonShare: { summer: 1, desert: 1, winter: 0.5 },   // snow throws so much of it back that all of it was no longer night
+        moonShare: { summer: 0.35, desert: 0.35, winter: 0.5 },   // how much of those two a land gets: all of it was no longer night (asp67, build 1495: "a bit harsh")
+        dark: 0.19,                         // at full night this much of moon and sky together is taken off again: a tenth less to the eye (build 1495)
         fillSky: 0.55, fillFloor: 0.03,     // how much of the sky's colour comes down as fill, and a floor under it
         nightFill: [0.04, 0.065, 0.13],     // what a clear night adds, so shade is dark blue and not black
         darkFill: 0.62,                     // with neither sun nor moon up: how much of the moon's light the sky gives instead
@@ -132,6 +133,7 @@
             fillHigh[i]*=1+share*L.moonFill*n;
             return (byDay+(byNight*(1+share*L.moonBright[i])-byDay)*n)*(1+dusk*L.duskKey[i])*sunk;
         });
+        const less=1-n*L.dark; for(let i=0;i<3;i++){key[i]*=less;fillHigh[i]*=less;}
         const fillLow=key.map((v,i)=>v*ground[i]*L.bounce+fillHigh[i]*L.fillLow);
         return { night:n, sun:day.sun, sky:day.sky, key, fillHigh, fillLow, air:EngineAtmosphere.air(day), airRate:EngineAtmosphere.AIR.rate,
             grade:[1+dusk*L.duskGain[0],1+dusk*L.duskGain[1],1+dusk*L.duskGain[2],
@@ -563,7 +565,7 @@
                     float near_ = 1.0 - smoothstep(120.0, 460.0, vDepth);
                     float body = mix(s1.x*0.40 + s2.x*0.36 + s3.x*0.24, s1.x*0.24 + s2.x*0.27 + s3.x*0.29 + s4*0.20, near_);
                     float dense = smoothstep(0.31, 0.66, body);
-                    vec3 fog = t.rgb*(0.78 + 0.18*dense)*mix(vec3(1.0), light/max(dot(light, eye_),0.001), 0.08*(1.0 - uNight))*mix(vec3(1.0), vec3(0.62,0.63,0.63), uNight);
+                    vec3 fog = t.rgb*(0.78 + 0.18*dense)*mix(vec3(1.0), light/max(dot(light, eye_),0.001), 0.08*(1.0 - uNight))*mix(vec3(1.0), vec3(0.38,0.39,0.405), uNight);
                     // What the ghost light is measured on: the dark mist it was made for and
                     // approved over. What it adds there it adds here, no more and no less.
                     vec3 lit = vec3(0.0567,0.0665,0.0897)*light;
@@ -594,7 +596,7 @@
                     // edge is torn like fog and not drawn like a line.
                     bank = 2.2*(1.0 - t.a)*dense;
                     t.a *= thin;
-                } else t.rgb *= (0.86 + 0.30*bank)*mix(vec3(1.0), vec3(0.54,0.57,0.62), uNight);
+                } else t.rgb *= (0.86 + 0.30*bank)*mix(vec3(1.0), vec3(0.33,0.35,0.39), uNight);
                 t.a = min(1.0, t.a*(1.0 + 0.16*bank));
             }
             vec3 base = t.rgb * uTint * vInst.rgb;

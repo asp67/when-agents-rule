@@ -59,17 +59,17 @@ test('the sky burns until just before the last of the sun is gone', () => {
     assert.ok(K.burning(6.5) > 0.99 && K.burning(0) > 0.99, 'in full while it stands on the horizon');
     // Half the disc it had (build 1484, asp67: "The sun is still way too big"), and everything
     // that waits for it to be gone goes by its new size.
-    assert.equal(K.SUN_SIZE, 0.0245 / 2);
-    const rim = K.SUN_SIZE * 180 / Math.PI, s = read('js/engine/sky.js');
+    assert.ok(Math.abs(K.sunSize(0) - 0.0245 / 2 * .8) < 1e-9, 'and a fifth less on the horizon (build 1495)');
+    const rim = K.sunSize(0) * 180 / Math.PI, s = read('js/engine/sky.js');
     assert.doesNotMatch(s, /0?\.0245/, 'its size is written down once');
-    assert.equal((s.match(/uSunDisc\.xyz, \$\{EngineSky\.SUN_SIZE\}/g) || []).length, 1, 'the disc and its glow share one outline');
-    assert.match(s, /R = EngineSky\.SUN_SIZE\/z;/, 'the bloom leaves out the disc that is drawn');
+    assert.equal((s.match(/onDisc\(d, uSunDisc\.xyz, sunSize\(\)\)/g) || []).length, 1, 'the disc and its glow share one outline');
+    assert.match(s, /R = EngineSky\.sunSize\(s\[1\]\)\/z;/, 'the bloom leaves out the disc that is drawn');
     // The moon goes by the sun (build 1487, asp67: "60% of the sunsize"), its halo by the moon.
-    assert.equal(K.MOON_SIZE, K.SUN_SIZE * .6);
+    assert.ok(Math.abs(K.MOON_SIZE - 0.0245 / 2 * .6) < 1e-9);
     assert.match(s, /onDisc\(d, uMoonDisc\.xyz, \$\{EngineSky\.MOON_SIZE\}\)/); assert.doesNotMatch(s, /0?\.0195/);
     assert.equal((s.match(/uMoonDisc\.xyz\), 0\.0\), \$\{halo\(/g) || []).length, 2);
     assert.ok(K.burning(-0.6 * rim) > 0.98, 'and with only the last sliver left');
-    assert.ok(K.burning(-2.6 * rim) < 0.5 && K.burning(-10) === 0, 'then it goes');
+    assert.ok(K.burning(-1.82) < 0.5 && K.burning(-10) === 0, 'then it goes');
     for (let el = -12; el < 5; el += 0.1) assert.ok(K.burning(el + 0.1) >= K.burning(el) - 1e-12, 'without a flicker');
 });
 
@@ -190,8 +190,45 @@ test('the glow lies over the rim of the sun, so no dark ring stands between the 
 test('the shine of the sun weakens toward the horizon and does not vanish', () => {
     const s = read('js/engine/sky.js'), light = t => t.split(',').map(Number).reduce((a, b) => a + b, 0);
     const [, near0, near1, wide0, wide1] = s.match(/c \+= uSunDisc\.w\*uDusk\*\(mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat\)[^;]*? \+ mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat\)/);
-    for (const [low, high] of [[near0, near1], [wide0, wide1]]) assert.ok(light(low) < light(high) && light(low) > light(high) * .45, low + ' of ' + high);
+    const [, air0, air1, haze0, haze1] = s.match(/c \+= uSunDisc\.w\*\(mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat_\)\*0\.42[^;]*? \+ mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat_\)\*0\.42/);
+    // At the rim all four layers of it lie on each other.
+    const all = (near, wide, air, haze) => light(near) + light(wide) + .42 * (light(air) + light(haze));
+    const low = all(near0, wide0, air0, haze0), high = all(near1, wide1, air1, haze1);
+    assert.ok(low < high && low > high * .6, low + ' of ' + high);
+    assert.ok(light(wide0) < light(wide1) && light(haze0) < light(haze1), 'and it reaches less far');
     const through = +s.match(/blaze = mix\(([\d.]+), 1\.0, heat\)\*uSunDisc\.w/)[1];
     assert.ok(through >= .5 && through < 1, 'and it comes through the clouds it sets into');
     assert.match(s, /max\(c, fire\) \+ vec3\([^)]+\)\*\(1\.0 - gold\)\*max\(0\.0, 1\.0 - rr\*rr\)/, 'the low disc is brighter in the middle');
+});
+
+// Build 1495. asp67: "make it 20% smaller at horizon and then apply a realistic shrink while it
+// rises and vice versa when it sets."
+test('the sun shrinks as it rises, fastest at first, to the size of the moon', () => {
+    const size = el => K.sunSize(Math.sin(el / 57.29578)), s = read('js/engine/sky.js');
+    for (let el = 0; el < 80; el++) assert.ok(size(el + 1) < size(el) && size(el) - size(el + 1) >= size(el + 1) - size(el + 2) - 1e-9, 'at ' + el);
+    assert.ok(size(9) < size(0) * .84, 'where a camera still sees it, not only overhead');
+    assert.ok(size(90) >= K.MOON_SIZE && size(90) < K.MOON_SIZE * 1.01);
+    assert.equal(size(-2), size(0), 'and it sinks at its full size');
+    // The shader has the same line, written with a point in every number: a bare 9 does not compile.
+    const line = s.match(/float sunSize\(\) \{ return \$\{([^}]+)\} \+ \$\{([^}]+)\}\*exp\(-max\(0\.0, uSunDisc\.y\)\*\$\{([^}]+)\}\); \}/).slice(1);
+    const [high, more, fall] = line.map(t => new Function('EngineSky', 'return ' + t)(K));
+    for (const n of [high, more, fall]) assert.match(n, /^\d+\.\d+$/);
+    for (const el of [0, 5, 30]) assert.ok(Math.abs(+high + more * Math.exp(-Math.sin(el / 57.29578) * fall) - size(el)) < 1e-5);
+});
+
+// asp67: "when the sun has set, shortly after, there is a visual jump in the skybox".
+test('where the sun hands over to the moon the sky does not jump', () => {
+    const s = read('js/engine/sky.js');
+    for (const land of LANDS) {
+        let last = at(0, land), swaps = 0;
+        for (let t = 0.25; t <= 720; t += 0.25) {
+            const now = at(t, land);
+            if (now.byMoon !== last.byMoon) { swaps++; assert.ok(now.shine === 0 && last.shine === 0, land + ': neither gives any light at ' + t); }
+            assert.ok(Math.abs(now.shine - last.shine) < .06, land + ': it comes and goes slowly');
+            last = now;
+        }
+        assert.equal(swaps, 2);
+    }
+    assert.match(s, /float side = clamp\([^;]*?\)\*uShines, toward = pow\(max\(dot\(a, normalize\(uSunDisc\.xz/, 'the lit side of the clouds goes with that light, the red with the sun');
+    assert.match(s, /uniform1f\(U\.uShines, heavens\.shine\)/);
 });
