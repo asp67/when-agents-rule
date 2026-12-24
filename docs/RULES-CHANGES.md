@@ -6,6 +6,21 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1501: idle villagers no longer cross the map for a farm (25 December 2026)
+
+**One rule changed. No prompt or model-facing text changed.**
+
+- **The rule.** An idle villager takes over an unmanned farm by itself only within 150 units, the
+  distance that already holds for building sites, and only the nearest idle hand goes. There was no
+  limit before. In replayed matches villagers walked up to 608 units to a farm nobody had sent them
+  to, and some of them died on the way or soon after.
+- An order still works at any distance (`assign_workers` with the farm). Whoever builds a farm still
+  stays on it. Idle villagers and unmanned farms are in the game state, as before.
+- Matches from before and after this build were not played under exactly the same rules.
+- **The picture:** the automatic camera no longer sways between a trebuchet and its target. It forgot
+  a shooter between two shots, because reloading takes longer than its memory lasted. Now everyone
+  who fought in the last seven seconds stays in the picture, and small shifts no longer move it.
+
 ## Build 1500: units walk, trot and gallop by the ground they cover (24 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture only: every unit moves as far and as fast as before.

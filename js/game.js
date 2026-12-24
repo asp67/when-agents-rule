@@ -3270,7 +3270,7 @@ class Game {
         owner.buildings.forEach(f => {
             if (f.type !== 'farm' || f.underConstruction || f.health <= 0) return;
             if (f.assignedWorker && f.assignedWorker.health > 0 && f.assignedWorker.farmRef === f) return;
-            const hand = owner.units.find(u => u.type === 'worker' && u.health > 0 && !u.farmRef && this.isIdleWorker(u));
+            const hand = this.idleHandFor(owner, f);   // the nearest, and none from afar (b1501)
             if (!hand) return;
             f.assignedWorker = hand;
             hand.farmRef = f;
@@ -5509,11 +5509,12 @@ class Game {
         return best;
     }
 
-    // How far a worker goes unasked to a site nobody builds (b1455, asp67): about 12 s of
-    // walking. Beyond it the site waits for an order. An engineer has ENGINEER_VICINITY.
+    // How far a worker goes unasked to a site nobody builds (b1455, asp67) or to a farm
+    // nobody works (b1501): about 12 s of walking. Beyond it the site or the farm waits for
+    // an order. An engineer has ENGINEER_VICINITY.
     static get SITE_VICINITY() { return 150; }
 
-    // The idle worker nearest `site`: who takes it up unasked (b1454). It was whichever
+    // The idle worker nearest `site` (or farm): who takes it up unasked (b1454). It was whichever
     // idle worker came first in the list, from any distance: in a match of 19 December 2026
     // a scout resting beside the enemy's base walked 674 units for a tower, and died on the
     // way, while another stood idle at 189.
@@ -6259,7 +6260,10 @@ class Game {
                         }
                     });
                     
-                    if (nearestFarm) {
+                    // As with a site nobody builds: only within SITE_VICINITY, and the nearest
+                    // idle hand goes (b1501, asp67). There was no limit, and villagers walked
+                    // across the map to a farm, one of them 608 units, and died on the way.
+                    if (nearestFarm && this.idleHandFor(owner, nearestFarm) === unit) {
                         nearestFarm.assignedWorker = unit;
                         unit.task = 'farm_work';
                         unit.farmRef = nearestFarm;

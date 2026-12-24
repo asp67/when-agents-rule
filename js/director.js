@@ -59,6 +59,15 @@ const DIR_TOWN_HALF = 46, DIR_COMPARE_HALF = 64, DIR_CROWD_REACH = 50;
 // How much of the way to a fight's new frame size one update moves. Fighters join and
 // break off every second; followed exactly, the zoom would pump with them.
 const DIR_FIGHT_ZOOM_EASE = 0.08;
+// The middle of a fight is the middle of whoever struck or was struck in the last second or
+// so. A trebuchet throws every six seconds from fifty units away, and a tower answers whom it
+// likes: with each stone that middle sprang towards one of them and back, and the picture
+// swung to and fro between them (b1501, asp67). So the picture stays where it is while the
+// middle is within this share of its half-height, and then moves only as far as it must; and
+// it keeps its width until the fight wants one this much different.
+const DIR_FIGHT_MEMORY_MS = 7000;
+const DIR_FIGHT_SLACK = 0.4;
+const DIR_FIGHT_ZOOM_SLACK = 0.2;
 // The wide calm beats -- the compare sweep and the overview -- wait this long after the
 // last blow anywhere (b1047). A siege does not count as a fight between blows: militia
 // running after villagers and walking between houses are out of reach most of the time,
@@ -207,7 +216,7 @@ class Director {
             && Math.hypot(f.x - x, f.z - z) < 70);
         if (!e) {
             e = { key: 'engagement:' + ++this._encounterSeq, x, z, seenAt: now,
-                participants: new Set(), hits: [], threats: [], firstHit: null,
+                participants: new Set(), engaged: new Map(), hits: [], threats: [], firstHit: null,
                 firstCovered: null, visibleMs: 0, lastHit: null };
             this.encounters.push(e);
         }
@@ -294,6 +303,7 @@ class Director {
     }
 
     liveFights(now) {
+        const memory = DIR_FIGHT_MEMORY_MS / (this.game.effectiveSimSpeed ? this.game.effectiveSimSpeed() : 1);
         return this.encounters.map(e => {
             const hits = e.hits;
             const ongoing = e.threats.some(t => t.eta === 0);
@@ -314,7 +324,11 @@ class Director {
                 if (t.u?.health > 0) engaged.add(t.u);
                 if (t.target?.health > 0) engaged.add(t.target);
             }
-            const framed = engaged.size ? [...engaged] : live;
+            // ...and whoever did within a trebuchet's reload: it is in the fight between two of
+            // its stones as well (DIR_FIGHT_MEMORY_MS).
+            for (const p of engaged) e.engaged.set(p, now);
+            for (const [p, at] of e.engaged) if (!(p.health > 0) || now - at > memory) e.engaged.delete(p);
+            const framed = e.engaged.size ? [...e.engaged.keys()] : live;
             const c = this.centroid(framed) || e;
             let importance = 0;
             const targets = new Map(e.threats.map(t => [t.target, t.building]));
@@ -1026,8 +1040,12 @@ class Director {
                 // camera between them for the whole shot.
                 const best = this.fights(now).find(f => f.key === this.shot.key);
                 if (best) {
-                    this.shot.pose.x = best.x; this.shot.pose.z = best.z;
-                    this.shot.pose.halfH += (this.fightHalf(best) - this.shot.pose.halfH) * DIR_FIGHT_ZOOM_EASE;
+                    const pose = this.shot.pose, half = this.fightHalf(best);
+                    const dx = best.x - pose.x, dz = best.z - pose.z, off = Math.hypot(dx, dz);
+                    const over = off - pose.halfH * DIR_FIGHT_SLACK;
+                    if (over > 0) { pose.x += dx / off * over; pose.z += dz / off * over; }
+                    if (Math.abs(half - pose.halfH) > pose.halfH * DIR_FIGHT_ZOOM_SLACK)
+                        pose.halfH += (half - pose.halfH) * DIR_FIGHT_ZOOM_EASE;
                 }
             }
         }

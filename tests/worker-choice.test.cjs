@@ -116,3 +116,39 @@ test('a builder that has finished goes on to another site only within 150', () =
         assert.equal(w.buildTarget === site, goes, `site ${x} away`);
     }
 });
+
+// b1501: a farm nobody works is no reason to cross the map either. Villagers walked up to 608
+// units to one, without an order, past the enemy's towns.
+test('an idle worker takes up an unmanned farm nearby by itself, and none beyond a site\'s distance', () => {
+    const h = board([[0, 0]]), limit = h.m.exec('Game').SITE_VICINITY;
+    const far = h.m.addBuilding(h.a, 'farm', limit + 10, 0);
+    h.m.advance(1000);
+    assert.ok(!h.ws[0].task && !h.ws[0].farmRef && !h.ws[0].isMoving, 'it waits for an order');
+    const near = h.m.addBuilding(h.a, 'farm', limit - 10, 0);
+    h.m.advance(100);
+    assert.equal(h.ws[0].farmRef, near); assert.equal(near.assignedWorker, h.ws[0]);
+    assert.ok(!far.assignedWorker);
+});
+
+test('the nearest idle worker takes the farm, and every farm in reach gets one', () => {
+    const h = board([[-90, 0], [5, 0], [-80, 30]]), farm = h.m.addBuilding(h.a, 'farm', 20, 0);
+    h.m.advance(100);
+    assert.equal(farm.assignedWorker, h.ws[1]); assert.ok(!h.ws[0].task && !h.ws[2].task);
+    const more = [h.m.addBuilding(h.a, 'farm', 10, 20), h.m.addBuilding(h.a, 'farm', 10, -20)];
+    h.m.advance(200);
+    assert.ok(more.every(f => f.assignedWorker) && h.ws.every(w => w.farmRef), 'nobody waits for somebody else');
+});
+
+test('an order still sends a worker to a farm at any distance', () => {
+    const h = board([[-60, 0]]), farm = h.m.addBuilding(h.a, 'farm', 140, 0);
+    h.m.advance(200); assert.ok(!farm.assignedWorker);
+    const r = h.order('assign_workers', { resourceType: 'farm', count: 1 });
+    assert.match(r, /^OK/, r); assert.equal(farm.assignedWorker, h.ws[0]);
+});
+
+test('a new Town Center sends idle workers back to the fields nearby, not across the map', () => {
+    const h = board([[0, 0], [-100, 60]]);
+    const farm = h.m.addBuilding(h.a, 'farm', 10, 0), far = h.m.addBuilding(h.a, 'farm', 60, -190);
+    h.m.game.onTownCenterBuilt(h.a);
+    assert.equal(farm.assignedWorker, h.ws[0]); assert.ok(!far.assignedWorker);
+});

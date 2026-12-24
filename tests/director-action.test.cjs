@@ -371,3 +371,37 @@ test('the overview fits the island to the screen', () => {
     for (let t = 100000; t < 130000 && half == null; t += 250) { const p = d.update(t); if (d.shot.type === 'overview') half = p.halfH; }
     assert.equal(half, 321);
 });
+
+// asp67, 25 Dec 2026 (b1501): when trebuchets shoot, the camera swayed between the engine and
+// the tower. It throws every six seconds and its target answers whom it likes; between two
+// blows each of them fell out of the fight's middle and its width, and with the next came back.
+test('a siege stands still in the picture between two stones, whoever strikes', () => {
+    const { director: d, players } = setup(2);
+    const at = (owner, type, x, z, extra) => ({ id: type + x + z, owner, type, x, z, health: 400, attack: 10, range: 1, speed: 1, ...extra });
+    const tower = at('b', 'tower', 0, 0, { health: 1e6 }), engine = at('a', 'simple_trebuchet', 48, 14, { range: 50, unitType: 'siege' });
+    const men = [at('a', 'warrior', 4, 6), at('a', 'warrior', 30, -20)];
+    players[1].buildings.push(tower); players[0].units.push(engine, ...men);
+    let t = 100000, seen = [], widths = [];
+    for (let i = 0; i < 1200; i++, t += 16) {                       // nineteen seconds as seen
+        if (i % 180 === 0) d.observeCombat(engine, tower, 150, t, tower.x, tower.z);      // a stone every three seconds at double pace
+        if (i % 60 === 30) d.observeCombat(tower, men[(i / 60 | 0) % 2], 1, t, men[0].x, men[0].z);
+        const pose = d.update(t);
+        if (i > 200 && d.shot.subject?.combat) { seen.push([pose.x, pose.z]); widths.push(pose.halfH / (1 - .06)); }
+    }
+    assert.ok(seen.length > 800, 'the siege is on screen: ' + seen.length);
+    const span = k => Math.max(...seen.map(p => p[k])) - Math.min(...seen.map(p => p[k]));
+    assert.ok(span(0) < 6 && span(1) < 6, `the picture wandered ${span(0).toFixed(1)} by ${span(1).toFixed(1)}`);
+    assert.ok(Math.max(...widths) / Math.min(...widths) < 1.12, 'and its width stays: ' + Math.min(...widths) + ' to ' + Math.max(...widths));
+});
+
+test('a fight that really moves is still followed', () => {
+    const { director: d, duel, hit } = setup();
+    const fight = duel(); let t = 100000, pose;
+    for (let i = 0; i < 900; i++, t += 16) {
+        fight.attacker.x += .1; fight.target.x += .1; fight.attacker.targetX = fight.target.x;
+        if (i % 30 === 0) hit(fight, t);
+        pose = d.update(t);
+        if (i > 200) assert.ok(Math.abs(pose.x - fight.target.x) < pose.halfH * .6, 'left behind at ' + fight.target.x + ': ' + pose.x);
+    }
+    assert.ok(pose.x > 60);
+});
