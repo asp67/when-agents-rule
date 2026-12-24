@@ -179,7 +179,7 @@
     // lies; bent like that, one sheet hangs, streams and swings. k is how this unit's cape
     // hangs now and no bone (EngineUnits.capeMatrix), in the slot behind the last of them:
     // [height, depth, length, sway] [tilt, curl, flutter, phase].
-    const CLOTH = EngineAtmosphere.CLOTH_SLOT = 20;
+    const CLOTH = EngineAtmosphere.CLOTH_SLOT = 22;
     const drape = `
         uniform mat4 uBones[${CLOTH + 1}];
         float hangs(float b) { return max(0.0, b - floor(b + 0.5))/0.48; }

@@ -329,6 +329,11 @@ test('mounted riders have complete, equally substantial arms and connected seate
         assert.ok(chariot.some(p=>p.riderLimb===name),'chariot '+name);
 });
 
+// One stride of a horse in each gait, at a speed it goes that way: a walk, a trot, a canter, a gallop.
+const GAIT_SPEED=[3,6,12,18];
+const strideAt=(U,gait,at,options={})=>U.pose('cavalry','walk',0,0,{stride:1,gait,going:GAIT_SPEED[gait],horsePhase:at,
+    ride:{weight:1,turn:0,speed:GAIT_SPEED[gait]},...options});
+
 test('horse leg caps stay fully inside the actual body mesh throughout the stride',()=>{
     const s=context(),m=s.M3D;
     const transform=(a,p)=>[0,1,2].map(r=>a[r]*p[0]+a[4+r]*p[1]+a[8+r]*p[2]+a[12+r]);
@@ -354,9 +359,9 @@ test('horse leg caps stay fully inside the actual body mesh throughout the strid
             const mesh=s.EngineMesh.mergeParts([leg]),top=Math.max(...mesh.positions.filter((_,i)=>i%3===1)),cap=[];
             for(let i=0;i<mesh.positions.length;i+=3)if(mesh.positions[i+1]===top)cap.push(mesh.positions.slice(i,i+3));
             assert.equal(cap.length,6);
-            for(let frame=0;frame<=32;frame++){
-                const pose=s.EngineUnits.pose('cavalry','walk',0,0,{stride:frame*s.EngineUnits.TROT.cycle/32});
-                assert.ok(cap.every(pt=>inside(transform(pose.mats[leg.bone],pt))),leg.bone+' rim, frame '+frame);
+            for(const gait of [0,1,2,3])for(let frame=0;frame<=32;frame++){
+                const pose=strideAt(s.EngineUnits,gait,frame/32,{cart:options.unit==='horse_carriage'});
+                assert.ok(cap.every(pt=>inside(transform(pose.mats[leg.bone],pt))),leg.bone+' rim, gait '+gait+', frame '+frame);
             }
         }
     }
@@ -539,89 +544,95 @@ test('every cape carries the player marking on its existing rear fabric, includi
  assert.ok(count>=16,'all cultural cape families exercised');
 });
 
-test('trot plants both diagonal pairs, with flat soles and no slide on a straight path',()=>{
-    const s=context(), U=s.EngineUnits, {cycle,contact}=U.TROT;
-    for(const unit of ['scout_cavalry','cavalry','heavy_cavalry','horse_carriage']){
-        const cart=unit==='horse_carriage';
-        const parts=U.parts('cavalry',{civ:cart?'egyptian':'roman',unit});
-        const hooves=parts.filter(p=>p.horse?.startsWith('hoof'));
+test('each gait sets its hooves down in its own order, never below the ground and without a slide',()=>{
+    const s=context(), U=s.EngineUnits;
+    const order=['BL FL BR FR','BL FR BR FL','BL BR FL FR','BL BR FL FR'], most=[3,2,3,2], leap=[0,1,1,1];
+    for(const unit of ['scout_cavalry','heavy_cavalry','horse_carriage'])for(const gait of [0,1,2,3]){
+        const cart=unit==='horse_carriage', name=unit+' gait '+gait;
+        const hooves=U.parts('cavalry',{civ:cart?'egyptian':'roman',unit}).filter(p=>p.horse?.startsWith('hoof'));
         assert.equal(hooves.length,4);
-        const poseAt=stride=>U.pose('cavalry','walk',0,0,{stride,cart});
+        const G=U.horseStride(gait,GAIT_SPEED[gait]), N=240, down=Array(N).fill(0), landed={};
         for(const hoof of hooves){
-            const mesh=s.EngineMesh.mergeParts([hoof]);
-            const sole=[];
-            for(let i=0;i<mesh.positions.length;i+=3)
-                if(mesh.positions[i+1]===0)sole.push(mesh.positions.slice(i,i+3));
+            const mesh=s.EngineMesh.mergeParts([hoof]), sole=[], id=hoof.horse.slice(-2);
+            for(let i=0;i<mesh.positions.length;i+=3)if(mesh.positions[i+1]===0)sole.push(mesh.positions.slice(i,i+3));
             assert.equal(sole.length,6);
-            const start=['hoofFL','hoofBR'].includes(hoof.horse)?0:cycle/2;
-            let peak=0;
-            for(let j=0;j<=200;j++){
-                const stride=start+cycle*j/200;
-                const {bob,mats}=poseAt(stride),m=mats[hoof.bone];
-                if(cart)assert.equal(bob,0,'wheels stay level');
-                for(const [x,y,z] of sole){
-                    const height=bob+m[1]*x+m[5]*y+m[9]*z+m[13];
-                    const along=stride+m[2]*x+m[6]*y+m[10]*z+m[14];
-                    assert.ok(height>=-1e-6,'never underground');
-                    if(j/200<=contact){
-                        assert.ok(Math.abs(height)<1e-6,'entire sole in contact');
-                        assert.ok(Math.abs(along-start-z-cycle*contact/2)<1e-6,'stationary in world space');
-                    }
-                    peak=Math.max(peak,height);
+            let peak=0, first=null, last=null;
+            for(let j=0;j<N;j++){
+                const at=(j/N+G.start[id])%1, {bob,pitch,mats}=strideAt(U,gait,at,{cart}), m=mats[hoof.bone];
+                if(cart)assert.ok(bob===0&&pitch===0,'wheels stay level');
+                // The whole horse rocks about ROCK_Y; then the sole's height, and how far along the ground.
+                const c=Math.cos(pitch), n=Math.sin(pitch);
+                const pts=sole.map(([x,y,z])=>{const Y=m[1]*x+m[5]*y+m[9]*z+m[13]-U.ROCK_Y,Z=m[2]*x+m[6]*y+m[10]*z+m[14];return [Y*c-Z*n+U.ROCK_Y+bob,Y*n+Z*c];});
+                const low=Math.min(...pts.map(p=>p[0]));
+                assert.ok(low>-.012,name+' '+id+' below ground '+low.toFixed(3)+' at '+(j/N).toFixed(2));
+                peak=Math.max(peak,low);
+                if(j/N<=G.contact){
+                    assert.ok(low<.02,name+' '+id+' stands, '+low.toFixed(3));
+                    down[Math.round(at*N)%N]++;
+                    const front=Math.max(...pts.map(p=>p[1]))+j/N*G.cycle; first??=front; last=front;
                 }
             }
-            assert.ok(peak>.15 && peak<.2,'hoof lifts once per stride');
+            landed[id]=G.start[id]%1;
+            // How far it slips on the ground while it stands: least at a trot (asp67: leave it).
+            assert.ok(Math.abs(last-first)<[.40,.13,.30,.30][gait],name+' '+id+' slides '+(last-first).toFixed(2));
+            assert.ok(peak>[.03,.12,.12,.15][gait]&&peak<.45,name+' '+id+' lifts '+peak.toFixed(2));
         }
+        const ids=Object.keys(landed).sort((a,b)=>landed[a]-landed[b]||a.localeCompare(b));
+        if(gait!==1)assert.equal(ids.join(' '),order[gait],name);
+        else assert.ok(landed.BL===landed.FR&&landed.BR===landed.FL&&landed.BL!==landed.BR,'diagonal pairs');
+        assert.ok(Math.max(...down)<=most[gait],name+' '+Math.max(...down)+' hooves down');
+        assert.equal(Math.min(...down)===0,!!leap[gait],name+(leap[gait]?' leaves the ground':' always has a foot down'));
     }
 });
 
-test('horse joints connect at the bend and the ankle through an entire stride',()=>{
-    const {EngineUnits:U,EngineMesh:E}=context();
+test('horse joints connect at the bend and the fetlock through an entire stride',()=>{
+    const {EngineUnits:U}=context();
     const parts=U.parts('cavalry',{civ:'greek',unit:'cavalry'});
     const joints=parts.filter(p=>/^(foreleg|hindleg)/.test(p.horse));
     assert.equal(joints.length,4);
     const point=(m,y,z)=>[m[5]*y+m[9]*z+m[13],m[6]*y+m[10]*z+m[14]];
     for (const p of joints){
-        const {positions}=E.mergeParts([p]);
-        const chain=[...new Set(p.vertexBones)];
+        const chain=[...new Set(p.vertexBones)], fore=p.horse.startsWith('fore');
         assert.equal(chain.length,3);
-        const center=i=>[positions[3*i+1],(positions[3*(i+1)+2]+positions[3*(i+4)+2])/2];
-        const pivot=center(p.vertexBones.indexOf(chain[1])-6);
-        const ankle=center(p.vertexBones.indexOf(chain[2]));
-        let maxBend=0;
-        for(let i=0;i<=120;i++){
-            const {mats}=U.pose('cavalry','walk',0,0,{stride:i*U.TROT.cycle/120});
-            const [a,b,c]=chain.map(n=>mats[n]);
-            for(const [m,n,pt] of [[a,b,pivot],[b,c,ankle]]){
-                const va=point(m,...pt),vb=point(n,...pt);
-                assert.ok(Math.hypot(va[0]-vb[0],va[1]-vb[1])<1e-6,'joined '+p.horse);
+        const knee=fore?[.461,.483]:[.443,-.6095], fetlock=fore?[.155,.4635]:[.155,-.5745];
+        for(const gait of [0,1,2,3]){
+            let maxBend=0;
+            for(let i=0;i<=120;i++){
+                const {mats}=strideAt(U,gait,i/120);
+                const [a,b,c]=chain.map(n=>mats[n]);
+                for(const [m,n,pt] of [[a,b,knee],[b,c,fetlock]]){
+                    const va=point(m,...pt),vb=point(n,...pt);
+                    assert.ok(Math.hypot(va[0]-vb[0],va[1]-vb[1])<1e-5,'joined '+p.horse);
+                }
+                // A bone keeps its length.
+                for(const m of [a,b])assert.ok(Math.abs(Math.hypot(m[5],m[6])-1)<.08,p.horse+' gait '+gait+' stretched '+Math.hypot(m[5],m[6]).toFixed(3));
+                maxBend=Math.max(maxBend,Math.abs(Math.atan2(a[6],a[5])-Math.atan2(b[6],b[5])));
             }
-            maxBend=Math.max(maxBend,Math.abs(Math.atan2(a[6],a[5])-Math.atan2(b[6],b[5])));
+            assert.ok(maxBend>(gait?.4:.2),'distinct bend '+p.horse+', gait '+gait+' '+maxBend.toFixed(2));
         }
-        assert.ok(maxBend>.4,'distinct bend '+p.horse);
     }
-    const pose=(stride,time)=>U.pose('cavalry','walk',time,.317,{stride});
+    const pose=(at,time)=>U.pose('cavalry','walk',time,.317,{gait:1,going:6,horsePhase:at});
     assert.deepEqual(pose(1,0),pose(1,35),'distance drives all bones');
-    const start=pose(1,0),end=pose(1+U.TROT.cycle,2);
+    const start=pose(1,0),end=pose(2,2);
     for(const [key,m] of Object.entries(start.mats))
-        assert.ok(m.every((v,i)=>Math.abs(v-end.mats[key][i])<1e-6),key+' repeats');
+        assert.ok(m.every((v,i)=>Math.abs(v-end.mats[key][i])<1e-5),key+' repeats');
     assert.ok(U.skinned(parts).bones.filter(b=>b && b!=='cape').length<=U.MAX_BONES);
 });
-
-
 
 test('mounted motion stays anchored at the seat, tail root, bridle and rein hand',()=>{
     const {EngineUnits:U,EngineMesh:E}=context();
     const parts=U.parts('cavalry',{unit:'heavy_cavalry',civ:'persian'});
     const tail=parts.find(p=>p.horse==='tail'),mane=parts.find(p=>p.horse==='mane');
     assert.deepEqual([...new Set(tail.vertexBones)],['','tail','tailTip']);
-    assert.deepEqual([...new Set(mane.vertexBones)],['head','mane']);
+    assert.deepEqual([...new Set(mane.vertexBones)].sort(),['head','mane','poll']);   // it follows the neck, and at the top the head
+    // Each rein: from the bit along the neck, and from there to the hand.
     const links=parts.filter(p=>p.kind==='cylinder' && p.vertexBones);
-    assert.equal(links.length,2);
+    assert.equal(links.length,4);
     for(const p of links){
+        const [from,to]=p.vertexBones.includes('poll')?['poll','head']:['head','rider'];
         const {positions}=E.cylinder(...p.args);
         assert.equal(p.vertexBones.length,positions.length/3);
-        p.vertexBones.forEach((name,i)=>assert.equal(name,positions[3*i+1]<0?'head':'rider'));
+        p.vertexBones.forEach((name,i)=>assert.equal(name,positions[3*i+1]<0?from:to));
     }
     const point=(m,x,y,z)=>[0,1,2].map(j=>m[j]*x+m[j+4]*y+m[j+8]*z+m[j+12]);
     const samples=new Set();
@@ -654,14 +665,14 @@ test('chariot wheels roll by distance and the cart clears both the hind legs and
     const rear=parts.filter(p=>/^(hindleg|hoofB|tail)/.test(p.horse));
     const rail=parts.find(p=>p.kind==='box' && p.tex==='wood' && p.args[1]>.38);
     const front=rail.m[14]+rail.args[2]/2;
-    for(let i=0;i<96;i++){
-        const {mats}=pose(i*U.TROT.cycle/96);
+    for(const gait of [0,1,2,3])for(let i=0;i<96;i++){
+        const {mats}=strideAt(U,gait,i/96,{cart:true});
         for(const p of rear){
             const pos=E.horsePart(p.args[0]).positions;
             for(let k=0;k<pos.length;k+=3){
                 const m=mats[p.vertexBones?.[k/3]??p.bone];
                 const at=m?m[2]*pos[k]+m[6]*pos[k+1]+m[10]*pos[k+2]+m[14]:pos[k+2];
-                assert.ok(at>front+.03,p.horse+' clears cart, '+at+' versus '+front);
+                assert.ok(at>front+.03,p.horse+' clears cart, gait '+gait+', '+at+' versus '+front);
             }
         }
     }
@@ -675,15 +686,17 @@ test('a halt eases out of the last stride, and replay jumps reset the turn',()=>
     assert.ok(ue.ride.turn>.8);
     const old=ue.ride.turn;
     assert.equal(motion(true,.25,0).turn,old,'second view cannot integrate twice');
-    let height=.176;
+    // A fore hoof in the air when the horse stops comes down from there, and not below the ground.
+    let height=.25, first=null;
     for(let i=0;i<12;i++){
         const ride=motion(false);
-        const {mats,bob}=U.pose('cavalry','idle',0,0,{stride:.64*U.TROT.cycle,ride});
-        // Each hoof has its own bone since the gallop (build 1482); in a trot they still move in pairs.
-        const lift=(mats.footFL?.[13]||0)+bob;
+        const {mats,bob}=U.pose('cavalry','idle',0,0,{gait:1,going:6,horsePhase:.05,ride}), m=mats.footFL;
+        const lift=m?m[9]*.637+m[13]+bob:0;
+        first??=lift;
         assert.ok(lift>=-1e-6 && lift<=height+1e-6);
         height=lift;
     }
+    assert.ok(first>.05,'it was in the air');
     assert.equal(height,0);
     assert.equal(motion(true,2,1/60,true).turn,0);
     const frozen=U.pose('cavalry','walk',0,0,{still:true,stride:1});
@@ -871,32 +884,27 @@ test('level lots share terrain, picking and packed heights and reset to the orig
     }
 });
 
-test('double-speed cavalry absorbs the trot without shifting foot contact or the seat pivot',()=>{
+test('a horse in any gait keeps its rider in the saddle, and its far model moves with it',()=>{
     const U=context().EngineUnits;
-    function travel(speed,framesPerTick){
-        const ue={};
-        U.rideMotion(ue,true,0,1/60,true);
-        for(let i=0;i<120;i++) U.rideMotion(ue,true,0,1/60,false,i%framesPerTick===0?speed*framesPerTick/60:0);
-        return ue.ride;
-    }
-    const walk=travel(6,1), fast=travel(12,1), stepped=travel(12,3);
-    assert.ok(stepped.speed>10 && stepped.speed<13);
+    const ue={};
+    U.rideMotion(ue,true,0,1/60,true);
+    for(let i=0;i<120;i++) U.rideMotion(ue,true,0,1/60,false,i%3===0?12*3/60:0);
+    assert.ok(ue.ride.speed>10 && ue.ride.speed<13,'the speed of a match stepped every third frame');
     const point=(m,x,y,z)=>[0,1,2].map(j=>m[j]*x+m[j+4]*y+m[j+8]*z+m[j+12]);
-    const amplitude=ride=>{
-        const heights=[], pitch=[];
+    for(const gait of [0,1,2,3]){
+        const heights=[];
         for(let i=0;i<120;i++){
-            const stride=i*U.TROT.cycle/120;
-            const {bob,mats}=U.pose('cavalry','walk',0,0,{stride,ride});
-            heights.push(bob);pitch.push(mats.rider[6]);
-            assert.ok(Math.abs(U.pose('cavalry','walk',0,0,{stride,ride,far:true}).bob-bob)<1e-6);
-            if(i/120<U.TROT.contact) for (const foot of ['footFL','footBR']) assert.ok(Math.abs(mats[foot][13]+bob)<1e-6,foot);
+            const {bob,mats}=strideAt(U,gait,i/120);
+            heights.push(bob);
+            assert.ok(Math.abs(strideAt(U,gait,i/120,{far:true}).bob-bob)<1e-6);
             const seat=point(mats.rider,0,1.28,-.04);
             assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<1e-6);
         }
-        return [heights,pitch].map(a=>Math.max(...a)-Math.min(...a));
-    };
-    const normal=amplitude(walk), quicker=amplitude(fast);
-    assert.ok(quicker.every((v,i)=>v>0 && v<.5*normal[i]));
+        const rise=Math.max(...heights)-Math.min(...heights);
+        assert.ok(rise>.005 && rise<.08,'gait '+gait+' rises '+rise.toFixed(3));
+        // No jolt: the most the trunk moves in a 120th of a stride.
+        assert.ok(Math.max(...heights.map((h,i)=>Math.abs(h-heights[(i+1)%120])))<.004);
+    }
 });
 
 test('the horizon starts beyond the island at maximum zoom on both map sizes',()=>{

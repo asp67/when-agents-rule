@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1500: units walk, trot and gallop by the ground they cover (24 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture only: every unit moves as far and as fast as before.
+
+- **Horses** walk, trot, canter and gallop. The ground covered in a second, as seen, decides, so the
+  game speed counts too: beside men on foot at 1x a horse trots, on its own it canters, at 2x it
+  gallops. On the attack it gallops at any speed.
+- **Men on foot** walk, jog and run by the same measure. They walk with bending knees and ankles now,
+  the heel first and the toes last. The run no longer drops the body at every step.
+- **Villagers, priests and engineers** jog and never run. A priest jogs along when soldiers of his own
+  formation charge. A formation that slows down for its latecomers does not count.
+- Under a priest's robe only the toes show. Hips and knees no longer show the cut ends of the legs.
+- While the match stands still between two turns, every unit keeps the gait it was in.
+
 ## Build 1499: the path of light goes down with the disc (24 December 2026)
 
 **No rule, prompt or model-facing text changed.** The sea only, on Balanced and High.

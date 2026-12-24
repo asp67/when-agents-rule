@@ -45,13 +45,13 @@ test('the second picture of a frame does not run the legs or the cloth on', () =
     const r = Object.create(R.prototype), ue = { type: 'infantry', phase: 0, stride: 0.1 }, u = { type: 'champion', x: 0, z: 0, isMoving: true, isAttacking: true, attackTarget: { x: 5, z: 0, health: 1, unitType: 'x' } };
     const o = { moved: 0.1, dir: 0, dt: 1 / 60, tSec: 1, now: 77 };
     r._unitGait(u, ue, o);
-    const once = [ue.charge, ue.beat, ue.gallopPhase, ue.cape.tilt, ue.cape.phase];
+    const once = [ue.charge, ue.beat, ue.gait, ue.going, ue.cape.tilt, ue.cape.phase];
     r._unitGait(u, ue, o);
-    assert.deepEqual([ue.charge, ue.beat, ue.gallopPhase, ue.cape.tilt, ue.cape.phase], once);
+    assert.deepEqual([ue.charge, ue.beat, ue.gait, ue.going, ue.cape.tilt, ue.cape.phase], once);
 });
 
 test('a walk becomes a run without a jump, and no foot goes into the ground', () => {
-    const parts = U.parts('infantry', { civ: 'greek', unit: 'champion' }), feet = parts.filter(p => /^(shin|leg)/.test(p.bone || ''));
+    const parts = U.parts('infantry', { civ: 'greek', unit: 'champion' }), feet = parts.filter(p => /^(foot|shin|leg)/.test(p.bone || ''));
     assert.ok(feet.length >= 4);
     for (let i = 0; i < 24; i++) {
         const beat = i / 24 * 2 * Math.PI, pose = charge => U.pose('infantry', 'walk', 1, 0, { stride: 1, stepWeight: 1, beat, charge, shield: true });
@@ -68,26 +68,26 @@ test('a gallop: four hooves one after the other, a moment with none on the groun
     assert.ok(hooves.length >= 4);
     const down = {}; let flying = 0;
     for (let i = 0; i < 48; i++) {
-        const pose = U.pose('cavalry', 'walk', 0, 0, { stride: 1, ride: { weight: 1, turn: 0, speed: 12 }, trotPhase: i / 48, gallopPhase: i / 48, charge: 1 });
+        const pose = U.pose('cavalry', 'walk', 0, 0, { stride: 1, ride: { weight: 1, turn: 0, speed: 12 }, gait: 3, going: 12, horsePhase: i / 48, charge: 1 });
         const spin = M.rotateAround(M.rotationX(pose.pitch), 0, U.ROCK_Y, 0), low = lowest(hooves, pose, spin);
         assert.ok(low > -0.03, `at ${i}/48: ${low.toFixed(3)}`);
         let on = 0;
         for (const id of ['FL', 'FR', 'BL', 'BR']) {
-            // the ankle's height over the ground at this moment
-            const z = id[0] === 'F' ? .52 : -.52, h = at(M.multiply(spin, pose.mats['foot' + id]), [0, 0.0, z])[1] + pose.bob;
+            // the toe's height over the ground at this moment
+            const z = id[0] === 'F' ? .637 : -.389, h = at(M.multiply(spin, pose.mats['foot' + id]), [0, 0.0, z])[1] + pose.bob;
             if (h < 0.03) { on++; down[id] = down[id] ?? i; }
         }
         if (!on) flying++;
     }
     assert.equal(Object.keys(down).length, 4, 'each comes down');
     assert.ok(flying >= 2, 'and there is a leap: ' + flying);
-    const G = U.GALLOP.start;
+    const G = U.horseStride(3, 12).start;
     assert.ok(G.BL < G.BR && G.BR < G.FL && G.FL < G.FR, 'hind feet, then fore feet');
 });
 
 test('the lances come down', () => {
     const lance = U.parts('cavalry', { civ: 'greek', unit: 'heavy_cavalry' }).find(p => p.attachment), ride = { weight: 1, turn: 0, speed: 10 };
-    const lean = charge => { const f = M.multiply(U.pose('cavalry', 'walk', 0, 0, { stride: 1, ride, trotPhase: .3, gallopPhase: .3, charge }).mats[lance.bone], lance.gripFrame), a = at(f, [0, 0, 0]), b = at(f, [0, 1, 0]); return Math.atan2(b[2] - a[2], b[1] - a[1]); };
+    const lean = charge => { const f = M.multiply(U.pose('cavalry', 'walk', 0, 0, { stride: 1, ride, horsePhase: .3, charge }).mats[lance.bone], lance.gripFrame), a = at(f, [0, 0, 0]), b = at(f, [0, 1, 0]); return Math.atan2(b[2] - a[2], b[1] - a[1]); };
     assert.ok(lean(0) < 1.0 && lean(1) > 1.35 && lean(1) < 1.75, `${lean(0).toFixed(2)} from upright on the march, ${lean(1).toFixed(2)} on the attack`);
 });
 
@@ -172,4 +172,107 @@ test('the arrow is on the string only between the reach over the shoulder and th
     for (const anim of ['idle', 'walk']) assert.equal(size(anim, null), 0);
     // A crossbow, a sling and an axe have none to show.
     for (const unit of ['crossbowman', 'slinger', 'axe_thrower']) assert.ok(!U.parts('ranged', { civ: 'greek', unit }).some(p => p.bone === 'arrow'));
+});
+
+// ---- how they go: by the ground covered in a second, as seen (build 1500) -----------------
+// A unit that goes its own way at this many units a second, for some seconds.
+const goes = (engine, v, o = {}) => {
+    const r = o.r || Object.create(R.prototype), ue = o.ue || { type: engine, phase: 0.4, stride: 0 };
+    const u = { x: 0, z: 0, isMoving: true, type: engine === 'cavalry' ? 'cavalry' : engine === 'worker' ? 'worker' : engine === 'priest' ? 'priest' : 'warrior', ...o.unit };
+    const from = o.from || 0;
+    for (let i = 0; i < (o.frames ?? 120); i++) r._unitGait(u, ue, { moved: v / 60, dir: 0, dt: 1 / 60, calm: false, tSec: (from + i) / 60, now: (from + i) * 16 + 1 });
+    return ue;
+};
+test('the ground a unit covers decides its gait, and so does the game speed', () => {
+    // [speed in the description, at half, normal and double speed]
+    const HORSE = [[2.2, 1, 2, 3], [2, 1, 2, 3], [1.8, 1, 2, 3], [1, 0, 1, 2]];    // the last: beside men on foot
+    for (const [speed, ...want] of HORSE) assert.deepEqual([3, 6, 12].map(k => goes('cavalry', speed * k).gait), want, 'cavalry ' + speed);
+    const MAN = [[1, 0, 0, 2], [1.1, 0, 0, 2], [1.5, 0, 1, 2]];
+    for (const [speed, ...want] of MAN) assert.deepEqual([3, 6, 12].map(k => goes('infantry', speed * k).gait), want, 'on foot ' + speed);
+    for (const kind of ['worker', 'priest']) assert.deepEqual([3, 6, 12, 18].map(v => goes(kind, v).gait), [0, 0, 1, 1], kind + ': a jog, never a run');
+    assert.equal(goes('infantry', 12, { unit: { type: 'engineer' } }).gait, 1);
+    // On the attack a horse gallops and a man runs, however little ground that is.
+    const foe = { isAttacking: true, attackTarget: { x: 5, z: 0, health: 9, unitType: 'militia' } };
+    assert.deepEqual([goes('cavalry', 6, { unit: foe }).gait, goes('infantry', 3, { unit: foe }).gait], [3, 2]);
+});
+test('on the edge between two gaits a unit keeps the one it has', () => {
+    for (const [engine, edge] of [['cavalry', U.GAIT_AT.up[1]], ['infantry', U.FOOT_AT.up[0]]]) {
+        const ue = goes(engine, edge + 1), up = ue.gait, r = Object.create(R.prototype); let from = 200;
+        for (let i = 0; i < 20; i++) { goes(engine, edge + (i % 2 ? .3 : -.3), { r, ue, from, frames: 30 }); from += 30; assert.equal(ue.gait, up); }
+        goes(engine, edge - 1, { r, ue, from }); assert.equal(ue.gait, up - 1);
+    }
+});
+test('between two turns the match stands still, and every stride with it; who halts sets off at a walk', () => {
+    const r = Object.create(R.prototype), ue = goes('cavalry', 24, { r }), was = [ue.gait, ue.going, ue.horsePhase];
+    assert.equal(ue.gait, 3);
+    goes('cavalry', 0, { r, ue, from: 200, frames: 600 });
+    assert.deepEqual([ue.gait, ue.going, ue.horsePhase], was, 'ten seconds of thinking');
+    goes('cavalry', 24, { r, ue, from: 900, frames: 1 });
+    assert.ok(ue.gait === 3 && ue.going > 23, 'and on it goes: ' + ue.going.toFixed(1));
+    goes('cavalry', 0, { r, ue, from: 1000, frames: 180, unit: { isMoving: false } });
+    assert.equal(ue.gait, 0, 'a real halt');
+    // A picture without a step of the rules in it says nothing of the speed.
+    const jerky = { type: 'infantry', phase: 0, stride: 0 };
+    for (let i = 0; i < 240; i++) goes('infantry', i % 3 ? 0 : 18, { r, ue: jerky, from: 2000 + i, frames: 1 });
+    assert.ok(Math.abs(jerky.going - 6) < .1 && jerky.gait === 0, jerky.going.toFixed(2));
+});
+test('a priest jogs along when his own formation charges, and only then', () => {
+    const order = {}, foe = { isAttacking: true, attackTarget: { x: 5, z: 0, health: 9, unitType: 'militia' } };
+    const beside = (soldier, priest, engine = 'infantry') => {
+        const r = Object.create(R.prototype), a = { type: engine, phase: 0, stride: 0 }, p = { type: 'priest', phase: 0, stride: 0 };
+        // They march together, then the soldier goes for his man; the rules dissolve the formation with that.
+        for (let i = 0; i < 60; i++) { goes(engine, 6, { r, ue: a, from: i, frames: 1, unit: { ...soldier, isAttacking: false } }); goes('priest', 6, { r, ue: p, from: i, frames: 1, unit: priest }); }
+        assert.equal(p.gait, 0, 'on the march he walks');
+        for (let i = 60; i < 120; i++) { goes(engine, 6, { r, ue: a, from: i, frames: 1, unit: { ...foe, ...soldier, formationGroup: null } }); goes('priest', 6, { r, ue: p, from: i, frames: 1, unit: { ...priest, formationGroup: null } }); }
+        const jogs = p.gait;
+        for (let i = 120; i < 240; i++) goes('priest', 6, { r, ue: p, from: i, frames: 1, unit: { ...priest, formationGroup: null } });
+        assert.equal(p.gait, 0, 'the charge is over');
+        return jogs;
+    };
+    assert.equal(beside({ formationGroup: 7 }, { formationGroup: 7 }), 1, 'they marched together');
+    assert.equal(beside({ formationGroup: 7 }, { formationGroup: 7 }, 'cavalry'), 1, 'with the horse too');
+    assert.equal(beside({ _standingOrder: order }, { _standingOrder: order }), 1, 'one standing order');
+    assert.equal(beside({ formationGroup: 7 }, { formationGroup: 8 }), 0, 'another formation');
+    assert.equal(beside({ _standingOrder: order }, {}), 0, 'a priest who passes by');
+    assert.equal(beside({ formationGroup: 7, attackTarget: null }, { formationGroup: 7 }), 0, 'a formation that slows down for its latecomers does not charge');
+});
+test('a man on foot walks with his knees: the heel first, a flat foot, the toes last', () => {
+    const angle = m => Math.atan2(m[6], m[5]), low = [];
+    const parts = U.parts('worker', { civ: 'greek', unit: 'worker' }), shoes = parts.filter(p => p.kind === 'shoe');
+    assert.equal(shoes.map(p => p.bone).join(), 'footL,footR');
+    let bend = 0, toesUp = 0, toesDown = 0, bob = [];
+    for (let i = 0; i < 96; i++) {
+        const pose = U.pose('worker', 'walk', 0, 0, { beat: i / 96 * 2 * Math.PI, gait: 0 }), knee = angle(pose.mats.shinR) - angle(pose.mats.legR), sole = angle(pose.mats.footR);
+        assert.ok(knee > 0, 'a knee bends one way');
+        bend = Math.max(bend, knee); toesUp = Math.min(toesUp, sole); toesDown = Math.max(toesDown, sole);
+        const l = lowest(shoes, pose) + .02; low.push(l); bob.push(pose.bob);
+    }
+    assert.ok(bend > .8 && bend < 1.2, 'knee ' + bend.toFixed(2)); assert.ok(toesUp < -.12 && toesDown > .4);
+    assert.ok(Math.min(...low) > -.01 && Math.max(...low) < .01, `one sole is always on the ground: ${Math.min(...low).toFixed(3)} to ${Math.max(...low).toFixed(3)}`);
+    assert.ok(Math.max(...bob) - Math.min(...bob) < .03, 'the head stays level');
+    const o = { beat: 1, gait: 1 }; assert.equal(U.pose('worker', 'walk', 0, 0, { ...o, far: true }).bob, U.pose('worker', 'walk', 0, 0, o).bob, 'from afar it moves the same');
+});
+test('no leg shows a cut end, and under a robe only toes show', () => {
+    // A ball sits where the thigh turns: it is wider than the thigh's cut end and lies inside the tunic.
+    const upper = U.parts('infantry', { civ: 'roman', unit: 'champion' }).filter(p => /^leg/.test(p.bone || ''));
+    for (const bone of ['legL', 'legR']) {
+        const [ball] = upper.filter(p => p.bone === bone && p.kind === 'sphere'), [thigh] = upper.filter(p => p.bone === bone && p.kind === 'cylinder'), size = v => Math.hypot(...v);
+        const c = at(ball.m, [0, 0, 0]), radius = size([ball.m[0], ball.m[1], ball.m[2]]) * ball.args[0], v = Mesh.cylinder(...thigh.args).positions;
+        assert.ok(near(c, [bone === 'legL' ? -.13 : .13, .68, 0]) && Math.hypot(Math.abs(c[0]) + radius, 0) < .289 && radius / .78 < .28, 'inside the tunic');
+        for (let j = 0; j < v.length; j += 3) if (v[j + 1] > thigh.args[2] / 2 - 1e-6) assert.ok(size(at(thigh.m, [v[j], v[j + 1], v[j + 2]]).map((q, k) => q - c[k])) < radius, 'the end of the thigh is covered');
+    }
+    const legs = U.parts('priest', { civ: 'roman', unit: 'priest' }).filter(p => /^(leg|shin|foot)/.test(p.bone || ''));
+    assert.equal(legs.length, 10);
+    // Seen from the body, which leans and turns: turned back and moved back.
+    const undo = b => { const m = M.identity(); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m[4 * i + j] = b[4 * j + i]; for (let j = 0; j < 3; j++) m[12 + j] = -(m[j] * b[12] + m[4 + j] * b[13] + m[8 + j] * b[14]); return m; };
+    const inBody = (pose, p) => M.multiply(undo(pose.mats.body), M.multiply(pose.mats[p.bone], p.m));
+    let shown = 0;
+    for (const g of [0, .5, 1]) for (let i = 0; i < 48; i++) {
+        const o = { beat: i / 48 * 2 * Math.PI, gait: g };
+        for (const p of legs) { const v = Mesh[p.kind](...p.args).positions, m = inBody(U.pose('priest', 'walk', 1, 0, o), p); for (let j = 0; j < v.length; j += 3) {
+            const q = at(m, [v[j], v[j + 1], v[j + 2]]), out = Math.hypot(q[0], q[2] / .85) - (.37 - Math.max(0, q[1] - .095) / .83 * .135);
+            if (out > 0) { assert.ok(p.kind === 'shoe' && q[2] > 0 && out < .07, `${p.kind} ${out.toFixed(3)} out of the robe`); shown = Math.max(shown, out); }
+        } }
+    }
+    assert.ok(shown > .02, 'the toes do look out');
 });

@@ -155,7 +155,7 @@ test('with two pictures in a frame nothing in the world moves twice', () => {
     const { r, context, frame, now } = renderer();
     // Enough of a renderer for the real list builder: one unit turning toward its target, one
     // falling ghost, one damage ping.
-    context.EngineUnits = { TROT: { cycle: 2.4 }, GALLOP: { cycle: 4.1 }, CAPES: {}, pose: () => ({ mats: {}, bob: 0 }), META: { infantry: { barY: 2 } } };
+    context.EngineUnits = { footGo() {}, CAPES: {}, pose: () => ({ mats: {}, bob: 0 }), META: { infantry: { barY: 2 } } };
     const enemy = { x: 110, z: 100, health: 5, maxHealth: 5 };
     const unit = { x: 100, z: 100, health: 5, maxHealth: 5, isAttacking: true, attackTarget: enemy, _engine: { type: 'infantry', entries: [], phase: 0 } };
     const setup = () => {

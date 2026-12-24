@@ -319,16 +319,18 @@ test('ambient motes yield to event bursts at the pool limit', () => {
     assert.equal(p.dropped.event,1);
 });
 
-test('near cavalry dust alternates rear hooves at ground contact only', () => {
-    const {F,scope}=fx(), p=new F.Particles(100);
-    scope.window.EngineUnits={TROT:{cycle:2.4,contact:.28}};
-    const ue={type:'cavalry',phase:0}, u={x:0,z:0,isMoving:true};
-    for(let i=1;i<=26;i++) {
-        ue.stride=u.z=i/10;
-        F.unitMotion(p,u,ue,{world:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,u.z,1],
-            moved:.1,level:2,theme:'summer',far:false});
-        assert.equal(p.n,Math.floor(i/12));
-    }
-    assert.ok(near(p.p[0],-.174) && near(p.p[16],.174));
-    assert.ok(near(p.p[2],1.2-.51+1.2*.28));
+test('near cavalry dust rises where a hind hoof has just come down, and only then', () => {
+    const {F,scope}=fx(), p=new F.Particles(100), ue={type:'cavalry',phase:0,gait:1}, u={x:0,z:0,isMoving:true};
+    let fall=null, asked=0;
+    scope.window.EngineUnits={hindFall:(e,moved)=>{assert.ok(e===ue&&moved===.1);asked++;return fall;}};
+    const step=(z,world)=>{u.z=z;F.unitMotion(p,u,ue,{world,moved:.1,level:2,theme:'summer',far:false});};
+    const facing=(z)=>[1,0,0,0,0,1,0,0,0,0,1,0,0,0,z,1];
+    for(let i=1;i<=30;i++)step(i/10,facing(i/10));
+    assert.deepEqual([p.n,asked],[0,30],'no hoof, no dust');
+    fall=[-.174,-.5]; step(3.1,facing(3.1));
+    assert.ok(p.n===1 && near(p.p[0],-.174) && near(p.p[2],2.6));
+    // Turned a quarter: its left is behind it no longer.
+    fall=null; for(let i=0;i<30;i++)step(4,facing(4));
+    fall=[.174,-.5]; step(4,[0,0,-1,0,0,1,0,0,1,0,0,0,0,0,4,1]);
+    assert.ok(p.n===2 && near(p.p[16],-.5) && near(p.p[18],4-.174));
 });

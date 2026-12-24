@@ -39,7 +39,7 @@
     // angle 0, a 3-segment cap lands point-up with no roll at all.
     const HPI = Math.PI / 2;
     // The height of a man's knee: his leg is two bones, for the run.
-    const KNEE = .365;
+    const KNEE = .365, ANKLE = .10;
     const badgeParts = (shape, o) => {
         const p = [];
         const y = o.y || 0, z = o.z || 0;
@@ -440,10 +440,13 @@
         for(const side of [-1,1]) {
             const bone=side<0?'legL':'legR';
             const shin=side<0?'shinL':'shinR';
-            part(p,'cylinder',[.10,.1075,.29,10],'leather',{x:side*.13,y:.50,bone});
-            oval(p,'leather',side*.13,KNEE,0,.1065,.095,.1065,{bone:shin});
-            part(p,'cylinder',[.1075,.115,.27,10],'leather',{x:side*.13,y:.23,bone:shin});
-            part(p,'shoe',[.23,.20,.38],'leather',{x:side*.13,z:.055,bone:shin});
+            // A ball at the hip, inside the tunic, and one at the knee: they cover the cut ends of
+            // thigh and shin however far the leg swings. From low down one saw into them.
+            oval(p,'leather',side*.13,.68,0,.106,.106,.106,{bone});
+            part(p,'cylinder',[.10,.102,.325,10],'leather',{x:side*.13,y:.5175,bone});
+            oval(p,'leather',side*.13,KNEE,0,.1085,.1085,.1085,{bone:shin});
+            part(p,'cylinder',[.102,.115,.27,10],'leather',{x:side*.13,y:.23,bone:shin});
+            part(p,'shoe',[.23,.20,.38],'leather',{x:side*.13,z:.055,bone:side<0?'footL':'footR'});
             const arm=side<0?'armL':'armR';
             part(p,'cylinder',[.10,.085,.42,10],opts.sleeves||'leather',
                 {x:side*.34,y:1.0,rz:side*.10,bone:arm});
@@ -484,6 +487,9 @@
             p[p.length-1].horse=label;
             const piece=p[p.length-1];
             bindLeg(piece,label);
+            // The head turns on the neck.
+            if (piece.bone==='head' && label!=='neck' && label!=='mane') piece.bone='poll';
+            if (label==='neck') { const {positions}=window.EngineMesh.horsePart(index); piece.vertexBones=[]; for (let i=1;i<positions.length;i+=3) piece.vertexBones.push(positions[i]>1.75 ? 'poll' : 'head'); }
             if (label==='tail' || label==='mane') {
                 // Leave the roots embedded. Only the back edge of each
                 // six-sided mane ring flexes independently of the neck.
@@ -493,7 +499,7 @@
                     const y=positions[i+1], j=i/3%6;
                     piece.vertexBones.push(label==='tail' ?
                         (y>1.20 ? '' : y>.65 ? 'tail' : 'tailTip') :
-                        (j>=4 && y<1.88 && y>1.32 ? 'mane' : 'head'));
+                        (y>1.80 ? 'poll' : j>=4 && y>1.32 ? 'mane' : 'head'));
                 }
             }
         });
@@ -507,17 +513,17 @@
                 // Both ends of the crossing segment stay attached as the
                 // bridle and the hand move independently.
                 riderLimb(p,null,'hairBlack',path[k-1],path[k],.009,.009,k<3?'head':handBone);
-                if(k===3) {
+                if(k===3 || k===1) {
                     const link=p[p.length-1], mesh=window.EngineMesh.cylinder(...link.args);
                     link.vertexBones=[];
-                    for(let i=1;i<mesh.positions.length;i+=3) link.vertexBones.push(mesh.positions[i]<0?'head':handBone);
+                    for(let i=1;i<mesh.positions.length;i+=3) link.vertexBones.push(k===1 ? (mesh.positions[i]<0?'poll':'head') : mesh.positions[i]<0?'head':handBone);
                 }
             }
         }
         if (cart) return;
         part(p,'box',[.42,.065,.51],'cloth',{y:1.248,z:-.038,team:true});
         if(tier>=3){
-          oval(p,'iron',0,1.765,1.047,.082,.14,.026,{rx:-.52,bone:'head'});
+          oval(p,'iron',0,1.765,1.047,.082,.14,.026,{rx:-.52,bone:'poll'});
           oval(p,'iron',0,1.02,.755,.244,.193,.055);
         }
     };
@@ -1022,7 +1028,7 @@
     // bone it hangs on, the shader moves it, and a unit is a draw per material: nine or
     // ten. Bone 0 is "none"; the names of the others come back in order. \`caster\` is
     // every solid part in one mesh, for the shadow pass, which has no materials.
-    EngineUnits.MAX_BONES = 19;
+    EngineUnits.MAX_BONES = 21;
     EngineUnits.skinned = (parts, rig=[]) => {
         // A reduced model must use the full rig's indices even if removing
         // details changed the order in which the materials first occur.
@@ -1130,15 +1136,11 @@
         priest: { barY: 2.15 }, cavalry: { barY: 2.45 }
     };
 
-    // Distance in world units. At the line cavalry's speed of 6 this gives
-    // 2.5 cycles a second. Each diagonal pair has one support interval.
-    const CYCLE = 2.4, CONTACT = .28;
-    EngineUnits.TROT = Object.freeze({ cycle: CYCLE, contact: CONTACT });
     const horseLegs = [
-        { id:'FL', pair:0, root:.44, kneeY:.461, kneeZ:.483, ankle:.496, bend:.212 },
-        { id:'BR', pair:0, root:-.44, kneeY:.443, kneeZ:-.6095, ankle:-.524, bend:-.113 },
-        { id:'FR', pair:1, root:.44, kneeY:.461, kneeZ:.483, ankle:.496, bend:.212 },
-        { id:'BL', pair:1, root:-.44, kneeY:.443, kneeZ:-.6095, ankle:-.524, bend:-.113 }
+        { id:'FL', root:.44, kneeY:.461, kneeZ:.483 },
+        { id:'BR', root:-.44, kneeY:.443, kneeZ:-.6095 },
+        { id:'FR', root:.44, kneeY:.461, kneeZ:.483 },
+        { id:'BL', root:-.44, kneeY:.443, kneeZ:-.6095 }
     ];
     // Each six-sided leg is a continuous strip. The ring below the joint
     // follows the shin, and the final ring moves with the planted hoof.
@@ -1147,13 +1149,13 @@
         if (!match) return;
         const id = (match[1]==='foreleg'||match[1]==='hoofF' ? 'F' : 'B') + match[2];
         const leg = horseLegs.find(l => l.id===id);
-        const foot = 'foot'+id;                   // at a gallop each hoof has a beat of its own
+        const foot = 'foot'+id;                   // each hoof has a beat of its own
         if (label.startsWith('hoof')) { p.bone=foot; return; }
         const points=window.EngineMesh.horsePart(p.args[0]).positions;
         p.vertexBones=[];
         for (let i=1;i<points.length;i+=3) {
             const y=points[i];
-            p.vertexBones.push(y < .11 ? foot : y < leg.kneeY-.001 ? 'shin'+id : p.bone);
+            p.vertexBones.push(y < .16 ? foot : y < leg.kneeY-.001 ? 'shin'+id : p.bone);
         }
     }
 
@@ -1167,12 +1169,8 @@
         return m;
     }
 
-    // A shorter vertical throw at high playback rates keeps the seat
-    // quiet. The leg solver still plants every hoof at its original phase.
-    const ROCK_Y = .90;
-    EngineUnits.ROCK_Y = ROCK_Y;
-    const trotLift = (beat,weight,fast) => weight*(.006-(.024-.016*fast)*Math.cos(beat-2*Math.PI*CONTACT));
-
+    // The height a galloping horse rocks about.
+    const ROCK_Y = EngineUnits.ROCK_Y = .90;
 
     // Renderer-only history. Ease out of the last stride on a halt. A
     // discontinuity (seek or teleport) must not create a spurious bank.
@@ -1250,52 +1248,48 @@
             const walk=anim==='walk', cart=opts.cart;
             const mix=opts.ride?.weight ?? (walk ? 1 : 0);
             const w=mix*mix*(3-2*mix);
-            const cycles=gait(2*Math.PI/CYCLE,5*Math.PI)/(2*Math.PI);
-            const step=2*Math.PI*cycles, beat=2*step;
-            const fast=Math.max(0,Math.min(1,((opts.ride?.speed || 0)-6)/6));
-            if (opts.far) {
-                // At map scale the merged silhouette has no animated vertices.
-                return {mats,bob:cart?0:trotLift(beat,w,fast)};
-            }
+            // How it goes: 0 a walk, 1 a trot, 2 a canter, 3 a gallop, and everything between them.
+            const pace=opts.going ?? opts.ride?.speed ?? 6, g=opts.gait ?? 1+2*(opts.charge||0);
+            const G=horseStride(g,pace), at=opts.horsePhase ?? gait(2*Math.PI/G.cycle,5*Math.PI)/(2*Math.PI);
+            const { W, T }=G, L=G.C+G.L, step=2*Math.PI*at, beat=2*step;
+            if (opts.far) return {mats,bob:cart?0:w*horseLift(G,step)[0]};
             if (cart) {
                 const distance=opts.stride ?? t*6;
                 mats.wheels=m3.rotateAround(m3.rotationX(distance/WHEEL_RADIUS),0,WHEEL_RADIUS,AXLE_Z);
             }
-            // On the attack (opts.charge, 0 to 1) the trot becomes a gallop.
             const c=(opts.charge || 0)*w;
-            if (w>0) ({ bob, pitch }=horseGait(m3,mats,opts.trotPhase ?? cycles,opts.gallopPhase ?? 0,cart,w,fast,c));
-            const leap=2*Math.PI*(opts.gallopPhase || 0);
+            if (w>0) ({ bob, pitch }=horseGait(m3,mats,at,G,cart,w));
             const turn=opts.ride?.turn || 0;
             const idle=walk || opts.still ? 0 : t*.9+phase;
             const bow=anim==='idle' ? Math.max(0,Math.sin(idle))*.04*(1-w) : 0;
-            const nod=(.024*Math.sin(beat+.4)*w+bow)*(1-c)+c*(.20+.105*Math.sin(leap-2.7));
+            // Walking, a horse carries its neck low and nods with every step of its fore feet.
+            // Trotting it holds the head up and still. At a gallop the neck reaches out and the nose
+            // goes forward, once a stride.
+            const nod=bow+w*(W*(.20+.050*Math.sin(beat+1.2))+T*(.07+.012*Math.sin(beat+.4))+G.C*(.19+.055*Math.sin(step-2.4))+G.L*(.36+.065*Math.sin(step-2.4)));
+            const nose=-w*(W*(.06+.020*Math.sin(beat+.8))+T*.02+G.C*(.10+.025*Math.sin(step-2.8))+G.L*(.27+.035*Math.sin(step-2.8)));
             swing('head', m3.rotationX(nod));
             if (turn) mats.head=m3.multiply(m3.rotateAround(m3.rotationY(turn*.10),0,.98,.50),mats.head);
+            mats.poll=m3.multiply(mats.head,m3.rotateAround(m3.rotationX(nose),0,1.80,.76));
             if (!opts.still) {
-                // Flex just the free edge. A solid strip rotating away from
-                // the coat would leave daylight between mane and crest.
-                const flutter=.034*w*Math.sin(beat-.55)*(1-c)+.055*c*Math.sin(leap*2-.55)+.008*(1-w)*Math.sin(idle*2);
+                const flutter=w*(W*.010*Math.sin(beat-.55)+T*.030*Math.sin(beat-.55)+L*.046*Math.sin(beat-.55))+.008*(1-w)*Math.sin(idle*2);
                 mats.mane=m3.multiply(mats.head,m3.translation(flutter,0,-.02*w));
             } else mats.mane=mats.head;
             if (!cart && !opts.still) {
-                // Torso pivots at the seat. The legs and saddle stay with the
-                // horse, and the right shoulder inherits the body lean.
-                // Follow one full stride through the hips, absorbing the
-                // second impact instead of throwing the head forward twice.
-                const sit=(w*(.105+(.032-.019*fast)*Math.sin(step-.58)))*(1-c)+c*(.36-.055*Math.sin(leap-1.6));
-                const roll=(.032-.019*fast)*w*Math.sin(step-.15)-.18*turn;
-                mats.rider=m3.rotateAround(m3.multiply(m3.rotationZ(roll*(1-.6*c)),m3.rotationX(sit)),0,1.28,-.04);
+                // The rider: rocked from the hips at a walk, upright and quiet at a trot, forward
+                // out of the saddle at a gallop and lower still on the attack.
+                const sit=w*(W*(.02+.018*Math.sin(beat-.6))+T*(.085+.014*Math.sin(beat-.58))+L*(.22+.030*Math.sin(step-1.6)))+.13*c;
+                const roll=w*(W*.030*Math.sin(step-.3)+T*.014*Math.sin(step-.15))-.18*turn;
+                mats.rider=m3.rotateAround(m3.multiply(m3.rotationZ(roll),m3.rotationX(sit)),0,1.28,-.04);
                 mats.armR=mats.rider;
             }
             if (!opts.still) {
-                // The dock lifts with speed. The lower switch follows with a
-                // phase lag, and swings outwards through a bend.
                 const swish=(1-w)*.16*Math.sin(idle*3)*Math.max(0,Math.sin(idle));
-                const sweep=w*.145*Math.sin(step-.8)-.22*turn+swish;
-                const lift=w*(.21+.068*Math.sin(beat-1.08))*(1-c)+c*(.62+.10*Math.sin(leap-1.0));
-                mats.tail=m3.rotateAround(m3.multiply(m3.rotationZ(sweep),m3.rotationX(lift)),0,1.244,-.73);
-                const tip=w*.18*Math.sin(step-1.72)+swish*.65;
-                const trail=w*(.08+.11*Math.sin(beat-2.1))*(1-c)+c*(.12+.16*Math.sin(leap-2.0));
+                const sweep=w*(W*.10+T*.09+L*.04)*Math.sin(step-.8)-.22*turn+swish;
+                // Before a chariot the tail stays low: streaming, it would reach through the rail.
+                const raise=w*(W*(.05+.02*Math.sin(beat-1))+T*(.22+.040*Math.sin(beat-1.08))+L*(cart?.4:1)*(.60+.060*Math.sin(step-1.0)));
+                mats.tail=m3.rotateAround(m3.multiply(m3.rotationZ(sweep),m3.rotationX(raise)),0,1.244,-.73);
+                const tip=w*(W*.13+T*.12+L*.05)*Math.sin(step-1.72)+swish*.65;
+                const trail=w*(W*.04*Math.sin(beat-2)+T*(.08+.07*Math.sin(beat-2.1))+L*(.12+.11*Math.sin(step-2.0)));
                 mats.tailTip=m3.multiply(mats.tail,m3.rotateAround(m3.multiply(m3.rotationZ(tip),m3.rotationX(trail)),0,.745,-.93));
             }
             if (anim === 'attack') {
@@ -1316,20 +1310,8 @@
             } else mats.wristR=mats.armR;
         } else if (anim === 'walk' || (anim==='idle' && opts.stepWeight>.005)) {
             const w=opts.stepWeight ?? 1;
-            const beat=opts.beat ?? gait(2.2,6.5), c=(opts.charge||0)*w;
-            const s = Math.sin(beat)*w;
-            if (c>.001) return run(m3, mats, P, beat, s, c, w, opts, t, phase);
-            swing('legL', m3.rotationX(s * 0.55)); swing('legR', m3.rotationX(-s * 0.55));
-            // Hands trail the feet slightly. Keep the standing arm sway
-            // continuous as a worker comes to rest.
-            const arm=Math.sin(beat-.18)*.35*w - Math.sin(t*1.6+phase)*.06*(1-w);
-            swing('armL', m3.rotationX(-arm)); swing('armR', m3.rotationX(arm));
-            // A spear or a staff is carried: it hardly rocks with the arm.
-            if (opts.spear || type==='priest') mats.wristR=shaft(HAND_GRIP,arm,SPEAR_REST+arm*.2);
-            // Ground the lower sole throughout the stride instead of lifting both feet.
-            const angle=Math.abs(s*.55);
-            const soleY=.68+(-.02-.68)*Math.cos(angle)-(.055+.19*.8)*Math.sin(angle);
-            bob=-.02-soleY;
+            const beat=opts.beat ?? gait(2.2,6.5), k=(opts.charge||0)*w, g=opts.gait ?? 2*(opts.charge||0);
+            bob=onFoot(m3, mats, P, beat, Math.sin(beat)*w, g, k, w, opts, type, t, phase);
         } else if (anim === 'harvest') {
             // overhead chop, weapon rides the same bone
             const s = Math.sin(t * 5.5 + phase);
@@ -1414,6 +1396,7 @@
         }
         if(opts.twohand && type==='infantry') twoHands(m3, mats, P, anim, strike, t, phase, opts);
         if (type!=='cavalry') for (const k of ['L','R']) if (!mats['shin'+k] && mats['leg'+k]) mats['shin'+k]=mats['leg'+k];
+        if (type!=='cavalry') for (const k of ['L','R']) if (!mats['foot'+k] && mats['shin'+k]) mats['foot'+k]=mats['shin'+k];
         if(type==='ranged' && anim!=='shoot') {
             mats.nock=mats.armL; mats.arrow=m3.scaling(0,0,0);
             mats.wristL=mats.armL;
@@ -1449,64 +1432,199 @@
         }
         mats.wristR=m3.multiply(body,m3.multiply(m3.translation(0,y,z),m3.multiply(m3.rotationX(lean-.84),m3.translation(-HAND_GRIP[0],-HAND_GRIP[1],-HAND_GRIP[2]))));
     }
-    // A run has a knee, a lean and a moment in the air; the walk it grows out of has none.
-    function run(m3, mats, P, beat, s, c, w, o, t, phase) {
-        const mix=(a,b)=>a+(b-a)*c, sin=Math.sin(beat), body=m3.rotateAround(m3.multiply(m3.rotationX(.25*c),m3.rotationY(.20*sin*c)),0,.70,0);
-        let low=9;
-        for (const [side,ph,walk] of [['L',beat+Math.PI,s*.55],['R',beat,-s*.55]]) {
-            const swing=Math.max(0,Math.cos(ph+.34));
-            const hip=mix(walk,-(.20+.80*Math.sin(ph))), knee=mix(0,.20+1.45*Math.pow(swing,1.4)), pv=P['leg'+side];
+    // On foot, too, the ground covered in a second as seen decides: a walk, a jog, a run. All
+    // three have the same two beats. The walk lands on the heel, rolls over a flat foot and
+    // pushes off with the toes, the knee folding as the leg passes; a run has a lean and a
+    // moment in the air. The trunk travels on a smooth, shallow wave, highest as a
+    // foot pushes off, lowest before the next one lands, and hip and knee were fitted to it:
+    // the sole comes to the ground and stays on it by itself. Before (build 1482), the trunk
+    // sat on whichever foot was lower and dropped by a hand's breadth in one frame at every step.
+    EngineUnits.FOOT_AT = { up:[7.4,10.4], slack:.35, change:4 };
+    EngineUnits.footStride = (g,v) => {
+        const run=Math.max(2.8,Math.min(5.4,1.4+.267*v)), c=Math.min(1,g);
+        return 2.856+(run-2.856)*c;
+    };
+    // o: as for a horse, and most (the fastest gait it has), hurry (its soldiers charge: it jogs along).
+    EngineUnits.footGo = (ue,o) => {
+        const Q=EngineUnits.FOOT_AT;
+        if (groundSpeed(ue,o)) {
+            ue.gaitWant=EngineUnits.pickGait(ue.going,ue.gaitWant,Q.up,Q.slack);
+            easeGait(ue,Math.min(o.most ?? 2,Math.max(ue.gaitWant,o.charge>.05 ? 2 : o.hurry ? 1 : 0)),o.dt*Q.change);
+        }
+        ue.beat=(ue.beat ?? ue.phase ?? 0)+o.moved*2*Math.PI/EngineUnits.footStride(ue.gait||0,ue.going||0);
+    };
+    // [rise, its beat, height] [hip: rest, swing, second swing] [knee: rest, fold, its beat, when it carries]
+    const JOG=[.026,-2.294,.010, .150,.580,.120, .050,1.550,.087,.308], RUN=[.030,-1.459,.010, .144,.850,.120, .050,1.750,.263,.500];
+    // The walk: a mean, then cosine and sine of one stride, of two to the stride, and so on.
+    const WALK={ hip:[.127,-.028,.403,.045,.089,.003,.027], knee:[.394,.336,-.015,.222,-.039,.056,.016],
+        sole:[.102,.187,-.191,.087,-.128,-.024,-.040,-.028,-.034], rise:[-.011,0,0,.006,.007] };
+    const wave=(q,ph)=>{ let v=q[0]; for (let i=1;i<q.length;i+=2) { const n=(i+1)/2*ph; v+=q[i]*Math.cos(n)+q[i+1]*Math.sin(n); } return v; };
+    // g: 0 a walk, 1 a jog, 2 a run. k: how much of an attack it is, weapons up.
+    function onFoot(m3, mats, P, beat, s, g, k, w, o, type, t, phase) {
+        const c=Math.min(1,g)*w, e=Math.max(0,g-1), sin=Math.sin(beat), mix=(a,b,q=c)=>a+(b-a)*q, N=JOG.map((v,i)=>mix(v,RUN[i],e));
+        const robe=type==='priest', lean=mix(c*(robe ? .035 : .07+.10*e),.25,k), turn=mix(c*.10,.16,k)*sin;
+        const body=m3.rotateAround(m3.multiply(m3.rotationX(lean),m3.rotationY(turn)),0,.70,0);
+        const bob=robe ? w*mix(.010,.022)*(1+Math.cos(2*beat+mix(0,N[1]))) : mix(w*wave(WALK.rise,beat),N[2]+N[0]*Math.cos(2*beat+N[1]));
+        if (o.far) return bob;                 // at map scale the model has no limbs
+        // A robe reaches to the ground: what goes on beneath it nobody sees. Only the toes look
+        // out, one foot and then the other, when it is farthest forward.
+        if (robe) for (const [side,ph] of [['L',beat+Math.PI],['R',beat]]) {
+            const pv=P['leg'+side], hip=-w*(mix(-.015,-.045)+.205*Math.sin(ph)), knee=Math.max(0,-hip)*.5, a=hip+knee;
+            const sole=.68-(.68-KNEE)*Math.cos(hip)-(KNEE+.02)*Math.cos(a)-Math.max(-.12*Math.sin(a),.207*Math.sin(a));
+            mats['leg'+side]=m3.multiply(m3.translation(0,.030*w*Math.max(0,Math.cos(ph))-.02-sole-bob,0),m3.rotateAround(m3.rotationX(hip),pv[0],pv[1],pv[2]));
+            mats['shin'+side]=m3.multiply(mats['leg'+side],m3.rotateAround(m3.rotationX(knee),pv[0],KNEE,0));
+        } else
+        for (const [side,ph] of [['L',beat+Math.PI],['R',beat]]) {
+            const pv=P['leg'+side], step=w*wave(WALK.hip,ph), bend=w*wave(WALK.knee,ph), hip=mix(-step,-(N[3]+N[4]*Math.sin(ph)+N[5]*Math.sin(2*ph)));
+            const knee=mix(bend,N[6]+N[7]*Math.max(0,Math.cos(ph+N[8]))+N[9]*Math.max(0,Math.cos(ph-2.2))**2);
             mats['leg'+side]=m3.rotateAround(m3.rotationX(hip),pv[0],pv[1],pv[2]);
             mats['shin'+side]=m3.multiply(mats['leg'+side],m3.rotateAround(m3.rotationX(knee),pv[0],KNEE,0));
-            const ky=.68-(.68-KNEE)*Math.cos(hip), a=hip+knee;
-            for (const z of [-.12,mix(.207,.24)]) low=Math.min(low,ky-(KNEE+.02)*Math.cos(a)-z*Math.sin(a));
+            mats['foot'+side]=m3.multiply(mats['shin'+side],m3.rotateAround(m3.rotationX(mix(w*wave(WALK.sole,ph)-bend+step,0)),pv[0],ANKLE,0));
         }
-        const air=.085*Math.sin(beat)**2*c, arm=Math.sin(beat-.18)*.35*w;
-        const left=mix(-arm, o.shield ? -.42-.14*sin : -.25-.85*sin);
-        const pump=mix(arm, .05+.80*sin), raised=-2.34+.12*Math.sin(beat+.6);
-        const right=o.spear ? mix(arm,.34+.10*sin) : pump+(raised-pump)*c;
-        const at=(bone,R)=>{const pv=P[bone];mats[bone]=m3.rotateAround(R,pv[0],pv[1],pv[2]);};
+        // The arms go with the step. What they carry they hold: a shield, a weapon, a staff.
+        const pole=o.spear || robe, armed=type==='infantry', arms=Math.sin(beat-.18)*w;
+        const rest=Math.sin(t*1.6+phase)*.06*(1-w);
+        const swingR=-rest+arms*mix(.35,pole ? .22 : armed ? .40 : .62), swingL=-rest+arms*mix(.35,o.shield ? .25 : armed ? .55 : .62);
+        const left=mix(-swingL, o.shield ? -.42-.14*sin : -.25-.85*sin,k);
+        const right=o.spear ? mix(swingR,.34+.10*sin,k) : mix(swingR,-2.34+.12*Math.sin(beat+.6),k);
+        const at=(bone,R)=>{const pv=P[bone];mats[bone]=m3.multiply(body,m3.rotateAround(R,pv[0],pv[1],pv[2]));};
         at('armL',m3.rotationX(left)); at('armR',m3.rotationX(right));
-        const wrist=o.spear ? m3.multiply(mats.armR,m3.rotateAround(m3.rotationX(mix(SPEAR_REST+arm*.2,1.22+.18*c)-SPEAR_REST-right),...HAND_GRIP)) : m3.multiply(mats.armR,m3.rotateAround(m3.rotationX(c*(-.10+.10*Math.sin(beat)-(o.club?.70:.84)-right)),...HAND_GRIP));
-        mats.body=body; mats.armL=m3.multiply(body,mats.armL); mats.armR=m3.multiply(body,mats.armR); mats.wristR=m3.multiply(body,wrist);
-        mats.cape=EngineUnits.capeMatrix('infantry', o.cape);
-        if (o.twohand) twoHands(m3, mats, P, 'walk', null, t, phase, o);
-        return { mats, bob:air-low-.02*(1-c), pitch:0 };
+        const wrist=pole ? mix(swingR*.2,1.22+.18*k-SPEAR_REST,k)-right : k*(-.10+.10*Math.sin(beat)-(o.club?.70:.84)-right);
+        mats.wristR=m3.multiply(mats.armR,m3.rotateAround(m3.rotationX(wrist),...HAND_GRIP));
+        mats.body=body;
+        return bob;
     }
-    // How a horse goes: a trot, and on the attack a gallop (build 1482), mixed by charge. A
-    // trot puts down the legs in diagonal pairs. A gallop has four beats, hind feet, then
-    // fore feet, then a moment with none on the ground, so every hoof has a bone of its own.
-    // cycle: the ground one stride covers; contact: the part of it a hoof stays down; start:
-    // when each comes down.
-    const GALLOP = { cycle:4.1, contact:.23, start:{ BL:0, BR:.11, FL:.42, FR:.54 } };
-    EngineUnits.GALLOP = Object.freeze(GALLOP);
-    // Where a hoof is, p through its stride: along the ground, above it, and how far the leg folds.
-    const hoof = (p,cycle,contact,high,bend) => {
-        // In support the hoof travels backwards at exactly ground speed.
-        if (p<=contact) return [cycle*(contact*.5-p),0,0];
-        const f=(p-contact)/(1-contact), smooth=f*f*(3-2*f), arc=Math.sin(Math.PI*f)**2;
-        // Match ground velocity at both ends without an abrupt reversal.
-        return [cycle*(contact*(smooth-.5)-(1-contact)*f*(1-f)*(1-2*f)**5), high*arc, arc*(bend-.44*f)];
+    // How a horse goes: it walks, trots, canters and gallops, by the ground it covers in a
+    // second as seen (at double speed it covers twice as much, and goes accordingly). One
+    // stride is one clock for all of them; a gait is when in it each hoof comes down, how long
+    // it stays, and the way the hoof takes through the air. Walk: four even beats, two or three
+    // hooves on the ground. Trot: diagonal pairs. Canter: hind, diagonal pair, fore, a leap.
+    // Gallop: hind, hind, fore, fore, and a leap with all four legs gathered under the belly.
+    // swing: [when, along (0 where it left the ground, 1 where it comes down), height, how far
+    // the hoof is folded back at the fetlock], after pictures of horses in motion.
+    const GAITS = [
+        { start:{ BL:0, FL:.25, BR:.50, FR:.75 }, off:[.45,.60], down:.012,
+          swing:[[[0,0,0,.45],[.18,.07,.055,.95],[.42,.42,.085,1.05],[.68,.86,.060,.30],[.88,1.03,.022,-.08],[1,1,0,0]],
+                 [[0,0,0,.50],[.18,.06,.045,.80],[.45,.45,.070,.65],[.72,.90,.040,.12],[.90,1.03,.014,-.06],[1,1,0,0]]] },
+        { start:{ BL:0, FL:.50, BR:.50, FR:1.0 }, off:[.60,.70], down:.020,
+          swing:[[[0,0,0,.60],[.15,-.02,.115,1.45],[.36,.27,.225,1.75],[.58,.74,.220,.85],[.80,1.10,.115,.05],[1,1,0,0]],
+                 [[0,0,0,.70],[.16,-.10,.105,1.20],[.40,.30,.165,1.15],[.66,.82,.110,.35],[.86,1.05,.045,-.05],[1,1,0,0]]] },
+        { start:{ BL:0, BR:.27, FL:.30, FR:.52 }, off:[.65,.80], down:.040,
+          swing:[[[0,0,0,.65],[.15,-.03,.130,1.55],[.36,.24,.270,1.90],[.58,.70,.270,1.05],[.80,1.12,.145,.10],[1,1,0,0]],
+                 [[0,0,0,.80],[.16,-.16,.130,1.35],[.38,.16,.165,1.35],[.64,.78,.115,.55],[.85,1.08,.050,0],[1,1,0,0]]] },
+        { start:{ BL:0, BR:.15, FL:.40, FR:.57 }, off:[.75,.95], down:.062,
+          swing:[[[0,0,0,.75],[.13,-.10,.165,1.70],[.30,.10,.330,2.15],[.50,.48,.370,1.85],[.70,1.00,.300,.70],[.87,1.24,.140,.05],[1,1,0,0]],
+                 [[0,0,0,.95],[.14,-.30,.170,1.50],[.32,-.16,.245,1.75],[.54,.36,.215,1.40],[.76,.98,.125,.50],[.90,1.12,.050,.05],[1,1,0,0]]] }
+    ];
+    const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+    // The ground one stride covers, by gait and speed. A horse that goes faster reaches
+    // farther; it steps only a little oftener: one stride a second at a walk, a good two at a
+    // full gallop.
+    const STRIDE=[ v=>clamp(1.15+.42*v,1.25,2.5), v=>clamp(1.7+.30*v,2.5,4.6), v=>clamp(2.2+.32*v,3.8,7.4), v=>clamp(2+.30*v,4.6,10) ];
+    // The part of a stride a hoof stays down.
+    const DOWN=[ L=>clamp(1.15/L,.54,.64), L=>clamp(1.0/L,.22,.42), L=>clamp(1.0/L,.18,.30), L=>clamp(.95/L,.10,.21) ];
+    const REACH=.94;                       // how far a leg follows the ground, from landing to leaving
+    // One line through the points of a swing, without a corner: at both ends it goes on as the ground does.
+    const along=(keys,f,k,slope)=>{
+        let i=0; while (i<keys.length-2 && f>keys[i+1][0]) i++;
+        const a=keys[i],b=keys[i+1],h=b[0]-a[0],u=(f-a[0])/h;
+        const m=j=>j===0||j===keys.length-1 ? slope : (keys[j+1][k]-keys[j-1][k])/(keys[j+1][0]-keys[j-1][0]);
+        const u2=u*u,u3=u2*u;
+        return a[k]*(2*u3-3*u2+1)+m(i)*h*(u3-2*u2+u)+b[k]*(3*u2-2*u3)+m(i+1)*h*(u3-u2);
     };
-    function horseGait(m3, mats, trotAt, gallopAt, cart, w, fast, c) {
-        const wrap=v=>v-Math.floor(v), pt=wrap(trotAt), pg=wrap(gallopAt), ankleY=.082, hip=HORSE_HIP_Y;
-        const trotBob=cart ? 0 : trotLift(pt*4*Math.PI,w,fast), gallopBob=cart ? 0 : .03+.085*Math.cos(2*Math.PI*(pg-.89));
-        const bob=trotBob+(gallopBob-trotBob)*c;
-        // The whole horse rocks about its middle; the hooves stay on the ground for it.
-        const pitch=cart ? 0 : c*.075*Math.sin(2*Math.PI*(pg-.30)), cos=Math.cos(pitch), sin=Math.sin(pitch);
+    const horseStride = EngineUnits.horseStride = (g,v) => {
+        const i=clamp(Math.floor(g),0,2), f=clamp(g-i,0,1), a=GAITS[i], b=GAITS[i+1], mix=(x,y)=>x+(y-x)*f;
+        const la=STRIDE[i](v), lb=STRIDE[i+1](v), start={};
+        for (const k in a.start) start[k]=mix(a.start[k],b.start[k]);
+        const part=n=>Math.max(0,1-Math.abs(g-n));
+        return { g, a, b, f, start, cycle:mix(la,lb), contact:mix(DOWN[i](la),DOWN[i+1](lb)), off:[mix(a.off[0],b.off[0]),mix(a.off[1],b.off[1])],
+            down:mix(a.down,b.down), W:part(0), T:part(1), C:part(2), L:part(3) };
+    };
+    // Which gait: by the ground covered, and on the attack a gallop. A horse on its own canters at
+    // normal speed and gallops at double. The gaits change at other speeds going up than coming down, so that a horse on the edge
+    // does not flicker between two.
+    EngineUnits.GAIT_AT = { up:[3.5,7.6,17], slack:.35, change:3.2 };
+    EngineUnits.pickGait = (own,was,up,slack) => {
+        let n=0;
+        up.forEach((limit,i)=>{ if (own>limit+(was==null?0:was>i?-slack:slack)) n=i+1; });
+        return n;
+    };
+    // The ground a unit covers in a second, as seen (ue.going). Between two turns the match stands
+    // still in the middle of a stride, and the gait with it: only a frame that moves tells a speed,
+    // and a short wait before it (a frame without a step) counts with it. A unit that stands has
+    // none, and sets off at a walk. False: nothing has moved on.
+    const groundSpeed = (ue,o) => {
+        if (!(o.dt>0)) return false;
+        if (!o.moving) { ue.going=(ue.going || 0)*Math.exp(-o.dt*5); ue.waited=0; return true; }
+        if (!(o.moved>0)) { ue.waited=(ue.waited || 0)+o.dt; return false; }
+        const dt=o.dt+(ue.waited<.1 ? ue.waited : 0), v=o.moved/dt;
+        ue.waited=0;
+        ue.going=ue.going==null ? v : ue.going+(v-ue.going)*(1-Math.exp(-dt*7));
+        return true;
+    };
+    const easeGait = (ue,want,step) => { ue.gait=ue.gait==null ? want : ue.gait+clamp(want-ue.gait,-step,step); };
+    // o: moved (units this frame), dt (seconds), moving (under way, or standing), charge.
+    EngineUnits.horseGo = (ue,o) => {
+        const Q=EngineUnits.GAIT_AT;
+        if (groundSpeed(ue,o)) {
+            ue.gaitWant=EngineUnits.pickGait(ue.going,ue.gaitWant,Q.up,Q.slack);
+            easeGait(ue,Math.max(ue.gaitWant,o.charge>.3 ? 3 : 0),o.dt*Q.change);
+        }
+        ue.horsePhase=(ue.horsePhase ?? (ue.phase||0)/(2*Math.PI))+o.moved/horseStride(ue.gait||0,ue.going||0).cycle;
+    };
+    // Did a hind hoof come down in this frame's stretch of ground? Then where, from the horse's
+    // middle: [side, back]. The dust rises there, where the hoof stands and not where the body is.
+    EngineUnits.hindFall = (ue,moved) => {
+        const G=horseStride(ue.gait||0,ue.going||0), was=ue.horsePhase-moved/G.cycle;
+        for (const [id,side] of [['BL',-.174],['BR',.174]]) {
+            const at=ue.horsePhase-G.start[id];
+            if (Math.floor(at)!==Math.floor(was-G.start[id]))
+                return [side, joints.B.toe+Math.min(G.cycle*G.contact,REACH)*joints.B.front-(at-Math.floor(at))*G.cycle];
+        }
+        return null;
+    };
+    // Rise and rock of the trunk: twice a stride at a walk and a trot, once at a canter and a
+    // gallop, when the fore legs carry the head goes down.
+    const horseLift = (G,step) => [
+        -G.down+G.W*.007*Math.cos(2*step-.6)-G.T*.018*Math.cos(2*step-2*Math.PI*G.contact)+G.C*.026*Math.cos(step-5.2)+G.L*.030*Math.cos(step-5.35),
+        G.C*.034*Math.sin(step-1.55)+G.L*.046*Math.sin(step-1.75) ];
+    // The joints as the model has them: the leg's root, knee or hock, fetlock, toe.
+    const FETLOCK_Y=.155;
+    const joints = { F:{ fz:.4635, toe:.637, front:.52, sign:1 }, B:{ fz:-.5745, toe:-.389, front:.44, sign:-1 } };
+    function horseGait(m3, mats, at, G, cart, w) {
+        const wrap=v=>v-Math.floor(v), hip=HORSE_HIP_Y;
+        const [rise,rock]=cart ? [0,0] : horseLift(G,2*Math.PI*at), bob=rise*w, pitch=rock*w, cos=Math.cos(pitch), sin=Math.sin(pitch);
+        const back=Math.min(G.cycle*G.contact,REACH), slope=-(1-G.contact)/G.contact;   // the ground's own speed, in swings
         for (const leg of horseLegs) {
-            const fore=leg.id[0]==='F', a=hoof((pt+leg.pair*.5)%1,CYCLE,CONTACT,.176,1.22);
-            const b=c>0 ? hoof(wrap(pg-GALLOP.start[leg.id]),GALLOP.cycle,GALLOP.contact,fore ? .36 : .30,fore ? 1.75 : 1.45) : a;
-            const at=k=>(a[k]+(b[k]-a[k])*c)*w, dz=at(0)+(fore ? .13 : .05)*c*w, flex=at(2);
-            const y=ankleY+at(1)-bob-ROCK_Y, z=leg.ankle+dz;
-            const endY=ROCK_Y+y*cos+z*sin, endZ=-y*sin+z*cos;       // the ground, seen from the rocking horse
-            mats['foot'+leg.id]=m3.multiply(m3.translation(0,endY,endZ),
-                m3.multiply(m3.rotationX(-pitch+flex*.62*c),m3.translation(0,-ankleY,-leg.ankle)));
-            const t=(hip-leg.kneeY)/(hip-ankleY), bend=leg.kneeZ-leg.root-(leg.ankle-leg.root)*t+leg.bend*flex;
-            const slope=(endZ-leg.root)/(hip-endY), offset=bend/Math.sqrt(1+slope*slope);
-            const ky=hip+(endY-hip)*t+offset*slope, kz=leg.root+(endZ-leg.root)*t+offset;
-            mats['leg'+leg.id]=segmentPose(m3,hip,leg.root,leg.kneeY,leg.kneeZ,hip,leg.root,ky,kz);
-            mats['shin'+leg.id]=segmentPose(m3,leg.kneeY,leg.kneeZ,ankleY,leg.ankle,ky,kz,endY,endZ);
+            const e=leg.id[0]==='F' ? 0 : 1, J=joints[leg.id[0]], p=wrap(at-G.start[leg.id]);
+            // Where the toe is, and how far the hoof is folded back.
+            let u, high=0, fold=0, carry;
+            if (p<=G.contact) {
+                const q=p/G.contact, r=clamp((q-.70)/.30,0,1);
+                u=1-q; fold=G.off[e]*r*r*(3-2*r); carry=1;
+            } else {
+                const f=(p-G.contact)/(1-G.contact), get=(n,s)=>{ const x=along(G.a.swing[e],f,n,s), y=along(G.b.swing[e],f,n,s); return x+(y-x)*G.f; };
+                u=get(1,slope*.45); high=Math.max(0,get(2,0)); fold=get(3,0);
+                const near=Math.max(0,1-f/.22,1-(1-f)/.22); carry=near*near*(3-2*near);
+            }
+            fold*=w;
+            const z=J.toe+(back*(u-1+J.front))*w, y=high*w-bob-ROCK_Y;
+            const toeY=ROCK_Y+y*cos+z*sin, toeZ=-y*sin+z*cos;                // the ground, seen from the rocking horse
+            const turn=fold-pitch, tc=Math.cos(turn), ts=Math.sin(turn), dz=J.fz-J.toe;
+            const endY=toeY+FETLOCK_Y*tc-dz*ts, endZ=toeZ+FETLOCK_Y*ts+dz*tc;
+            mats['foot'+leg.id]=m3.multiply(m3.translation(0,toeY,toeZ),m3.multiply(m3.rotationX(turn),m3.translation(0,0,-J.toe)));
+            // The bones keep their length. A leg that carries is all but straight: what is left
+            // over the shoulder blade and the croup take up, inside the body.
+            const upper=Math.hypot(hip-leg.kneeY,leg.root-leg.kneeZ), lower=Math.hypot(leg.kneeY-FETLOCK_Y,leg.kneeZ-J.fz), all=upper+lower;
+            let ry=hip, rz=leg.root, dy=ry-endY, dx=rz-endZ, d=Math.hypot(dy,dx);
+            const most=all*.997, least=e ? all*.955 : all*.990;
+            const give=d>most ? most-d : d<least ? (least-d)*carry*w : 0;
+            const shift=clamp(give,-.13,.10); ry+=dy/d*shift; rz+=dx/d*shift; d+=shift;
+            const long=Math.max(1,d/most), a=upper*long, b=lower*long;
+            const h=(a*a-b*b+d*d)/(2*d), out=Math.sqrt(Math.max(0,a*a-h*h))*J.sign, ny=-(ry-endY)/d, nz=(endZ-rz)/d;
+            const ky=ry+ny*h+nz*out, kz=rz+nz*h-ny*out;
+            mats['leg'+leg.id]=segmentPose(m3,hip,leg.root,leg.kneeY,leg.kneeZ,ry,rz,ky,kz);
+            mats['shin'+leg.id]=segmentPose(m3,leg.kneeY,leg.kneeZ,FETLOCK_Y,J.fz,ky,kz,endY,endZ);
         }
         return { bob, pitch };
     }

@@ -204,8 +204,8 @@ test('a run of figure draws shares one fill and releases it before scenery and o
 
 test('in a frame a unit sends its pose as bone matrices, is moved as a whole, and casts as one shape', () => {
     const { r, W, walker, model, m3, frame } = rig(), ue = walker._engine;
-    // A hoplite: his spear turns on a wrist (build 1481), his knees and his back bend (1482).
-    const BONES = ['legL', 'shinL', 'armL', 'legR', 'shinR', 'armR', 'body', 'wristR', ...Array(11).fill(null), 'cape'];
+    // A hoplite: his spear turns on a wrist (build 1481), his knees and his back bend (1482), his ankles too (1500).
+    const BONES = ['legL', 'shinL', 'footL', 'armL', 'legR', 'shinR', 'footR', 'armR', 'body', 'wristR', ...Array(11).fill(null), 'cape'];
     assert.deepEqual([model.skin.length < 12, Array.from(model.bones), !!model.caster, model.cpu.length > model.skin.length], [true, BONES, true, true]);
     assert.deepEqual(Array.from(ue.boneMats.slice(0, 16)), Array.from(m3.identity()), 'bone 0 is no bone');
     const real = W.EngineUnits.pose; let pose = null;

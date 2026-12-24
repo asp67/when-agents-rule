@@ -2389,7 +2389,7 @@
                 unit._engine.stride=previous.stride;
                 unit._engine.stepWeight=previous.stepWeight;
                 unit._engine.restDir=previous.restDir;
-                for (const k of ['charge','beat','trotPhase','gallopPhase','pace','cape']) unit._engine[k]=previous[k];
+                for (const k of ['charge','gait','gaitWant','going','beat','horsePhase','band','pace','cape']) unit._engine[k]=previous[k];
                 return;
             }
             // inert THREE-shaped handles for game.js/fogofwar.js property pokes
@@ -2539,18 +2539,36 @@
                 && Math.hypot(foe.x - u.x, foe.z - u.z) < (foe.unitType ? C.unit : C.building);
             const was = ue.charge || 0, charge = was + ((near ? 1 : 0) - was) * (1 - Math.exp(-o.dt * (near ? C.in : C.out)));
             ue.charge = o.calm || charge < .004 ? 0 : charge;
-            const turn = (ue.phase || 0) / (2 * Math.PI), before = (ue.stride || 0) - o.moved;
-            ue.beat = (ue.beat ?? before * 2.2 + (ue.phase || 0)) + o.moved * (2.2 + .62 * ue.charge);   // a run has the longer stride of its own
-            ue.trotPhase = (ue.trotPhase ?? before / EngineUnits.TROT.cycle + turn) + o.moved / EngineUnits.TROT.cycle;
-            ue.gallopPhase = (ue.gallopPhase ?? turn) + o.moved / EngineUnits.GALLOP.cycle;
+            const hurry = this._chargeAround(u, ue, near, o);
+            const go = { moved: o.moved, dt: o.dt, moving: u.isMoving && !u._formWait, charge: ue.charge, hurry };
+            if (ue.type === 'cavalry') EngineUnits.horseGo(ue, go);
+            else {
+                // Villagers, priests and engineers jog and never run.
+                go.most = ue.type === 'worker' || ue.type === 'priest' || u.type === 'engineer' ? 1 : 2;
+                EngineUnits.footGo(ue, go);
+            }
             if (!EngineUnits.CAPES[ue.type]) return;
             const speed = u.isMoving && o.dt > 0 ? o.moved / o.dt : 0;
             ue.pace = (ue.pace || 0) + (speed - (ue.pace || 0)) * (1 - Math.exp(-o.dt * 10));
             const d = o.dir - (ue.capeDir ?? o.dir), swing = Math.atan2(Math.sin(d), Math.cos(d));
             ue.capeDir = o.dir;
-            const beats = ue.type !== 'cavalry' ? ue.beat * 2 : (ue.charge > .5 ? ue.gallopPhase : ue.trotPhase * 2) * 2 * Math.PI;
+            const beats = ue.type !== 'cavalry' ? ue.beat * 2 : ue.horsePhase * (ue.gait > 1.5 ? 1 : 2) * 2 * Math.PI;
             EngineUnits.capeMotion(ue, { speed: ue.pace * (1 + .35 * ue.charge), turn: o.dt > 0 ? swing / o.dt : 0,
-                bounce: Math.sin(beats) * Math.min(1, ue.pace / 3) * (3 + 4 * ue.charge), t: o.tSec, held: u.type === 'elite_archer' }, o.calm ? 0 : o.dt);
+                bounce: Math.sin(beats) * Math.min(1, ue.pace / 3) * 1.6, t: o.tSec, held: u.type === 'elite_archer' }, o.calm ? 0 : o.dt);
+        }
+
+        // A priest jogs when the soldiers he marches with charge, before, beside or behind him
+        // (asp67's rule). The charge itself is the sign, so a formation that slows down for its
+        // latecomers is none. A formation is dissolved just as its charge begins: the company a
+        // unit marched in (band) is remembered until it stands.
+        _chargeAround(u, ue, charging, o) {
+            ue.band = u.formationGroup ?? (u.isMoving || u.isAttacking ? ue.band : null);
+            const seen = this._charges || (this._charges = new Map()), own = [u._standingOrder, ue.band];
+            if (charging) {
+                if (seen.size > 60) seen.clear();
+                for (const key of own) if (key != null) seen.set(key, o.now);
+            }
+            return ue.type === 'priest' && !o.calm && own.some(key => key != null && o.now - seen.get(key) < 300);
         }
 
         // A unit seen from far away (b1082): its bones merged at rest into one mesh per
@@ -4172,7 +4190,7 @@
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
                     strike: fighting ? (still ? 0.5 : this._strikePhase(u)) : null,
                     crossbow:u.type==='crossbowman', spear:!!EngineUnits.SPEARMEN?.[u.type], sling:u.type==='slinger', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride,
-                    charge: ue.charge, beat: still ? undefined : ue.beat, trotPhase: still ? undefined : ue.trotPhase, gallopPhase: ue.gallopPhase, cape: ue.cape,
+                    charge: ue.charge, cape: ue.cape, ...(still ? null : { gait: ue.gait, going: ue.going, beat: ue.beat, horsePhase: ue.horsePhase }),
                     shield: ue.type==='infantry' && !EngineRenderer.SHIELDLESS.has(u.type), club: u.type==='militia' || u.type==='scout',
                     twohand: u.type==='samurai', longbow: u.type==='elite_archer' || u.type==='plumed_archer',
                     cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
