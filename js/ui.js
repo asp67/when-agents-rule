@@ -625,7 +625,7 @@ class UIManager {
         const presets = document.getElementById('arenaPresets');
         if (presets) {
             presets.hidden = campaign;
-            document.getElementById('undoArenaPreset').hidden = !this._beforePreset;
+            document.getElementById('undoArenaPreset').hidden = !this._arenaConfig?.beforePreset;
         }
         const row = document.getElementById('campaignSetupRow');
         if (row) row.style.display = '';
@@ -699,7 +699,7 @@ class UIManager {
     }
 
     setTurnBased(on) {
-        if (this._arenaConfig) { this._arenaConfig.turnBased = !!on; this.saveSetup(); }
+        if (this._arenaConfig) { this._arenaConfig.turnBased = !!on; this.presetKeeps('turnBased'); this.saveSetup(); }
         this.syncRoundTimeoutEnabled();
         if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
@@ -714,6 +714,7 @@ class UIManager {
     setLockstep(v) {
         if (!this._arenaConfig) return;
         this._arenaConfig.lockstepSliceMs = Number(v) > 0 ? Number(v) : null;
+        this.presetKeeps('lockstepSliceMs');
         this.saveSetup();
         if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
@@ -757,6 +758,7 @@ class UIManager {
         this._arenaConfig.roundTimeoutSec = isFinite(n) && n > 0
             ? Math.min(hi, Math.max(lo, n))
             : UIManager.ARENA_TIMEOUT_DEFAULT_SEC;
+        this.presetKeeps('roundTimeoutSec');
         this.saveSetup();
         if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
@@ -779,7 +781,11 @@ class UIManager {
 
     setSetupSeed(v) {
         const cfg = this._setupMode === 'campaign' ? this._campaignConfig : this._arenaConfig;
-        if (cfg) { cfg.seed = String(v || '').trim(); this.saveSetup(); }
+        if (cfg) {
+            cfg.seed = String(v || '').trim();
+            if (cfg === this._arenaConfig) this.presetKeeps('seed');
+            this.saveSetup();
+        }
         this.renderSeriesPlan();
         if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
@@ -838,22 +844,19 @@ class UIManager {
         return 'swap';
     }
     // Presets only edit the draft. Keep a single undo point across both
-    // shortcuts and never copy the roster, credentials or prompts into it.
+    // shortcuts and never copy the roster, credentials or prompts into it. It is saved
+    // with the setup (b1508), so undo and leaving the format work after a reload too.
     applyArenaPreset(choice) {
         const cfg = this._arenaConfig;
         if (!cfg || this._setupMode === 'campaign') return;
         if (choice === 'undo') {
-            if (!this._beforePreset) return;
-            for (const [k,v] of Object.entries(this._beforePreset)) {
-                if (v === undefined) delete cfg[k];
-                else cfg[k] = v;
-            }
-            this._beforePreset = null;
+            if (!cfg.beforePreset) return;
+            this.restoreBeforePreset(Object.keys(cfg.beforePreset));
         } else {
             const norm = (choice === 'maps3' || choice === '2x2em' || choice === '2x2mh') ? '2x2' : choice;
             if (norm !== '2x2' && norm !== 'full') return;
             const keys = ['seriesMode','seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','lockstepSliceMs','seed'];
-            if (!this._beforePreset) this._beforePreset = Object.fromEntries(keys.map(k => [k,cfg[k]]));
+            if (!cfg.beforePreset) cfg.beforePreset = Object.fromEntries(keys.map(k => [k, cfg[k] === undefined ? null : cfg[k]]));
             Object.assign(cfg, { turnBased: true, roundTimeoutSec: 180, lockstepSliceMs: 5000,
                 seed: this.setupSeed() || 'war-01' });
             this.setSeriesChoice(norm);
@@ -861,6 +864,22 @@ class UIManager {
         this.saveSetup();
         this.renderSetupOptions();
         this.renderArenaSlots();
+    }
+
+    // Back to the settings from before the preset; null stands for "never set".
+    restoreBeforePreset(keys) {
+        const cfg = this._arenaConfig, before = cfg.beforePreset;
+        for (const k of keys) {
+            if (!Object.hasOwn(before, k)) continue;
+            if (before[k] === null) delete cfg[k];
+            else cfg[k] = before[k];
+        }
+        delete cfg.beforePreset;
+    }
+    // A setting picked by hand is the player's own, not the preset's: it stays.
+    presetKeeps(key) {
+        const before = this._arenaConfig && this._arenaConfig.beforePreset;
+        if (before) delete before[key];
     }
 
     setSeriesChoice(v) {
@@ -888,6 +907,11 @@ class UIManager {
     setSetupSeriesCount(v) {
         if (!this._arenaConfig) return;
         this.setSeriesChoice(v);
+        // Out of the benchmark formats: what the preset switched on with them goes too.
+        if (this._arenaConfig.beforePreset && !this.isStratifiedSeries()) {
+            this.restoreBeforePreset(['turnBased', 'roundTimeoutSec', 'lockstepSliceMs', 'seed']);
+            this.renderSetupOptions();
+        }
         this.saveSetup();
         // Also refresh the MCP prompts and hub registration with the new total.
         this.renderArenaSlots();
@@ -1446,6 +1470,7 @@ class UIManager {
         cfg.count = Math.min(4, Math.max(2, parseInt(cfg.count, 10) || 4));
         // Optional map seed (persisted with the config).
         cfg.seed = typeof cfg.seed === 'string' ? cfg.seed : '';
+        if (!cfg.beforePreset || typeof cfg.beforePreset !== 'object' || Array.isArray(cfg.beforePreset)) delete cfg.beforePreset;
         return cfg;
     }
 
@@ -1691,7 +1716,6 @@ class UIManager {
                 this._campaignConfig.slots.forEach(sl => { sl.control = sl.controlUid ? this.resolveSlotControl(sl, cfg.models, null) : 'ki'; });
             }
             this._arenaConfig = cfg;
-            this._beforePreset = null;
             this.saveArenaConfig();
             this.saveCampaignConfig();
             this.renderArenaLibrary();

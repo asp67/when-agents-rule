@@ -590,7 +590,7 @@
                         <button type="button" class="ms-btn small ${ch === 'swap' ? 'on' : ''}" data-ms-do="setSeries" data-ms-id="swap">${e(t('ar.seriesSwap', { n: seats }))}</button>
                         <button type="button" class="ms-btn small ${ch === '2x2' ? 'on' : ''}" data-ms-do="preset" data-ms-id="2x2">${e(t('ar.presetMaps'))}</button>
                         <button type="button" class="ms-btn small ${ch === 'full' ? 'on' : ''}" data-ms-do="preset" data-ms-id="full">${e(t('ar.presetFull'))}</button>
-                        ${this._beforePreset ? `<button type="button" class="ms-btn small" data-ms-do="preset" data-ms-id="undo">${e(t('ar.presetUndo'))}</button>` : ''}`;
+                        ${this._arenaConfig?.beforePreset ? `<button type="button" class="ms-btn small" data-ms-do="preset" data-ms-id="undo">${e(t('ar.presetUndo'))}</button>` : ''}`;
                 }
             }
 

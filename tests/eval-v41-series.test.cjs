@@ -476,6 +476,41 @@ test('benchmark presets keep the roster, preserve a custom seed and restore the 
     assert.equal(cfg.seriesMaps, 2);
 });
 
+// Build 1508: lockstep is off unless somebody set it. The benchmark formats switch it on for
+// themselves; going back to a single match left it on, and a reload took the undo away.
+test('leaving a benchmark format gives back the settings from before it, after a reload too', () => {
+    let ui, cfg;
+    const start = (extra, mode) => {
+        ui = Object.create(UIManager.prototype);
+        cfg = ui._arenaConfig = Object.assign({slots:[{control:'m1'},{control:'m2'}], count:2, seriesMode:'1', turnBased:false, roundTimeoutSec:120, lockstepSliceMs:null, seed:''}, extra);
+        ui.renderArenaSlots = ui.saveSetup = ui.renderSetupOptions = ui.renderSeriesPlan = () => {};
+        ui.applyArenaPreset(mode || '2x2');
+    };
+    const reload = () => { cfg = ui._arenaConfig = JSON.parse(JSON.stringify(cfg)); };
+    const now = () => [cfg.turnBased, cfg.roundTimeoutSec, ui.lockstepSliceMs(), cfg.seed];
+    for (const to of ['1', 'swap']) for (const again of [false, true]) {
+        start({}); if (again) reload();
+        assert.deepEqual(now(), [true, 180, 5000, 'war-01'], 'inside the format it is on');
+        ui.setSetupSeriesCount(to);
+        assert.deepEqual(now(), [false, 120, null, ''], to + (again ? ' after a reload' : ''));
+        assert.equal(ui.seriesMode(), to); assert.equal('beforePreset' in cfg, false);
+    }
+    // From one format into the other is not leaving.
+    start({}); ui.applyArenaPreset('full'); ui.setSetupSeriesCount('2x2');
+    assert.deepEqual(now(), [true, 180, 5000, 'war-01']);
+    ui.setSetupSeriesCount('1'); assert.deepEqual(now(), [false, 120, null, '']);
+    // What was set before comes back; what is picked by hand inside the format stays.
+    start({lockstepSliceMs:10000, seed:'garden'}); ui.setSetupSeriesCount('1');
+    assert.deepEqual(now(), [false, 120, 10000, 'garden']);
+    start({}); ui.setLockstep('20000'); ui.setLockstep('5000'); ui.setRoundTimeout(240); ui.setSetupSeed('mine'); ui.setTurnBased(true); reload();
+    ui.setSetupSeriesCount('1');
+    assert.deepEqual(now(), [true, 240, 5000, 'mine']);
+    // A setup that never had the field, and undo after a reload.
+    start({}); delete cfg.beforePreset; ui.setSetupSeriesCount('1'); assert.equal(ui.lockstepSliceMs(), 5000, 'without a way back nothing is guessed');
+    start({lockstepSliceMs:undefined, seriesMode:'swap'}, 'full'); reload(); ui.applyArenaPreset('undo');
+    assert.equal(ui.lockstepSliceMs(), null); assert.equal(ui.seriesMode(), 'swap');
+});
+
 test('legacy series stay on one seed, seat counts resize balanced series, campaigns stay single', () => {
     const ui = Object.create(UIManager.prototype);
     ui._arenaConfig = { count: 3, seriesCount: 4 };

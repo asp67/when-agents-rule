@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1508: leaving a benchmark format gives back your own settings (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** The arena setup only.
+
+- The buttons **2×2** and **Full 2×2×2** switch on turn-based play, 180 s answer time and 5 s lockstep,
+  and fill in a map seed. All of that stayed on after going back to a single match or a seat swap, so a
+  single match could run in lockstep though nobody had set it. Leaving the format now restores what was
+  set before.
+- A value picked by hand inside the format stays. **Undo preset** works after a reload too.
+- Inside the two formats nothing changed. Lockstep is off by default, as before.
+
 ## Build 1507: the logo of a model on its army (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture only.

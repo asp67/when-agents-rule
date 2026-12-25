@@ -557,6 +557,7 @@
             const s = this.setupSlots()[i];
             if (!s || s.control === 'ki' || (models.find(x => x.id === s.control) || {}).provider !== 'mcp') return;
             let changed = false;
+            this.presetKeeps('turnBased');
             if (!this._arenaConfig.turnBased) { this._arenaConfig.turnBased = true; changed = true; }
             if (!(parseInt(this._arenaConfig.roundTimeoutSec, 10) > 0)) { this._arenaConfig.roundTimeoutSec = ROUND_SEC; changed = true; }
             if (changed) {
