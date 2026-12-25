@@ -60,7 +60,7 @@ test('a walk becomes a run without a jump, and no foot goes into the ground', ()
         assert.ok(low > -0.045 && low < 0.17, `beat ${i}: ${low.toFixed(3)}`);
     }
     // The weapon is up: the hand that holds it is above the shoulder's height, all the way.
-    for (const beat of [0, 1, 2, 3, 4, 5, 6]) assert.ok(at(U.pose('infantry', 'walk', 1, 0, { beat, charge: 1, shield: true }).mats.armR, [.37, .77, .045])[1] > 1.35);
+    for (const beat of [0, 1, 2, 3, 4, 5, 6]) assert.ok(at(U.pose('infantry', 'walk', 1, 0, { beat, charge: 1, shield: true }).mats.foreR, [.37, .77, .045])[1] > 1.35);
 });
 
 test('a gallop: four hooves one after the other, a moment with none on the ground, never one below it', () => {
@@ -129,16 +129,16 @@ test('the bones and the cape fit into the smallest graphics card WebGL allows', 
 
 // ---- the units ---------------------------------------------------------------------------
 test('every people carries a shield of its own, held by the left arm; Rome keeps its scutum', () => {
-    const shape = civ => U.parts('infantry', { civ, unit: 'warrior' }).filter(p => p.bone === 'armL').map(p => [p.kind, p.args.map(a => JSON.stringify(a)).join(), p.tex, Array.from(p.m).map(v => v.toFixed(2))].join('|')).join('\n');
+    const shape = civ => U.parts('infantry', { civ, unit: 'warrior' }).filter(p => p.bone === 'wristL').map(p => [p.kind, p.args.map(a => JSON.stringify(a)).join(), p.tex, Array.from(p.m).map(v => v.toFixed(2))].join('|')).join('\n');
     assert.equal(new Set(CIVS.map(shape)).size, CIVS.length, 'no two alike');
     // The owner's colour is on each of them.
-    for (const civ of CIVS) assert.ok(U.parts('infantry', { civ, unit: 'warrior' }).some(p => p.bone === 'armL' && p.team), civ);
+    for (const civ of CIVS) assert.ok(U.parts('infantry', { civ, unit: 'warrior' }).some(p => p.bone === 'wristL' && p.team), civ);
 });
 
-test('a samurai has both hands on the sword, at rest, over his head and on the charge', () => {
+test('a samurai has both hands on the sword, at rest, beside his head and on the charge', () => {
     const parts = U.parts('infantry', { civ: 'yamato', unit: 'samurai' }), blade = parts.find(p => p.attachment === 'sword');
     assert.ok(R.SHIELDLESS.has('samurai'));
-    const palms = pose => [at(pose.mats.armL, [-.37, .77, .045]), at(pose.mats.armR, [.37, .77, .045])];
+    const palms = pose => [at(pose.mats.foreL, [-.37, .77, .045]), at(pose.mats.foreR, [.37, .77, .045])];
     let high = 0;
     for (const [anim, o] of [['idle', {}], ...[0, .1, .3, .5, .7, .82, .9, .99].map(strike => ['attack', { strike }]), ...[0, 1.5, 3, 4.5].map(beat => ['walk', { beat, stepWeight: 1, charge: 1 }]), ['walk', { beat: 1, stepWeight: 1 }]]) {
         const pose = U.pose('infantry', anim, 1, 0, { twohand: true, ...o }), [l, r] = palms(pose), f = M.multiply(pose.mats[blade.bone], blade.gripFrame);
@@ -147,12 +147,12 @@ test('a samurai has both hands on the sword, at rest, over his head and on the c
         const off = Math.hypot(...w.map((v, i) => v - k * d[i]));
         assert.ok(near(o0, r, 1e-3), 'the right hand holds it');
         assert.ok(off < 0.01 && k < -0.12 && k > -0.24, `${anim} ${JSON.stringify(o)}: the left hand is ${off.toFixed(2)} beside the hilt, ${k.toFixed(2)} along it`);
-        // The arms reach that far without being pulled long: a quarter at most, over the head.
-        const long = Math.max(...['armL', 'armR'].map(k => Math.hypot(pose.mats[k][4], pose.mats[k][5], pose.mats[k][6])));
-        assert.ok(long < 1.25, `${anim} ${JSON.stringify(o)}: ${long.toFixed(2)}`);
+        // The arms reach that far by their elbows, not by being pulled long (build 1502).
+        const long = Math.max(...['armL', 'armR', 'foreL', 'foreR'].map(k => Math.hypot(pose.mats[k][4], pose.mats[k][5], pose.mats[k][6])));
+        assert.ok(Math.abs(long - 1) < 1e-4, `${anim} ${JSON.stringify(o)}: ${long.toFixed(2)}`);
         high = Math.max(high, r[1]);
     }
-    assert.ok(high > 1.55, 'over the head: ' + high.toFixed(2));
+    assert.ok(high > 1.45 && high < 1.6, 'up beside the head, not behind it: ' + high.toFixed(2));
 });
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 

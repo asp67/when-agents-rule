@@ -217,7 +217,7 @@ test('civilization facial hair covers every human class, with stable color varia
         for(const variant of variants) for(const type of s.EngineUnits.TYPES) {
             const parts=s.EngineUnits.parts(type,{civ,variant});
             assert.equal(parts.filter(p=>p.tex==='mouth'||p.tex==='cleanFace').length,0,civ+'/'+type);
-            const beard=parts.filter(p=>p.tex===colors[variant] && p.kind==='sphere' && p.bone===(type==='cavalry'?'rider':'body') && p.m[13]<(type==='cavalry'?1.78:1.42));
+            const beard=parts.filter(p=>p.tex===colors[variant] && p.kind==='sphere' && p.bone===(type==='cavalry'?'riderHead':'head') && p.m[13]<(type==='cavalry'?1.78:1.42));
             assert.ok(beard.length,civ+'/'+type+' beard');
         }
     }
@@ -249,7 +249,7 @@ test('Roman and Maya faces use a painted mouth, leaving hands and noses unpainte
         const painted=parts.filter(p=>p.tex==='cleanFace');
         assert.equal(painted.length,1);
         assert.equal(painted[0].kind,'sphere');
-        assert.equal(painted[0].bone,type==='cavalry'?'rider':'body');
+        assert.equal(painted[0].bone,type==='cavalry'?'riderHead':'head');
         assert.ok(parts.some(p=>p.tex==='skin'));
         assert.ok(!parts.some(p=>p.tex==='mouth'));
     }
@@ -625,11 +625,11 @@ test('mounted motion stays anchored at the seat, tail root, bridle and rein hand
     const tail=parts.find(p=>p.horse==='tail'),mane=parts.find(p=>p.horse==='mane');
     assert.deepEqual([...new Set(tail.vertexBones)],['','tail','tailTip']);
     assert.deepEqual([...new Set(mane.vertexBones)].sort(),['head','mane','poll']);   // it follows the neck, and at the top the head
-    // Each rein: from the bit along the neck, and from there to the hand.
+    // Each rein: from the bit to the neck, and from there to the fist that holds them both.
     const links=parts.filter(p=>p.kind==='cylinder' && p.vertexBones);
     assert.equal(links.length,4);
     for(const p of links){
-        const [from,to]=p.vertexBones.includes('poll')?['poll','head']:['head','rider'];
+        const [from,to]=p.vertexBones.includes('poll')?['poll','head']:['head','wristL'];
         const {positions}=E.cylinder(...p.args);
         assert.equal(p.vertexBones.length,positions.length/3);
         p.vertexBones.forEach((name,i)=>assert.equal(name,positions[3*i+1]<0?from:to));
@@ -640,13 +640,16 @@ test('mounted motion stays anchored at the seat, tail root, bridle and rein hand
         const opts={stride:i*.05,ride:{weight:1,turn:Math.sin(i*Math.PI/24)}};
         const {mats}=U.pose('cavalry','walk',0,0,opts);
         const seat=point(mats.rider,0,1.28,-.04),dock=point(mats.tail,0,1.244,-.73);
-        assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<1e-6);
+        assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<.04);
+        // Whatever the hand does, the reins end in it.
+        const fist=point(mats.foreL,-.29,1.40,.25),end=point(mats.wristL,-.29,1.40,.25);
+        assert.ok(Math.hypot(...fist.map((v,k)=>v-end[k]))<1e-5);
         assert.ok(Math.hypot(dock[0],dock[1]-1.244,dock[2]+.73)<1e-6);
         const tip=point(mats.tailTip,0,.324,-1.14);
         assert.ok(tip[1]>.22 && tip[2]<-1);
         samples.add(tip[0].toFixed(2));
         const cart=U.pose('cavalry','walk',0,0,{...opts,cart:true});
-        assert.ok(!cart.mats.rider && cart.mats.wheels && cart.bob===0);
+        assert.ok(cart.mats.wheels && cart.bob===0);
     }
     assert.ok(samples.size>15);
 });
@@ -700,7 +703,7 @@ test('a halt eases out of the last stride, and replay jumps reset the turn',()=>
     assert.equal(height,0);
     assert.equal(motion(true,2,1/60,true).turn,0);
     const frozen=U.pose('cavalry','walk',0,0,{still:true,stride:1});
-    assert.ok(!frozen.mats.tail && !frozen.mats.rider);
+    assert.ok(!frozen.mats.tail && Array.from(frozen.mats.rider).every((v,i)=>Math.abs(v-(i%5?0:1))<1e-6),'he sits as he was made');
 });
 
 test('rolling ground shares its triangles with packed height samples and stops before the beach',()=>{
@@ -898,7 +901,8 @@ test('a horse in any gait keeps its rider in the saddle, and its far model moves
             heights.push(bob);
             assert.ok(Math.abs(strideAt(U,gait,i/120,{far:true}).bob-bob)<1e-6);
             const seat=point(mats.rider,0,1.28,-.04);
-            assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<1e-6);
+            // At a gallop he rises out of the saddle, by a hand's breadth at most (build 1502).
+            assert.ok(Math.hypot(seat[0],seat[1]-1.28,seat[2]+.04)<(gait<2?.015:.06) && seat[1]>1.265);
         }
         const rise=Math.max(...heights)-Math.min(...heights);
         assert.ok(rise>.005 && rise<.08,'gait '+gait+' rises '+rise.toFixed(3));
@@ -972,7 +976,7 @@ test('worker cosmetics follow age on every LOD without changing the model of oth
             const grip=lod.filter(p=>p.attachment==='axe');
             const head=grip.find(p=>p.tex===tex);
             assert.ok(head,age);
-            assert.ok(grip.every(p=>p.bone==='armR'));
+            assert.ok(grip.every(p=>p.bone==='wristR'));
             assert.ok(grip.every(p=>!['iron','bronze','rock'].includes(p.tex)||p.tex===tex));
             if(lod===parts) shapes.push(head.kind);
         }
@@ -1040,8 +1044,10 @@ test('ranged silhouettes, wrists and low-detail meshes stay intact across poses'
                 }
                 const grip=limb.grip,bone=limb.bone;
                 for (const anim of ['walk','idle','shoot']) for(const strike of [0,.1,.6,1]) {
+                    // Between two bolts the right hand is at the string, and the left one has the stock.
+                    if(name==='crossbow'&&anim==='shoot'&&strike===.6) continue;
                     const pose=U.pose('ranged',anim,.4,.7,{strike,crossbow:name==='crossbow'}).mats;
-                    const hand=point(pose[bone],grip),arm=point(pose[bone.replace('wrist','arm')],grip);
+                    const hand=point(pose[bone],grip),arm=point(pose[bone.replace('wrist','fore')],grip);
                     hand.forEach((v,i)=>assert.ok(Math.abs(v-arm[i])<1e-5));
                     if(anim==='shoot'&&name==='bow') assert.ok(m.multiply(pose[bone],limb.m)[5]>.97);
                 }

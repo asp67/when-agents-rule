@@ -179,18 +179,23 @@
     // lies; bent like that, one sheet hangs, streams and swings. k is how this unit's cape
     // hangs now and no bone (EngineUnits.capeMatrix), in the slot behind the last of them:
     // [height, depth, length, sway] [tilt, curl, flutter, phase].
-    const CLOTH = EngineAtmosphere.CLOTH_SLOT = 22;
+    const CLOTH = EngineAtmosphere.CLOTH_SLOT = 27;
     const drape = `
-        uniform mat4 uBones[${CLOTH + 1}];
+        uniform vec4 uBones[${(CLOTH + 1)*3}];      // three rows a bone (EngineUnits.packBones)
+        mat4 boneOf(float b) {
+            int i = int(b + 0.5)*3;
+            vec4 x = uBones[i], y = uBones[i + 1], z = uBones[i + 2];
+            return mat4(x.x,y.x,z.x,0.0, x.y,y.y,z.y,0.0, x.z,y.z,z.z,0.0, x.w,y.w,z.w,1.0);
+        }
         float hangs(float b) { return max(0.0, b - floor(b + 0.5))/0.48; }
         vec3 drape(vec3 p, float c, out float bend) {
-            mat4 k = uBones[${CLOTH}];
-            float A = k[1].y + (k[1].y < 0.0 ? -0.001 : 0.001), B = k[1].x, L = k[0].z, a = B + A*c;
-            float at = c*4.6 - k[1].w + p.x*3.0, q = p.z - k[0].y + k[1].z*c*sin(at);
+            vec4 k = uBones[${CLOTH*3}], h = uBones[${CLOTH*3 + 1}];
+            float A = h.y + (h.y < 0.0 ? -0.001 : 0.001), B = h.x, L = k.z, a = B + A*c;
+            float at = c*4.6 - h.w + p.x*3.0, q = p.z - k.y + h.z*c*sin(at);
             p.y += L*(c - (sin(a) - sin(B))/A) - sin(a)*q;
-            p.z = k[0].y - L*(cos(B) - cos(a))/A + cos(a)*q;
-            p.x += k[0].w*L*c*c;
-            bend = a - k[1].z*(sin(at) + 4.6*c*cos(at))/L;
+            p.z = k.y - L*(cos(B) - cos(a))/A + cos(a)*q;
+            p.x += k.w*L*c*c;
+            bend = a - h.z*(sin(at) + 4.6*c*cos(at))/L;
             return p;
         }`;
     EngineAtmosphere.vertex = `
@@ -247,7 +252,7 @@
             vec4 local = vec4(aPosition, 1.0);
             vec3 normal = aNormal;
             if (uSkin > 0.5) {
-                mat4 bone = uBones[int(aBone + 0.5)];
+                mat4 bone = boneOf(aBone);
                 float hang = hangs(aBone);
                 if (hang > 0.0) {
                     float bend;
@@ -1020,7 +1025,7 @@
             vec4 local = vec4(aPosition, 1.0);
             float hang = hangs(aBone), bend;
             if (hang > 0.0) local.xyz = drape(local.xyz, hang, bend);
-            local = uBones[int(aBone + 0.5)] * local;
+            local = boneOf(aBone) * local;
             vec4 world = uModel * local;
             #ifdef ROLLING_GROUND
             world.y += landLift(world.xyz);
@@ -1042,7 +1047,7 @@
             if (uSkin > 0.5) {
                 float hang = hangs(aBone), bend;
                 if (hang > 0.0) local.xyz = drape(local.xyz, hang, bend);
-                local = uBones[int(aBone + 0.5)] * local;
+                local = boneOf(aBone) * local;
             }
             vec4 world = uModel * local;
             vBuildY = world.y;

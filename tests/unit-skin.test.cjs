@@ -74,7 +74,8 @@ test('no unit of any kind has more bones than the shader holds; one that had wou
     // The shaders hold two matrices more than that: number 0 is "no bone", and the last is no
     // matrix at all but how the cape hangs just now (build 1482).
     assert.equal(f.CLOTH_SLOT, U.MAX_BONES + 1);
-    for (const text of [f.vertex, f.shadowVertex]) assert.match(text, new RegExp('uniform mat4 uBones\\[' + (U.MAX_BONES + 2) + '\\];'));
+    // Each is three rows (EngineUnits.packBones, build 1502).
+    for (const text of [f.vertex, f.shadowVertex, f.motionVertex]) assert.match(text, new RegExp('uniform vec4 uBones\\[' + (U.MAX_BONES + 2) * 3 + '\\];'));
     const tooMany = Array.from({ length: U.MAX_BONES + 1 }, (_, i) => ({ kind: 'box', args: [1, 1, 1], tex: 'white', bone: 'b' + i, m: W.M3D.identity() }));
     assert.throws(() => U.skinned(tooMany), new RegExp('bones; the shader holds '+U.MAX_BONES));
     // A trebuchet on wheels is a unit too: its arm and its stone.
@@ -85,12 +86,12 @@ test('no unit of any kind has more bones than the shader holds; one that had wou
 test('the shaders move a vertex by its bone and then by the unit; a mesh without bones is drawn as it always was', () => {
     const { W } = load(), f = W.EngineAtmosphere;
     assert.match(f.vertex, /attribute float aBone;/);
-    assert.match(f.vertex, /vec4 local = vec4\(aPosition, 1\.0\);\s+vec3 normal = aNormal;\s+if \(uSkin > 0\.5\) \{\s+mat4 bone = uBones\[int\(aBone \+ 0\.5\)\];\s+float hang = hangs\(aBone\);\s+if \(hang > 0\.0\) \{[\s\S]+?\n                \}\s+local = bone \* local;\s+normal = mat3\(bone\) \* normal;[^\n]*\n\s+\}\s+bool stone = aUv\.x < -0\.5;/);
+    assert.match(f.vertex, /vec4 local = vec4\(aPosition, 1\.0\);\s+vec3 normal = aNormal;\s+if \(uSkin > 0\.5\) \{\s+mat4 bone = boneOf\(aBone\);\s+float hang = hangs\(aBone\);\s+if \(hang > 0\.0\) \{[\s\S]+?\n                \}\s+local = bone \* local;\s+normal = mat3\(bone\) \* normal;[^\n]*\n\s+\}\s+bool stone = aUv\.x < -0\.5;/);
     // Between the bone and the unit an instanced mesh (the grass, b1202) is set down by its entry; a
     // mesh without a list goes straight on to the unit's matrix, as it always did.
     assert.match(f.vertex, /if \(uInstanced > 1\.5\) \{[\s\S]+?\} else if \(sown\) \{[\s\S]+?\n            \}\s+vec4 world = uModel \* local;/);
     assert.match(f.vertex, /vNormal = basis \* \(normal \/ max\(scale2, vec3\(0\.00001\)\)\);/);
-    assert.match(f.shadowVertex, /if \(uSkin > 0\.5\) \{\s+float hang = hangs\(aBone\), bend;\s+if \(hang > 0\.0\) local\.xyz = drape\(local\.xyz, hang, bend\);\s+local = uBones\[int\(aBone \+ 0\.5\)\] \* local;\s+\}\s+vec4 world = uModel \* local;[\s\S]+?gl_Position = uLightMatrix \* world;/);
+    assert.match(f.shadowVertex, /if \(uSkin > 0\.5\) \{\s+float hang = hangs\(aBone\), bend;\s+if \(hang > 0\.0\) local\.xyz = drape\(local\.xyz, hang, bend\);\s+local = boneOf\(aBone\) \* local;\s+\}\s+vec4 world = uModel \* local;[\s\S]+?gl_Position = uLightMatrix \* world;/);
     // What that sum does, in numbers: a bone's matrix first, the unit's after. It is what a draw per
     // bone did with one matrix (the unit's times the bone's).
     const m3 = W.M3D, bone = m3.rotateAround(m3.rotationX(0.6), 0, 1.2, 0), unit = m3.multiply(m3.translation(40, 0, -7), m3.rotationY(1.1));
@@ -202,19 +203,21 @@ test('a run of figure draws shares one fill and releases it before scenery and o
     assert.ok(sent.length && sent.every(x => x === 0));
 });
 
+// A bone as the shader has it: the first three rows of its matrix.
+const rows = m => [0, 1, 2].flatMap(r => [m[r], m[4 + r], m[8 + r], m[12 + r]]), row = (a, k) => Array.from(a.slice(k * 12, k * 12 + 12));
 test('in a frame a unit sends its pose as bone matrices, is moved as a whole, and casts as one shape', () => {
     const { r, W, walker, model, m3, frame } = rig(), ue = walker._engine;
-    // A hoplite: his spear turns on a wrist (build 1481), his knees and his back bend (1482), his ankles too (1500).
-    const BONES = ['legL', 'shinL', 'footL', 'armL', 'legR', 'shinR', 'footR', 'armR', 'body', 'wristR', ...Array(11).fill(null), 'cape'];
+    // A hoplite: his spear turns on a wrist (build 1481), his knees and his back bend (1482), his ankles too (1500), and his elbows (1502).
+    const BONES = ['legL', 'shinL', 'footL', 'armL', 'foreL', 'legR', 'shinR', 'footR', 'armR', 'foreR', 'body', 'wristR', 'head', 'wristL', ...Array(12).fill(null), 'cape'];
     assert.deepEqual([model.skin.length < 12, Array.from(model.bones), !!model.caster, model.cpu.length > model.skin.length], [true, BONES, true, true]);
-    assert.deepEqual(Array.from(ue.boneMats.slice(0, 16)), Array.from(m3.identity()), 'bone 0 is no bone');
+    assert.deepEqual(row(ue.boneMats, 0), rows(m3.identity()), 'bone 0 is no bone');
     const real = W.EngineUnits.pose; let pose = null;
     W.EngineUnits.pose = (...a) => { const p = real(...a); pose = { mats: Object.fromEntries(Object.entries(p.mats).map(([k, m]) => [k, Array.from(m)])) }; return p; };
     frame();
     W.EngineUnits.pose = real;
-    ue.boneNames.forEach((name, k) => name && assert.deepEqual(Array.from(ue.boneMats.slice((k + 1) * 16, (k + 2) * 16)), Array.from(pose.mats[name] || m3.identity()), name));
-    assert.notDeepEqual(Array.from(ue.boneMats.slice(16, 32)), Array.from(m3.identity()), 'a walking leg is turned');
-    assert.deepEqual(Array.from(ue.boneMats.slice(0, 16)), Array.from(m3.identity()));
+    ue.boneNames.forEach((name, k) => name && assert.deepEqual(row(ue.boneMats, k + 1), name === 'cape' ? pose.mats.cape.slice(0, 8).concat(row(ue.boneMats, k + 1).slice(8)) : rows(pose.mats[name] || m3.identity()), name));
+    assert.notDeepEqual(row(ue.boneMats, 1), rows(m3.identity()), 'a walking leg is turned');
+    assert.deepEqual(row(ue.boneMats, 0), rows(m3.identity()));
     // Every solid batch: the unit's own matrix, the unit's bones, and no shadow of its own.
     const solid = r._dl.opaque.filter(e => e.bones);
     assert.equal(solid.length, model.skin.filter(p => !p.blend).length);
@@ -256,7 +259,7 @@ test('a remembered unit, a far one and a fallen one', () => {
 test('a unit\'s bones are sent to the card once, whatever the number of its batches', () => {
     const { r } = rig(), sent = [];
     const gl = new Proxy({ drawn: [] }, { get: (t, k) => k in t ? t[k] : typeof k === 'string' && /^[A-Z][A-Z0-9_]*$/.test(k) ? k
-        : (...a) => { if (k === 'uniformMatrix4fv' && a[0] === 'uBones') sent.push('bones ' + a[2].tag); if (k === 'uniform1f' && a[0] === 'uSkin') sent.push('skin ' + a[1]); } });
+        : (...a) => { if (k === 'uniform4fv' && a[0] === 'uBones') sent.push('bones ' + a[1].tag); if (k === 'uniform1f' && a[0] === 'uSkin') sent.push('skin ' + a[1]); } });
     const A = Object.assign(new Float32Array(16), { tag: 'A' }), B = Object.assign(new Float32Array(16), { tag: 'B' });
     const e = (bones) => ({ buf: {}, tex: {}, model: [], bones });
     Object.assign(r, { gl, prog: { uniforms: new Proxy({}, { get: (t, k) => k }) }, sunDir: [0, 1, 0], _sky: [0, 0, 0], _sun: [1, 1, 1], visualStyle: 'cinematic',

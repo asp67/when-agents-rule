@@ -6,6 +6,26 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1502: arms with elbows, and riders who lean (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture only. The time between two blows, the
+range and the damage are as before.
+
+- **Elbows.** Everyone bends the arm now: at work, in a fight, on the march and on horseback. The
+  elbow works in one plane, and the shoulder turns out as little as it can, close to the body, where
+  a blow has its force.
+- **Work** is done with one hand: up beside the head, and down with the trunk behind it.
+- **Blows** start beside the head, not behind it, and come from the hips. A spear is drawn back along
+  the ribs and driven home.
+- **The bow** is drawn by the elbow going back in line with the arrow while the trunk turns side on.
+- **Shields** are held by the middle, behind the boss.
+- **Riders** lean in at a canter and lie low over the neck at a gallop, the head up. The seat has the
+  girth of the trunk. A spear no longer goes through the rider's leg, and both reins end in the left
+  fist, whatever the horse's neck does.
+- The charioteer wears shoulder pads, and the golden clasps of a cape sit on the tunic.
+- For the graphics card a joint is three rows of numbers now instead of four, so 26 joints take less
+  room than 21 did.
+
 ## Build 1501: idle villagers no longer cross the map for a farm (25 December 2026)
 
 **One rule changed. No prompt or model-facing text changed.**

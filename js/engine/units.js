@@ -39,7 +39,7 @@
     // angle 0, a 3-segment cap lands point-up with no roll at all.
     const HPI = Math.PI / 2;
     // The height of a man's knee: his leg is two bones, for the run.
-    const KNEE = .365, ANKLE = .10;
+    const KNEE = .365, ANKLE = .10, ELBOW = 1.0;
     const badgeParts = (shape, o) => {
         const p = [];
         const y = o.y || 0, z = o.z || 0;
@@ -262,7 +262,7 @@
     }
     const SPEARS={hoplite:[1.02,.52],phalanx:[1.30,.60],javelin:[.98,.34],spear:[1.18,.38],lance:[1.33,.42],chariot:[1.20,.36]};
     // The palm that carries a long shaft turns with the shaft, on a wrist of its own.
-    const onWrist=(p,grip,bone='armR')=>{
+    const onWrist=(p,grip,bone='foreR')=>{
         const palm=p.find(q=>q.bone===bone && q.tex==='skin' && grip.every((v,i)=>Math.abs(v-q.m[12+i])<1e-6));
         return palm.bone='wristR';
     };
@@ -291,7 +291,7 @@
     // keeps its scutum, further down.
     const disc=(p,tex,x,y,z,rx,ry,d,t={})=>part(p,'cylinder',[1,1,d,18],tex,{x,y,z,rx:HPI,sx:rx,sz:ry,...t});
     const ownShield = (p,civ) => {
-        const x=-.43,y=.99,L={bone:'armL'},T={team:true,...L};
+        const x=-.43,y=.99,L={bone:'wristL'},T={team:true,...L};
         if (civ==='egyptian') {                         // the hide shield: round above, square below
             const w=.255,h=.40; part(p,'box',[w*2+.05,h*1.42,.05],'leather',{x,y:y-.18,z:.19,...L}); disc(p,'leather',x,y+.10,.19,w+.025,.285,.05,L);
             part(p,'box',[w*2,h*1.36,.05],'cloth',{x,y:y-.172,z:.212,...T}); disc(p,'cloth',x,y+.10,.212,w,.26,.05,T);
@@ -426,7 +426,8 @@
         // the roll of cloth at the collar and a clasp on either side
         for (const side of [-1,1]) {
             part(p,'cylinder',[.040*s,.034*s,.27*s,6],'cloth',{x:side*.135*s,y:y+.045*s,z:z+.035*s,rz:side*(HPI-.16),ry:side*.42,team:true});
-            oval(p,'bronze',side*.215*s,y+.018*s,z+(.205+.18)*s*.98,.042*s,.042*s,.026*s);
+            const rx=s<.8 ? .187 : .266*s, rz=s<.8 ? .187 : .207*s, x=side*rx*.66, front=rz*Math.sqrt(1-.66*.66);
+            oval(p,'bronze',x,y+(s<.8 ? -.02 : .005),front,.042*s,.042*s,.024*s,{ry:Math.atan2(x/(rx*rx),front/(rz*rz))});
         }
     };
     // Pads sit where they always did; asp67 had them made 0.8 of their old size (b1018; 0.7 was too small).
@@ -435,6 +436,7 @@
         for(const side of [-1,1]) oval(p,tex,side*.33*s,y,0,.16*s*PAD,.115*s*PAD,.20*s*PAD,
             {bone:side<0?'armL':'armR'});
     };
+    const onHead = (p,build) => { const n=p.length; build(); for (let i=n;i<p.length;i++) if (!p[i].bone) p[i].bone='head'; };
     const humanoid = (p,opts={}) => {
         shadow(p,.72);
         for(const side of [-1,1]) {
@@ -448,16 +450,19 @@
             part(p,'cylinder',[.102,.115,.27,10],'leather',{x:side*.13,y:.23,bone:shin});
             part(p,'shoe',[.23,.20,.38],'leather',{x:side*.13,z:.055,bone:side<0?'footL':'footR'});
             const arm=side<0?'armL':'armR';
-            part(p,'cylinder',[.10,.085,.42,10],opts.sleeves||'leather',
-                {x:side*.34,y:1.0,rz:side*.10,bone:arm});
-            oval(p,'skin',side*.37,.77,.045,.09,.11,.095,{bone:arm});
+            // Upper arm, elbow and forearm: as long and as thick as the one straight arm was.
+            const fore=side<0?'foreL':'foreR', sleeve=opts.sleeves||'leather';
+            part(p,'cylinder',[.10,.0925,.215,10],sleeve,{x:side*.3298,y:1.1020,rz:side*.10,bone:arm});
+            oval(p,sleeve,side*.34,ELBOW,0,.0965,.0965,.0965,{bone:fore});
+            part(p,'cylinder',[.0925,.085,.21,10],sleeve,{x:side*.3505,y:.8955,rz:side*.10,bone:fore});
+            oval(p,'skin',side*.37,.77,.045,.09,.11,.095,{bone:fore});
         }
         part(p,'cylinder',[.258,.29,.65,12],'cloth',{y:.98,sz:.78,team:true});
         part(p,'cylinder',[.259,.267,.075,12],'leather',{y:.88,sz:.8});
         part(p,'box',[.08,.065,.045],'gold',{y:.88,z:.22});
-        face(p,0,1.49,0,1,opts);
+        onHead(p,()=>face(p,0,1.49,0,1,opts));
         part(p,'cylinder',[.264,.268,.044,12],'leather',{y:1.273,sz:.776});
-        for(const side of [-1,1])part(p,'cylinder',[.101,.099,.085,10],'leather',{x:side*.36,y:.87,bone:side<0?'armL':'armR'});
+        for(const side of [-1,1])part(p,'cylinder',[.101,.099,.085,10],'leather',{x:side*.36,y:.87,bone:side<0?'foreL':'foreR'});
         badge(p,opts.badge,1.08,0,.087,.57,.54);
     };
 
@@ -476,6 +481,12 @@
     // Where a rider and a charioteer hold their spears. The rider's fist is out from the
     // knee, so that the butt passes the thigh and the saddlecloth.
     const RIDER_GRIP=[.42,1.31,.14], CART_GRIP=[.24,1.07,AXLE_Z+.14];
+    const RIDER_ARMS={ L:{ shoulder:[-.25,1.66,0], elbow:[-.34,1.46,.06], hand:[-.29,1.40,.25] },
+        R:{ shoulder:[.25,1.66,0], elbow:[.34,1.46,.06], hand:RIDER_GRIP } };
+    const CART_ARMS={ L:{ shoulder:[-.18,1.24,AXLE_Z], elbow:[-.24,1.10,AXLE_Z+.06], hand:[-.20,1.10,AXLE_Z+.27] },
+        R:{ shoulder:[.18,1.24,AXLE_Z], elbow:[.24,1.10,AXLE_Z+.06], hand:CART_GRIP } };
+    const FOOT_ARMS={ L:{ shoulder:[-.34,1.22,0], elbow:[-.34,ELBOW,0], hand:[-.37,.77,.045] },
+        R:{ shoulder:[.34,1.22,0], elbow:[.34,ELBOW,0], hand:[.37,.77,.045] } };
     const horse=(p,tier,coatIndex=0,cart=false)=>{
         const coat=HORSE_COATS[coatIndex]||'leather';
         const materials={coat, mane:coat==='hairBlack'||coat==='hairWhite'?'hairBrown':'hairBlack',
@@ -504,20 +515,21 @@
             }
         });
         for(const side of [-1,1]){
-            const handBone=cart?'':'rider';
+            const handBone=cart?'':'wristL';
             const path=cart ?
                 [[side*.107,1.466,1.013],[side*.238,1.333,.692],[side*.30,1.26,.42],
                  [side*.35,1.23,-.33],[side*.25,1.19,-1.03],[-.20,1.10,AXLE_Z+.27]] :
-                [[side*.107,1.466,1.013],[side*.238,1.333,.692],[side*.22,1.345,.438],[side*.16,1.384,.279],[-.29,1.40,.25]];
+                side<0 ? [[-.107,1.466,1.013],[-.20,1.40,.64],[-.28,1.395,.27]] :
+                    [[.107,1.466,1.013],[.200,1.45,.66],[.197,1.50,.54],[.160,1.59,.45],[0,1.675,.39],[-.125,1.53,.38],[-.28,1.395,.27]];
+            const ends=cart ? ['poll','head','head','','',''] : side<0 ? ['poll','head',handBone] : ['poll','head','head','head','head','head',handBone];
             for(let k=1;k<path.length;k++) {
-                // Both ends of the crossing segment stay attached as the
-                // bridle and the hand move independently.
-                riderLimb(p,null,'hairBlack',path[k-1],path[k],.009,.009,k<3?'head':handBone);
-                if(k===3 || k===1) {
-                    const link=p[p.length-1], mesh=window.EngineMesh.cylinder(...link.args);
-                    link.vertexBones=[];
-                    for(let i=1;i<mesh.positions.length;i+=3) link.vertexBones.push(k===1 ? (mesh.positions[i]<0?'poll':'head') : mesh.positions[i]<0?'head':handBone);
-                }
+                // Each end of a link goes with what it is tied to: bit, neck or fist. The far rein lies on the neck and crosses the mane.
+                const from=ends[k-1], to=ends[k];
+                riderLimb(p,null,'hairBlack',path[k-1],path[k],.009,.009,to);
+                if (from===to) continue;
+                const link=p[p.length-1], mesh=window.EngineMesh.cylinder(...link.args);
+                link.vertexBones=[];
+                for(let i=1;i<mesh.positions.length;i+=3) link.vertexBones.push(mesh.positions[i]<0 ? from : to);
             }
         }
         if (cart) return;
@@ -535,15 +547,15 @@
             const p = [];
             humanoid(p, o);
             shoulders(p,'leather');   // caps the sleeve, whose top read as a flat disc
-            headgear(p, o.civ, o.civ === 'maya' ? 'worker' : 'civil', 0, 1.49, 0);   // the Maya's workers wear green (b1068)
-            held(p,'axe','armR',[.37,.77,.045],q=>axe(q,o.age),.84,-.24);
+            onHead(p,()=>headgear(p, o.civ, o.civ === 'maya' ? 'worker' : 'civil', 0, 1.49, 0));   // the Maya's workers wear green (b1068)
+            held(p,'axe',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>axe(q,o.age),.84,-.24);
             return p;
         },
         infantry: (o = {}) => {
             const tier=o.tier||2, p=[];
             humanoid(p,o);
-            headgear(p,o.civ,tier===1?'civil':'military',0,1.49,0);
-            if(o.unit==='jaguar_warrior') jaguarHead(p);
+            onHead(p,()=>headgear(p,o.civ,tier===1?'civil':'military',0,1.49,0));
+            if(o.unit==='jaguar_warrior') onHead(p,()=>jaguarHead(p));
             if(o.unit==='engineer') {
                 // The engineer (b1110): a team-colour tabard under a leather apron, a
                 // mallet in hand and a timber beam slung across the back -- a builder
@@ -551,7 +563,7 @@
                 shoulders(p,'leather');
                 part(p,'frustum',[.30,.04,.25,.04,.53],'cloth',{y:.67,z:.22,team:true});
                 part(p,'frustum',[.25,.03,.21,.03,.40],'leather',{y:.60,z:.24});
-                held(p,'mallet','armR',[.37,.77,.045],q=>{
+                held(p,'mallet',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>{
                     part(q,'cylinder',[.028,.028,.60,6],'wood',{y:.20});
                     part(q,'box',[.14,.152,.27],'wood',{y:.45});
                     for(const z of [-.123,.123]) part(q,'box',[.15,.16,.04],'iron',{y:.45,z});
@@ -575,16 +587,16 @@
                 else if(o.civ==='roman') {
                     // The scutum (b1070): a tall curved rectangle in the owner's colour,
                     // gold-edged, a gold boss, and the gold wings above and below it.
-                    const L={bone:'armL'};
-                    part(p,'box',[.30,.92,.05],'gold',{x:shieldX,y:.93,z:.20,...L});                 // the edge
-                    part(p,'box',[.26,.86,.05],'cloth',{x:shieldX,y:.93,z:.225,team:true,...L});     // the face
+                    const L={bone:'wristL'};
+                    part(p,'box',[.30,.92,.05],'gold',{x:shieldX,y:.99,z:.20,...L});                 // the edge
+                    part(p,'box',[.26,.86,.05],'cloth',{x:shieldX,y:.99,z:.225,team:true,...L});     // the face
                     for(const side of [-1,1]) {   // the curve: side panels swept back
-                        part(p,'box',[.13,.92,.05],'gold',{x:shieldX+side*.19,y:.93,z:.17,ry:side*.5,...L});
-                        part(p,'box',[.11,.86,.05],'cloth',{x:shieldX+side*.185,y:.93,z:.19,ry:side*.5,team:true,...L});
+                        part(p,'box',[.13,.92,.05],'gold',{x:shieldX+side*.19,y:.99,z:.17,ry:side*.5,...L});
+                        part(p,'box',[.11,.86,.05],'cloth',{x:shieldX+side*.185,y:.99,z:.19,ry:side*.5,team:true,...L});
                     }
-                    oval(p,'gold',shieldX,.93,.27,.075,.075,.045,L);                                  // the boss
+                    oval(p,'gold',shieldX,.99,.27,.075,.075,.045,L);                                  // the boss
                     for(const dy of [-1,1]) for(const side of [-1,1])   // the wings
-                        part(p,'box',[.025,.24,.02],'gold',{x:shieldX+side*.05,y:.93+dy*.22,z:.255,rz:side*dy*.55,...L});
+                        part(p,'box',[.025,.24,.02],'gold',{x:shieldX+side*.05,y:.99+dy*.22,z:.255,rz:side*dy*.55,...L});
                 } else ownShield(p,o.civ);
                 const name=o.unit==='berserker'?'axe':o.unit==='hoplite'||o.unit==='phalanx'?'spear':o.unit==='jaguar_warrior'?'club':'sword';
                 const wide=name!=='spear';
@@ -602,12 +614,12 @@
             const p = [];
             humanoid(p, { ...o, sleeves: 'leather' });
             shoulders(p,'leather');
-            if (tier >= 2) headgear(p, o.civ, 'military', 0, 1.47, 0);
-            else if (o.civ) headgear(p, o.civ, 'civil', 0, 1.49, 0);
+            if (tier >= 2) onHead(p,()=>headgear(p, o.civ, 'military', 0, 1.47, 0));
+            else if (o.civ) onHead(p,()=>headgear(p, o.civ, 'civil', 0, 1.49, 0));
             else part(p, 'sphere', [1, 8, 6], 'leather', { y: 1.53, sx: 0.18, sy: 0.11, sz: 0.18 }); // generic cap
             const throwing=o.unit==='axe_thrower'||o.unit==='slinger';
             if (throwing) {
-                if(o.unit==='axe_thrower') held(p,'axe','armR',[.37,.77,.045],q=>axe(q,'neolithic'),.52);
+                if(o.unit==='axe_thrower') held(p,'axe',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>axe(q,'neolithic'),.52);
                 else held(p,'sling',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>{
                     for(const side of [-1,1]) riderLimb(q,null,'leather',[0,0,0],[0,-.35,side*.075],.014,.014);
                     part(q,'sphere',[1,6,4],'leather',{y:-.35,sx:.054,sy:.049,sz:.096});
@@ -616,7 +628,7 @@
                 const cross=tier===2 && o.unit!=='plumed_archer';
                 // Keep the entire prop and its palm on a shared wrist pivot.
                 const side=cross?'R':'L', grip=[cross?.37:-.37,.77,.045];
-                const palm=p.find(piece=>piece.bone==='arm'+side && piece.tex==='skin' && piece.kind==='sphere');
+                const palm=p.find(piece=>piece.bone==='fore'+side && piece.tex==='skin' && piece.kind==='sphere');
                 palm.bone='wrist'+side;
                 if(cross) held(p,'crossbow',palm.bone,grip,q=>{
                     part(q,'box',[.08,.085,.65],'wood',{y:.045,z:.16});
@@ -643,7 +655,7 @@
             part(p,'cylinder',[.235,.37,.83,14],'cloth',{y:.51,sz:.85});
             part(p,'frustum',[.18,.035,.15,.035,.85],'cloth',{y:.12,z:.27,team:true});
             cape(p,1.25,-.23,1.12);
-            headgear(p,o.civ,'priest',0,1.49,0);
+            onHead(p,()=>headgear(p,o.civ,'priest',0,1.49,0));
             held(p,'staff',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>{
                 part(q,'cylinder',[.035,.035,1.42,10],'wood',{y:.07});
                 strip(q,'gold',[[.73,0,.041,.041],[.82,0,.117,.086],[.96,0,.019,.016]],{},true);
@@ -686,13 +698,12 @@
                 face(p,0,1.41,z,.75,o);
                 headgear(p, o.civ, 'military', 0, 1.44, z, 0.75);                                          // helmet
                 for(const side of [-1,1]) {
-                    const suffix=side<0?'L':'R', shoulder=[side*.18,1.24,z];
-                    const elbow=[side*.24,1.10,z+.06];
-                    const hand=side<0?[-.20,1.10,z+.27]:CART_GRIP, arm=side<0?null:'armR';
+                    const suffix=side<0?'L':'R', { shoulder, elbow, hand }=CART_ARMS[suffix], arm='arm'+suffix, fore='fore'+suffix;
                     riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.070,.064,arm);
-                    oval(p,'leather',...elbow,.066,.067,.066,{bone:arm});
-                    riderLimb(p,'forearm'+suffix,'skin',elbow,hand,.061,.052,arm);
-                    oval(p,'skin',...hand,.065,.075,.067,{bone:arm});
+                    oval(p,'leather',...elbow,.066,.067,.066,{bone:fore});
+                    riderLimb(p,'forearm'+suffix,'skin',elbow,hand,.061,.052,fore);
+                    oval(p,'skin',...hand,.065,.075,.067,{bone:fore});
+                    oval(p,'iron',...shoulder,.105*PAD,.085*PAD,.125*PAD,{bone:arm});
                 }
                 held(p,'chariot-spear',onWrist(p,CART_GRIP),CART_GRIP,q=>pole(q,...SPEARS.chariot));
                 return p;
@@ -703,13 +714,15 @@
             // A seated pelvis meets the saddle. Thighs wrap outward and forward
             // to the knees; calves hang outside the horse, with boots facing +Z.
             const torso=p.length;
-            part(p, 'cylinder', [0.19, 0.22, 0.46, 12], 'cloth', { y: 1.47, team: true });
+            part(p, 'cylinder', [0.185, 0.195, 0.44, 12], 'cloth', { y: 1.48, team: true });
             badge(p, o.badge, 1.52, 0, 0.07, 0.48, 0.45); // rider chest — torso r≈0.18 here
+            part(p,'sphere',[1,16,12],'cloth',{y:1.28,z:-.04,sx:.196,sy:.196,sz:.196,team:true});
             for(let i=torso;i<p.length;i++) p[i].bone='rider';
             for(const side of [-1,1]) {
-                const suffix=side<0?'L':'R',hip=[side*.14,1.32,-.08];
+                const suffix=side<0?'L':'R',hip=[side*.12,1.345,-.05];
                 const knee=[side*.37,1.10,.22],ankle=[side*.38,.81,.14];
-                riderLimb(p,'thigh'+suffix,'leather',hip,knee,.105,.095);
+                oval(p,'leather',...hip,.092,.092,.092);
+                riderLimb(p,'thigh'+suffix,'leather',hip,knee,.092,.095);
                 oval(p,'leather',...knee,.10,.10,.10);
                 riderLimb(p,'calf'+suffix,'leather',knee,ankle,.085,.072);
                 part(p,'shoe',[.20,.15,.32],'leather',{x:side*.38,y:.725,z:.22});
@@ -717,20 +730,21 @@
             }
             const upper=p.length;
             face(p,0,1.85,0,.8,o);
+            const trunk=p.length;
             if(tier>=2) {
-                oval(p,'iron',0,1.59,0,.20,.12,.18);
+                oval(p,'iron',0,1.59,0,.183,.11,.165);
                 cape(p,1.68,-.16,.7);
             }
+            const headgearAt=p.length;
             headgear(p, o.civ, tier === 1 ? 'civil' : 'military', 0, 1.88, 0, 0.8);
-            for(let i=upper;i<p.length;i++) p[i].bone='rider';
+            for(let i=upper;i<p.length;i++) p[i].bone=p[i].cloth || (tier>=2 && i>=trunk && i<headgearAt) ? 'rider' : 'riderHead';
             for(const side of [-1,1]) {
-                const suffix=side<0?'L':'R',bone=side<0?'rider':'armR';
-                const shoulder=[side*.25,1.66,0],elbow=[side*.34,1.46,.06];
-                const hand=side<0?[-.29,1.40,.25]:RIDER_GRIP;
+                const suffix=side<0?'L':'R',bone='arm'+suffix,fore='fore'+suffix;
+                const { shoulder, elbow, hand }=RIDER_ARMS[suffix];
                 riderLimb(p,'upperArm'+suffix,'leather',shoulder,elbow,.092,.083,bone);
-                oval(p,'leather',...elbow,.085,.085,.085,{bone});
-                riderLimb(p,'forearm'+suffix,tier>=3?'leather':'skin',elbow,hand,.078,.068,bone);
-                oval(p,'skin',...hand,.082,.090,.085,{bone});
+                oval(p,'leather',...elbow,.085,.085,.085,{bone:fore});
+                riderLimb(p,'forearm'+suffix,tier>=3?'leather':'skin',elbow,hand,.078,.068,fore);
+                oval(p,'skin',...hand,.082,.090,.085,{bone:fore});
                 oval(p,tier>=2?'iron':'leather',...shoulder,.125*PAD,.10*PAD,.15*PAD,{bone});
             }
             const weapon=tier===1?'javelin':tier===2?'spear':'lance';
@@ -1028,7 +1042,20 @@
     // bone it hangs on, the shader moves it, and a unit is a draw per material: nine or
     // ten. Bone 0 is "none"; the names of the others come back in order. \`caster\` is
     // every solid part in one mesh, for the shadow pass, which has no materials.
-    EngineUnits.MAX_BONES = 21;
+    EngineUnits.MAX_BONES = 26;
+    // A bone goes to the shader as the three rows of its matrix that say anything (the fourth
+    // is always 0 0 0 1): 28 slots take 84 of the 128 vectors every card is sure to have,
+    // where whole matrices would take 112 (build 1502, for the elbows). Slot 0 is no bone; a
+    // bone the pose does not name stands still; how the cape hangs is eight numbers as they are.
+    const BONE_FLOATS = EngineUnits.BONE_FLOATS = 12;
+    EngineUnits.packBones = (out, names, mats) => {
+        for (let k=-1;k<names.length;k++) {
+            const name=k<0 ? null : names[k], m=name ? mats[name] : null, at=(k+1)*BONE_FLOATS;
+            if (m && name==='cape') { for (let i=0;i<8;i++) out[at+i]=m[i]; continue; }
+            for (let r=0;r<3;r++) for (let c=0;c<4;c++) out[at+r*4+c]=m ? m[c*4+r] : r===c ? 1 : 0;
+        }
+        return out;
+    };
     EngineUnits.skinned = (parts, rig=[]) => {
         // A reduced model must use the full rig's indices even if removing
         // details changed the order in which the materials first occur.
@@ -1198,22 +1225,6 @@
     // 0..1, read from the rules' own attack timer -- the blow lands at 1, when the rules
     // deal the damage, not on a clock of its own. `opts.stride` is the distance walked,
     // so feet keep pace with the ground instead of skating at a fixed tempo.
-    // The arm angle through one melee cycle: recover from the last blow, wind up slowly,
-    // strike fast.
-    EngineUnits.swingAngle = (p) => {
-        p = ((p % 1) + 1) % 1;
-        if (p < 0.12) return 0.2 + (-0.35 - 0.2) * (p / 0.12);
-        if (p < 0.82) { const k = (p - 0.12) / 0.7; return -0.35 - 1.1 * k * k; }
-        return -1.45 + (0.2 + 1.45) * ((p - 0.82) / 0.18);
-    };
-    // A spear does not slash: the arm draws back, the shaft stays level, and the point
-    // goes home with the damage (build 1481).
-    EngineUnits.thrustAngle = (p) => {
-        p = ((p % 1) + 1) % 1;
-        if (p < 0.16) return -0.95 + 0.85 * (p / 0.16);
-        if (p < 0.82) { const k = (p - 0.16) / 0.66; return -0.10 + 0.62 * k * k * (3 - 2 * k); }
-        return 0.52 - 1.47 * ((p - 0.82) / 0.18);
-    };
     // A sling whirls beside the head and lets go with the damage: the arm's angle, and the
     // pouch's from hanging straight down (build 1481; it stood out stiff before).
     EngineUnits.slingAngles = (p) => {
@@ -1239,10 +1250,6 @@
             if (pv) mats[bone] = m3.rotateAround(R, pv[0], pv[1], pv[2]);
         };
         const strike = opts.strike != null ? opts.strike : null;
-        // Turn the wrist against the arm, so that the shaft in the palm stands `lean` from
-        // upright, whatever the arm does.
-        const shaft = (grip, arm, lean, rest = SPEAR_REST) =>
-            m3.multiply(mats.armR, m3.rotateAround(m3.rotationX(lean - rest - arm), grip[0], grip[1], grip[2]));
         const gait = (perUnit, perSecond) => (opts.stride != null ? opts.stride * perUnit : t * perSecond) + phase;
         if (type === 'cavalry') {
             const walk=anim==='walk', cart=opts.cart;
@@ -1274,14 +1281,15 @@
                 const flutter=w*(W*.010*Math.sin(beat-.55)+T*.030*Math.sin(beat-.55)+L*.046*Math.sin(beat-.55))+.008*(1-w)*Math.sin(idle*2);
                 mats.mane=m3.multiply(mats.head,m3.translation(flutter,0,-.02*w));
             } else mats.mane=mats.head;
-            if (!cart && !opts.still) {
-                // The rider: rocked from the hips at a walk, upright and quiet at a trot, forward
-                // out of the saddle at a gallop and lower still on the attack.
-                const sit=w*(W*(.02+.018*Math.sin(beat-.6))+T*(.085+.014*Math.sin(beat-.58))+L*(.22+.030*Math.sin(step-1.6)))+.13*c;
-                const roll=w*(W*.030*Math.sin(step-.3)+T*.014*Math.sin(step-.15))-.18*turn;
-                mats.rider=m3.rotateAround(m3.multiply(m3.rotationZ(roll),m3.rotationX(sit)),0,1.28,-.04);
-                mats.armR=mats.rider;
-            }
+            // The rider: rocked from the hips at a walk, upright and quiet at a trot; at a canter he
+            // leans in, at a gallop he is out of the saddle and low over the neck, his head up. His
+            // back gives with every stride, and so do his arms.
+            const quiet=opts.still ? 0 : 1, lift=w*(G.C*.35+G.L);
+            const sit=cart ? w*(.05+.02*quiet*Math.sin(beat-.6)+.07*L) : quiet*(w*(W*(.02+.020*Math.sin(beat-.6))+T*(.10+.022*Math.sin(beat-.58))+G.C*(.45+.090*Math.sin(step-1.6))+G.L*(.75+.080*Math.sin(step-1.6)))+.08*c);
+            const roll=cart ? 0 : quiet*(w*(W*.030*Math.sin(step-.3)+T*.014*Math.sin(step-.15))-.18*turn);
+            const seat=cart ? m3.translation(0,0,0) : m3.multiply(m3.translation(0,.045*lift+.012*quiet*w*T*Math.sin(beat-.58),.03*lift),m3.rotateAround(m3.multiply(m3.rotationZ(roll),m3.rotationX(sit)),0,1.28,-.04));
+            mats.rider=seat;
+            mats.riderHead=m3.multiply(seat,m3.rotateAround(m3.rotationX(-.72*sit),0,1.69,0));
             if (!opts.still) {
                 const swish=(1-w)*.16*Math.sin(idle*3)*Math.max(0,Math.sin(idle));
                 const sweep=w*(W*.10+T*.09+L*.04)*Math.sin(step-.8)-.22*turn+swish;
@@ -1292,121 +1300,187 @@
                 const trail=w*(W*.04*Math.sin(beat-2)+T*(.08+.07*Math.sin(beat-2.1))+L*(.12+.11*Math.sin(step-2.0)));
                 mats.tailTip=m3.multiply(mats.tail,m3.rotateAround(m3.multiply(m3.rotationZ(tip),m3.rotationX(trail)),0,.745,-.93));
             }
+            const J=cart ? CART_ARMS : RIDER_ARMS, G0=cart ? CART_GRIP : RIDER_GRIP, k=cart ? .75 : 1;
+            const pull=(nod-.2*w)*.35;                           // the reins go out with the horse's head
+            // The left hand has the reins, before the withers; it goes forward up the neck as he leans.
+            const reins=cart ? J.L.hand : [-.25-.05*sit,1.41+.03*sit,.27+.26*sit+pull];
+            reachFor(m3,mats,'L',reins,[-.25,-1,-.35],seat,J.L);
+            // The ends of the reins go where the hand goes, without turning with it.
+            if (!cart) { const h=pointOf(mats.foreL,J.L.hand); mats.wristL=m3.translation(h[0]-J.L.hand[0],h[1]-J.L.hand[1],h[2]-J.L.hand[2]); }
+            let hand=[G0[0]+.085*k,G0[1]+.10*sit+.014*quiet*w*Math.sin(beat-1.1),G0[2]+.42*sit], lean=SPEAR_REST+.30*sit, out=[.12,-.6,-1];
+            const to=(a,q)=>{ hand=hand.map((v,i)=>v+(a[i]-v)*q); };
+            const shoulder=J.R.shoulder;
             if (anim === 'attack') {
-                // Couched level beside the horse's neck, driven home from the shoulder.
-                const arm=EngineUnits.thrustAngle(strike != null ? strike : t*1.2+phase)*.8;
-                const grip=cart ? CART_GRIP : RIDER_GRIP;
-                mats.armR=cart ? m3.rotateAround(m3.rotationX(arm),.18,1.24,AXLE_Z)
-                    : m3.rotateAround(m3.rotationX(arm),P.armR[0],P.armR[1],P.armR[2]);
-                mats.wristR=shaft(grip,arm,cart ? 1.50 : 1.60);
-                if (mats.rider) { mats.armR=m3.multiply(mats.rider,mats.armR); mats.wristR=m3.multiply(mats.rider,mats.wristR); }
+                // Drawn back beside the ribs, driven home from the shoulder, the shaft level.
+                const p=(((strike != null ? strike : t*1.2+phase)%1)+1)%1, B=blowOf(p);
+                to([shoulder[0]+.06*k,shoulder[1]-.24*k-.05*sit,shoulder[2]-.10*k+.30*sit],1);
+                to([shoulder[0]+.04*k,shoulder[1]-.12*k-.10*sit,shoulder[2]+.40*k+.34*sit],B.hit+(1-B.hit)*.35*(1-B.wind));
+                lean=cart ? 1.50 : 1.60;
             } else if (c>.001) {
-                // Down come the lances: level beside the neck, whatever the rider's back does.
-                const arm=.30*c, grip=cart ? CART_GRIP : RIDER_GRIP, sit=cart?0:.33*c;
-                mats.armR=cart ? m3.rotateAround(m3.rotationX(arm),.18,1.24,AXLE_Z)
-                    : m3.rotateAround(m3.rotationX(arm),P.armR[0],P.armR[1],P.armR[2]);
-                mats.wristR=shaft(grip,arm,SPEAR_REST+(1.52-sit-SPEAR_REST)*c);
-                if (mats.rider) { mats.armR=m3.multiply(mats.rider,mats.armR); mats.wristR=m3.multiply(mats.rider,mats.wristR); }
-            } else mats.wristR=mats.armR;
+                // Down come the lances: under the arm and level, whatever the rider's back does.
+                to([shoulder[0]+.075*k,shoulder[1]-.165*k-.10*sit,shoulder[2]+.10*k+.32*sit],c);
+                lean+=(1.54-lean)*c;
+            }
+            reachFor(m3,mats,'R',hand,out,seat,J.R);
+            // Carried upright, the butt points out past the leg; the lowered lance points out past the neck.
+            gripOf(m3,mats,'R',null,0,J.R,m3.multiply(m3.rotationZ(anim==='attack' ? 0 : .20*(1-c)),m3.rotationX(lean-SPEAR_REST)));
+            if (opts.cape && !cart) opts={...opts,lean:sit};
         } else if (anim === 'walk' || (anim==='idle' && opts.stepWeight>.005)) {
             const w=opts.stepWeight ?? 1;
             const beat=opts.beat ?? gait(2.2,6.5), k=(opts.charge||0)*w, g=opts.gait ?? 2*(opts.charge||0);
             bob=onFoot(m3, mats, P, beat, Math.sin(beat)*w, g, k, w, opts, type, t, phase);
         } else if (anim === 'harvest') {
-            // overhead chop, weapon rides the same bone
-            const s = Math.sin(t * 5.5 + phase);
-            swing('armR', m3.rotationX(-0.55 - s * 0.75));
-            swing('armL', m3.rotationX(-0.1 - s * 0.15));
+            // One hand on the haft: up beside the head with the elbow back, a breath, and down with
+            // the shoulder behind it. The other arm swings against it, as it does when he walks.
+            // It comes down when sin(5.5 t + phase) is -1, as the chips fly (EngineFx.unitMotion).
+            const q=((((t*5.5+phase)/(2*Math.PI)+.25)%1)+1)%1, ease=v=>v*v*(3-2*v);
+            const up=q<.08 ? 0 : q<.64 ? ease((q-.08)/.56) : q<.70 ? 1 : 1-((q-.70)/.30)**2;
+            const yaw=-.16+.38*up, bow=.24-.29*up;                // the right shoulder goes back, then through
+            const base=mats.body=m3.rotateAround(m3.multiply(m3.rotationY(yaw),m3.rotationX(bow)),0,.70,0);
+            // Shoulder and elbow fold in one plane, close in and straight ahead: there the blow has its force.
+            bendArm(m3,mats,'R',-.62-.80*up,.12+1.83*up**.8,base,-yaw);
+            gripOf(m3,mats,'R',null,0,null,m3.multiply(m3.rotationX(1.72-1.80*up),m3.rotationX(type==='worker' ? -.84 : -.70)));
+            bendArm(m3,mats,'L',.34-.62*up,.50+.45*up,base);
+            headUp(m3,mats,base,bow,yaw);
         } else if (anim === 'attack') {
-            // the slash lands with the damage: slow wind-up, fast down-stroke, recovery
+            // the blow lands with the damage: a slow wind-up from the hips, the elbow folding, and a
+            // fast stroke in which the shoulder goes first and the forearm whips after it
+            const p=(((strike != null ? strike : t*1.2+phase)%1)+1)%1, { wind, hit }=blowOf(p);
+            const by=(guard,wound,struck)=>guard+(wound-guard)*wind+(struck-guard)*hit;
+            const yaw=by(.05,.34,-.34), lean=by(.03,-.05,.20);
+            const base=mats.body=m3.rotateAround(m3.multiply(m3.rotationY(yaw),m3.rotationX(lean)),0,.70,0);
             if (opts.spear) {
-                const arm=EngineUnits.thrustAngle(strike != null ? strike : t*1.2+phase);
-                swing('armR', m3.rotationX(arm));
-                swing('armL', m3.rotationX(-0.25));
-                mats.wristR=shaft(HAND_GRIP,arm,1.46);
+                bendArm(m3,mats,'R',by(.25,.80,-1.20),by(1.20,1.50,.12),base,-yaw);
+                gripOf(m3,mats,'R',null,1.55-SPEAR_REST);
             } else if (opts.sling) {
-                const [arm,pouch]=EngineUnits.slingAngles(strike != null ? strike : t*.9+phase);
-                swing('armR', m3.rotationX(arm));
-                swing('armL', m3.rotationX(-0.6));
-                mats.wristR=shaft(HAND_GRIP,arm,pouch);
-            } else if (strike != null) {
-                swing('armR', m3.rotationX(EngineUnits.swingAngle(strike)));
-                swing('armL', m3.rotationX(-0.25));   // the guard hand stays up
+                const [arm,pouch]=EngineUnits.slingAngles(p);
+                bendArm(m3,mats,'R',arm*.92,.18+.40*(1-hit),base,-yaw);
+                gripOf(m3,mats,'R',null,arm+pouch);
             } else {
-                const s = Math.sin(t * 7.5 + phase);
-                swing('armR', m3.rotationX(-0.35 - Math.max(0, s) * 1.05));
-                swing('armL', m3.rotationX(Math.min(0, s) * 0.2));
+                bendArm(m3,mats,'R',by(-.30,-1.75,-.90),by(1.05,1.70,.10),base,-yaw);
+                gripOf(m3,mats,'R',base,by(-.20,-.75,.80));
             }
+            // The guard hand stays up.
+            if (opts.shield) { bendArm(m3,mats,'L',by(.05,-.25,.15),by(1.45,1.55,1.40),base); shieldOf(m3,mats,base,by(0,-.06,-.12)); }
+            else bendArm(m3,mats,'L',by(-.15,-.65,.45),by(.85,.90,.75),base);
+            headUp(m3,mats,base,lean,yaw);
         } else if (anim === 'shoot') {
-            // bow arm (left) held out at the target; the right draws back through the
-            // cycle and snaps forward on release, which is when the arrow flies
-            const p = strike != null ? strike : ((t * 0.9 + phase) % 1);
-            const turn=opts.crossbow ? -.56 : .69;
-            const draw=p<.1?1-p*10:(p-.1)/.9;
-            const reach=-1.38;
-            const elbow=-1.37-.185*draw;
-            const arm=(side,yaw,pitch)=>swing(side,m3.multiply(m3.rotationY(yaw),m3.rotationX(pitch)));
-            // Undo the shoulder's turn at the palm. Only the wrist that
-            // carries the prop needs a separate transform during this pose.
-            const wrist=(side,x,pitch,rest)=>{
-                const correction=m3.multiply(m3.rotationX(-pitch),
-                    m3.multiply(m3.rotationY(-turn),m3.rotationX(-rest)));
-                return m3.multiply(mats[side],m3.rotateAround(correction,x,.77,.045));
-            };
+            // The bow is drawn with the back: the trunk turns side on, the bow arm pushes out at the
+            // target and the other elbow travels back, high and in line with the arrow, until the hand
+            // is beside the cheek. The wrist does nothing. Loosed, it goes over the shoulder for the next.
+            const p = strike != null ? strike : 0;
+            const S=(a,b)=>{const k=Math.max(0,Math.min(1,(p-a)/(b-a)));return k*k*(3-2*k);};
+            const pull=strike==null ? 1 : p<.02 ? 1-p*50 : S(.52,.84);
             if (!opts.crossbow) {
-                // Loose; a hand goes over the shoulder for the next arrow, lays it on the string, and
-                // the bow arm pushes the bow away from the hand that holds it.
-                const S=(a,b)=>{const k=Math.max(0,Math.min(1,(p-a)/(b-a)));return k*k*(3-2*k);}, fetch=strike==null?0:S(.07,.24)*(1-S(.30,.46)), pull=strike==null?1:p<.02?1-p*50:S(.52,.84);
-                const yawL=turn-.31*pull, tL=yawL; arm('armL',tL,reach);
-                arm('armR',(-1.20-.10*pull)*(1-fetch)+(-.10)*fetch,(-1.46)*(1-fetch)+(-2.95)*fetch);
-                const undo=m3.multiply(m3.rotationX(-reach),m3.multiply(m3.rotationY(-tL),m3.rotationX(-BOW_REST)));
-                mats.wristL=m3.multiply(mats.armL,m3.rotateAround(undo,-.37,.77,.045));
-                const long=opts.longbow, curve=long?.234:.205, F=m3.multiply(m3.translation(-.37,.77,.045),m3.multiply(m3.rotationX(BOW_REST),m3.rotationZ(.175)));
-                const at=(m,q)=>[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i]), nock=at(F,[0,0,-curve]), rest=at(mats.wristL,nock), hand=at(mats.armR,[.37,.77,.045]);
-                const on=p>.46||p<.02||strike==null, N=on?hand:rest, G=at(mats.wristL,at(F,[0,.03,0]));
+                const fetch=strike==null ? 0 : S(.09,.25)*(1-S(.30,.46)), full=strike==null ? 1 : p<.40 ? 1-S(.06,.26) : S(.50,.84), side=.30+.80*full;
+                const base=mats.body=m3.rotateAround(m3.rotationY(side),0,.70,0), long=opts.longbow, curve=long?.234:.205;
+                reachFor(m3,mats,'L',[.22*full,1.20+.088*full,.40+.15*full],[-.4,-1,0],base);
+                gripOf(m3,mats,'L',null,-BOW_REST);
+                const F=m3.multiply(m3.translation(-.37,.77,.045),m3.multiply(m3.rotationX(BOW_REST),m3.rotationZ(.175)));
+                const nock=pointOf(F,[0,0,-curve]), rest=pointOf(mats.wristL,nock), G=pointOf(mats.wristL,pointOf(F,[0,.03,0]));
+                const on=p>.46||p<.02||strike==null, cheek=[.24,1.33,-.06], N=on ? rest.map((v,i)=>v+(cheek[i]-v)*pull) : rest;
+                const quiver=turned(base,[.24,1.50,-.24]);
+                // Past the ear to the quiver, and round the shoulder back to the string: never through the neck.
+                const away=S(.06,.22), back=S(.30,.46), round=Math.sin(Math.PI*back);
+                const H=p<.30 ? cheek.map((v,i)=>v+(quiver[i]-v)*away) : quiver.map((v,i)=>v+(rest[i]-v)*back+[.20,.04,.06][i]*round);
+                reachFor(m3,mats,'R',on ? N : H,[.47+.13*fetch,.76+.14*fetch,-.45+.65*fetch],base);
                 mats.nock=m3.multiply(m3.translation(N[0]-rest[0],N[1]-rest[1],N[2]-rest[2]),mats.wristL);
                 const aim=d=>[Math.atan2(d[0],d[2]),-Math.asin(d[1]/Math.hypot(...d))], [y1,p1]=aim([G[0]-N[0],G[1]-N[1],G[2]-N[2]]), [y0,p0]=aim([F[8],F[9],F[10]]);
                 mats.arrow=on&&(p>.46||strike==null) ? m3.multiply(m3.translation(...N),m3.multiply(m3.multiply(m3.rotationY(y1),m3.rotationX(p1)),m3.multiply(m3.multiply(m3.rotationX(-p0),m3.rotationY(-y0)),m3.translation(-nock[0],-nock[1],-nock[2])))) : m3.scaling(0,0,0);
-                // The draw comes from the back: chest and arms turn with it, just so far (twenty
-                // degrees) that the arrow, which the bow arm alone would push off to the left,
-                // points at the target.
-                const twist=m3.rotationY(.349*(strike==null?1:p<.52?1-S(.02,.24):pull));
-                mats.body=twist;
-                for (const k of ['armL','armR','wristL','nock','arrow']) mats[k]=m3.multiply(twist,mats[k]);
-            } else if(opts.crossbow) {
-                arm('armL',.86,reach);
-                arm('armR',turn,elbow);
-                mats.wristR=wrist('armR',.37,elbow,-.22);
+                headUp(m3,mats,base,0,side);
             } else {
-                arm('armL',turn,reach);
-                arm('armR',-1.11-.13*draw,elbow);
-                mats.wristL=wrist('armL',-.37,reach,BOW_REST);
+                // The stock at the shoulder, the left hand under it. Between two bolts the bow goes
+                // down and the right hand spans the string.
+                const load=strike==null ? 0 : S(.08,.22)*(1-S(.62,.80)), haul=strike==null ? 0 : S(.30,.56)*load, kick=p<.06&&strike!=null ? 1-p/.06 : 0;
+                const side=.55-.35*load, dip=.95*load, base=mats.body=m3.rotateAround(m3.multiply(m3.rotationY(side),m3.rotationX(.14*load)),0,.70,0);
+                const at=[.17-.05*load,1.25-.26*load,.15+.10*load-.04*kick];
+                reachFor(m3,mats,'R',at,[.35,-1,-.4],base);
+                gripOf(m3,mats,'R',null,.22+dip);
+                const along=d=>[at[0],at[1]+.04*Math.cos(dip)-d*Math.sin(dip),at[2]+.04*Math.sin(dip)+d*Math.cos(dip)], fore=along(.24);
+                reachFor(m3,mats,'L',[fore[0]-.02,fore[1]-.03,fore[2]],[-.25,-1,0],base);
+                if (haul>0||load>.5) { const g=along(.27-.25*haul), q=Math.min(1,load*1.4); reachFor(m3,mats,'R',at.map((v,i)=>v+(g[i]-v)*q),[.35,-.5,-1],base); }
+                headUp(m3,mats,base,.10*load,side);
             }
         } else if (anim === 'channel') {
             // a priest's heal: both hands raised toward the patient, a slow sway
             const s = Math.sin(t * 2 + phase);
-            swing('armL', m3.rotationX(-1.05 + s * 0.08));
-            swing('armR', m3.rotationX(-1.05 - s * 0.08));
+            bendArm(m3,mats,'L',-.78+s*.08,.85+s*.10,null,.12);
+            bendArm(m3,mats,'R',-.78-s*.08,.85-s*.10,null,-.12);
             // The staff stands upright in the raised hand, clear of the face.
-            mats.wristR=shaft(HAND_GRIP,-1.05 - s * 0.08,.16);
+            gripOf(m3,mats,'R',null,.16-SPEAR_REST);
         } else { // idle: barely-there arm sway
             const s = Math.sin(t * 1.6 + phase);
-            swing('armL', m3.rotationX(s * 0.06));
-            swing('armR', m3.rotationX(-s * 0.06));
+            const pole=opts.spear || type==='priest', cross=opts.crossbow;
+            // Nobody at rest stands with straight arms.
+            if (opts.shield) { bendArm(m3,mats,'L',.12+s*.03,1.42+s*.03); shieldOf(m3,mats,null,0); }
+            else { bendArm(m3,mats,'L',.05+s*.05,.24+s*.04); if (type==='ranged' && !cross) gripOf(m3,mats,'L',null,s*.03); }
+            bendArm(m3,mats,'R',(pole ? .02 : .12)-s*.05,(pole ? .85 : cross ? 1.0 : .50)-s*.04);
+            gripOf(m3,mats,'R',null,(cross ? .10 : 0)-s*.03);
         }
         if(opts.twohand && type==='infantry') twoHands(m3, mats, P, anim, strike, t, phase, opts);
         if (type!=='cavalry') for (const k of ['L','R']) if (!mats['shin'+k] && mats['leg'+k]) mats['shin'+k]=mats['leg'+k];
         if (type!=='cavalry') for (const k of ['L','R']) if (!mats['foot'+k] && mats['shin'+k]) mats['foot'+k]=mats['shin'+k];
-        if(type==='ranged' && anim!=='shoot') {
-            mats.nock=mats.armL; mats.arrow=m3.scaling(0,0,0);
-            mats.wristL=mats.armL;
-            mats.wristR=mats.wristR || mats.armR;
-        }
-        if((type==='infantry' || type==='priest') && !mats.wristR) mats.wristR=mats.armR;
+        for (const k of ['L','R']) if (mats['arm'+k]) { mats['fore'+k]=mats['fore'+k] || mats['arm'+k]; mats['wrist'+k]=mats['wrist'+k] || mats['fore'+k]; }
+        if(type==='ranged' && anim!=='shoot') { mats.nock=mats.wristL; mats.arrow=m3.scaling(0,0,0); }
+        if (type!=='cavalry' && mats.body && !mats.head) mats.head=mats.body;
         const hanging=EngineUnits.capeMatrix(type, opts.cape);
-        if (hanging) mats.cape=hanging;
+        if (hanging) { if (opts.lean) hanging[4]=Math.max(.02,hanging[4]-.55*Math.max(0,opts.lean-.16)); mats.cape=hanging; }
         return { mats, bob, pitch };
     };
+
+    // ---- arms with an elbow ----------------------------------------------------------------
+    const pointOf=(m,q)=>[0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]+m[12+i]);
+    const turned=(m,q)=>m ? pointOf(m,q) : q, turnedBy=(m,q)=>m ? [0,1,2].map(i=>m[i]*q[0]+m[4+i]*q[1]+m[8+i]*q[2]) : q;
+    const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const unit=a=>{ const l=Math.hypot(...a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
+    // How far a blow is wound up and how far it has gone home, by the rules' own attack clock.
+    const blowOf=p=>{ const e=v=>v*v*(3-2*v);
+        if (p<.16) return { wind:0, hit:1-e(p/.16) };
+        if (p<.80) return { wind:p<.34 ? 0 : e((p-.34)/.46), hit:0 };
+        const v=(p-.80)/.20; return { wind:1-e(Math.min(1,v*1.25)), hit:v*v }; };
+    // The arm by its two angles: the shoulder's, and how far the elbow is folded.
+    function bendArm(m3, mats, side, shoulder, fold, base=null, yaw=0) {
+        const J=FOOT_ARMS[side], a=m3.rotateAround(m3.multiply(m3.rotationY(yaw),m3.rotationX(shoulder)),...J.shoulder);
+        const arm=mats['arm'+side]=base ? m3.multiply(base,a) : a;
+        mats['fore'+side]=m3.multiply(arm,m3.rotateAround(m3.rotationX(-Math.max(0,fold)),...J.elbow));
+    }
+    // The arm by where its hand is to be (in the unit's space), the elbow to the side of `hint`.
+    // `give`: how far the shoulder itself comes forward to a hand that is out of reach.
+    function reachFor(m3, mats, side, hand, hint, base=null, J=FOOT_ARMS[side], give=0) {
+        const S0=turned(base,J.shoulder), u0=J.elbow.map((v,i)=>v-J.shoulder[i]), f0=J.hand.map((v,i)=>v-J.elbow[i]);
+        const a=Math.hypot(...u0), b=Math.hypot(...f0), all=hand.map((v,i)=>v-S0[i]), dir=unit(all);
+        const come=Math.max(0,Math.min(give,Math.hypot(...all)-(a+b)*.996)), S=S0.map((v,i)=>v+dir[i]*come), to=hand.map((v,i)=>v-S[i]);
+        const D=Math.max(Math.abs(a-b)+.06,Math.min((a+b)*.996,Math.hypot(...to))), ca=(a*a+D*D-b*b)/(2*a*D), sa=Math.sqrt(Math.max(0,1-ca*ca));
+        const q=dot(hint,dir), h=unit(hint.map((v,i)=>v-dir[i]*q)), E=S.map((v,i)=>v+a*(dir[i]*ca+h[i]*sa));
+        const u1=E.map((v,i)=>v-S[i]), f1=S.map((v,i)=>v+dir[i]*D-E[i]), n1=unit(cross3(u1,f1));
+        const n0=[-1,0,0];                                    // the hinge lies across the body: pads and sleeves do not twist
+        const turn=(from,nFrom,towards,nTo,pivot,at)=>{ // carries one frame into the other, `pivot` to `at`
+            const x0=unit(from), y0=unit(nFrom.map((v,i)=>v-x0[i]*dot(nFrom,x0))), z0=cross3(x0,y0), x1=unit(towards), y1=nTo, z1=cross3(x1,y1), m=m3.translation(0,0,0);
+            for (let c=0;c<3;c++) for (let r=0;r<3;r++) m[c*4+r]=x1[r]*x0[c]+y1[r]*y0[c]+z1[r]*z0[c];
+            for (let r=0;r<3;r++) m[12+r]=at[r]-(m[r]*pivot[0]+m[4+r]*pivot[1]+m[8+r]*pivot[2]);
+            return m; };
+        mats['arm'+side]=turn(u0,n0,u1,n1,J.shoulder,S);
+        mats['fore'+side]=turn(f0,n0,f1,n1,J.elbow,E);
+    }
+    // What the hand holds keeps an angle of its own: `lean` further forward than it was made,
+    // from the upright (or with `base`, from the trunk).
+    function gripOf(m3, mats, side, base, lean, J=null, turn=null) {
+        const at=(J||FOOT_ARMS[side]).hand, h=pointOf(mats['fore'+side],at);
+        let R=turn || m3.rotationX(lean);
+        if (base) { R=m3.multiply(base,R); R[12]=R[13]=R[14]=0; }
+        mats['wrist'+side]=m3.multiply(m3.translation(...h),m3.multiply(R,m3.translation(-at[0],-at[1],-at[2])));
+    }
+    // The fist holds the shield by its middle, behind the boss, and keeps it upright before him.
+    const SHIELD=[-.43,.99,.19];
+    function shieldOf(m3, mats, base, tilt) {
+        const h=pointOf(mats.foreL,FOOT_ARMS.L.hand), off=turnedBy(base,[-.02,0,.10]);
+        const R=base ? m3.multiply(base,m3.rotationX(tilt)) : m3.rotationX(tilt); R[12]=R[13]=R[14]=0;
+        mats.wristL=m3.multiply(m3.translation(h[0]+off[0],h[1]+off[1],h[2]+off[2]),m3.multiply(R,m3.translation(-SHIELD[0],-SHIELD[1],-SHIELD[2])));
+    }
+    // However the trunk leans and turns, the face looks ahead.
+    function headUp(m3, mats, base, lean, yaw) {
+        mats.head=m3.multiply(base,m3.rotateAround(m3.multiply(m3.rotationX(-lean),m3.rotationY(-yaw)),0,1.30,0));
+    }
 
     // Both hands at the hilt: before the belly at rest, over the head for the blow. The sword
     // says where the hands are and the arms go there; the shoulders come forward for it.
@@ -1417,20 +1491,11 @@
             const w=p<.14?0:p<.82?(p-.14)/.68:1-(p-.82)/.18;
             up=w*w*(3-2*w); hit=p>=.82?(p-.82)/.18:p<.14?1-p/.14:0;
         }
-        const lean=.62-1.20*up+1.00*hit-.75*run;      // how far the blade leans from the upright
-        const y=1.10+.012*Math.sin(t*1.6+phase)+.52*up+.02*hit+.30*run, z=.42-.08*up+.02*hit;
-        for (const [side,down] of [['R',0],['L',.17]]) {
-            const pv=P['arm'+side], x=side==='R'?.03:-.03, deep=.045, long=pv[1]-.77;      // from the shoulder to the palm as built
-            let to=[-pv[0],y-down*Math.cos(lean)-pv[1],z-down*Math.sin(lean)-pv[2]];
-            const far=Math.hypot(...to), shift=Math.max(0,Math.min(.07,far-.46))/far, at=to.map((v,i)=>pv[i]+v*shift);
-            to=to.map(v=>v*(1-shift));
-            const s=Math.sqrt(Math.max(.01,to[0]**2+to[1]**2+to[2]**2-x*x-deep*deep))/long, L=Math.hypot(long*s,deep);
-            const pitch=Math.acos(Math.max(-1,Math.min(1,-to[1]/L)))-Math.atan2(deep,long*s);
-            const yaw=Math.atan2(to[0],to[2])-Math.atan2(x,L*Math.sin(pitch+Math.atan2(deep,long*s)));
-            mats['arm'+side]=m3.multiply(body,m3.multiply(m3.translation(...at),m3.multiply(m3.multiply(m3.rotationY(yaw),m3.rotationX(-pitch)),
-                m3.multiply(m3.scaling(1,s,1),m3.translation(-pv[0],-pv[1],-pv[2])))));
-        }
-        mats.wristR=m3.multiply(body,m3.multiply(m3.translation(0,y,z),m3.multiply(m3.rotationX(lean-.84),m3.translation(-HAND_GRIP[0],-HAND_GRIP[1],-HAND_GRIP[2]))));
+        const lean=.62-.74*up+1.00*hit-.75*run;      // how far the blade leans from the upright
+        const y=1.10+.012*Math.sin(t*1.6+phase)+.40*up+.02*hit+.30*run, z=.34-.07*up+.02*hit-.02*run, x=.06*up;
+        for (const [side,down] of [['R',0],['L',.17]])
+            reachFor(m3,mats,side,turned(body,[x,y-down*Math.cos(lean),z-down*Math.sin(lean)]),turnedBy(body,[side==='R'?.34:-.34,-1+.55*up,-.15]),body,undefined,.075);
+        mats.wristR=m3.multiply(body,m3.multiply(m3.translation(x,y,z),m3.multiply(m3.rotationX(lean-.84),m3.translation(-HAND_GRIP[0],-HAND_GRIP[1],-HAND_GRIP[2]))));
     }
     // On foot, too, the ground covered in a second as seen decides: a walk, a jog, a run. All
     // three have the same two beats. The walk lands on the heel, rolls over a flat foot and
@@ -1485,12 +1550,17 @@
         const pole=o.spear || robe, armed=type==='infantry', arms=Math.sin(beat-.18)*w;
         const rest=Math.sin(t*1.6+phase)*.06*(1-w);
         const swingR=-rest+arms*mix(.35,pole ? .22 : armed ? .40 : .62), swingL=-rest+arms*mix(.35,o.shield ? .25 : armed ? .55 : .62);
-        const left=mix(-swingL, o.shield ? -.42-.14*sin : -.25-.85*sin,k);
-        const right=o.spear ? mix(swingR,.34+.10*sin,k) : mix(swingR,-2.34+.12*Math.sin(beat+.6),k);
-        const at=(bone,R)=>{const pv=P[bone];mats[bone]=m3.multiply(body,m3.rotateAround(R,pv[0],pv[1],pv[2]));};
-        at('armL',m3.rotationX(left)); at('armR',m3.rotationX(right));
-        const wrist=pole ? mix(swingR*.2,1.22+.18*k-SPEAR_REST,k)-right : k*(-.10+.10*Math.sin(beat)-(o.club?.70:.84)-right);
-        mats.wristR=m3.multiply(mats.armR,m3.rotateAround(m3.rotationX(wrist),...HAND_GRIP));
+        // Elbows: hardly bent at a walk, at a right angle when he runs, more as the arm comes
+        // forward. The hand with a pole or a shield keeps it before him.
+        const cross=o.crossbow, fwdR=.5-.5*arms, fwdL=.5+.5*arms;
+        const foldR=mix(pole ? .85 : cross ? 1.0 : .34+.30*fwdR, pole ? 1.05 : 1.15+.45*fwdR), foldL=mix(.20+.34*fwdL,1.15+.45*fwdL);
+        const back=.12+.26*c;
+        if (o.spear) bendArm(m3,mats,'R',mix(back-.1+swingR*.5,.62+.12*sin,k),mix(foldR,1.42,k),body);
+        else bendArm(m3,mats,'R',mix(back+swingR*(pole ? .5 : 1),-1.95+.10*Math.sin(beat+.6),k),mix(foldR,.70+.14*Math.sin(beat+.2),k),body);
+        gripOf(m3,mats,'R',null,pole ? mix(swingR*.2,1.40+.18*k-SPEAR_REST,k) : mix(swingR*.55-.42*c+(cross ? .10 : 0),-.10+.10*Math.sin(beat)-(o.club?.70:.84),k));
+        if (o.shield) { bendArm(m3,mats,'L',mix(.12-swingL*.35,-.12-.12*sin,k),mix(1.42+.08*c,1.60,k),body); shieldOf(m3,mats,body,mix(0,-.10,k)); }
+        else { bendArm(m3,mats,'L',mix(back-swingL,.10-.80*sin,k),mix(foldL,1.30-.30*sin,k),body); if (type==='ranged' && !cross) gripOf(m3,mats,'L',null,-swingL*.5-.30*c); }
+        headUp(m3,mats,body,lean*.75,turn);
         mats.body=body;
         return bob;
     }

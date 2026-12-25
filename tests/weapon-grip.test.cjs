@@ -80,9 +80,10 @@ test('spears and lances thrust: level through the blow, furthest forward when th
         assert.ok(cycle.every(c => c.z <= home + 1e-3), unit + ' is furthest forward on the blow');
         assert.ok(home - Math.min(...cycle.map(c => c.z)) > (unit === 'horse_carriage' ? 0.15 : 0.3), unit + ' goes a visible way');
     }
-    const a = U.thrustAngle;
-    for (const p of [0.16, 0.82]) assert.ok(Math.abs(a(p - 1e-6) - a(p + 1e-6)) < 1e-3);
-    assert.ok(Math.abs(a(0.99999) - a(0)) < 1e-3, 'no jump where the timer wraps');
+    for (const [p, q] of [[0.15999, 0.16001], [0.79999, 0.80001], [0.99999, 0]]) {
+        const [a, b] = [p, q].map(strike => pose('infantry', 'hoplite', 'attack', { strike }).foreR);
+        assert.ok(Array.from(a).every((v, i) => Math.abs(v - b[i]) < 1e-3), 'no jump at ' + p);
+    }
 });
 
 test('the staff stays clear of the face, the sling whirls, the quiver lies over the cape', () => {

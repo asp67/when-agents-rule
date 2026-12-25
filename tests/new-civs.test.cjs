@@ -245,7 +245,7 @@ test('the Maya plumes: green for a worker, red for one plume, red-green-yellow-b
     const scope = { window: {} }; vm.createContext(scope);
     for (const f of ['math3d', 'mesh', 'buildings', 'units']) vm.runInContext(source('engine/' + f + '.js'), scope);
     const { EngineUnits } = scope.window;
-    const plumes = (type, unit) => EngineUnits.parts(type, { civ: 'maya', unit }).filter(p => p.tex.startsWith('feather') && p.kind === 'box' && p.bone === 'body' && p.m[13] > 1.5).map(p => p.tex);
+    const plumes = (type, unit) => EngineUnits.parts(type, { civ: 'maya', unit }).filter(p => p.tex.startsWith('feather') && p.kind === 'box' && p.bone === 'head' && p.m[13] > 1.5).map(p => p.tex);
     assert.deepEqual([...plumes('worker', 'worker')], ['featherGreen']);
     assert.deepEqual([...plumes('infantry', 'militia')], ['feather']);
     assert.deepEqual([...plumes('infantry', 'jaguar_warrior')], ['feather', 'featherGreen', 'featherYellow', 'featherBlue']);
@@ -272,7 +272,7 @@ test('Rome in deep red, under a rectangular scutum (b1070)', () => {
     assert.ok(rr + rg + rb < (pr + pg + pb) * 0.5, 'well darker than Persia\'s red');
     const scope = { window: {} }; vm.createContext(scope);
     for (const f of ['math3d', 'mesh', 'buildings', 'units']) vm.runInContext(source('engine/' + f + '.js'), scope);
-    const shield = civ => scope.window.EngineUnits.parts('infantry', { civ, unit: 'warrior' }).filter(p => p.bone === 'armL' && p.team);
+    const shield = civ => scope.window.EngineUnits.parts('infantry', { civ, unit: 'warrior' }).filter(p => p.bone === 'wristL' && p.team);
     assert.ok(shield('roman').every(p => p.kind === 'box') && shield('roman').length === 3, 'a curved rectangle of three panels');
     assert.ok(shield('greek').every(p => p.kind === 'sphere'), 'everyone else keeps the round shield');
 });

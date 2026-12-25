@@ -279,7 +279,7 @@
                     for (const m of movers) {
                         gl.uniform2f(U.uDelta,m.dx,m.dy);
                         gl.uniformMatrix4fv(U.uModel,false,m.model);
-                        gl.uniformMatrix4fv(U.uBones,false,m.bones);
+                        gl.uniform4fv(U.uBones,m.bones);
                         GLCore.drawMesh(gl,shutter,m.buf);
                     }
                     gl.depthFunc(gl.LESS);

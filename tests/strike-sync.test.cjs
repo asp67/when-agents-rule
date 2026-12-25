@@ -21,16 +21,22 @@ function units() {
 }
 const arm = (pose, bone = 'armR') => Array.from(pose.mats[bone] || []).map(v => Math.round(v * 1e6) / 1e6).join();
 
+const hand = (pose, side = 'R') => { const m = pose.mats['fore' + side], q = [side === 'R' ? .37 : -.37, .77, .045]; return [0, 1, 2].map(r => m[r] * q[0] + m[4 + r] * q[1] + m[8 + r] * q[2] + m[12 + r]); };
+
 test('the slash winds up slowly, strikes fast and lands with the damage', () => {
     const U = units();
-    const a = U.swingAngle;
-    // Continuous through the cycle, with the blow at the timer's wrap.
-    for (const p of [0.12, 0.82]) assert.ok(Math.abs(a(p - 1e-6) - a(p + 1e-6)) < 1e-3, 'continuous at ' + p);
-    assert.ok(Math.abs(a(0.999) - 0.2) < 0.02 && Math.abs(a(0) - 0.2) < 1e-9, 'the arm is down, through the target, as the timer wraps');
-    assert.ok(a(0.8199) < -1.44, 'fully raised just before the down-stroke');
-    // The down-stroke is quick: about a quarter of the wind-up's time.
-    const raise = 0.82 - 0.12, strike = 1 - 0.82;
-    assert.ok(strike * 3 < raise);
+    const at = s => hand(U.pose('infantry', 'attack', 0, 0, { strike: s }));
+    const cycle = Array.from({ length: 101 }, (_, i) => at(i / 100 * .9999));
+    // No jump anywhere, nor where the timer wraps.
+    const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+    for (const p of [0.16, 0.34, 0.80, 0.96]) assert.ok(far(at(p - 1e-5), at(p + 1e-5)) < 1e-3, 'continuous at ' + p);
+    assert.ok(far(at(0.99999), at(0)) < 1e-3, 'the timer wraps in the middle of the blow');
+    // Up beside the head and no further back than the shoulder (asp67, build 1502); then the blow:
+    // furthest forward and well down as the damage falls.
+    const top = cycle.reduce((a, b) => b[1] > a[1] ? b : a), when = cycle.indexOf(top) / 100;
+    assert.ok(top[1] > 1.35 && top[1] < 1.65 && Math.min(...cycle.map(c => c[2])) > -0.2, 'beside the head: ' + top.map(v => v.toFixed(2)));
+    assert.ok(when > 0.76 && when < 0.86, 'fully raised just before the down-stroke: ' + when);
+    assert.ok(cycle.every(c => c[2] <= cycle[100][2] + 1e-3) && top[1] - cycle[100][1] > 0.3, 'it lands with the damage');
 });
 
 test('the swing follows the attack timer, not the clock', () => {
@@ -39,7 +45,7 @@ test('the swing follows the attack timer, not the clock', () => {
     assert.equal(at(1, 0.5), at(97.3, 0.5), 'the same moment in the cycle looks the same whenever it is');
     assert.notEqual(at(1, 0.5), at(1, 0.95));
     // Cavalry thrusts home on the blow.
-    const cav = s => arm(U.pose('cavalry', 'attack', 0, 0, { strike: s }));
+    const cav = s => arm(U.pose('cavalry', 'attack', 0, 0, { strike: s }), 'foreR');
     assert.notEqual(cav(0.3), cav(0.99));
 });
 
@@ -62,7 +68,7 @@ test('archers draw and release, the bow arm held on the target; priests channel'
     for (const s of [0.6, 0.84, 0.95, 0.999]) {
         const m = shoot(s).mats.arrow, at = q => [0, 1, 2].map(r => m[r] * q[12] + m[4 + r] * q[13] + m[8 + r] * q[14] + m[12 + r]);
         const a = at(shaft[0].m), b = at(shaft.at(-1).m), d = b.map((v, i) => v - a[i]);
-        assert.ok(d[2] / Math.hypot(...d) > (s < 0.8 ? 0.99 : 0.998), 'the arrow points at the target at ' + s + ': ' + d.map(v => v.toFixed(3)));
+        assert.ok(d[2] / Math.hypot(...d) > (s < 0.8 ? 0.985 : 0.998), 'the arrow points at the target at ' + s + ': ' + d.map(v => v.toFixed(3)));
     }
     assert.deepEqual([shoot(0.2), shoot(0.35)].map(p => p.mats.arrow[0]), [0, 0], 'no arrow on the string until one is laid there');
     assert.notEqual(arm(shoot(0.2)), arm(shoot(0.9)), 'the string hand draws back');

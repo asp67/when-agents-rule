@@ -331,7 +331,7 @@
                     foundation = obj.foundation ?? -1;
                     gl.uniform1f(S.uFoundation, foundation);
                 }
-                if (obj.bones) gl.uniformMatrix4fv(S.uBones, false, obj.bones);
+                if (obj.bones) gl.uniform4fv(S.uBones, obj.bones);
                 if (!!obj.bones !== skinned) { skinned = !!obj.bones; gl.uniform1f(S.uSkin, skinned ? 1 : 0); }
                 gl.uniformMatrix4fv(S.uModel,false,obj.model);
                 GLCore.drawMesh(gl,this.shadowProg,obj.buf);
@@ -2459,9 +2459,8 @@
         // What one unit of that model carries: its bones' matrices (number 0, "none", stays
         // the identity) and the one entry it casts its shadow with.
         _unitRig(model) {
-            const boneMats = new Float32Array(16 * (model.bones.length + 1)), one = M().identity();
-            for (let i = 0; i <= model.bones.length; i++) boneMats.set(one, i * 16);
-            return { rigModel:model, boneNames: model.bones, boneMats, caster: model.caster ? { buf: model.caster, model: one, bones: boneMats } : null };
+            const boneMats = EngineUnits.packBones(new Float32Array(EngineUnits.BONE_FLOATS * (model.bones.length + 1)), model.bones, {});
+            return { rigModel:model, boneNames: model.bones, boneMats, caster: model.caster ? { buf: model.caster, model: M().identity(), bones: boneMats } : null };
         }
 
         // The mobile model shares the construction geometry. At map scale
@@ -4264,7 +4263,7 @@
                 // The pose, as the matrices the shader moves the limbs by (overhaul step A4):
                 // one per bone of this unit's model, in the model's order, after "none".
                 const bones = ue.boneMats, names = ue.boneNames;
-                if (bones) for (let k = 0; k < names.length; k++) bones.set(pose.mats[names[k]] || this._one || (this._one = m3.identity()), (k + 1) * 16);
+                if (bones) EngineUnits.packBones(bones, names, pose.mats);
                 const solid = !(u._fade != null && u._fade < 1);
                 if (solid && ue.caster && parts.length && parts[0].skin) {
                     const compact=parts!==ue.entries && ue.rigModel?.midShadow;
@@ -4348,7 +4347,7 @@
                             : (this.unitPalette && ge.mid && this._halfH > EngineRenderer.MID_UNIT_HALF_H) ? (ge.midEntries || (ge.midEntries = ge.mid()))
                             : ge.entries;
                         const bones = ge.boneMats, names = ge.boneNames;
-                        if (bones) for (let k = 0; k < names.length; k++) bones.set(pose.mats[names[k]] || this._one || (this._one = m3.identity()), (k + 1) * 16);
+                        if (bones) EngineUnits.packBones(bones, names, pose.mats);
                         for (const e of parts) {
                             const rigged = e.skin ? bones : null;
                             const model = rigged ? world : m3.multiplyInto(e.mOwn || (e.mOwn = new Float32Array(16)), world, e.base);
@@ -5171,7 +5170,7 @@
                     // sends its bones once.
                     const b = obj.bones || null;
                     if (b !== bones) {
-                        if (b) gl.uniformMatrix4fv(U.uBones, false, b);
+                        if (b) gl.uniform4fv(U.uBones, b);
                         if (!!b !== !!bones || bones === undefined) gl.uniform1f(U.uSkin, b ? 1 : 0);
                         bones = b;
                     }
