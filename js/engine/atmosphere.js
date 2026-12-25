@@ -427,6 +427,7 @@
         // flat across the light. dist: from the eye, flat_: how steeply it looks down (sine).
         // step_: how often a facet has doubled, across and along. Each step has its own place and drift, the
         // same whichever side one comes from, so there is no seam where one takes over (build 1504).
+        uniform float uPixel;                   // a pixel of this picture, in thousandths of a radian
         float facets(vec2 q, vec2 step_) {
             vec2 way = 1.0 - 2.0*mod(step_, 2.0);
             return waveField(q/exp2(step_) + uTime*vec2(0.22, 0.75)*way + step_*vec2(7.3, 3.9)).x;
@@ -434,13 +435,17 @@
         float glints(vec2 at, float dist, float flat_) {
             const vec2 e = vec2(${Math.cos(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)}, ${Math.sin(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)});
             vec2 q = vec2(dot(at, vec2(-e.y, e.x)), dot(at, e));
-            // Far out they stay as flat as the near ones look, some eight times as wide as high; at two to
-            // one they stood in blocks (build 1505, asp67: "looks blocky").
-            float px = dist*0.00045, away = smoothstep(0.10, 0.03, flat_);
-            vec2 lod = log2(max(vec2(1.0), vec2(mix(5.0, 9.0, away)*px/1.5, mix(2.2, 1.15, away)*px/max(flat_, 0.01)/0.62))), i = floor(lod), f = lod - i;
+            // A lit wave is a flat streak at every zoom and distance, as it is close by (build 1506, asp67):
+            // first how high it has to be to be seen, some pixels, then at least eight times as wide.
+            // Where width and height each had a least size of their own, the light stood in specks.
+            float px = dist*clamp(uPixel, 0.24, 0.60)*0.001, tall = 0.62*max(flat_, 0.01);
+            float high = max(0.0, log2(mix(2.6, 1.2, smoothstep(0.10, 0.03, flat_))*px/tall));
+            vec2 lod = vec2(max(0.0, log2(8.0*exp2(high)*tall/1.5)), high), i = floor(lod), f = lod - i, j = i + 1.0;
             q /= vec2(1.5, 0.62);
-            vec2 j = i + 1.0;
-            return mix(mix(facets(q, i), facets(q, vec2(j.x, i.y)), f.x), mix(facets(q, vec2(i.x, j.y)), facets(q, j), f.x), f.y);
+            float both = mix(mix(facets(q, i), facets(q, vec2(j.x, i.y)), f.x), mix(facets(q, vec2(i.x, j.y)), facets(q, j), f.x), f.y);
+            // Two sizes laid over each other take the edge off both; given back, or the path has dull bands.
+            vec2 even = f*f + (1.0 - f)*(1.0 - f);
+            return 0.5 + (both - 0.5)/sqrt(even.x*even.y);
         }
         // The light of a high sun lies evenly on the sea. On its way down it gathers below it: first in
         // a cone some six times as wide as in the end and hardly brighter than the water, then ever
@@ -451,7 +456,8 @@
         // by the direction one looks in, so a sparkle is as small near the horizon as at the shore.
         // at: across the path and down from the horizon, as angles. many: how many cells have one.
         // Tiny, quick and rare (build 1504, asp67): a point of a pixel or so with a breath of glow round it.
-        uniform float uSparkle;                 // a pixel of this picture, in thousandths of a radian; 0 for a viewer who asked for less motion
+        uniform float uSparkle;                 // 0 for a viewer who asked for less motion
+        uniform vec4 uLensBlur;                 // the soft top and bottom of a close-up (EnginePost, uFocus): line, band, texels, and one over the height
         float sparkle(vec2 at, float many) {
             vec2 q = at/vec2(0.0080, 0.0050), cell = floor(q);
             q.x += 0.5*mod(cell.y, 2.0); cell.x = floor(q.x);
@@ -461,7 +467,7 @@
             float sure = smoothstep(0.0, 0.05, many - pick);      // comes and goes softly at the edge of the path
             vec2 off = q - cell - vec2(0.3 + 0.4*waveHash(cell.yx + turn + 5.0), 0.35 + 0.3*own);
             float size = waveHash(cell + turn + 73.0); size = 0.45 + 0.55*size*size;
-            off *= vec2(8.0, 5.0)/clamp(uSparkle, 0.24, 0.60);      // in pixels
+            off *= vec2(8.0, 5.0)/clamp(uPixel, 0.24, 0.60);      // in pixels
             float d = dot(off, off);
             return sure*smoothstep(0.0, 0.16, age)*smoothstep(0.60, 0.18, age)*size*(exp(-d*1.5) + 0.17*exp(-sqrt(d)*1.1));
         }
@@ -478,7 +484,7 @@
             vec2 to = normalize(at.xz), miss = h.xz + grad*h.y*0.5;                // times h.y: as an angle
             float across = dot(miss, vec2(-to.y, to.x))/max(up.y, 0.05), along = dot(miss, to), close = gathered(at.y), wide = h.y*0.085*mix(1.9, 1.0, close);
             float hit = exp(-0.5*across*across/(wide*wide + size*size))*exp(-0.5*along*along/(h.y*h.y*0.11));
-            float lift = sparks + (grain - 0.5)*0.30 - mix(0.92, mix(0.56, 0.44, far_), pow(hit, 0.38)), spark = smoothstep(0.0, 0.22, lift);
+            float lift = sparks + (grain - 0.5)*0.30 - mix(0.92, mix(0.56, 0.52, far_), pow(hit, 0.38)), spark = smoothstep(0.0, 0.22, lift);
             // The faint wide cone is a thing of the distance: looked down on, it would be loose specks.
             float faint = mix(0.34, 0.16, uNight)*smoothstep(0.45, 0.12, eye.y);
             float full = on*mix(faint, 1.0, close*close);
@@ -496,7 +502,10 @@
             float off_ = length(vec2(max(0.0, abs(aside) - 0.8*wide), 0.3*(eye.y - at.y)));
             sea += full*(0.55 + 0.90*sparks)*exp(-off_*11.0)*(sun ? sunGlow(off_) : moonGlow(cos(min(off_, 1.5))));
             // Where a sparkle may stand goes by the still water, so no ripple cuts one in two.
-            float many = step(0.001, uSparkle)*full*(0.054 + 0.282*still)*smoothstep(0.02, 0.30, still);
+            // Where the lens lays its soft edge over the picture it would make a ring of dots of each, so there are none.
+            float soft = max(0.0, abs(gl_FragCoord.y*uLensBlur.w - uLensBlur.x) - uLensBlur.y)/max(0.001, 0.5 - uLensBlur.y);
+            full *= smoothstep(1.4, 0.4, uLensBlur.z*min(1.0, soft)*min(1.0, soft));
+            float many = uSparkle*full*(0.054 + 0.282*still)*smoothstep(0.02, 0.30, still);
             vec2 seen = vec2(dot(eye.xz, vec2(-to.y, to.x))/max(length(eye.xz), 0.001), eye.y);
             return sea + hot*sparkle(seen, many)*mix(0.45, 1.0, smoothstep(-0.26, 0.04, lift))*9.0;
         }
@@ -988,7 +997,7 @@
                     float sunOn = uSunDisc.w*smoothstep(0.72, 0.42, uSunDisc.y), moonOn = uMoonDisc.w*uNight*smoothstep(0.72, 0.42, uMoonDisc.y);
                     calm_ = max(uAbove.x, uAbove.z)*(1.0 - max(sunOn*gathered(uSunDisc.y), moonOn*gathered(uMoonDisc.y)));      // and none from a disc that is down
                     if (sunOn + moonOn > 0.0) {
-                        float far_ = smoothstep(0.16, 0.02, eye.y), away = distance(uEye,vWorld), sparks = glints(vWorld.xz, away, eye.y), grain = glints(vWorld.xz*2.6 + 31.0, away*1.3, eye.y);
+                        float far_ = smoothstep(0.16, 0.02, eye.y), away = distance(uEye,vWorld), sparks = glints(vWorld.xz, away, eye.y), grain = glints(vWorld.xz*2.6 + 31.0, away*2.2, eye.y);
                         float hot = smoothstep(0.004, 0.10, uSunDisc.y), wet = smoothstep(0.35, 0.95, water);      // not on wet sand
                         sea = lightPath(sea, uSunDisc.xyz, uAbove.xy, 0.0085, eye, grad, sparks, grain, far_, mix(vec3(1.0,0.68,0.25), vec3(1.0,0.97,0.88), hot), sunOn*wet, true);
                         sea = lightPath(sea, uMoonDisc.xyz, uAbove.zw, 0.0055, eye, grad, sparks, grain, far_, vec3(0.74,0.83,0.96), moonOn*0.85*wet, false);

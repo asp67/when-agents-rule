@@ -5088,7 +5088,11 @@
             gl.uniform3fv(this.prog.uniforms.uEye,cam.localEye || cam.eye);
             // No time reset: the old modulo teleported waves every 68 minutes.
             gl.uniform1f(this.prog.uniforms.uTime,now/1000);
-            gl.uniform1f(this.prog.uniforms.uSparkle, this._reducedMotion ? 0 : 349 / (this.PH || this.H || 900));      // 20 degrees from top to bottom
+            gl.uniform1f(this.prog.uniforms.uSparkle, this._reducedMotion ? 0 : 1);
+            gl.uniform1f(this.prog.uniforms.uPixel, 349 / (this.PH || this.H || 900));      // 20 degrees from top to bottom
+            const lens = EngineRenderer.FOCUS, tallNow = this.PH || this.H || 900;
+            gl.uniform4f(this.prog.uniforms.uLensBlur, this._focusNow == null ? lens.line : this._focusNow, lens.band,
+                this._postAble() ? lens.blur * this._focusAmount() * tallNow / 1080 : 0, 1 / tallNow);
             gl.uniform1f(this.prog.uniforms.uGrassTime,(now/1000)%(Math.PI*20));
             // Gusts cross the grass (b1203), unless the viewer asked for less motion.
             gl.uniform1f(this.prog.uniforms.uGust,this._reducedMotion?0:1);

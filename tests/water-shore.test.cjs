@@ -170,7 +170,7 @@ test('no lit wave is one flat colour, and sparkles come and go within the path',
     assert.match(body, /sea = mix\(sea, tone, min\(shine, 1\.0\)\) \+ hot\*full\*core\*1\.25;/);
     // All of it goes with the share of the disc above the water and the gathering: nothing glints beside or after it.
     assert.match(body, /full = on\*mix\(faint, 1\.0, close\*close\)/);
-    const [low, more] = body.match(/float many = step\(0\.001, uSparkle\)\*full\*\(([\d.]+) \+ ([\d.]+)\*still\)\*smoothstep\(0\.02, 0\.30, still\);/).slice(1).map(Number);
+    const [low, more] = body.match(/float many = uSparkle\*full\*\(([\d.]+) \+ ([\d.]+)\*still\)\*smoothstep\(0\.02, 0\.30, still\);/).slice(1).map(Number);
     assert.ok(low > 0 && low + more < 1, 'never every cell at once');
     assert.doesNotMatch(body.slice(body.indexOf('float aside'), body.indexOf('float many')), /grad/, 'a ripple does not cut a sparkle in two');
     // Each starts from nothing and is out again before its place is given to another.
@@ -179,7 +179,7 @@ test('no lit wave is one flat colour, and sparkles come and go within the path',
     // The moon's stay silver: only its own light goes in, and white.
     assert.match(s, /lightPath\(sea, uMoonDisc\.xyz, uAbove\.zw, [\d.]+, eye, grad, sparks, grain, far_, vec3\(0\.74,0\.83,0\.96\)/);
     // Less motion asked for: no blinking.
-    assert.match(read('js/engine/gamerenderer.js'), /uSparkle, this\._reducedMotion \? 0 : 349 \/ \(this\.PH \|\| this\.H \|\| 900\)\)/);
+    assert.match(read('js/engine/gamerenderer.js'), /uSparkle, this\._reducedMotion \? 0 : 1\)/);
 });
 
 // Build 1504, asp67: sparkles "much much smaller and 50% faster and 33% less frequent", and a
@@ -192,7 +192,7 @@ test('sparkles are a pixel or so, quick and rare, and the path glows as the disc
     assert.ok(Math.abs(slow / 1.1 - 1.5) < .01 && Math.abs(more / 1.5 - 1.5) < .01);
     for (const r of [low / .12, high / .63]) assert.ok(Math.abs(r * 1.5 - .67) < .01, 'a third fewer: ' + r * 1.5);
     // Half as bright within a pixel of its middle, whatever the size of the picture.
-    assert.match(one, /off \*= vec2\(8\.0, 5\.0\)\/clamp\(uSparkle, 0\.24, 0\.60\);/);
+    assert.match(one, /off \*= vec2\(8\.0, 5\.0\)\/clamp\(uPixel, 0\.24, 0\.60\);/);
     const fall = +one.match(/exp\(-d\*([\d.]+)\)/)[1];
     assert.ok(Math.sqrt(Math.log(2) / fall) < 1);
     // The glow is not a second recipe: the sky and the sea call the same one, and only the sky's file has it.
@@ -209,14 +209,24 @@ test('sparkles are a pixel or so, quick and rare, and the path glows as the disc
     assert.match(s, /facets\(q, i\), facets\(q, vec2\(j\.x, i\.y\)\), f\.x\), mix\(facets\(q, vec2\(i\.x, j\.y\)\), facets\(q, j\), f\.x\), f\.y\)/);
 });
 
-// Build 1505, asp67 with a picture across the island: in front "100% how I want it, the further
-// back behind the island looks blocky and weird".
-test('the waves of the path are flat far out too, and the near ones stay as they were', () => {
-    const s = shader(), [, nearWide, farWide, nearHigh, farHigh] = s.match(/vec2\(mix\(([\d.]+), ([\d.]+), away\)\*px\/1\.5, mix\(([\d.]+), ([\d.]+), away\)\*px/).map(Number);
-    assert.ok(farWide / farHigh > 6, 'wide streaks, not blocks: ' + farWide / farHigh);
-    assert.deepEqual([nearWide, nearHigh], [5, 2.2], 'in front as asp67 likes it');
-    assert.match(s, /away = smoothstep\(0\.10, 0\.03, flat_\);/, 'only where the water is seen all but edge on');
-    // Dark water stays between them.
-    const [, near, far] = s.match(/mix\(0\.92, mix\(([\d.]+), ([\d.]+), far_\), pow\(hit, 0\.38\)\)/).map(Number);
-    assert.ok(near === .56 && far > .40 && far < near);
+// Builds 1505 and 1506, asp67 with pictures: "blocky ... only at maximal zoom and the camera as close
+// as it gets they look right". So the shape of a lit wave is held here, not its size.
+test('a lit wave is a flat streak at every zoom, tilt, distance and size of screen', () => {
+    const s = shader(), one = s.slice(s.indexOf('float glints('), s.indexOf('float gathered('));
+    assert.match(one, /px = dist\*clamp\(uPixel, 0\.24, 0\.60\)\*0\.001, tall = 0\.62\*max\(flat_, 0\.01\);/);
+    const [near, far] = one.match(/high = max\(0\.0, log2\(mix\(([\d.]+), ([\d.]+), smoothstep\(0\.10, 0\.03, flat_\)\)\*px\/tall\)\);/).slice(1).map(Number);
+    const times = +one.match(/lod = vec2\(max\(0\.0, log2\(([\d.]+)\*exp2\(high\)\*tall\/1\.5\)\), high\)/)[1];
+    const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (const lines of [720, 900, 1440, 2160]) for (const half of [10, 34, 70, 150, 260, 520]) for (const down of [.02, .05, .12, .25, .45, .7]) {
+        const pixel = Math.min(.6, Math.max(.24, 349 / lines)) * .001 * half / Math.tan(10 / 57.29578), tall = .62 * down;
+        const high = Math.max(0, Math.log2((near + (far - near) * step(.10, .03, down)) * pixel / tall)), wide = Math.max(0, Math.log2(times * 2 ** high * tall / 1.5));
+        const w = 1.5 * 2 ** wide, h = tall * 2 ** high, at = [lines, half, down].join(' ');
+        assert.ok(w / h >= 7.9, 'flat: ' + at + ' ' + w / h);
+        assert.ok(h / pixel >= Math.min(near, far) - .01, 'and high enough not to flicker: ' + at);
+    }
+    // As much of the path is lit where two sizes blend as where there is one.
+    assert.match(one, /even = f\*f \+ \(1\.0 - f\)\*\(1\.0 - f\);\s+return 0\.5 \+ \(both - 0\.5\)\/sqrt\(even\.x\*even\.y\);/);
+    // The soft edge of a close-up makes a ring of dots of a point: no sparkles there.
+    assert.match(s, /full \*= smoothstep\(1\.4, 0\.4, uLensBlur\.z\*min\(1\.0, soft\)\*min\(1\.0, soft\)\);\s+float many = uSparkle\*full/);
+    assert.match(read('js/engine/gamerenderer.js'), /uLensBlur, this\._focusNow == null \? lens\.line : this\._focusNow, lens\.band,\s+this\._postAble\(\) \? lens\.blur \* this\._focusAmount\(\)/);
 });

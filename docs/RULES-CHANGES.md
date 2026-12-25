@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1506: the light on the water keeps its shape at every zoom (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture only.
+
+- A lit wave in the path of light is a flat streak at every zoom, tilt and distance and on every size
+  of screen. It looked right only from close by; from farther out the light stood in specks.
+- The path is evenly lit along its whole length, without duller bands.
+- No sparkles in the soft edge of a close-up, where the lens turned each into a ring of dots.
+
 ## Build 1505: the far water shimmers like the near water (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture only.
