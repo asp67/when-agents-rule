@@ -44,6 +44,9 @@ arenaConfig*.json
 output/
 paired-*.jsonl
 Screenshots/Screenshot *.png
+# Model makers' logos for one's own library (js/model-logos.js). The marks are theirs: never
+# publish them with the game.
+/logos/
 # Local scratch (generated reference sheets, side-by-side copies for checks).
 tmp/
 docs/BENCHMARK_PROPOSAL.md

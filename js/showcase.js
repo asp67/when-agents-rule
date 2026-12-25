@@ -22,6 +22,7 @@ Game.prototype.startVisualShowcase = function (civilization, terrain, age, time)
     this.player.civilization=this._showcaseCivilization;
     this.spectatorMode = false;
     document.body.classList.remove('spectator-mode');
+    this.ui._campaignSeats = null;   // rule-based seats: no model's logo
     this.startGame('campaign', 1, null, true);
 };
 

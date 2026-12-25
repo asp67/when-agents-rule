@@ -17,9 +17,11 @@ var WarIdentity = {
     CHARCOAL: 0x3a3a3a,
     _seats: null,
 
-    // The seats to answer for: [{id, seat, civ}], or null for the live match.
+    // The seats to answer for: [{id, seat, civ, model, name}], or null for the live match.
+    // The model and its name are for the logo on its cloth (js/model-logos.js).
     use(seats) {
-        WarIdentity._seats = seats ? seats.map(s => ({ id: s.id, seat: s.seat, civ: s.civ || s.civilization })) : null;
+        WarIdentity._seats = seats ? seats.map(s => ({ id: s.id, seat: s.seat, civ: s.civ || s.civilization,
+            model: s.model || null, name: s.name || null })) : null;
     },
     seats() {
         if (WarIdentity._seats) return WarIdentity._seats;

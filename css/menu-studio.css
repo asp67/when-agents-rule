@@ -736,6 +736,8 @@ body.ms-nav-on #modelLibraryScreen {
     color: var(--ms-sub);
 }
 
+/* Where a model's logo goes, before there is one. */
+.ms-logo-none { flex:none; width:40px; height:40px; border:1px dashed var(--ms-rule); border-radius:50%; }
 .ms-civ-emblem,
 .ms-diff-emblem,
 .ms-grid-emblem {

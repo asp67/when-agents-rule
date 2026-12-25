@@ -765,6 +765,9 @@ body.spectator-mode #unitInfo.spectator-card {
 /* Team-badge chip — the UI twin of the ownership mark on building flags and
    unit chests: an inline SVG whose per-seat shape, fill and rim stroke arrive
    from ui.teamDotHtml; the rim keeps every fill legible on any background. */
+/* A model's logo beside its name (js/model-logos.js). */
+.model-logo { flex:none; border-radius:50%; vertical-align:middle; }
+.sum-model > .model-logo, .winner-model > .model-logo, .ms-tile-title > .model-logo, .ms-matrix-table td > .model-logo { margin-right:7px; }
 .team-dot {
     display: inline-block;
     /* Center the badge in EVERY context in one place. The old fixed -1px nudge was

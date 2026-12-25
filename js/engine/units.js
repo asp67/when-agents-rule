@@ -1020,6 +1020,26 @@
             return {...group,mesh};
         });
     };
+    // Printed straight through the body, the picture would read mirrored from behind. The
+    // badges are the same either way round, a model's logo is not: triangles that look
+    // backward get the picture turned round, and where they meet one that looks forward, a
+    // corner of their own.
+    const readableFromBehind = mesh => {
+        const N=mesh.normals, I=mesh.indices, U=mesh.uvs, n=N.length/3, turned=new Map(), front=new Uint8Array(n), back=new Uint8Array(n);
+        const behind=t=>N[I[t]*3+2]+N[I[t+1]*3+2]+N[I[t+2]*3+2]<0;
+        const way=[];
+        for(let t=0;t<I.length;t+=3){const b=behind(t);way.push(b);for(let k=t;k<t+3;k++)(b?back:front)[I[k]]=1;}
+        for(let i=0;i<n;i++)if(back[i]){if(front[i])turned.set(i,n+turned.size);else U[i*2]=1-U[i*2];}
+        if(!turned.size)return;
+        for(let t=0;t<I.length;t+=3)if(way[t/3])for(let k=t;k<t+3;k++)if(turned.has(I[k]))I[k]=turned.get(I[k]);
+        for(const [key,size] of [['positions',3],['normals',3],['uvs',2],['bones',1]]){
+            if(!mesh[key])continue;
+            const all=new Float32Array((n+turned.size)*size);all.set(mesh[key]);
+            for(const [from,to] of turned)for(let c=0;c<size;c++)all[to*size+c]=mesh[key][from*size+c];
+            if(key==='uvs')for(const to of turned.values())all[to*2]=1-all[to*2];
+            mesh[key]=all;
+        }
+    };
     // The badge printed into the fabric: its picture is projected onto both sides of the
     // actual torso surface. No overlay, depth offset, floating cap or additional
     // transparency pass.
@@ -1034,6 +1054,7 @@
             }
             offset+=count;
         }
+        readableFromBehind(mesh);
     };
 
     // The same batches with the bones in the vertices (overhaul step A4). A unit was a

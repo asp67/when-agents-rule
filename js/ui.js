@@ -252,6 +252,9 @@ class UIManager {
             compare: saved.compare === true,
             // The second camera (overhaul step B3): the same rule.
             second: saved.second === true,
+            // Model logos on units, flags and lists; off, every army wears its seat badge
+            // (for a recording that is to show no company's mark).
+            logos: saved.logos !== false,
             // The seat cards in the order of their power, as always, or of their Index (step D1).
             lbSort: saved.lbSort === 'index' ? 'index' : 'power'
         };
@@ -315,6 +318,14 @@ class UIManager {
         const side = document.getElementById('anSideBtn'), text = document.getElementById('anReadingSize');
         if (side) side.setAttribute('aria-expanded', String(!!p.side));
         if (text) text.value = p.text;
+    }
+
+    logosOn() { return this.viewPreferences().logos !== false; }
+    setLogos(on) {
+        this.viewPreferences().logos = !!on;
+        this.saveViewPreferences();
+        if (this.analyzer && this.analyzer.header && this.anRenderTop) this.anRenderTop(true);
+        if (document.getElementById('modelLibraryList') && this._arenaConfig) this.renderArenaLibrary(true);
     }
 
     setReadingSize(value) {
@@ -394,6 +405,7 @@ class UIManager {
                 ${inAnalyzer ? '' : `<label title="${esc(t('art.uiSizeTip'))}">${esc(t('art.uiSize'))}<select data-ui-scale onchange="game.ui.setUiScale(this.value)">${['auto','regular','medium','small'].map(k=>`<option value="${k}">${esc(t('art.ui_'+k))}</option>`).join('')}</select></label>`}
                 <label class="cam-chk">${esc(t('art.cloudShadows'))}<input type="checkbox" ${r0.cloudShadows!==false?'checked':''} onchange="game.renderer.cloudShadows=this.checked"></label>
                 <label class="cam-chk">${esc(t('art.weatherMotes'))}<input type="checkbox" ${r0.weatherMotes!==false?'checked':''} onchange="game.renderer.weatherMotes=this.checked"></label>
+                <label class="cam-chk" title="${esc(t('art.logosTip'))}">${esc(t('art.logos'))}<input type="checkbox" ${this.logosOn()?'checked':''} onchange="game.ui.setLogos(this.checked)"></label>
                 ${watching && !inAnalyzer ? `<label class="cam-chk">${esc(t('art.thinkingPulse'))}<input type="checkbox" ${r0.tcThinkingPulse!==false?'checked':''} onchange="game.renderer.tcThinkingPulse=this.checked"></label>` : ''}</div></details>`;
         // The analyzer leaves out what does nothing there: UI size scales the live game's
         // panels, none of which it shows, and the thinking pulse follows live requests, which
@@ -1153,6 +1165,7 @@ class UIManager {
             name: opts.name || '',
             company: opts.company || '',
             pinned: !!opts.pinned,
+            logo: '',                          // a small picture as a data URL (js/model-logos.js)
             endpoint: opts.endpoint || '',
             model: opts.model || '',
             modelVersion: opts.modelVersion || '',
@@ -1351,6 +1364,7 @@ class UIManager {
         ['temperature', 'topP', 'topK', 'minP', 'presencePenalty', 'repetitionPenalty',
          'reasoning', 'extraBody', 'modelVersion', 'quantization', 'company'].forEach(k => { if (m[k] == null) m[k] = ''; });
         m.pinned = !!m.pinned;
+        m.logo = typeof ModelLogos !== 'undefined' && ModelLogos.valid(m.logo) ? m.logo : '';
         if (!m.rejectedParams || typeof m.rejectedParams !== 'object') m.rejectedParams = {};
         if (m.contextSize == null) m.contextSize = '';
         m.minimizeTokens = !!m.minimizeTokens;
@@ -1451,7 +1465,51 @@ class UIManager {
         try {
             localStorage.setItem('arenaConfigV2', JSON.stringify(this.serializeArenaConfig()));
             localStorage.setItem('arenaPromptVersion', this.ARENA_PROMPT_VERSION);
-        } catch (e) {}
+            this._storeFullSaid = false;
+            return true;
+        } catch (e) {
+            // A full store keeps the library as it was last saved: say so, once until it
+            // fits again. A window without a store at all (private mode) stays quiet.
+            if (e && /quota/i.test(e.name) && !this._storeFullSaid) {
+                this._storeFullSaid = true;
+                this.showErrorMessage(t('ms.storeFull'));
+            }
+            return false;
+        }
+    }
+
+    // A model's logo, from a picture file the player picks. Kept only if the library still
+    // fits in the browser's store with it.
+    pickModelLogo(id) {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/png,image/jpeg,image/webp,image/svg+xml,image/gif,image/x-icon';
+        input.onchange = () => { const f = input.files && input.files[0]; if (f) this.setModelLogo(id, f); };
+        input.click();
+    }
+    async setModelLogo(id, file) {
+        const m = this.getArenaModel(id);
+        if (!m) return false;
+        let logo;
+        try { logo = await ModelLogos.fromFile(file); }
+        catch (e) { this.showErrorMessage(t('ms.logoBad')); return false; }
+        const was = m.logo;
+        m.logo = logo;
+        const kept = this.saveArenaConfig() !== false;
+        if (!kept) m.logo = was;
+        this.renderArenaLibrary(true);
+        return kept;
+    }
+    dropModelLogo(id) {
+        const m = this.getArenaModel(id);
+        if (!m || !m.logo) return;
+        m.logo = '';
+        this.saveArenaConfig();
+        this.renderArenaLibrary(true);
+    }
+    // The logo of the model on a seat, for a line of text; '' without one.
+    seatLogoHtml(seat, px) {
+        return typeof ModelLogos === 'undefined' ? '' : ModelLogos.html(ModelLogos.ofSeat(seat), px);
     }
 
     // Campaign config: the human's civ, opponent count (1–5) and a pool of 5
@@ -2564,7 +2622,7 @@ class UIManager {
                 endpoint: m.endpoint.trim(), provider: 'mcp', model: (m.model || '').trim() || 'harness',
                 modelVersion: (m.modelVersion || '').trim() || null, quantization: (m.quantization || '').trim() || null,
                 reasoning: (m.reasoning || '').trim() || null,
-                mcpToken: m.mcpToken, harness: m.harness || 'other', language: m.language || 'en', libraryId: m.id, lanes: 1 }
+                mcpToken: m.mcpToken, harness: m.harness || 'other', language: m.language || 'en', libraryId: m.id, libraryUid: m.uid, lanes: 1 }
         };
         return {
             civ: slot.civ,
@@ -2602,6 +2660,8 @@ class UIManager {
                 // So a parameter the endpoint refuses mid-match can be recorded against
                 // the entry it came from rather than being relearned every match.
                 libraryId: m.id,
+                // The entry itself, for its logo: list ids are counted anew when the list changes.
+                libraryUid: m.uid,
                 // "Check tool calls" result for this entry, if run this session; recorded
                 // in the transcript header so a reader knows the seat was verified.
                 preflight: m._check ? { ok: m._check.ok, code: m._check.code, via: m._check.via, latencyMs: m._check.latencyMs } : null,
@@ -2862,6 +2922,7 @@ class UIManager {
             substituted.push(i + 1);
         });
         if (substituted.length) this.showInfoMessage(t('ar.slotSubstituted', { n: substituted.join(', ') }));
+        this._campaignSeats = opponents;   // who plays seat 1 and up, for their logos
         return { playerCiv: cc.playerCiv, opponents };
     }
 
@@ -5883,6 +5944,7 @@ class UIManager {
                     <div class="lb-head-row" title="${this.escapeHtml(r.modelName + ' · ' + civShort + ' · ' + ageShort)}">
                         <span class="lb-rank">${rank}</span>
                         ${this.teamDotHtml(ai.seat, 10)}
+                        ${this.seatLogoHtml(ai.seat, 18)}
                         <span class="lb-model-name">${this.escapeHtml(r.modelName)}</span>
                     </div>
                     <div class="lb-sub-row">
@@ -6622,7 +6684,7 @@ class UIManager {
                 <div class="winner-card snapshot" style="--civ:${lead.color}">
                     <div class="winner-crown">${HudIcons.mark('bench')}</div>
                     <div class="winner-text">
-                        <div class="winner-model">${this.escapeHtml(lead.model)}</div>
+                        <div class="winner-model">${this.seatLogoHtml(lead.ai.seat, 28)}${this.escapeHtml(lead.model)}</div>
                         <div class="winner-civ">${this.teamDotHtml(lead.ai.seat, 10)}${lead.civHtml} · ${t('sum.snapLeader')}</div>
                     </div>
                     <div class="winner-score">${lead.power}<span>${t('sum.points')}</span></div>
@@ -6633,7 +6695,7 @@ class UIManager {
                 <div class="winner-card" style="--civ:${wr.color}">
                     <div class="winner-crown">${HudIcons.mark('crown')}</div>
                     <div class="winner-text">
-                        <div class="winner-model">${this.escapeHtml(wr.model)}</div>
+                        <div class="winner-model">${this.seatLogoHtml(wr.ai.seat, 28)}${this.escapeHtml(wr.model)}</div>
                         <div class="winner-civ">${this.teamDotHtml(wr.ai.seat, 10)}${wr.civHtml} · ${wr.isLLM ? 'LLM' : t('spec.rulebased')}</div>
                     </div>
                     <div class="winner-score">${wr.power}<span>${t('sum.points')}</span></div>
@@ -6654,7 +6716,7 @@ class UIManager {
                     <div class="sum-card${r.isWinner ? ' winner' : ''}${r.alive ? '' : ' dead'}" style="--civ:${r.color}">
                         <div class="sum-card-head">
                             <span class="sum-rank">${rank}</span>
-                            <div class="sum-id"><div class="sum-model">${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civHtml}</div></div>
+                            <div class="sum-id"><div class="sum-model">${this.seatLogoHtml(r.ai.seat, 22)}${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civHtml}</div></div>
                             <span class="sum-power">${r.power}</span>
                         </div>
                         <div class="sum-note">${t('sum.ruleNote')}</div>
@@ -6676,7 +6738,7 @@ class UIManager {
                 <div class="sum-card${r.isWinner ? ' winner' : ''}${r.alive ? '' : ' dead'}" style="--civ:${r.color}">
                     <div class="sum-card-head">
                         <span class="sum-rank">${rank}</span>
-                        <div class="sum-id"><div class="sum-model">${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civHtml}${r.alive ? '' : ` · <b style="color:#ff6b81">${t('spec.defeated')}</b>`}</div></div>
+                        <div class="sum-id"><div class="sum-model">${this.seatLogoHtml(r.ai.seat, 22)}${this.escapeHtml(r.model)}</div><div class="sum-civ">${this.teamDotHtml(r.ai.seat, 9)}${r.civHtml}${r.alive ? '' : ` · <b style="color:#ff6b81">${t('spec.defeated')}</b>`}</div></div>
                         <span class="sum-power" title="${t('sum.endScore')}">${r.power}</span>
                     </div>
                     <div class="sum-tags">${tagsHtml}</div>
@@ -9566,7 +9628,7 @@ class UIManager {
     // The recording's seats name the colours while the analyzer shows it (review #12).
     anUseIdentity() {
         const h = this.analyzer && this.analyzer.header;
-        if (typeof WarIdentity !== 'undefined') WarIdentity.use(((h && h.players) || []).map(p => ({ id: p.id, seat: p.seat, civ: p.civ })));
+        if (typeof WarIdentity !== 'undefined') WarIdentity.use(((h && h.players) || []).map(p => ({ id: p.id, seat: p.seat, civ: p.civ, model: p.model, name: p.name })));
     }
 
     anBuildStage(rec) {

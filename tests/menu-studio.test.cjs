@@ -103,7 +103,7 @@ function studioHarness(storeSeed = {}) {
     });
     scope.globalThis = scope;
     vm.runInContext(require('./lib/icons.cjs'), scope);
-    for (const f of ['js/i18n.js', 'js/civilizations.js', 'js/openai-ai.js', 'js/ui.js', 'js/mcp-ui.js', 'js/menu-studio.js']) {
+    for (const f of ['js/i18n.js', 'js/civilizations.js', 'js/openai-ai.js', 'js/model-logos.js', 'js/ui.js', 'js/mcp-ui.js', 'js/menu-studio.js']) {
         vm.runInContext(read(f), scope, { filename: f });
     }
     const UI = vm.runInContext('UIManager', scope);

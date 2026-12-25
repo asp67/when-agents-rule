@@ -2260,14 +2260,17 @@
         // the badge dissolves into the cloth instead of showing a wrong color.
         _flagTexture(seat,tint,unit=false) {
             if(!this._flagTextures)this._flagTextures=new Map();
-            const key=JSON.stringify([seat,tint,unit]);
+            const key=JSON.stringify([seat,tint,unit,this._logoKey(seat)]);
             if(this._flagTextures.has(key))return this._flagTextures.get(key);
             const tex=GLCore.createTextureFromCanvas(this.gl,this._flagCanvas(seat,tint,unit),{clamp:true});
             this._flagTextures.set(key,tex);return tex;
         }
 
-        // The flag's cloth: the cloth texture in the seat's colour with its badge printed on
-        // it. A building's flag is 0.85 x 0.55, so the badge is widened to stay round there.
+        // Which model logo a seat's cloth carries (js/model-logos.js); '' for its badge.
+        _logoKey(seat) { return window.ModelLogos ? ModelLogos.key(seat) : ''; }
+
+        // The flag's cloth: the cloth texture in the seat's colour with the logo of the model
+        // that plays it printed on it, or its badge without one. A building's flag is 0.85 x 0.55, so the badge is widened to stay round there.
         _flagCanvas(seat,tint,unit=false) {
             const c=document.createElement('canvas');c.width=256;c.height=unit?256:128;
             const ctx=c.getContext('2d');ctx.drawImage(TexGen.cloth(155),0,0,256,c.height);
@@ -2276,7 +2279,8 @@
             ctx.globalCompositeOperation='source-over';
             if(typeof drawTeamBadgeOnCanvas==='function'&&seat!=null){
                 ctx.save();ctx.translate(128,c.height/2);if(!unit)ctx.scale((256/.85)/(128/.55),1);
-                drawTeamBadgeOnCanvas(ctx,seat,0,0,unit?128:60,true);
+                if(!(window.ModelLogos&&ModelLogos.draw(ctx,seat,0,0,unit?92:52)))
+                    drawTeamBadgeOnCanvas(ctx,seat,0,0,unit?128:60,true);
                 ctx.restore();
             }
             return c;
@@ -2303,7 +2307,7 @@
             if(!this._flagURLs)this._flagURLs=new Map();
             // The first flags are asked for before the picture is decoded: those have none.
             const picture=swords&&typeof HudIcons!=='undefined'?HudIcons.image('army'):null;
-            const key=JSON.stringify([seat,tint,!!picture]);
+            const key=JSON.stringify([seat,tint,!!picture,this._logoKey(seat)]);
             if(this._flagURLs.has(key))return this._flagURLs.get(key);
             // A short blob: URL rather than a data: URL, since it is set on every frame.
             const c=this._flagCanvas(seat,tint,false),ctx=c.getContext('2d');
@@ -3803,7 +3807,8 @@
         // being so. Everything is re-tinted once then, never per frame.
         _refreshIdentity() {
             if (!window.WarIdentity) return;
-            const sig = WarIdentity.seats().map(s => s.id + ':' + s.civ + ':' + s.seat).join('|');
+            // A logo arriving, changing or being switched off is the same: new cloth for everyone.
+            const sig = WarIdentity.seats().map(s => s.id + ':' + s.civ + ':' + s.seat + ':' + this._logoKey(s.seat)).join('|');
             if (sig === this._identitySig) return;
             const first = this._identitySig === undefined;
             this._identitySig = sig;
@@ -4749,7 +4754,8 @@
             // without it, under a key of its own.
             const sign = typeof HudIcons !== 'undefined' ? HudIcons.iconOf('civ.' + civId + '.name') : null;
             const picture = sign ? HudIcons.image(sign) : null;
-            const key = civId + ':' + seat + (picture ? ':sign' : '');
+            const logo = building.seat != null ? this._logoKey(building.seat) : '';
+            const key = civId + ':' + seat + (picture ? ':sign' : '') + (logo ? ':' + logo : '');
             if (this._bannerTex.has(key)) return this._bannerTex.get(key);
             const civ = (typeof getCivilization === 'function') ? getCivilization(civId) : null;
             if (!civ) return null;
@@ -4770,10 +4776,13 @@
             // Seat badge at the left; the civ name fills the rest, shrinking to fit
             // beside it so it never collides with the mark or the border.
             const hasBadge = typeof drawTeamBadgeOnCanvas === 'function' && building.seat != null;
-            if (hasBadge) drawTeamBadgeOnCanvas(ctx, building.seat, 36, 32, 44, true);
+            // With a model logo the two stand side by side: the units and flags carry the logo
+            // alone, so this sign says which badge of the charts belongs to which army.
+            if (hasBadge) drawTeamBadgeOnCanvas(ctx, building.seat, logo ? 32 : 36, 32, logo ? 36 : 44, true);
+            if (logo) ModelLogos.draw(ctx, building.seat, 80, 32, 23);
             const label = (typeof t === 'function' ? t('civ.' + civId + '.name') : null) || civ.name || civId;
             const name = sign ? HudIcons.plain(label) : label;
-            const nameLeft = hasBadge ? 62 : 12, nameRight = 246, iconW = picture ? 50 : 0;
+            const nameLeft = logo ? 106 : hasBadge ? 62 : 12, nameRight = 246, iconW = picture ? 50 : 0;
             const maxW = nameRight - nameLeft - iconW;
             let fs = 30;
             ctx.textAlign = 'center';

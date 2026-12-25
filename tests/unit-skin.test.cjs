@@ -41,7 +41,11 @@ test('a unit is a mesh per material with the bone of every vertex in it: fewer d
         }
         for (const b of now.batches) {
             assert.equal(b.mesh.bones.length, b.mesh.positions.length / 3);
-            for (const i of b.mesh.bones) { const bone = nameOf(now, i); got[bone] = (got[bone] || 0) + 1; }
+            // The corners a painted cloth's front and back share are there twice, the copies
+            // last (build 1507): the picture reads the right way round from behind too.
+            const own = b.parts.reduce((n, p) => n + count(W, p), 0);
+            assert.ok(b.mesh.bones.length === own || b.badgePaint, name + ': only a painted cloth has copies');
+            for (const i of b.mesh.bones.slice(0, own)) { const bone = nameOf(now, i); got[bone] = (got[bone] || 0) + 1; }
         }
         assert.deepEqual(got, want, name);
         const real = now.bones.filter(b => b && b !== 'cape');

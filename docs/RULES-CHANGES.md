@@ -6,6 +6,22 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1507: the logo of a model on its army (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture only.
+
+- A library entry can carry a **logo**, picked from a file. The picture is cut to a circle, shrunk to a
+  few kilobytes and kept in this browser with the entry. The game ships no logos.
+- It stands on the chest, the cape and the flags of the army that model plays, in place of the seat
+  badge, and next to the model's name in the leaderboard, the results, the analyzer and the library.
+  The sign over a Town Center shows both. Charts and the minimap keep the badge.
+- A model without a logo, the rule-based AI and a human player keep the seat badge everywhere.
+- **Model logos** in the preferences and the view options switches them all off, for recordings that
+  should show no company's mark.
+- A recording finds its logos by the recorded model and name in the viewer's own library. Nothing about
+  logos is recorded or told to a model.
+- A picture on a unit's back reads the right way round.
+
 ## Build 1506: the light on the water keeps its shape at every zoom (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture only.

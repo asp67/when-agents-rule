@@ -82,7 +82,7 @@
                 const on = a.seatFilter === s.id, name = this.anSeatName(s), winner = won && won.playerId === s.id;
                 const tip = t(on ? 'anv.everyone' : 'anv.only', { s: name }) + ' · ' + this.anCivName(s.civ) + (winner ? ' · ' + t('anv.winner') : '');
                 return '<button type="button" class="an-who' + (on ? ' is-on' : a.seatFilter ? ' is-off' : '') + '" aria-pressed="' + on + '" title="' + esc(tip) + '" onclick="game.ui.anSetSeat(' + this.jsArg(on ? '*' : s.id) + ')">'
-                    + this.teamDotHtml(s.seat, 13) + '<span>' + esc(name) + '</span>' + (winner ? '<i aria-label="' + esc(t('anv.winner')) + '">' + HudIcons.mark('trophy') + '</i>' : '') + '</button>';
+                    + this.teamDotHtml(s.seat, 13) + this.seatLogoHtml(s.seat, 24) + '<span>' + esc(name) + '</span>' + (winner ? '<i aria-label="' + esc(t('anv.winner')) + '">' + HudIcons.mark('trophy') + '</i>' : '') + '</button>';
             }).join('');
             if (seats._html !== html) { seats._html = html; seats.innerHTML = html; }
             // What a reader must know before trusting the picture; the rest is in the Match tab.

@@ -482,6 +482,7 @@
                     <select class="ms-select" data-ms-k="prefScale">${['auto', 'regular', 'medium', 'small'].map(k => `<option value="${k}" ${vp.uiScale === k ? 'selected' : ''}>${e(t('art.ui_' + k))}</option>`).join('')}</select></label>
                 <label class="ms-check"><input type="checkbox" data-ms-k="prefShadows" ${r0.cloudShadows !== false ? 'checked' : ''}><span>${e(t('art.cloudShadows'))}</span></label>
                 <label class="ms-check"><input type="checkbox" data-ms-k="prefMotes" ${r0.weatherMotes !== false ? 'checked' : ''}><span>${e(t('art.weatherMotes'))}</span></label>
+                <label class="ms-check" title="${e(t('art.logosTip'))}"><input type="checkbox" data-ms-k="prefLogos" ${this.logosOn() ? 'checked' : ''}><span>${e(t('art.logos'))}</span></label>
                 <label class="ms-check"><input type="checkbox" data-ms-k="prefPulse" ${r0.tcThinkingPulse !== false ? 'checked' : ''}><span>${e(t('art.thinkingPulse'))}</span></label>
                 ${sound ? `<hr>
                 <h4>${e(t('audio.title'))}</h4>
@@ -1276,8 +1277,8 @@
                 const meta = [m.provider === 'mcp' ? 'MCP' : (m.provider || 'auto'), m.quantization, m.modelVersion].filter(Boolean).join(' · ');
                 const kindHtml = `<span class="ms-tile-kind">${this.msUiIcon(kindIcon)}<span>${e(kindLabel)}</span></span>`;
                 const inner = dense
-                    ? `<span class="ms-stack" style="gap:2px"><div class="ms-tile-title">${e(this.modelDisplayName(m, n))}</div><small class="ms-sub">${e(UIManager.inferModelCompany(m))}</small></span><span class="ms-stack" style="gap:2px">${kindHtml}<div class="ms-tile-sub ms-mono">${e(sub)}</div></span>`
-                    : `${this.msTileScene(kind)}${kindHtml}<div class="ms-tile-title">${e(this.modelDisplayName(m, n))}</div><div class="ms-tile-sub ms-mono">${e(sub)}</div>`;
+                    ? `<span class="ms-stack" style="gap:2px"><div class="ms-tile-title">${this.msLogo(m, 22)}${e(this.modelDisplayName(m, n))}</div><small class="ms-sub">${e(UIManager.inferModelCompany(m))}</small></span><span class="ms-stack" style="gap:2px">${kindHtml}<div class="ms-tile-sub ms-mono">${e(sub)}</div></span>`
+                    : `${this.msTileScene(kind)}${kindHtml}<div class="ms-tile-title">${this.msLogo(m, 22)}${e(this.modelDisplayName(m, n))}</div><div class="ms-tile-sub ms-mono">${e(sub)}</div>`;
                 return `<article class="ms-tile is-${kind} ${sel ? 'sel' : ''}">
                     <button type="button" class="ms-pin-btn ${m.pinned ? 'on' : ''}" data-ms-do="togglePin" data-ms-id="${m.id}" title="${e(t('ms.filter.pinned'))}" aria-pressed="${!!m.pinned}">${this.msUiIcon('star', m.pinned ? 'filled' : '')}</button>
                     <button type="button" class="ms-tile-pick" data-ms-do="selectModel" data-ms-id="${m.id}">
@@ -1322,7 +1323,7 @@
                     const isMcp = m.provider === 'mcp';
                     return `<tr class="${m.id === this._msSelectedModelId ? 'sel' : ''}" data-ms-row-model="${m.id}">
                         <td>${e(UIManager.inferModelCompany(m))}</td>
-                        <td><strong>${e(this.modelDisplayName(m, n))}</strong><div class="ms-sub ms-mono">${e(m.model || '')}</div></td>
+                        <td>${this.msLogo(m, 18)}<strong>${e(this.modelDisplayName(m, n))}</strong><div class="ms-sub ms-mono">${e(m.model || '')}</div></td>
                         <td>${e(isMcp ? 'MCP' : (m.provider || 'auto'))}</td>
                         <td class="ms-tnum">${isMcp ? '—' : e(m.contextSize || '65536')}</td>
                         <td class="ms-tnum">${isMcp ? '—' : e(m.maxTokens || '8192')}</td>
@@ -1388,6 +1389,20 @@
             return headHtml + `<div class="ms-panel-body">${bodyHtml}</div>` + footHtml;
         },
 
+        // In the lists; like everywhere outside the form below, only while logos are shown.
+        msLogo(m, px) { return this.logosOn() ? ModelLogos.html(m.logo, px) : ''; },
+        // The model's logo: what it looks like now, and the buttons to choose or remove it.
+        msLogoField(m) {
+            const e = s => this.escapeHtml(s), pic = ModelLogos.html(m.logo, 40);
+            return `<div class="ms-field"><span class="ms-field-label">${e(t('ms.logo'))}</span>
+                <div class="ms-row" style="gap:8px">
+                    ${pic || '<span class="ms-logo-none" aria-hidden="true"></span>'}
+                    <button type="button" class="ms-btn small" data-ms-do="logoPick" data-ms-id="${m.id}">${e(t(pic ? 'ms.logoChange' : 'ms.logoPick'))}</button>
+                    ${pic ? `<button type="button" class="ms-btn small" data-ms-do="logoDrop" data-ms-id="${m.id}">${e(t('ms.logoDrop'))}</button>` : ''}
+                </div>
+                <small class="ms-sub">${e(t('ms.logoNote'))}</small></div>`;
+        },
+
         msRenderMcpInspectorBody(m) {
             const e = s => this.escapeHtml(s == null ? '' : String(s));
             const shell = this.mcpShell();
@@ -1407,6 +1422,7 @@
                         <div class="ms-field"><label class="ms-field-label">${e(t('mcp.fHarness'))}</label><select class="ms-select" data-ms-m="${m.id}" data-ms-mf="harness">${harnessOpts}</select></div>
                         <div class="ms-field"><label class="ms-field-label">${e(t('mcp.fModel'))}</label><input type="text" class="ms-input" value="${e(m.model)}" data-ms-m="${m.id}" data-ms-mf="model" placeholder="${e(t('mcp.fModelPh'))}"></div>
                     </div>
+                    ${this.msLogoField(m)}
                     <div class="ms-g3" data-help-group="archival">
                         <div class="ms-field"><span class="ms-field-label"><span>${e(t('ar.fModelVersion'))}</span>${this.msTipBtn('archival')}</span><input type="text" class="ms-input" value="${e(m.modelVersion)}" data-ms-m="${m.id}" data-ms-mf="modelVersion" placeholder="${e(t('ar.fModelVersionPh'))}"></div>
                         <div class="ms-field"><label class="ms-field-label">${e(t('ar.fQuantization'))}</label><input type="text" class="ms-input" list="warQuantPresets" value="${e(m.quantization)}" data-ms-m="${m.id}" data-ms-mf="quantization" placeholder="${e(t('ar.fQuantizationPh'))}"></div>
@@ -1517,6 +1533,7 @@
                         <div class="ms-field" data-help-group="company"><span class="ms-field-label"><span>${e(t('ms.company'))}</span>${this.msTipBtn('company')}</span>
                             <input type="text" class="ms-input" list="warCompanyPresets" value="${e(m.company)}" data-ms-m="${m.id}" data-ms-mf="company" placeholder="${e(company)}"></div>
                     </div>
+                    ${this.msLogoField(m)}
                     <div class="ms-g2">
                         <div class="ms-field"><label class="ms-field-label">${e(t('ar.fProvider'))}</label><select class="ms-select" data-ms-m="${m.id}" data-ms-mf="provider">${this.providerOptionsHtml(m)}</select></div>
                         <div class="ms-field"><label class="ms-field-label">${e(t('ar.fEndpoint'))}</label><input type="text" class="ms-input mono" value="${e(m.endpoint)}" data-ms-m="${m.id}" data-ms-mf="endpoint" placeholder="https://api.example.com/v1"></div>
@@ -1994,6 +2011,8 @@
                     }
                     case 'removeModel': this.removeArenaModel(n); break;
                     case 'leaveLib': this.leaveModelLibrary(); break;
+                    case 'logoPick': this.pickModelLogo(n); break;
+                    case 'logoDrop': this.dropModelLogo(n); break;
                     case 'mdlToggle': this.mdlToggle(n); break;
                     case 'ctxMax': this.resetModelContextToMax(n); break;
                     case 'resetSampling': {
@@ -2084,6 +2103,7 @@
                     if (k === 'prefScale') { this.setUiScale(v); return; }
                     if (k === 'prefShadows') { if (this.game && this.game.renderer) this.game.renderer.cloudShadows = v; return; }
                     if (k === 'prefMotes') { if (this.game && this.game.renderer) this.game.renderer.weatherMotes = v; return; }
+                    if (k === 'prefLogos') { this.setLogos(v); return; }
                     if (k === 'prefPulse') { if (this.game && this.game.renderer) this.game.renderer.tcThinkingPulse = v; return; }
                     if (k === 'prefMute') {
                         if (this.game && this.game.sound) {
