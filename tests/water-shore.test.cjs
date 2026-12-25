@@ -208,3 +208,15 @@ test('sparkles are a pixel or so, quick and rare, and the path glows as the disc
     assert.match(s, /float facets\(vec2 q, vec2 step_\)/);
     assert.match(s, /facets\(q, i\), facets\(q, vec2\(j\.x, i\.y\)\), f\.x\), mix\(facets\(q, vec2\(i\.x, j\.y\)\), facets\(q, j\), f\.x\), f\.y\)/);
 });
+
+// Build 1505, asp67 with a picture across the island: in front "100% how I want it, the further
+// back behind the island looks blocky and weird".
+test('the waves of the path are flat far out too, and the near ones stay as they were', () => {
+    const s = shader(), [, nearWide, farWide, nearHigh, farHigh] = s.match(/vec2\(mix\(([\d.]+), ([\d.]+), away\)\*px\/1\.5, mix\(([\d.]+), ([\d.]+), away\)\*px/).map(Number);
+    assert.ok(farWide / farHigh > 6, 'wide streaks, not blocks: ' + farWide / farHigh);
+    assert.deepEqual([nearWide, nearHigh], [5, 2.2], 'in front as asp67 likes it');
+    assert.match(s, /away = smoothstep\(0\.10, 0\.03, flat_\);/, 'only where the water is seen all but edge on');
+    // Dark water stays between them.
+    const [, near, far] = s.match(/mix\(0\.92, mix\(([\d.]+), ([\d.]+), far_\), pow\(hit, 0\.38\)\)/).map(Number);
+    assert.ok(near === .56 && far > .40 && far < near);
+});

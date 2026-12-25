@@ -434,8 +434,10 @@
         float glints(vec2 at, float dist, float flat_) {
             const vec2 e = vec2(${Math.cos(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)}, ${Math.sin(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)});
             vec2 q = vec2(dot(at, vec2(-e.y, e.x)), dot(at, e));
-            float px = dist*0.00045;
-            vec2 lod = log2(max(vec2(1.0), vec2(5.0*px/1.5, 2.2*px/max(flat_, 0.01)/0.62))), i = floor(lod), f = lod - i;
+            // Far out they stay as flat as the near ones look, some eight times as wide as high; at two to
+            // one they stood in blocks (build 1505, asp67: "looks blocky").
+            float px = dist*0.00045, away = smoothstep(0.10, 0.03, flat_);
+            vec2 lod = log2(max(vec2(1.0), vec2(mix(5.0, 9.0, away)*px/1.5, mix(2.2, 1.15, away)*px/max(flat_, 0.01)/0.62))), i = floor(lod), f = lod - i;
             q /= vec2(1.5, 0.62);
             vec2 j = i + 1.0;
             return mix(mix(facets(q, i), facets(q, vec2(j.x, i.y)), f.x), mix(facets(q, vec2(i.x, j.y)), facets(q, j), f.x), f.y);
@@ -476,11 +478,11 @@
             vec2 to = normalize(at.xz), miss = h.xz + grad*h.y*0.5;                // times h.y: as an angle
             float across = dot(miss, vec2(-to.y, to.x))/max(up.y, 0.05), along = dot(miss, to), close = gathered(at.y), wide = h.y*0.085*mix(1.9, 1.0, close);
             float hit = exp(-0.5*across*across/(wide*wide + size*size))*exp(-0.5*along*along/(h.y*h.y*0.11));
-            float lift = sparks + (grain - 0.5)*0.30 - mix(0.92, mix(0.56, 0.36, far_), pow(hit, 0.38)), spark = smoothstep(0.0, 0.22, lift);
+            float lift = sparks + (grain - 0.5)*0.30 - mix(0.92, mix(0.56, 0.44, far_), pow(hit, 0.38)), spark = smoothstep(0.0, 0.22, lift);
             // The faint wide cone is a thing of the distance: looked down on, it would be loose specks.
             float faint = mix(0.34, 0.16, uNight)*smoothstep(0.45, 0.12, eye.y);
             float full = on*mix(faint, 1.0, close*close);
-            float shine = full*(hit*mix(0.10, 0.50, far_) + spark*smoothstep(0.004, 0.25, hit)*mix(1.0, 0.85, far_));
+            float shine = full*(hit*mix(0.10, 0.22, far_) + spark*smoothstep(0.004, 0.25, hit)*mix(1.0, 0.95, far_));
             // No wave is one flat colour: deep at its foot and at the edge of the path, the light's own
             // colour above, and where it mirrors the middle of the disc whiter than that.
             float crest = smoothstep(0.02, 0.40, lift), core = crest*smoothstep(0.10, 0.75, hit);

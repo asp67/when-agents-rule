@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1505: the far water shimmers like the near water (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture only.
+
+- Toward the horizon the lit waves in the path of light stood in blocks. They are fine, flat streaks
+  now, with dark water between them, as in front.
+
 ## Build 1504: the water glows like the light above it (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture only.
