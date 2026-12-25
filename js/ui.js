@@ -725,13 +725,14 @@ class UIManager {
         const on = this.turnBasedEnabled();
         // Both subfields belong to turn-based: the deadline, and lockstep, which needs
         // rounds to freeze the world between.
-        for (const id of ['setupRoundTimeout', 'setupLockstep']) {
+        for (const id of ['setupRoundTimeout', 'setupLockstep', 'setupMaxRounds']) {
             const el = document.getElementById(id);
             if (!el) continue;
             el.disabled = !on;
             const wrap = el.closest('.arena-subfield');
             if (wrap) wrap.classList.toggle('is-off', !on);
         }
+        this.syncRoundLimit();
     }
 
     // Seconds a seat gets to answer before the round resolves without it. Stored in
@@ -761,6 +762,39 @@ class UIManager {
         this.presetKeeps('roundTimeoutSec');
         this.saveSetup();
         if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
+    }
+
+    // The round limit of turn-based play (js/round-limit.js): rounds, or null for none.
+    maxRounds() {
+        const c = this._arenaConfig;
+        return this._setupMode !== 'campaign' && c && this.turnBasedEnabled() && typeof WarRoundLimit !== 'undefined' ? WarRoundLimit.of(c.maxRounds) : null;
+    }
+    skipClosingOn() { return !!(this._arenaConfig && this._arenaConfig.skipClosing); }
+    commitMaxRounds(el) {
+        if (!this._arenaConfig) return;
+        this._arenaConfig.maxRounds = WarRoundLimit.of(el && el.value);
+        this.presetKeeps('maxRounds');
+        this.saveSetup();
+        this.renderSetupOptions();
+    }
+    setSkipClosing(on) {
+        if (!this._arenaConfig) return;
+        this._arenaConfig.skipClosing = !!on;
+        this.saveSetup();
+        this.syncRoundLimit();
+    }
+    // The two fields, and what the limit comes to in requests.
+    syncRoundLimit() {
+        if (typeof WarRoundLimit === 'undefined') return;
+        const box = document.getElementById('setupMaxRounds'), skip = document.getElementById('setupSkipClosing'), note = document.getElementById('setupMaxRoundsNote');
+        const n = this.maxRounds();
+        if (box) box.value = (this._arenaConfig && WarRoundLimit.of(this._arenaConfig.maxRounds)) || '';
+        if (skip) { skip.checked = this.skipClosingOn(); skip.disabled = !n; }
+        if (!note) return;
+        const models = (this._arenaConfig && this._arenaConfig.models) || [];
+        const lanes = n && this._setupMode !== 'campaign' ? this.setupSlots().slice(0, this.setupSlotCount())
+            .map(s => models.find(m => m.id === s.control)).filter(m => m && m.provider !== 'mcp').map(m => this.laneCountOf(m)) : [];
+        note.textContent = lanes.length ? t('ar.maxRoundsNote', { n: WarRoundLimit.mostRequests(lanes, n, !this.skipClosingOn()) }) : '';
     }
 
     commitRoundTimeout(el) {
@@ -855,9 +889,10 @@ class UIManager {
         } else {
             const norm = (choice === 'maps3' || choice === '2x2em' || choice === '2x2mh') ? '2x2' : choice;
             if (norm !== '2x2' && norm !== 'full') return;
-            const keys = ['seriesMode','seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','lockstepSliceMs','seed'];
+            const keys = ['seriesMode','seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','lockstepSliceMs','maxRounds','seed'];
             if (!cfg.beforePreset) cfg.beforePreset = Object.fromEntries(keys.map(k => [k, cfg[k] === undefined ? null : cfg[k]]));
-            Object.assign(cfg, { turnBased: true, roundTimeoutSec: 180, lockstepSliceMs: 5000,
+            // A benchmark match is played out, so no round limit either.
+            Object.assign(cfg, { turnBased: true, roundTimeoutSec: 180, lockstepSliceMs: 5000, maxRounds: null,
                 seed: this.setupSeed() || 'war-01' });
             this.setSeriesChoice(norm);
         }
@@ -909,7 +944,7 @@ class UIManager {
         this.setSeriesChoice(v);
         // Out of the benchmark formats: what the preset switched on with them goes too.
         if (this._arenaConfig.beforePreset && !this.isStratifiedSeries()) {
-            this.restoreBeforePreset(['turnBased', 'roundTimeoutSec', 'lockstepSliceMs', 'seed']);
+            this.restoreBeforePreset(['turnBased', 'roundTimeoutSec', 'lockstepSliceMs', 'maxRounds', 'seed']);
             this.renderSetupOptions();
         }
         this.saveSetup();
@@ -5284,7 +5319,10 @@ class UIManager {
             board.innerHTML = '<span class="bb-clock"></span><span class="bb-cards"></span>';
             clockEl = board.children[0]; cardsEl = board.children[1];
         }
-        clockEl.textContent = clock ? clock.textContent : '';
+        // In turn-based play the round beside the time, and what it is played to.
+        const om = g.openAIAIManager, round = om && om.turnBased ? om._roundNo : 0, limit = om && om._limit;
+        clockEl.textContent = (clock ? clock.textContent : '')
+            + (round ? ' · ' + t('spec.round', { n: limit ? round + '/' + limit.rounds : round }) : '');
         if (this._broadcastSpeed && clockEl.nextSibling !== this._broadcastSpeed.el) clockEl.after(this._broadcastSpeed.el);
         if (this._broadcastCtl && this._broadcastCtl.parentNode !== board) board.appendChild(this._broadcastCtl);
         if (this._broadcastQuit && board.firstChild !== this._broadcastQuit) board.prepend(this._broadcastQuit);
@@ -6427,6 +6465,11 @@ class UIManager {
         return t(key) !== key ? key : 'sum.reason.gameover';
     }
     summaryReasonText(reason) { return t(this.summaryReasonKey(reason)); }
+    // The round limit that ended the match, or null.
+    endedByRoundLimit(reason) {
+        const l = this.game.openAIAIManager && this.game.openAIAIManager._limit;
+        return reason === 'manual' && l && l.reached ? l.rounds : null;
+    }
 
     // The live seat-health strip (review #11): how the seat's endpoint is doing right now,
     // from the same metrics the results screen shows. Only what has happened is shown --
@@ -6700,6 +6743,7 @@ class UIManager {
 
         reports.sort((a, b) => (b.isWinner - a.isWinner) || this.rankOrder(a, b) || (b.power - a.power));
 
+        const byLimit = this.endedByRoundLimit(reason);
         // Winner banner — or, in snapshot mode, the CURRENT leader (no crown).
         const wEl = document.getElementById('summaryWinner');
         if (snapshot) {
@@ -6729,7 +6773,7 @@ class UIManager {
         }
 
         document.getElementById('summarySub').innerHTML =
-            `${HudIcons.label(this.summaryReasonKey(reason))} &nbsp;·&nbsp; ${t('sum.duration')} ${durStr} &nbsp;·&nbsp; ${t('sum.models', { n: players.length })}`;
+            `${byLimit ? HudIcons.mark('pause') + this.escapeHtml(t('sum.roundLimit', { n: byLimit })) : HudIcons.label(this.summaryReasonKey(reason))} &nbsp;·&nbsp; ${t('sum.duration')} ${durStr} &nbsp;·&nbsp; ${t('sum.models', { n: players.length })}`;
 
         let html = '';
         reports.forEach((r, idx) => {
@@ -6807,7 +6851,7 @@ class UIManager {
         // snapshot export is correctly labeled by its reason; a real match end
         // re-renders and overwrites this with the final report).
         this._lastSummary = {
-            reports, reason, durStr, playerCount: players.length,
+            reports, reason, durStr, playerCount: players.length, roundLimit: byLimit,
             mapSeed: game.mapSeed || null,
             difficulty: game.difficulty || 'easy'
         };
@@ -9952,7 +9996,7 @@ class UIManager {
         if (r.type === 'intervention' || r.type === 'adaptation' || r.type === 'match_event') {
             const label = this.anTurnKindLabel(a.turnKind(r));
             const extra = r.params ? r.params.join(', ') : (r.factor != null ? String(r.factor)
-                : (r.speed != null ? this.simSpeedLabel(r.speed) + '× (' + this.simSpeedLabel(r.effective) + '×)' : (r.streak != null ? '×' + r.streak : '')));
+                : (r.rounds != null ? String(r.rounds) : r.speed != null ? this.simSpeedLabel(r.speed) + '× (' + this.simSpeedLabel(r.effective) + '×)' : (r.streak != null ? '×' + r.streak : '')));
             return head
                 + '<div class="an-d-sec"><span class="an-d-tag">' + esc(label) + '</span>'
                 + '<span class="an-d-cmd">' + esc(r.kind || '') + (extra ? ' · ' + esc(extra) : '') + '</span></div>'
@@ -10082,6 +10126,7 @@ class UIManager {
             type: 'results',
             at: Date.now(),
             outcome: s.reason || null,
+            ...(s.roundLimit ? { roundLimit: s.roundLimit } : {}),   // rounds, when the limit ended it
             duration: s.durStr || null,
             playerCount: s.playerCount || 0,
             mapSeed: s.mapSeed || null,
@@ -10195,7 +10240,7 @@ class UIManager {
         L.push(`# When Agents Rule — Arena Results`);
         L.push('');
         L.push(`- **Date:** ${human}`);
-        L.push(`- **Outcome:** ${this.summaryReasonText(reason)}`);
+        L.push(`- **Outcome:** ${summary.roundLimit ? t('sum.roundLimit', { n: summary.roundLimit }) : this.summaryReasonText(reason)}`);
         L.push(`- **Duration:** ${durStr}`);
         L.push(`- **Players:** ${playerCount}`);
         L.push(`- **Difficulty:** ${summary.difficulty || 'easy'}`);

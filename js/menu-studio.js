@@ -613,7 +613,7 @@
             if (sumTiming) {
                 if (this.turnBasedEnabled()) {
                     const ls = this.lockstepSliceMs();
-                    sumTiming.textContent = `${t('an.turnBased')} · ${this.roundTimeoutSeconds()}s · ${ls ? (ls / 1000) + 's ' + t('ar.fLockstep') : t('ms.lockstepOffShort')}`;
+                    sumTiming.textContent = `${t('an.turnBased')} · ${this.roundTimeoutSeconds()}s · ${ls ? (ls / 1000) + 's ' + t('ar.fLockstep') : t('ms.lockstepOffShort')}${this.maxRounds() ? ' · ' + t('ar.maxRoundsShort', { n: this.maxRounds() }) : ''}`;
                 } else {
                     sumTiming.textContent = t('an.realTime');
                 }

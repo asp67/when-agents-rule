@@ -443,6 +443,8 @@
             row('date', date ? new Date(date).toLocaleString(getUiLang(), { dateStyle: 'long', timeStyle: 'short' }) : '');
             row('length', mmss(st.duration));
             row('pace', h.turnBased == null ? '' : (h.turnBased ? t('an.turnBased') : t('an.realTime')) + (h.turnBased && h.lockstepSliceMs ? ' · ' + t('lu.lockstep', { n: h.lockstepSliceMs / 1000 }) : ''));
+            const limit = (a.markers || []).find(m => m.type === 'match_event' && m.kind === 'roundLimit');
+            row('roundLimit', limit ? limit.rounds : '');
             row('speed', h.simSpeed ? this.simSpeedLabel(h.simSpeed) + '×' : '');
             row('difficulty', h.difficulty);
             row('turns', st.total);

@@ -1449,6 +1449,8 @@ details.ms-fold.warn > summary > svg:first-child { color: var(--ms-amber); }
     min-width: 0;
 }
 .ms-setup-rail .arena-subfield input { max-width: none; min-height: 36px; }
+.ms-limit-note { display: block; color: var(--ms-sub); line-height: 1.35; }
+.ms-limit-note:empty { display: none; }
 .ms-setup-rail .diff-table {
     margin-top: 4px;
     padding: 8px 10px;

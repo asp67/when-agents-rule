@@ -6,6 +6,24 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1509: an optional round limit (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** A match without a limit is played exactly as before.
+
+- **Max rounds** in the arena setup, turn-based play only, empty by default. After that many rounds the
+  match ends as a manual end does: the highest score wins and the transcript is saved. In a series it
+  counts for each match.
+- It caps the cost of tests and demos. It is **not a benchmark mode**: the models are told of two ways to
+  win and not of the limit. The outcome stays `manual`, so the season and the recap leave these matches
+  out of the win comparison. The benchmark formats switch the limit off.
+- **Skip closing statements** ends a limited match without a last request to any seat, and without the
+  seat survey. A harness on the hub is still told that the match is over.
+- The transcript records the limit at the start (`match_event`, `roundLimit`) and in its results line
+  when the limit ended the match.
+- The broadcast board shows the round beside the clock in turn-based play.
+- It lives in `js/round-limit.js`, outside the hashed rule and harness files, so the contract
+  fingerprint is unchanged.
+
 ## Build 1508: leaving a benchmark format gives back your own settings (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** The arena setup only.
