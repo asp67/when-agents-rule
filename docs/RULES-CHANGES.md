@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1503: shine and sparkle on the water (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture only.
+
+- **Shine.** In the path of light below the sun or the moon a wave is no longer one flat colour: deep
+  at its foot, in the light's own colour above, and white where it mirrors the middle of the disc.
+  Finer ripples break up the large patches.
+- **Sparkle.** Here and there a wave throws the whole disc at the eye for the blink of one. The
+  sparkles stay within the path, get fewer as the disc sinks, and go out with it. A viewer who asked
+  the system for less motion sees none.
+- The moon's path stays silver. Width, gathering and fading of both paths are as before.
+- The light no longer lies on wet sand.
+
 ## Build 1502: arms with elbows, and riders who lean (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture only. The time between two blows, the

@@ -142,7 +142,7 @@ test('the light gathers on its way down: even, then a wide faint cone, then narr
     const [from, to] = s.match(/float gathered\(float y\) \{ return smoothstep\(([\d.]+), ([\d.]+), y\); \}/).slice(1).map(Number);
     const [, wave, spread] = s.match(/wide = h\.y\*([\d.]+)\*mix\(([\d.]+), 1\.0, close\);/).map(Number);
     const [day, night] = s.match(/float faint = mix\(([\d.]+), ([\d.]+), uNight\)\*smoothstep\(0\.45, 0\.12, eye\.y\);/).slice(1).map(Number);
-    assert.match(s, /float shine = on\*mix\(faint, 1\.0, close\*close\)\*\(/);
+    assert.match(s, /float full = on\*mix\(faint, 1\.0, close\*close\);\s+float shine = full\*\(/);
     const on = el => step(.72, .42, sin(el)), close = el => step(from, to, sin(el));
     // Water seen three degrees below the horizon.
     const width = (el, size) => Math.hypot(wave * (spread + (1 - spread) * close(el)) * (sin(el) + sin(3)), size);
@@ -159,4 +159,25 @@ test('the light gathers on its way down: even, then a wide faint cone, then narr
         }
         assert.ok(bright(1) > .95);
     }
+});
+
+// Build 1503, asp67: "currently it is a flat color, some shine maybe some sparkle".
+test('no lit wave is one flat colour, and sparkles come and go within the path', () => {
+    const s = shader(), body = s.slice(s.indexOf('vec3 lightPath('), s.indexOf('float shadowSample(')), one = s.slice(s.indexOf('float sparkle('), s.indexOf('vec3 lightPath('));
+    // Dark at the foot of a wave, the light's own colour above, whiter than that at the middle of the path.
+    assert.match(body, /tone = mix\(foot, light\*1\.15, crest\*\(0\.45 \+ 0\.55\*hit\)\)/);
+    assert.match(body, /core = crest\*crest\*smoothstep\(0\.25, 1\.0, hit\)/);
+    assert.match(body, /sea = mix\(sea, tone, min\(shine, 1\.0\)\) \+ hot\*full\*core\*0\.85;/);
+    // All of it goes with the share of the disc above the water and the gathering: nothing glints beside or after it.
+    assert.match(body, /full = on\*mix\(faint, 1\.0, close\*close\)/);
+    const [low, more] = body.match(/float many = uSparkle\*full\*\(([\d.]+) \+ ([\d.]+)\*still\)\*smoothstep\(0\.02, 0\.30, still\);/).slice(1).map(Number);
+    assert.ok(low > 0 && low + more < 1, 'never every cell at once');
+    assert.doesNotMatch(body.slice(body.indexOf('float aside'), body.indexOf('float many')), /grad/, 'a ripple does not cut a sparkle in two');
+    // Each starts from nothing and is out again before its place is given to another.
+    const [up, off, full] = one.match(/smoothstep\(0\.0, ([\d.]+), age\)\*smoothstep\(([\d.]+), ([\d.]+), age\)/).slice(1).map(Number);
+    assert.ok(up <= full && full < off && off < 1);
+    // The moon's stay silver: only its own light goes in, and white.
+    assert.match(s, /lightPath\(sea, uMoonDisc\.xyz, uAbove\.zw, [\d.]+, eye, grad, sparks, grain, far_, vec3\(0\.74,0\.83,0\.96\)/);
+    // Less motion asked for: no blinking.
+    assert.match(read('js/engine/gamerenderer.js'), /uSparkle, this\._reducedMotion \? 0 : 1\)/);
 });
