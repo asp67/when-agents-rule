@@ -67,7 +67,7 @@ test('the sky burns until just before the last of the sun is gone', () => {
     // The moon goes by the sun (build 1487, asp67: "60% of the sunsize"), its halo by the moon.
     assert.ok(Math.abs(K.MOON_SIZE - 0.0245 / 2 * .6 * .8) < 1e-9, 'a fifth smaller, as the sun (build 1496)');
     assert.match(s, /onDisc\(d, uMoonDisc\.xyz, \$\{EngineSky\.MOON_SIZE\}\)/); assert.doesNotMatch(s, /0?\.0195/);
-    assert.equal((s.match(/uMoonDisc\.xyz\), 0\.0\), \$\{halo\(/g) || []).length, 2);
+    assert.equal((s.match(/pow\(near_, \$\{halo\(/g) || []).length, 2); assert.match(s, /moonGlow\(max\(dot\(d, uMoonDisc\.xyz\), 0\.0\)\)/);
     assert.ok(K.burning(-0.6 * rim) > 0.98, 'and with only the last sliver left');
     assert.ok(K.burning(-1.82) < 0.5 && K.burning(-10) === 0, 'then it goes');
     for (let el = -12; el < 5; el += 0.1) assert.ok(K.burning(el + 0.1) >= K.burning(el) - 1e-12, 'without a flicker');
@@ -190,7 +190,7 @@ test('the glow lies over the rim of the sun, so no dark ring stands between the 
 test('the shine of the sun weakens toward the horizon and does not vanish', () => {
     const s = read('js/engine/sky.js'), light = t => t.split(',').map(Number).reduce((a, b) => a + b, 0);
     const [, near0, near1, wide0, wide1] = s.match(/c \+= uSunDisc\.w\*uDusk\*\(mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat\)[^;]*? \+ mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat\)/);
-    const [, air0, air1, haze0, haze1] = s.match(/c \+= uSunDisc\.w\*\(mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat_\)\*0\.42[^;]*? \+ mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat_\)\*0\.42/);
+    const [, air0, air1, haze0, haze1] = s.match(/return mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat_\)\*0\.42[^;]*? \+ mix\(vec3\(([^)]+)\), vec3\(([^)]+)\), heat_\)\*0\.42/);
     // At the rim all four layers of it lie on each other.
     const all = (near, wide, air, haze) => light(near) + light(wide) + .42 * (light(air) + light(haze));
     const low = all(near0, wide0, air0, haze0), high = all(near1, wide1, air1, haze1);

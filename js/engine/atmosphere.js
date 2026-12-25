@@ -425,16 +425,20 @@
         // until that is too small for the picture, then it doubles: near the horizon the glints stay
         // fine lines and never turn to flicker. Laid along the line sun and moon travel, so they lie
         // flat across the light. dist: from the eye, flat_: how steeply it looks down (sine).
+        // step_: how often a facet has doubled, across and along. Each step has its own place and drift, the
+        // same whichever side one comes from, so there is no seam where one takes over (build 1504).
+        float facets(vec2 q, vec2 step_) {
+            vec2 way = 1.0 - 2.0*mod(step_, 2.0);
+            return waveField(q/exp2(step_) + uTime*vec2(0.22, 0.75)*way + step_*vec2(7.3, 3.9)).x;
+        }
         float glints(vec2 at, float dist, float flat_) {
             const vec2 e = vec2(${Math.cos(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)}, ${Math.sin(window.EngineSky.PATH.east*Math.PI/180).toFixed(5)});
             vec2 q = vec2(dot(at, vec2(-e.y, e.x)), dot(at, e));
             float px = dist*0.00045;
             vec2 lod = log2(max(vec2(1.0), vec2(5.0*px/1.5, 2.2*px/max(flat_, 0.01)/0.62))), i = floor(lod), f = lod - i;
-            vec2 a = q/vec2(1.5, 0.62)/exp2(i), b = a*0.5;
-            vec2 t = uTime*vec2(0.22, 0.75);
-            float aa = waveField(a + t).x, ba = waveField(vec2(b.x, a.y) + vec2(-t.x, t.y*0.8) + 7.3).x;
-            float ab = waveField(vec2(a.x, b.y) + vec2(t.x, -t.y*0.7) + 3.9).x, bb = waveField(b - t + 11.1).x;
-            return mix(mix(aa, ba, f.x), mix(ab, bb, f.x), f.y);
+            q /= vec2(1.5, 0.62);
+            vec2 j = i + 1.0;
+            return mix(mix(facets(q, i), facets(q, vec2(j.x, i.y)), f.x), mix(facets(q, vec2(i.x, j.y)), facets(q, j), f.x), f.y);
         }
         // The light of a high sun lies evenly on the sea. On its way down it gathers below it: first in
         // a cone some six times as wide as in the end and hardly brighter than the water, then ever
@@ -444,20 +448,20 @@
         // now and then a facet throws the whole disc at the eye, for the blink of one. Counted out
         // by the direction one looks in, so a sparkle is as small near the horizon as at the shore.
         // at: across the path and down from the horizon, as angles. many: how many cells have one.
-        uniform float uSparkle;                 // 0 for a viewer who asked for less motion
+        // Tiny, quick and rare (build 1504, asp67): a point of a pixel or so with a breath of glow round it.
+        uniform float uSparkle;                 // a pixel of this picture, in thousandths of a radian; 0 for a viewer who asked for less motion
         float sparkle(vec2 at, float many) {
             vec2 q = at/vec2(0.0080, 0.0050), cell = floor(q);
             q.x += 0.5*mod(cell.y, 2.0); cell.x = floor(q.x);
-            float own = waveHash(cell + 17.0), life = uTime*(1.1 + 1.5*own) + own*31.0, turn = mod(floor(life), 64.0), age = fract(life);
+            float own = waveHash(cell + 17.0), life = uTime*(1.65 + 2.25*own) + own*31.0, turn = mod(floor(life), 64.0), age = fract(life);
             float pick = waveHash(cell + turn*vec2(3.7, 5.3) + 41.0);
             if (pick > many) return 0.0;
             float sure = smoothstep(0.0, 0.05, many - pick);      // comes and goes softly at the edge of the path
             vec2 off = q - cell - vec2(0.3 + 0.4*waveHash(cell.yx + turn + 5.0), 0.35 + 0.3*own);
-            // Most are a point; one in a few is bright enough to throw rays, longer to the sides.
-            float size = waveHash(cell + turn + 73.0); size = 0.35 + 0.65*size*size;
-            off = abs(off*vec2(8.0, 5.0));                      // in thousandths of a radian, some two and a half pixels each at 900 lines
-            float point = exp(-dot(off, off)*3.4), rays = exp(-off.x*1.05/size - off.y*off.y*22.0) + 0.7*exp(-off.y*1.5/size - off.x*off.x*22.0);
-            return sure*smoothstep(0.0, 0.16, age)*smoothstep(0.60, 0.18, age)*(point*(0.5 + size) + rays*size*1.1);
+            float size = waveHash(cell + turn + 73.0); size = 0.45 + 0.55*size*size;
+            off *= vec2(8.0, 5.0)/clamp(uSparkle, 0.24, 0.60);      // in pixels
+            float d = dot(off, off);
+            return sure*smoothstep(0.0, 0.16, age)*smoothstep(0.60, 0.18, age)*size*(exp(-d*1.5) + 0.17*exp(-sqrt(d)*1.1));
         }
         // A wave shows the sun to the eye when it leans just the right way. Under a low sun and near
         // the horizon only the waves right below it do, so the path is as narrow as the disc; it
@@ -465,7 +469,7 @@
         // While the disc sinks into the sea the path goes with it (build 1499): as wide as what still
         // stands on the waterline, as bright as what is left of the disc, and out with its last sliver.
         // up: its share and its width (EngineSky.above).
-        vec3 lightPath(vec3 sea, vec3 at, vec2 up, float size, vec3 eye, vec2 grad, float sparks, float grain, float far_, vec3 light, float on) {
+        vec3 lightPath(vec3 sea, vec3 at, vec2 up, float size, vec3 eye, vec2 grad, float sparks, float grain, float far_, vec3 light, float on, bool sun) {
             on *= up.x;
             if (on <= 0.0) return sea;
             vec3 h = eye + vec3(at.x, max(at.y, 0.0), at.z); h.y = max(h.y, 0.012);
@@ -476,19 +480,23 @@
             // The faint wide cone is a thing of the distance: looked down on, it would be loose specks.
             float faint = mix(0.34, 0.16, uNight)*smoothstep(0.45, 0.12, eye.y);
             float full = on*mix(faint, 1.0, close*close);
-            float shine = full*(hit*mix(0.10, 0.50, far_) + spark*smoothstep(0.004, 0.25, hit)*mix(1.0, 0.60, far_));
+            float shine = full*(hit*mix(0.10, 0.50, far_) + spark*smoothstep(0.004, 0.25, hit)*mix(1.0, 0.85, far_));
             // No wave is one flat colour: deep at its foot and at the edge of the path, the light's own
             // colour above, and where it mirrors the middle of the disc whiter than that.
-            float crest = smoothstep(0.02, 0.46, lift), core = crest*crest*smoothstep(0.25, 1.0, hit);
-            vec3 hot = mix(light, vec3(1.0), 0.45), foot = light*mix(light, vec3(1.0), 0.35)*mix(vec3(0.62), vec3(0.74,0.46,0.27), uDuskNow);
+            float crest = smoothstep(0.02, 0.40, lift), core = crest*smoothstep(0.10, 0.75, hit);
+            vec3 hot = mix(light, vec3(1.0), 0.60), foot = light*mix(light, vec3(1.0), 0.35)*mix(vec3(0.62), vec3(0.74,0.46,0.27), uDuskNow);
             vec3 tone = mix(foot, light*1.15, crest*(0.45 + 0.55*hit));
-            sea = mix(sea, tone, min(shine, 1.0)) + hot*full*core*0.85;
-            // Where they may stand goes by the still water, so no ripple cuts one in two.
+            sea = mix(sea, tone, min(shine, 1.0)) + hot*full*core*1.25;
             float aside = dot(h.xz, vec2(-to.y, to.x))/max(up.y, 0.05), ahead = dot(h.xz, to);
             float still = exp(-0.5*aside*aside/(wide*wide + size*size))*exp(-0.5*ahead*ahead/(h.y*h.y*0.11));
-            float many = uSparkle*full*(0.12 + 0.63*still)*smoothstep(0.02, 0.30, still);
+            // The path is a copy of the disc, and glows like it: the glow of the sky round sun or moon, laid
+            // round the path and riding on the waves. The sea is no mirror: farther out it gives less back.
+            float off_ = length(vec2(max(0.0, abs(aside) - 0.8*wide), 0.3*(eye.y - at.y)));
+            sea += full*(0.55 + 0.90*sparks)*exp(-off_*11.0)*(sun ? sunGlow(off_) : moonGlow(cos(min(off_, 1.5))));
+            // Where a sparkle may stand goes by the still water, so no ripple cuts one in two.
+            float many = step(0.001, uSparkle)*full*(0.054 + 0.282*still)*smoothstep(0.02, 0.30, still);
             vec2 seen = vec2(dot(eye.xz, vec2(-to.y, to.x))/max(length(eye.xz), 0.001), eye.y);
-            return sea + hot*sparkle(seen, many)*mix(0.45, 1.0, smoothstep(-0.26, 0.04, lift))*3.2;
+            return sea + hot*sparkle(seen, many)*mix(0.45, 1.0, smoothstep(-0.26, 0.04, lift))*9.0;
         }
         float shadowSample(vec2 uv, float depth) {
             vec2 enc = texture2D(uShadowMap, uv).rg;
@@ -980,8 +988,8 @@
                     if (sunOn + moonOn > 0.0) {
                         float far_ = smoothstep(0.16, 0.02, eye.y), away = distance(uEye,vWorld), sparks = glints(vWorld.xz, away, eye.y), grain = glints(vWorld.xz*2.6 + 31.0, away*1.3, eye.y);
                         float hot = smoothstep(0.004, 0.10, uSunDisc.y), wet = smoothstep(0.35, 0.95, water);      // not on wet sand
-                        sea = lightPath(sea, uSunDisc.xyz, uAbove.xy, 0.0085, eye, grad, sparks, grain, far_, mix(vec3(1.0,0.60,0.20), vec3(1.0,0.97,0.88), hot), sunOn*wet);
-                        sea = lightPath(sea, uMoonDisc.xyz, uAbove.zw, 0.0055, eye, grad, sparks, grain, far_, vec3(0.74,0.83,0.96), moonOn*0.85*wet);
+                        sea = lightPath(sea, uSunDisc.xyz, uAbove.xy, 0.0085, eye, grad, sparks, grain, far_, mix(vec3(1.0,0.68,0.25), vec3(1.0,0.97,0.88), hot), sunOn*wet, true);
+                        sea = lightPath(sea, uMoonDisc.xyz, uAbove.zw, 0.0055, eye, grad, sparks, grain, far_, vec3(0.74,0.83,0.96), moonOn*0.85*wet, false);
                     }
                 }
                 // The sun on the sea: the tight glint it always had, and with it glitter --

@@ -166,11 +166,11 @@ test('no lit wave is one flat colour, and sparkles come and go within the path',
     const s = shader(), body = s.slice(s.indexOf('vec3 lightPath('), s.indexOf('float shadowSample(')), one = s.slice(s.indexOf('float sparkle('), s.indexOf('vec3 lightPath('));
     // Dark at the foot of a wave, the light's own colour above, whiter than that at the middle of the path.
     assert.match(body, /tone = mix\(foot, light\*1\.15, crest\*\(0\.45 \+ 0\.55\*hit\)\)/);
-    assert.match(body, /core = crest\*crest\*smoothstep\(0\.25, 1\.0, hit\)/);
-    assert.match(body, /sea = mix\(sea, tone, min\(shine, 1\.0\)\) \+ hot\*full\*core\*0\.85;/);
+    assert.match(body, /core = crest\*smoothstep\(0\.10, 0\.75, hit\)/);
+    assert.match(body, /sea = mix\(sea, tone, min\(shine, 1\.0\)\) \+ hot\*full\*core\*1\.25;/);
     // All of it goes with the share of the disc above the water and the gathering: nothing glints beside or after it.
     assert.match(body, /full = on\*mix\(faint, 1\.0, close\*close\)/);
-    const [low, more] = body.match(/float many = uSparkle\*full\*\(([\d.]+) \+ ([\d.]+)\*still\)\*smoothstep\(0\.02, 0\.30, still\);/).slice(1).map(Number);
+    const [low, more] = body.match(/float many = step\(0\.001, uSparkle\)\*full\*\(([\d.]+) \+ ([\d.]+)\*still\)\*smoothstep\(0\.02, 0\.30, still\);/).slice(1).map(Number);
     assert.ok(low > 0 && low + more < 1, 'never every cell at once');
     assert.doesNotMatch(body.slice(body.indexOf('float aside'), body.indexOf('float many')), /grad/, 'a ripple does not cut a sparkle in two');
     // Each starts from nothing and is out again before its place is given to another.
@@ -179,5 +179,32 @@ test('no lit wave is one flat colour, and sparkles come and go within the path',
     // The moon's stay silver: only its own light goes in, and white.
     assert.match(s, /lightPath\(sea, uMoonDisc\.xyz, uAbove\.zw, [\d.]+, eye, grad, sparks, grain, far_, vec3\(0\.74,0\.83,0\.96\)/);
     // Less motion asked for: no blinking.
-    assert.match(read('js/engine/gamerenderer.js'), /uSparkle, this\._reducedMotion \? 0 : 1\)/);
+    assert.match(read('js/engine/gamerenderer.js'), /uSparkle, this\._reducedMotion \? 0 : 349 \/ \(this\.PH \|\| this\.H \|\| 900\)\)/);
+});
+
+// Build 1504, asp67: sparkles "much much smaller and 50% faster and 33% less frequent", and a
+// reflection with "as much glow as the sun / moon, alas it is a reflection copy of it".
+test('sparkles are a pixel or so, quick and rare, and the path glows as the disc above it does', () => {
+    const s = shader(), one = s.slice(s.indexOf('float sparkle('), s.indexOf('vec3 lightPath(')), body = s.slice(s.indexOf('vec3 lightPath('), s.indexOf('float shadowSample('));
+    // Build 1503 had a rate of 1.1 + 1.5 and a share of 0.12 + 0.63: half as fast again, and of the
+    // flashes in a second a third fewer.
+    const [slow, more] = one.match(/life = uTime\*\(([\d.]+) \+ ([\d.]+)\*own\)/).slice(1).map(Number), [low, high] = body.match(/full\*\(([\d.]+) \+ ([\d.]+)\*still\)/).slice(1).map(Number);
+    assert.ok(Math.abs(slow / 1.1 - 1.5) < .01 && Math.abs(more / 1.5 - 1.5) < .01);
+    for (const r of [low / .12, high / .63]) assert.ok(Math.abs(r * 1.5 - .67) < .01, 'a third fewer: ' + r * 1.5);
+    // Half as bright within a pixel of its middle, whatever the size of the picture.
+    assert.match(one, /off \*= vec2\(8\.0, 5\.0\)\/clamp\(uSparkle, 0\.24, 0\.60\);/);
+    const fall = +one.match(/exp\(-d\*([\d.]+)\)/)[1];
+    assert.ok(Math.sqrt(Math.log(2) / fall) < 1);
+    // The glow is not a second recipe: the sky and the sea call the same one, and only the sky's file has it.
+    assert.match(body, /\(sun \? sunGlow\(off_\) : moonGlow\(cos\(min\(off_, 1\.5\)\)\)\)/);
+    const sky = read('js/engine/sky.js');
+    for (const glow of ['sunGlow', 'moonGlow']) {
+        assert.equal(sky.split('vec3 ' + glow + '(').length, 2, glow);
+        assert.ok(sky.split(glow + '(').length > 2, 'the sky takes it too');
+        assert.doesNotMatch(read('js/engine/atmosphere.js'), new RegExp('vec3 ' + glow));
+    }
+    assert.match(body, /sea \+= full\*/, 'and it goes out with the disc');
+    // The two sizes of wave that are blended meet: a step has one place and one drift, whoever asks for it.
+    assert.match(s, /float facets\(vec2 q, vec2 step_\)/);
+    assert.match(s, /facets\(q, i\), facets\(q, vec2\(j\.x, i\.y\)\), f\.x\), mix\(facets\(q, vec2\(i\.x, j\.y\)\), facets\(q, j\), f\.x\), f\.y\)/);
 });

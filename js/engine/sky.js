@@ -124,6 +124,14 @@
         // degrees up, as white light. Its disc and its glow go by this together.
         float sunSize() { return ${EngineSky.SUN_SIZE.high.toFixed(5)} + ${(EngineSky.SUN_SIZE.low - EngineSky.SUN_SIZE.high).toFixed(5)}*exp(-max(0.0, uSunDisc.y)*${EngineSky.SUN_SIZE.fall.toFixed(2)}); }      // EngineSky.sunSize
         float sunHeat() { return smoothstep(0.004, 0.066, uSunDisc.y); }
+        // What each gives the air round it, off_ away from its middle (an angle). The sea copies the very
+        // same onto its path of light (build 1504).
+        vec3 sunGlow(float off_) {
+            float heat_ = sunHeat();
+            return mix(vec3(0.80,0.33,0.07), vec3(0.62,0.50,0.32), heat_)*0.42*exp(-max(0.0, off_ - 1.06*sunSize())*26.0) + mix(vec3(0.62,0.20,0.03), vec3(0.62,0.44,0.20), heat_)*0.42*exp(-off_*6.0);
+        }
+        // near_: the cosine of that angle.
+        vec3 moonGlow(float near_) { return vec3(0.16,0.20,0.27)*(0.45*pow(near_, ${halo(.061)}) + 0.9*pow(near_, ${halo(.61)})); }
         // moon: how much of the moon's halo. The sea mirrors only what the disc above it still gives.
         vec3 skyColour(vec3 d, float moon) {
             float h = max(d.y, 0.0);
@@ -138,8 +146,8 @@
             // it is high, as haze over water does.
             float off_ = length(vec2(acos(min(near_, 1.0)), (d.y - uSunDisc.y)*0.9));
             float heat_ = sunHeat();
-            c += uSunDisc.w*(mix(vec3(0.80,0.33,0.07), vec3(0.62,0.50,0.32), heat_)*0.42*exp(-max(0.0, off_ - 1.06*sunSize())*26.0) + mix(vec3(0.62,0.20,0.03), vec3(0.62,0.44,0.20), heat_)*0.42*exp(-off_*6.0));
-            c += vec3(0.16,0.20,0.27)*moon*(0.45*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.061)}) + 0.9*pow(max(dot(d, uMoonDisc.xyz), 0.0), ${halo(.61)}));
+            c += uSunDisc.w*sunGlow(off_);
+            c += moon*moonGlow(max(dot(d, uMoonDisc.xyz), 0.0));
             // At dusk the sky keeps its deep colour round the sun and leaves the white to it.
             c /= 1.0 + 1.25*uDuskNow*(1.0 - 0.8*heat_*uSunDisc.w*exp(-off_*6.0))*max(0.0, max(c.r, max(c.g, c.b)) - 0.68 - 0.26*uSunDisc.w*exp(-off_*8.0));
             return c;

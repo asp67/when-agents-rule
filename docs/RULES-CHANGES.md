@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1504: the water glows like the light above it (25 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture only.
+
+- **Sparkles** are a point of a pixel or so now, half as fast again, and a third fewer flash in a
+  second. Each is brighter, with a breath of glow round it.
+- **Glow.** The path of light carries the same glow the sky has round the sun or the moon, by the same
+  formula, and its crests are as bright as the disc.
+- Two sizes of wave no longer meet in a hard line where the finer one ends.
+
 ## Build 1503: shine and sparkle on the water (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture only.
