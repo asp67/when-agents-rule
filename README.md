@@ -557,6 +557,10 @@ Similar arenas, different games — worth knowing, and worth crediting:
 
 Issues and PRs welcome — new providers, harnesses, civilizations, balance tweaks, better metrics, or translations. Keep it dependency-free and build-step-free where possible.
 
+**Contributors**
+
+- **Erasmo Gusmao** (GitHub: [ErasmoGusmao](https://github.com/ErasmoGusmao)) — Brazilian Portuguese: proofread the whole interface and chose its terms, found several bugs on the way, and suggested the round limit.
+
 ## 📜 License
 
 [MIT](LICENSE) © 2026 asp67
