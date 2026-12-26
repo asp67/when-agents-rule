@@ -11,7 +11,7 @@ const FOOT = { shoulder: [.34, 1.22, 0], elbow: [.34, 1.0, 0], hand: [.37, .77, 
 const CYCLE = Array.from({ length: 40 }, (_, i) => i / 40);
 
 test('upper arm and forearm stay joined at the elbow, and keep their length, whatever a unit does', () => {
-    const jobs = [['worker', 'harvest', {}], ['infantry', 'attack', {}], ['infantry', 'attack', { shield: true }], ['infantry', 'attack', { spear: true, shield: true }], ['infantry', 'attack', { twohand: true }],
+    const jobs = [['worker', 'harvest', {}], ['infantry', 'attack', {}], ['infantry', 'attack', { shield: true }], ['infantry', 'attack', { spear: .42, shield: true }], ['infantry', 'attack', { twohand: true }],
         ['ranged', 'attack', { sling: true }], ['ranged', 'shoot', {}], ['ranged', 'shoot', { longbow: true }], ['ranged', 'shoot', { crossbow: true }], ['priest', 'channel', {}], ['infantry', 'idle', {}], ['cavalry', 'attack', {}], ['cavalry', 'attack', { cart: true }]];
     for (const [type, anim, o] of jobs) for (const strike of CYCLE) {
         const { mats } = U.pose(type, anim, strike * 2, 0, { ...o, strike }), J = type === 'cavalry' ? RIDER : FOOT;
@@ -27,7 +27,7 @@ test('upper arm and forearm stay joined at the elbow, and keep their length, wha
 test('blows and work go in one plane, close to the body: the elbow does not stick out to the side', () => {
     // How far the upper arm points outward, seen from above the direction the unit faces.
     const out = (mats, J) => { const d = minus(at(mats.armR, J.elbow), at(mats.armR, J.shoulder)); return Math.asin(d[0] / len(d)) * 180 / Math.PI; };
-    for (const [type, anim, o, most] of [['worker', 'harvest', {}, 5], ['infantry', 'attack', { shield: true }, 6], ['infantry', 'attack', { spear: true, shield: true }, 6]])
+    for (const [type, anim, o, most] of [['worker', 'harvest', {}, 5], ['infantry', 'attack', { shield: true }, 6], ['infantry', 'attack', { spear: .42, shield: true }, 6]])
         for (const strike of CYCLE) { const a = out(U.pose(type, anim, strike * 1.2, 0, { ...o, strike }).mats, FOOT); assert.ok(a > -8 && a < most, `${type} ${anim} at ${strike}: ${a.toFixed(1)} degrees`); }
     // On horseback the upper arm is made at an angle that clears the horse; it opens little further.
     const made = Math.asin((RIDER.elbow[0] - RIDER.shoulder[0]) / len(minus(RIDER.elbow, RIDER.shoulder))) * 180 / Math.PI;

@@ -25,7 +25,7 @@ const RANGED = ['archer', 'crossbowman', 'elite_archer', 'plumed_archer', 'sling
 const HORSE = ['scout_cavalry', 'cavalry', 'heavy_cavalry', 'equites', 'horse_carriage'];
 const ALL = [['worker', 'worker'], ['priest', 'priest'], ...FOOT.map(u => ['infantry', u]), ...RANGED.map(u => ['ranged', u]), ...HORSE.map(u => ['cavalry', u])];
 const action = (type, unit) => type === 'priest' ? 'channel' : type === 'ranged' && unit !== 'slinger' && unit !== 'axe_thrower' ? 'shoot' : 'attack';
-const pose = (type, unit, anim, extra = {}) => U.pose(type, anim, 0.4, 0, { stride: 0.7, stepWeight: anim === 'walk' ? 1 : 0, spear: !!U.SPEARMEN[unit],
+const pose = (type, unit, anim, extra = {}) => U.pose(type, anim, 0.4, 0, { stride: 0.7, stepWeight: anim === 'walk' ? 1 : 0, spear: U.SPEARMEN[unit],
     sling: unit === 'slinger', crossbow: unit === 'crossbowman', cart: unit === 'horse_carriage', twohand: unit === 'samurai',
     longbow: unit === 'elite_archer' || unit === 'plumed_archer', ...extra }).mats;
 const held = parts => parts.filter(p => p.attachment);
@@ -83,6 +83,30 @@ test('spears and lances thrust: level through the blow, furthest forward when th
     for (const [p, q] of [[0.15999, 0.16001], [0.79999, 0.80001], [0.99999, 0]]) {
         const [a, b] = [p, q].map(strike => pose('infantry', 'hoplite', 'attack', { strike }).foreR);
         assert.ok(Array.from(a).every((v, i) => Math.abs(v - b[i]) < 1e-3), 'no jump at ' + p);
+    }
+});
+
+test('no weapon has a gap in it, from butt to point', () => {
+    for (const [type, unit] of ALL) for (const age of AGES) {
+        const pieces = held(U.parts(type, { civ: 'roman', unit, age, metal: age === 'iron' ? 'iron' : 'bronze' }));
+        if (!/spear|sword|lance|javelin|axe|club|mallet/.test(pieces[0].attachment)) continue;
+        const spans = pieces.filter(p => !p.arrow).map(p => along([p])).sort((a, b) => a[0] - b[0]);
+        let end = spans[0][1];
+        for (const [lo, hi] of spans) { assert.ok(lo < end + 0.004, `${unit} ${age}: nothing between ${end.toFixed(3)} and ${lo.toFixed(3)}`); end = Math.max(end, hi); }
+    }
+});
+
+// The legionary and the Roman warrior share helmet and shield (build 1515).
+test('the legionary carries his pilum upright, its point above the helmet, and nobody takes it for a sword', () => {
+    const weapon = unit => held(U.parts('infantry', { civ: 'roman', unit, age: 'bronze', metal: 'bronze' }));
+    assert.equal(weapon('warrior')[0].attachment, 'sword');
+    assert.equal(weapon('legionary')[0].attachment, 'spear');
+    const shank = weapon('legionary').find(p => p.kind === 'cylinder' && p.tex === 'bronze'), shaft = weapon('legionary').find(p => p.kind === 'cylinder' && p.tex === 'wood');
+    assert.ok(shank.args[1] < shaft.args[1] && shank.args[2] > 0.5, 'a long bare shank of metal, thinner than the shaft');
+    for (const [anim, extra] of [['idle', {}], ...[0, .6, 1.2, 1.8, 2.4].map(stride => ['walk', { stride }])]) {
+        const p = weapon('legionary')[0], f = M.multiply(pose('infantry', 'legionary', anim, extra)[p.bone], p.gripFrame), a = at(f, [0, 0, 0]), b = at(f, [0, 1.54, 0]);
+        assert.ok(b[1] > 2.0, `${anim}: the point is at ${b[1].toFixed(2)}`);
+        assert.ok(Math.abs(Math.atan2(b[2] - a[2], b[1] - a[1])) < 0.4, `${anim}: ${Math.atan2(b[2] - a[2], b[1] - a[1]).toFixed(2)} from upright`);
     }
 });
 

@@ -260,6 +260,18 @@
         if(elite) strip(q,'cloth',[[0,0,.016,.083],[.245,.04,.008,.006]],
             {y:reach-.11,rx:HPI,team:true});
     }
+    // The legionary's pilum (build 1515): a stout shaft up to a wooden block, then a long bare
+    // shank of thin metal with a small head. He carries it upright (SPEARMEN), so the point
+    // stands above his helmet: leaning forward it hid behind him, seen from the front.
+    function pilum(q) {
+        part(q,'cylinder',[.030,.035,1.10,6],'wood',{y:.05});
+        strip(q,'iron',[[-.12,0,.004,.004],[-.02,0,.034,.034],[.05,0,.031,.031]],{y:-.48},true);
+        part(q,'frustum',[.115,.115,.066,.066,.20],'wood',{y:.555});
+        band(q,.575,.062,.036); band(q,.75,.046,.032);
+        part(q,'cylinder',[.021,.026,.62,6],'iron',{y:1.05});
+        strip(q,'iron',[[0,0,.058,.058],[.20,0,.004,.004]],{y:1.34},true);
+        band(q,0,.033,.24);
+    }
     const SPEARS={hoplite:[1.02,.52],phalanx:[1.30,.60],javelin:[.98,.34],spear:[1.18,.38],lance:[1.33,.42],chariot:[1.20,.36]};
     // The palm that carries a long shaft turns with the shaft, on a wrist of its own.
     const onWrist=(p,grip,bone='foreR')=>{
@@ -268,10 +280,11 @@
     };
     function sidearm(q,o) {
         if(o.unit==='berserker') return axe(q,'iron',true);
+        if(o.unit==='legionary') return pilum(q);
         if(o.unit==='hoplite'||o.unit==='phalanx') return pole(q,...SPEARS[o.unit]);
         part(q,'cylinder',[.035,.035,.23,6],'leather',{});
-        const curved=o.unit==='samurai', short=o.unit==='legionary', mac=o.unit==='jaguar_warrior';
-        const length=short?.65:.82;
+        const curved=o.unit==='samurai', mac=o.unit==='jaguar_warrior';
+        const length=.82;
         if(!mac) {
             // Oriented 90° around the long axis so the sharp cutting edge leads the +Z swing.
             part(q,'box',[.081,.051,curved?.165:.247],'gold',{y:.119});
@@ -598,10 +611,10 @@
                     for(const dy of [-1,1]) for(const side of [-1,1])   // the wings
                         part(p,'box',[.025,.24,.02],'gold',{x:shieldX+side*.05,y:.99+dy*.22,z:.255,rz:side*dy*.55,...L});
                 } else ownShield(p,o.civ);
-                const name=o.unit==='berserker'?'axe':o.unit==='hoplite'||o.unit==='phalanx'?'spear':o.unit==='jaguar_warrior'?'club':'sword';
+                const name=o.unit==='berserker'?'axe':EngineUnits.SPEARMEN[o.unit]?'spear':o.unit==='jaguar_warrior'?'club':'sword';
                 const wide=name!=='spear';
                 held(p,name,onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>samurai?katana(q):o.civ==='egyptian'&&name==='sword'?khopesh(q):sidearm(q,o),
-                    wide?.84:SPEAR_REST,samurai?0:wide?-.24:null);
+                    wide?.84:EngineUnits.SPEARMEN[o.unit],samurai?0:wide?-.24:null);
                 if(tier>=3) {
                     part(p,'cylinder',[.245,.25,.035,12],'gold',{y:1.28,sz:.80});
                     for(const side of [-1,1]) oval(p,'iron',side*.13,.33,.07,.105,.16,.09,{bone:side<0?'shinL':'shinR'});
@@ -1257,7 +1270,8 @@
         const k = (p - 0.88) / 0.12;
         return [-2.30 + 1.15 * k, -4 * Math.PI - 2.2 * k];
     };
-    EngineUnits.SPEARMEN = Object.freeze({ hoplite: true, phalanx: true });
+    // Who carries a spear on foot, and how far forward it leans while he is not fighting.
+    EngineUnits.SPEARMEN = Object.freeze({ hoplite: SPEAR_REST, phalanx: SPEAR_REST, legionary: .06 });
     // opts.m3: the matrix makers to use. The renderer passes its frame's scratch row
     // (M3D.scratch), since it copies a pose into the unit's bones at once; anyone who
     // keeps a pose leaves it out and gets matrices of its own.
@@ -1372,7 +1386,7 @@
             const base=mats.body=m3.rotateAround(m3.multiply(m3.rotationY(yaw),m3.rotationX(lean)),0,.70,0);
             if (opts.spear) {
                 bendArm(m3,mats,'R',by(.25,.80,-1.20),by(1.20,1.50,.12),base,-yaw);
-                gripOf(m3,mats,'R',null,1.55-SPEAR_REST);
+                gripOf(m3,mats,'R',null,1.55-opts.spear);
             } else if (opts.sling) {
                 const [arm,pouch]=EngineUnits.slingAngles(p);
                 bendArm(m3,mats,'R',arm*.92,.18+.40*(1-hit),base,-yaw);
@@ -1578,7 +1592,7 @@
         const back=.12+.26*c;
         if (o.spear) bendArm(m3,mats,'R',mix(back-.1+swingR*.5,.62+.12*sin,k),mix(foldR,1.42,k),body);
         else bendArm(m3,mats,'R',mix(back+swingR*(pole ? .5 : 1),-1.95+.10*Math.sin(beat+.6),k),mix(foldR,.70+.14*Math.sin(beat+.2),k),body);
-        gripOf(m3,mats,'R',null,pole ? mix(swingR*.2,1.40+.18*k-SPEAR_REST,k) : mix(swingR*.55-.42*c+(cross ? .10 : 0),-.10+.10*Math.sin(beat)-(o.club?.70:.84),k));
+        gripOf(m3,mats,'R',null,pole ? mix(swingR*.2,1.40+.18*k-(o.spear||SPEAR_REST),k) : mix(swingR*.55-.42*c+(cross ? .10 : 0),-.10+.10*Math.sin(beat)-(o.club?.70:.84),k));
         if (o.shield) { bendArm(m3,mats,'L',mix(.12-swingL*.35,-.12-.12*sin,k),mix(1.42+.08*c,1.60,k),body); shieldOf(m3,mats,body,mix(0,-.10,k)); }
         else { bendArm(m3,mats,'L',mix(back-swingL,.10-.80*sin,k),mix(foldL,1.30-.30*sin,k),body); if (type==='ranged' && !cross) gripOf(m3,mats,'L',null,-swingL*.5-.30*c); }
         headUp(m3,mats,body,lean*.75,turn);

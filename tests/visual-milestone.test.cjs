@@ -1010,8 +1010,8 @@ test('militia clubs progress through all four ages on every LOD with extended ir
         }
     }
     assert.ok(reaches.iron > reaches.bronze + 0.035,'iron spike extrudes noticeably further than bronze: '+JSON.stringify(reaches));
-    // Swords strike edge-first (blade depth > blade thickness) and melee weapons extend well clear of the arm.
-    for (const unit of ['warrior','champion','legionary','samurai']) {
+    // Swords strike edge-first (blade depth > blade thickness) and melee weapons extend well clear of the arm. The legionary carries a pilum: tests/weapon-grip.test.cjs.
+    for (const unit of ['warrior','champion','samurai']) {
         const parts=U.parts('infantry',{civ:'greek',unit,tier:2});
         const blade=parts.find(p=>p.attachment==='sword' && p.kind==='propStrip');
         assert.ok(blade,unit+' blade');

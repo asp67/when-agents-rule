@@ -4193,7 +4193,7 @@
                 if (!ue.static) this._unitGait(u, ue, { moved: moved < 3 ? moved : 0, dir, dt: udt, calm: still || this._reducedMotion, tSec, now });
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
                     strike: fighting ? (still ? 0.5 : this._strikePhase(u)) : null,
-                    crossbow:u.type==='crossbowman', spear:!!EngineUnits.SPEARMEN?.[u.type], sling:u.type==='slinger', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride,
+                    crossbow:u.type==='crossbowman', spear:EngineUnits.SPEARMEN?.[u.type], sling:u.type==='slinger', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride,
                     charge: ue.charge, cape: ue.cape, ...(still ? null : { gait: ue.gait, going: ue.going, beat: ue.beat, horsePhase: ue.horsePhase }),
                     shield: ue.type==='infantry' && !EngineRenderer.SHIELDLESS.has(u.type), club: u.type==='militia' || u.type==='scout',
                     twohand: u.type==='samurai', longbow: u.type==='elite_archer' || u.type==='plumed_archer',

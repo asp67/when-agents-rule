@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1515: the legionary carries his pilum (26 December 2026)
+
+**No rule, prompt or model-facing text changed.** Same health, attack, reach and pace.
+
+- **The legionary holds a pilum instead of a sword.** He and the Roman warrior wore the same helmet and shield and could hardly be told apart. His own description already said "scutum and pilum".
+- He carries it upright, so the point stands above the helmet, and he thrusts with it where he used to swing.
+
 ## Build 1514: the Comparison table says what it shows (26 December 2026)
 
 **No rule, prompt or model-facing text changed.** Every score is the same.
