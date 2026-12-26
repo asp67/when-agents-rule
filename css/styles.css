@@ -3111,8 +3111,6 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .wr-choice::after {content:'';flex:none;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}
 .wr-pick label:last-child .wr-choice {border-inline-start:1px solid #ffffff30;border-inline-end:4px solid currentColor;}
 .wr-pick label:focus-within .wr-choice,.wr-pick label:hover .wr-choice {outline:1px solid #f3d09d;outline-offset:2px;}
-.wr-filter {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:12px auto;font-size:14px;}
-.wr-filter select {color:#edd29b;background:#202923;border:1px solid #ffffff3d;border-radius:4px;padding:5px 10px;font:inherit;}
 .wr-pick select:focus-visible,.war-recap :is(summary,button):focus-visible {outline:2px solid #fff2c7;outline-offset:3px;}
 .wr-axis {padding:9px 0 7px;border-bottom:1px solid #ffffff16;}
 .wr-key {text-align:center;font-size:15px;font-weight:600;overflow-wrap:anywhere;}
@@ -3451,3 +3449,46 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 #summaryProfile .bf-share .bs-btn:nth-last-child(-n+2) {color:#ffd997;border-color:#c8a56280;}
 #summaryProfile .bs-pic {max-width:100%;overflow:auto;}
 #summaryProfile .bs-pic svg {min-width:880px;}
+
+/* Models side by side (js/eval/compare.js) */
+.cmp{--ink:#f3ecdc;--dim:#a9b8ae;--line:#33433b;--panel:#1d2824;color:var(--ink)}
+.cmp img{border-radius:50%;display:block}
+.cmp-logo{display:block;flex:none;border-radius:50%;background-size:cover}
+.cmp-dot{display:inline-block;border-radius:50%}
+.cmp-part{margin:0 0 26px}
+.cmp-part>.cmp-head{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:12px;padding-bottom:6px}
+.cmp-part h4{margin:0;text-transform:none;letter-spacing:0;font-size:18px;color:#efcc8d;font-weight:600}
+.cmp-head p{margin:0;color:var(--dim);font-size:13px}
+.cmp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--w,240px)),1fr));gap:12px}
+.cmp-grid.is-three{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--w,240px),31%)),1fr))}
+.cmp-chart{margin:0;background:var(--panel);border-radius:6px;padding:12px 12px 10px;min-width:0;display:flex;flex-direction:column}
+.cmp-chart figcaption{display:grid;gap:1px;min-height:56px;align-content:start}
+.cmp-chart figcaption b{font-size:14.5px}
+.cmp-chart figcaption small{color:var(--dim);font-size:12px}
+.cmp-dir{font-size:11.5px;color:#8fc7ab}
+.cmp-bars{display:flex;align-items:flex-start;justify-content:safe center;margin-top:auto;padding-left:12px;overflow:auto hidden}
+.cmp-bar{flex:0 0 52px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.cmp-plot{position:relative;width:100%;height:132px;border-bottom:1px solid #6d7f75;margin-bottom:3px;background:repeating-linear-gradient(to top,transparent 0 32px,#ffffff0d 32px 33px)}
+.cmp-plot u{position:absolute;left:9px;width:34px;bottom:0;border-radius:3px 3px 0 0;min-height:1px}
+.cmp-plot s{position:absolute;left:50%;width:2px;margin-left:-1px;background:#fff4db;box-shadow:0 0 0 1px #0d1411b0;min-height:2px}
+.cmp-plot s::before,.cmp-plot s::after{content:"";position:absolute;left:-7px;width:16px;height:2px;background:#fff4db;box-shadow:0 0 0 1px #0d1411b0}
+.cmp-plot s::before{top:0}.cmp-plot s::after{bottom:0}
+.cmp-bar b{font-size:14px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmp-bar small{font-size:11px;line-height:1.2;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cmp-bar>.cmp-dot{margin:4px 0 5px}
+.cmp-bar em{font-style:normal;font-size:11.5px;color:#d5ddd6;height:118px;width:100%;position:relative;white-space:nowrap;line-height:1}
+.cmp-bar em>span{position:absolute;right:46%;top:0;transform-origin:100% 0;transform:rotate(-72deg);max-width:118px;overflow:hidden;text-overflow:ellipsis}
+.cmp-bar.is-none .cmp-plot span{position:absolute;bottom:6px;left:0;right:0;font-size:10.5px;color:var(--dim)}
+.is-lead{outline:1px solid #efcc8d66}
+.cmp-key{color:var(--dim);font-size:13px;margin:0}
+.cmp-key i{display:inline-block;width:14px;height:12px;border:solid #fff4db;border-width:2px 0;position:relative;vertical-align:-1px;margin-right:4px}
+.cmp-key i::after{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:#fff4db}
+.cmp [data-wr-help]{cursor:help;border-radius:3px;text-decoration:underline dotted #c6d6c07d;text-underline-offset:4px}
+.wr-compare{margin:20px 0 4px}
+.war-recap .cmp :is(small,p){margin:0}
+.war-recap .cmp-bar small{font-size:11px;color:var(--dim)}
+.war-recap .cmp-head h4,.war-recap .wr-costs{margin:0;font:600 18px/1.3 system-ui,sans-serif;color:#efcc8d}
+.war-recap .wr-costs{margin:22px 0 0}
+.wr-group .model-logo,.wr-group .cmp-logo{flex:none}
+.season-share .cmp{margin-top:12px}
+.season-table th .model-logo{margin-right:7px}

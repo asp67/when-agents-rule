@@ -28,7 +28,7 @@
             let out='';
             for (const rule of rules) {
                 if (rule.selectorText) {
-                    if (/\.(war-recap|wr-|bb\b|bb-|bg-chart|bt-|bf-kind|bm\b|bm-|bench-head|summary-profile-note|team-dot)/.test(rule.selectorText)) out+=rule.cssText+'\n';
+                    if (/\.(war-recap|wr-|cmp|bb\b|bb-|bg-chart|bt-|bf-kind|bm\b|bm-|bench-head|summary-profile-note|team-dot)/.test(rule.selectorText)) out+=rule.cssText+'\n';
                 } else if (rule.cssRules && /^@(media|container)\b/.test(rule.cssText)) {
                     const inner=collect(rule.cssRules);
                     if (inner) out+=rule.cssText.split('{',1)[0]+'{'+inner+'}\n';
@@ -44,8 +44,8 @@
     const layout=`
         *{box-sizing:border-box}
         body{max-width:1280px;padding:clamp(12px,3vw,36px);margin:auto;background:#18211e;color:#f3ecdc;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
-        header{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid #536259;padding:0 0 14px;color:#b9c9bf;font-size:13px}
-        header strong{color:#efcc8d;letter-spacing:2px;text-transform:uppercase}
+        body>header{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid #536259;padding:0 0 14px;color:#b9c9bf;font-size:13px}
+        body>header strong{color:#efcc8d;letter-spacing:2px;text-transform:uppercase}
         .war-recap h3{margin:5px 0 14px}
         .wr-pick .wr-choice::after{display:none}
         .wr-pick label:hover .wr-choice{outline:0}
@@ -62,17 +62,20 @@
         @media screen{[data-wr-away]{display:none!important}}
         @media print{
             body{max-width:none;padding:0}
-            body,body *{background:white!important;color:#111!important;box-shadow:none!important;text-decoration:none!important}
+            body,body *:not(.cmp u,.cmp s,.cmp-dot,.cmp-logo){background:white!important;color:#111!important;box-shadow:none!important;text-decoration:none!important}
             .wr-axis,.wr-pressure article,.wr-highlights,.bb-row,tr{break-inside:avoid}
             .wr-scroll,main > .bb{overflow:visible}
             .wr-scroll table,.wr-scroll table :is(th,td){min-width:0!important;font-size:10px}
+            .cmp *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+            .cmp-chart{break-inside:avoid;border:1px solid #bbb}
+            .cmp s,.cmp s::before,.cmp s::after{background:#111!important}
             .wr-tooltip{display:none}
             .wr-pick{position:static}
         }`;
 
     // Rebuild from a small set of display elements. In particular do not
     // serialize data-models, replay coordinates, event handlers or native selects.
-    const tags=new Set('section div p small h3 h4 strong label span b i em u article time ol li details summary table thead tbody tr th td meter br'.split(' '));
+    const tags=new Set('section div p small h3 h4 strong label span b i em u article time ol li details summary table thead tbody tr th td meter br s figure figcaption'.split(' '));
     const svgTags=new Set('svg g path circle line rect polygon polyline'.split(' '));
     const htmlAttrs=['class','scope','open','min','max','value','tabindex','aria-description','aria-hidden','role','title','data-wr-help'];
     const svgAttrs=['class','viewBox','preserveAspectRatio','aria-hidden','width','height','d','fill','stroke','stroke-width','stroke-dasharray','stroke-linejoin','stroke-linecap','vector-effect','cx','cy','r','x','y','x1','y1','x2','y2','points','rx','ry'];
@@ -86,17 +89,31 @@
             if (/^\d+$/.test(n)) el.style.setProperty('--n',n);
             const civ=s.getPropertyValue('--civ').trim();
             if (safeColor.test(civ)) el.style.setProperty('--civ',civ);
+            const w=s.getPropertyValue('--w').trim();
+            if (safeLen.test(w)) el.style.setProperty('--w',w);
         }
-        for (const prop of ['width','height','left']) {
+        for (const prop of ['width','height','left','bottom']) {
             if (safeLen.test(s[prop])) el.style[prop]=s[prop];
         }
         if (safeColor.test(s.backgroundColor)) el.style.backgroundColor=s.backgroundColor;
         else if (safeColor.test(s.background)) el.style.background=s.background;
         if (safeColor.test(s.color)) el.style.color=s.color;
     }
+    // A logo is written into the file once, as the background of a class of its own.
+    let logos=[];
+    function logo(source, doc) {
+        const src=root.ModelLogos?.behind(source.getAttribute('src'));
+        if (!src) return null;
+        if (!logos.includes(src)) logos.push(src);
+        const el=doc.createElement('i'), px=parseInt(source.getAttribute('width'),10) || 22;
+        el.className='cmp-logo wr-logo-'+logos.indexOf(src);
+        el.style.width=el.style.height=px+'px';
+        return el;
+    }
     function snapshot(source, doc, turn) {
         if (source.nodeType===3) return doc.createTextNode(source.data);
-        if (source.nodeType!==1 || source.matches('.wr-save,.wr-levels,.wr-filter,select')) return null;
+        if (source.nodeType!==1 || source.matches('.wr-save,.wr-levels,.wr-costs,select')) return null;
+        if (source.matches('img.model-logo')) return logo(source,doc);
         if (source.matches('button[data-turn]')) {
             const ref=doc.createElement('span');
             ref.className='wr-turn';
@@ -153,7 +170,8 @@
         const duel=section.querySelector('.wr-duel');
         const series=duel.dataset.series==='1';
         const context=section.querySelector('.wr-download').dataset.context;
-        const level=duel.querySelector('.wr-levels [aria-pressed=true],.wr-filter option:checked');
+        const level=duel.querySelector('.wr-levels [aria-pressed=true]');
+        logos=[];
         const copy=snapshot(section,doc,turn);
         const metricsHtml=snapshotMetrics(section,doc,turn,extraMetricsHtml);
         const timing=copy.querySelector('.wr-timing');
@@ -170,11 +188,12 @@
         }
         const title=Array.from(copy.querySelectorAll('.wr-choice'),el=>el.textContent).join(' ↔ ');
         const token=Array.from(root.crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+        const pics=logos.map((src,i)=>'.wr-logo-'+i+'{background-image:url("'+src+'")}').join('');
         const css=recapCSS(doc).replace(/<\/style/gi,'<\\/style');
         const html='<!doctype html><html lang="'+locale+'"><head><meta charset="utf-8">'+
             '<meta name="viewport" content="width=device-width,initial-scale=1">'+
-            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'; style-src \'unsafe-inline\'; script-src \'nonce-'+token+'\'">'+
-            '<title>'+esc(title)+' · When Agents Rule</title><style>'+css+layout+'</style></head>'+
+            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; base-uri \'none\'; form-action \'none\'; style-src \'unsafe-inline\'; '+(pics?'img-src data:; ':'')+'script-src \'nonce-'+token+'\'">'+
+            '<title>'+esc(title)+' · When Agents Rule</title><style>'+css+layout+pics+'</style></head>'+
             '<body><header><strong>When Agents Rule</strong><span>'+esc(context)+'</span></header><main>'+copy.outerHTML+metricsHtml+
             '</main><footer>'+text[locale][1]+(series?'':' '+text[locale][2])+'</footer>'+
             '<script nonce="'+token+'">('+installHelp.toString()+')(document);'+

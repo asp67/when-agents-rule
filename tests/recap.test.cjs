@@ -142,10 +142,10 @@ test('full rotation comparisons select recorded difficulty and keep unknown roun
     assert.deepEqual(recap.paired(...series,'hard').rows[1].values,[30,31]);
     assert.equal(recap.paired(...series,'medium').rounds,1);
     const render=()=>recap.series({escapeHtml:String},{pooled:{models},matches});
-    assert.match(render(),/wr-filter/);
-    assert.match(render(),/value="hard">Desert/);
+    assert.match(render(),/wr-levels/);
+    assert.match(render(),/data-level="hard" aria-pressed="false">Desert/);
     matches.forEach(m=>delete m.difficulty);
-    assert.doesNotMatch(render(),/wr-filter/);
+    assert.doesNotMatch(render(),/wr-levels/);
 });
 
 test('rotation evidence measures paired gaps across maps, without counting seats as independent',()=>{
@@ -206,7 +206,7 @@ test('comparison help identifies the models, scores, map and missing evidence in
     models.reverse();
     assert.match(render(),/Pine scored 80.0 and Oak &lt;A&gt; scored 60.0/);
     matches[0].difficulty='hard';
-    assert.match(render(),/<option value="">All difficulties<\/option>/);
+    assert.match(render(),/<button type="button" data-level="" aria-pressed="true">All difficulties<\/button>/);
 });
 
 test('four models share one difficulty filter and highlights require comparable rounds',()=>{
@@ -587,29 +587,30 @@ test('saved comparison HTML includes Scores & costs board (SVGs, styles, safe at
     assert.match(mainHtml,/<i class="is-loop" title="Loop turn 12" style="width:4\.0%;left:25\.0%">/);
     assert.doesNotMatch(mainHtml,/onclick|alert\(1\)/);
 
-    // Verify standalone installViews discovers sibling .bb under <main> and toggles Scores & costs tab
+    // Verify standalone installViews discovers sibling .bb under <main> and puts scores & costs under the scoreboard
     const main=mk('main',{}, {},[
         mk('section',{class:'war-recap'},{},[
             mk('h3',{}, {},['Series recap']),
             mk('div',{class:'wr-duel','data-series':'1'},{},[
                 mk('div',{class:'wr-overview'},{},['Standings']),
                 mk('div',{class:'wr-panel'},{},[mk('div',{class:'wr-scores'},{},['Overview'])])
-            ])
+            ]),
+            mk('div',{class:'wr-compare'},{},['Charts'])
         ]),
         mk('div',{class:'bb'},{'--n':'2'},['Metrics board'])
     ]);
     const stSection=main.childNodes[0], stBb=main.childNodes[1];
     recap.installViews(stSection,'en');
     const navButtons=stSection.querySelector('.wr-nav').childNodes;
-    const metricsBtn=navButtons.find(b=>b.dataset.view==='metrics');
-    assert.ok(metricsBtn,'Scores & costs tab should exist in standalone HTML');
-    assert.equal(metricsBtn.textContent,'Scores & costs');
-    assert.equal(stBb.hasAttribute('data-wr-away'),true,'Scores & costs hidden while Standings active');
-    metricsBtn.getBoundingClientRect=()=>({top:0});
+    assert.deepEqual(navButtons.map(b=>b.textContent),['Overview','Head to head']);
+    const away=()=>['.wr-overview','.wr-compare','.wr-costs','.wr-scores'].map(q=>stSection.querySelector(q).hasAttribute('data-wr-away'));
+    assert.deepEqual(away(),[false,false,false,true],'one page: scoreboard, charts, scores and costs');
+    assert.equal(stBb.hasAttribute('data-wr-away'),false);
+    assert.equal(stSection.querySelector('.wr-costs').textContent,'Scores & costs');
     stSection.querySelector('.wr-nav').getBoundingClientRect=()=>({top:0});
-    metricsBtn.onclick();
-    assert.equal(stBb.hasAttribute('data-wr-away'),false,'Scores & costs visible when selected');
-    assert.equal(stSection.querySelector('.wr-duel').hasAttribute('data-wr-away'),true);
+    navButtons[1].onclick();
+    assert.deepEqual(away(),[true,true,true,false]);
+    assert.equal(stBb.hasAttribute('data-wr-away'),true);
 
     // Verify Match Summary (#summaryProfile) prefers full .bb board when metricsHtml is supplied, and falls back to .bm otherwise
     const sumSec=mk('section',{class:'war-recap'},{},[

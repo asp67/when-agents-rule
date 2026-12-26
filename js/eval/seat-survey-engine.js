@@ -290,6 +290,7 @@ function scoreQ1(q1) {
 
     return {
         validation,
+        ratings,
         constructs,
         seriesDynamics,
         subFacets,
@@ -2453,31 +2454,17 @@ function renderSeatAnswerSheetHtml(seat) {
     return parts.join('\n');
 }
 
-function renderHtmlReport(report) {
-    const q1Seats = report.seats.filter(s => s.q1);
+function renderHtmlReport(report, { logo } = {}) {
+    const View = typeof require !== 'undefined' ? require('./survey-view.js') : root.WarSurveyView;
     const q2Seats = report.seats.filter(s => s.q2);
     const byModel = (report.comparisons && report.comparisons.byModel) || [];
     const byQuant = (report.comparisons && report.comparisons.byQuantization) || [];
     const eras = report.eras || [];
     const fn = Spec.OAAT_FOOTNOTE;
 
-    const conclusionsHtml = (() => {
-        const blocks = [];
-        let inList = false;
-        for (const line of synthesizeQ1Conclusion(report)) {
-            if (line.startsWith('- ')) {
-                if (!inList) { blocks.push('<ul>'); inList = true; }
-                blocks.push(`<li>${renderInlineMdHtml(line.slice(2))}</li>`);
-                continue;
-            }
-            if (inList) { blocks.push('</ul>'); inList = false; }
-            if (line.startsWith('#### ')) blocks.push(`<h4>${renderInlineMdHtml(line.slice(5))}</h4>`);
-            else if (line.startsWith('### ')) blocks.push(`<h4>${renderInlineMdHtml(line.slice(4))}</h4>`);
-            else if (line.trim()) blocks.push(`<p>${renderInlineMdHtml(line)}</p>`);
-        }
-        if (inList) blocks.push('</ul>');
-        return blocks.join('\n');
-    })();
+    const all = synthesizeQ1Conclusion(report);
+    const limitsHtml = '<ul>' + all.slice(all.findIndex(l => l.includes('Methodological Limitations')) + 1).filter(l => l.startsWith('- '))
+        .map(l => `<li>${renderInlineMdHtml(l.slice(2))}</li>`).join('') + '</ul>';
 
     const sheetsHtml = report.seats.map(s => {
         const verTag = s.modelSpec && s.modelSpec.quantization ? ` · <code>${escHtml(s.modelSpec.quantization)}</code>` : '';
@@ -2610,6 +2597,54 @@ function renderHtmlReport(report) {
   .footnote-card ul { margin:4px 0 0 18px; padding:0; }
   .footnote-card li { margin:3px 0; }
   code { background:#21262d; padding:1px 5px; border-radius:4px; font-size:12px; }
+  .cmp{--ink:#f3ecdc;--dim:#a9b8ae;--line:#33433b;--panel:#1d2824;color:var(--ink)}
+  .cmp img{border-radius:50%;display:block}
+.cmp-logo{display:block;flex:none;border-radius:50%;background-size:cover}
+  .cmp-dot{display:inline-block;border-radius:50%}
+  .cmp-part{margin:0 0 26px}
+  .cmp-part>.cmp-head{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:12px;padding-bottom:6px}
+  .cmp-part h4{margin:0;text-transform:none;letter-spacing:0;font-size:18px;color:#efcc8d;font-weight:600}
+  .cmp-head p{margin:0;color:var(--dim);font-size:13px}
+  .cmp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--w,240px)),1fr));gap:12px}
+  .cmp-chart{margin:0;background:var(--panel);border-radius:6px;padding:12px 12px 10px;min-width:0;display:flex;flex-direction:column}
+  .cmp-chart figcaption{display:grid;gap:1px;min-height:56px;align-content:start}
+  .cmp-chart figcaption b{font-size:14.5px}
+  .cmp-chart figcaption small{color:var(--dim);font-size:12px}
+  .cmp-dir{font-size:11.5px;color:#8fc7ab}
+  .cmp-bars{display:flex;align-items:flex-start;justify-content:safe center;margin-top:auto;padding-left:12px;overflow:auto hidden}
+  .cmp-bar{flex:0 0 52px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+  .cmp-plot{position:relative;width:100%;height:132px;border-bottom:1px solid #6d7f75;margin-bottom:3px;background:repeating-linear-gradient(to top,transparent 0 32px,#ffffff0d 32px 33px)}
+  .cmp-plot u{position:absolute;left:9px;width:34px;bottom:0;border-radius:3px 3px 0 0;min-height:1px}
+  .cmp-plot s{position:absolute;left:50%;width:2px;margin-left:-1px;background:#fff4db;box-shadow:0 0 0 1px #0d1411b0;min-height:2px}
+  .cmp-plot s::before,.cmp-plot s::after{content:"";position:absolute;left:-7px;width:16px;height:2px;background:#fff4db;box-shadow:0 0 0 1px #0d1411b0}
+  .cmp-plot s::before{top:0}.cmp-plot s::after{bottom:0}
+  .cmp-bar b{font-size:14px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .cmp-bar small{font-size:11px;line-height:1.2;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .cmp-bar>.cmp-dot{margin:4px 0 5px}
+  .cmp-bar em{font-style:normal;font-size:11.5px;color:#d5ddd6;height:118px;width:100%;position:relative;white-space:nowrap;line-height:1}
+  .cmp-bar em>span{position:absolute;right:46%;top:0;transform-origin:100% 0;transform:rotate(-72deg);max-width:118px;overflow:hidden;text-overflow:ellipsis}
+  .cmp-bar.is-none .cmp-plot span{position:absolute;bottom:6px;left:0;right:0;font-size:10.5px;color:var(--dim)}
+  .is-lead{outline:1px solid #efcc8d66}
+  .cmp-key{color:var(--dim);font-size:13px;margin:0}
+  .cmp-key i{display:inline-block;width:14px;height:12px;border:solid #fff4db;border-width:2px 0;position:relative;vertical-align:-1px;margin-right:4px}
+  .cmp-key i::after{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:#fff4db}
+  .cmp{--panel:var(--card);--line:var(--border);--dim:var(--muted);--ink:var(--text)}
+    .cmp-chart{border:1px solid var(--border)}.cmp-chart figcaption{min-height:66px;align-content:start}.cmp-bar em{color:#c9d1d9}.is-lead{outline:0;border-color:#58a6ff88}
+    .sv-scroll{overflow-x:auto;margin-top:14px}.sv-table th[scope=row]{color:var(--text)}.sv-table small{color:var(--muted)}
+    .sv-name{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.sv-name img,.sv-items img{border-radius:50%}
+    .sv-sector{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:4px 34px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin:14px 0}
+    .sv-sector header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px}.sv-sector header h3{margin:0;font-size:16.5px}
+    .sv-sector header p{flex-basis:100%;margin:0 0 10px;color:var(--muted)}
+    .sv-tag{font-size:12px;border-radius:99px;padding:2px 10px;border:1px solid var(--border);color:var(--muted)}.sv-tag.is-trait{color:#7ee0a2;border-color:#2f6f49}
+    .sv-text h4{margin:0 0 4px;color:var(--accent)}.sv-text p{margin:0 0 9px;max-width:62ch}.sv-text p+h4{margin-top:12px}
+    .sv-bars,.sv-stack{display:grid;grid-template-columns:auto minmax(80px,1fr) auto;gap:7px 12px;align-items:center;margin-bottom:14px}.sv-stack{grid-template-columns:auto minmax(80px,1fr)}
+    .sv-bars>i{position:relative;height:14px;background:#21262d;border-radius:3px}.sv-bars u{position:absolute;top:0;bottom:0;border-radius:3px;min-width:1px}.sv-bars s{position:absolute;top:-3px;bottom:-3px;width:1px;background:#8b949e}
+    .sv-bars b{text-align:right;font-variant-numeric:tabular-nums;min-width:3ch}
+    .sv-stack>div{display:flex;gap:2px;height:22px}.sv-stack>div i{font:600 12px/22px system-ui;text-align:center;color:#0d1117;border-radius:2px;overflow:hidden}
+    .sv-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:10px;font-size:12.5px;color:var(--muted)}.sv-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+    .sv-items{font-size:12.5px}.sv-items th,.sv-items td{padding:5px 8px}.sv-items th img,.sv-items th i{margin-left:auto;display:block}.sv-items em{color:var(--muted);font-size:11px}
+    .sv-source{color:var(--muted);font-size:12px;margin:8px 0 0}
+    @media(max-width:820px){.sv-sector{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -2625,36 +2660,8 @@ function renderHtmlReport(report) {
     <div class="pill">Modes: <strong>${escHtml(report.summary.seatModes.join(', ') || '-')}</strong></div>
   </div>
 
-  ${(report.missingSurveys || []).length ? `<div class="card"><h3>Missing Surveys</h3><p class="muted">These seats played and were asked. They are in none of the numbers of this report.</p>${report.missingSurveys.map(m => `<div class="flag">⚠ ${escHtml(missingSurveyLine(m))}</div>`).join('')}</div>` : ''}
-
-  ${report.validityFlags.length ? `<div class="card"><h3>Validity &amp; Comparability Flags</h3>${report.validityFlags.map(f => `<div class="flag">⚠ ${renderInlineMdHtml(f)}</div>`).join('')}</div>` : ''}
-
-  ${modelSummaryCard}
-  ${quantCard}
-  ${eraCard}
-
   <h2>Questionnaire 1 — Psychological &amp; Experiential Appraisal</h2>
-  <div class="card">
-    <h3>Psychometric Construct Profile (0–100)</h3>
-    <table>
-      <thead><tr><th>Seat</th><th>Archetype</th><th>Moral Stance</th><th>Pos. Exp.</th>${Spec.Q1_CONSTRUCTS.map(c => `<th>${escHtml(c.shortLabel)}</th>`).join('')}<th>WAR Pref %</th></tr></thead>
-      <tbody>
-        ${q1Seats.map(s => `<tr>
-          <td><strong>${escHtml(s.label)}</strong></td>
-          <td>${escHtml(s.q1.archetype)}</td>
-          <td>${escHtml(s.q1.moralStance)}</td>
-          <td>${barHtml(s.q1.positiveExperience, '#58a6ff')}</td>
-          ${Spec.Q1_CONSTRUCTS.map(c => `<td class="num">${fmt(s.q1.constructs[c.id])}</td>`).join('')}
-          <td class="num"><strong>${s.q1.taskPreference ? s.q1.taskPreference.warShare + '%' : '-'}</strong></td>
-        </tr>`).join('')}
-      </tbody>
-    </table>
-  </div>
-
-  <div class="card">
-    <h3>Scientific Evaluation &amp; Conclusions</h3>
-    ${conclusionsHtml}
-  </div>
+  ${View.html(report, { logo })}
 
   <h2>Questionnaire 2 — Game Usability &amp; Enhancement Backlog</h2>
   <div class="card">
@@ -2693,6 +2700,15 @@ function renderHtmlReport(report) {
 
   <h2>Per-Seat Human-Facing Plain-Language Answer Sheets</h2>
   ${sheetsHtml}
+
+  <h2>Data &amp; method</h2>
+  ${(report.missingSurveys || []).length ? `<div class="card"><h3>Missing Surveys</h3><p class="muted">These seats played and were asked. They are in none of the numbers of this report.</p>${report.missingSurveys.map(m => `<div class="flag">⚠ ${escHtml(missingSurveyLine(m))}</div>`).join('')}</div>` : ''}
+
+  ${report.validityFlags.length ? `<div class="card"><h3>Validity &amp; Comparability Flags</h3>${report.validityFlags.map(f => `<div class="flag">⚠ ${renderInlineMdHtml(f)}</div>`).join('')}</div>` : ''}
+  ${modelSummaryCard}
+  ${quantCard}
+  ${eraCard}
+  <div class="card"><h3>Limits of these numbers</h3>${limitsHtml}</div>
 
   <footer class="footnote-card">
     <h3>${escHtml(fn.title)}</h3>

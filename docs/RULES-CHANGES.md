@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1510: models side by side, and a psych report by sector (26 December 2026)
+
+**No rule, prompt or model-facing text changed.** The WAR Score and its scale (v4.3) are the same; old matches keep their scores.
+
+- **Overview.** The results of a match and of a series open on one page: the scoreboard, bar charts of all models side by side, then scores and costs. In a series a bar is the average and its line runs from the lowest to the highest match. The comparison of two models has a tab of its own, Head to head.
+- **Measured apart from scored.** Ten plain counts stand first: tool calls per turn, rejected calls, hallucinations, plans written, range used, latency, output and input tokens per turn, tokens used in total, idle workers. WAR's own scores follow in a section of their own. Every header says why its number is useful.
+- **Tool calls per turn and idle workers count only while a finished Town Center stands** (`js/eval/ledger.js`, `_measured`). Without one there may be nothing left to order. The idle share inside Macro & Agency is computed as before.
+- **Season table.** Each set of conditions has the same charts. An entry kept before this build lacks the new counts until its transcript is added again; the bundled samples have them.
+- **OAAT report.** Charts and a compact table on top, then one block per sector with the values and answers beside their evaluation and conclusion across all models. The HTML report no longer names a most positive or most strained model on a tie, and drops the label "Self-Critical", which nearly every seat got.
+- Logos from the model library stand beside the names, also in saved files. "Model logos" switches them off.
+
 ## Build 1509: an optional round limit (25 December 2026)
 
 **No rule, prompt or model-facing text changed.** A match without a limit is played exactly as before.

@@ -364,7 +364,7 @@ The **evaluation profile (Scale `v4.3`)** scores five deterministic, transcript-
 
 </div>
 
-- **During a match** the Bench view (key **B**) opens the compact comparison card on the right; clicking it opens the **Comparison Board**. Its **Scores & costs** tab has the five capabilities + dashed WAR Score line, inspector ticks (loops, awareness misses, constraint slips, passive stalls, unanswered threats), rolling rate charts, action bandwidth, duration-invariant cost, long-horizon drift, and **RAW MODEL** / **AGENT HARNESS** tags.
+- **During a match** the Bench view (key **B**) opens the compact comparison card on the right; clicking it opens the **Comparison Board**. Once the match is over, its **Overview** starts with the scoreboard, then sets all models side by side in bar charts: what was counted (tool calls, rejected calls, hallucinations, plans, range used, latency, tokens, idle workers) strictly apart from what WAR scores. **Scores & costs** below has the five capabilities + dashed WAR Score line, inspector ticks (loops, awareness misses, constraint slips, passive stalls, unanswered threats), rolling rate charts, action bandwidth, duration-invariant cost, long-horizon drift, and **RAW MODEL** / **AGENT HARNESS** tags.
 - **After it** the results screen opens on **Players & timeline**, with the comparison and the charts one tab away. Transcript exports embed 17-field 30-second score history alongside `publicProfile`.
 - **Across a multi-match Arena Series** sufficient statistics are pooled across every round into a pooled **WAR Score** alongside a deterministic **Plackett-Luce** rating, viewable in the **Series Comparison Board** live or later by opening any saved `war-series-*.json` report on the **Season table**.
 - **Across matches** the **Season table** adds a model's profiles up only under matching conditions and scale, showing mean intervals, min/median/max per seat and the number of map seeds behind them, calibrated against five deterministic baseline anchors in [docs/SCORING.md](docs/SCORING.md).
@@ -506,10 +506,12 @@ js/
 │   ├── ledger.js       #   the profile of every seat, live and from a file
 │   ├── bench-view.js   #   the Bench view (key B), the comparison board, the share chart data
 │   ├── recap.js        #   match and series recaps: head to head, age timing, retries, pressure, rotation
+│   ├── compare.js      #   all models side by side in bar charts: measured counts apart from WAR's scores
 │   ├── recap-report.js #   Save comparison: the recap as one offline HTML file
 │   ├── snapshot.js     #   what the snapshot a model saw allowed it to order
 │   ├── season.js       #   profiles added up over matches under the same conditions
 │   ├── share.js        #   a match or a season group as one picture to share
+│   ├── survey-view.js  #   the psychological questionnaire as a page: charts on top, then sector by sector
 │   └── marks.js / moments.js   # marks in the world; the heaviest moments of a match
 ├── season-page.js      # the Season page
 ├── moments-view.js     # the moments reel on the results screen

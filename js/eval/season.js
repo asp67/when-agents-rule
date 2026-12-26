@@ -20,10 +20,11 @@
 // lines a finished match is about to write (entryFrom). No DOM, no storage: the page
 // (js/season-page.js) and the command line (tools/eval/season.cjs) both stand on this.
 (function (root, factory) {
-    const api = factory();
-    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    const node = typeof module !== 'undefined' && module.exports;
+    const api = factory(node ? require('./compare.js') : root.WarCompare);
+    if (node) module.exports = api;
     else root.WarSeason = api;
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (Compare) {
     'use strict';
     const PARTS = ['grounding', 'macro', 'spatial', 'tactical', 'strategy', 'index'];
     // Two-sided 95 % points of Student's t, by degrees of freedom 1..30; beyond, 1.96.
@@ -63,7 +64,7 @@
     const modelKey = s => String(s.name || '') + '\u0000' + String(s.model || '');
 
     // What one seat contributes, from its public profile.
-    function seatOf(p, { rank, of, winner, cond, protocol, core, via }) {
+    function seatOf(p, { rank, of, winner, cond, protocol, core, via, facts }) {
         const e = p.efficiency || {}, ta = p.tactical || {}, g = p.grounding || {};
         const m = p.macro || {}, sp = p.spatial || {}, st = p.strategy || {};
         return { id: p.id, seat: p.seat == null ? null : p.seat, civ: p.civ || null, name: p.name || null, model: p.model || null,
@@ -94,7 +95,9 @@
                 episodes: ta.episodes || 0, wonders: ta.wonders || 0, tacJudged: !!ta.judged,
                 strategyScore: st.score == null ? null : st.score
             },
-            latencyMs: e.latencyMs ? e.latencyMs.median : null };
+            latencyMs: e.latencyMs ? e.latencyMs.median : null,
+            // The plain counts for the bar charts (js/eval/compare.js, build 1510).
+            ...(facts ? { facts } : {}) };
     }
 
     // An entry from the lines of a match: its header, its contract, its results (with the
@@ -118,7 +121,7 @@
             const c = conditions ? conditions.seat(header, contract, p.id) : null;
             const set = (players.find(x => x && x.id === p.id) || {}).settings;
             const via = !set || typeof set !== 'object' ? null : !set.harnessExternal ? 'raw' : 'harness' + (set.harness && set.harness !== 'other' ? ':' + set.harness : '');
-            return seatOf(p, { via, rank: row.rank, of: ranking.length || null, winner: row.isWinner,
+            return seatOf(p, { via, facts: Compare ? Compare.facts(evidence.find(x => x.id === p.id)) : null, rank: row.rank, of: ranking.length || null, winner: row.isWinner,
                 cond: conditions && !assisted && !incomplete ? conditions.id(c) : null, protocol: conditions ? conditions.protocolOf(header) : null,
                 core: contract && contract.coreHash ? String(contract.coreHash).slice(0, 12) : null });
         });
@@ -222,8 +225,9 @@
             for (const m of played) for (const s of m.all) {
                 const k = modelKey(s);
                 let row = models.get(k);
-                if (!row) models.set(k, row = { key: k, name: s.name, model: s.model, via: null, values: {}, matches: 0, firsts: 0, ranks: [], lat: [] });
+                if (!row) models.set(k, row = { key: k, name: s.name, model: s.model, via: null, values: {}, matches: 0, firsts: 0, ranks: [], lat: [], seats: [] });
                 row.matches++;
+                row.seats.push(s);
                 if (s.counts && s.counts.parts != null) partCounts.add(s.counts.parts);
                 if (typeof s.latencyMs === 'number' && isFinite(s.latencyMs)) row.lat.push(s.latencyMs);
                 if (row.via == null && s.via) row.via = s.via;
@@ -231,7 +235,7 @@
                 if (s.rank != null) row.ranks.push({ rank: s.rank, of: s.of == null ? null : s.of });
                 for (const p of PARTS) if (s.scores[p] != null) (row.values[p] || (row.values[p] = [])).push(s.scores[p]);
             }
-            const rows = [...models.values()].map(r => ({ key: r.key, name: r.name, model: r.model, via: r.via, matches: r.matches, firsts: r.firsts,
+            const rows = [...models.values()].map(r => ({ key: r.key, name: r.name, model: r.model, via: r.via, matches: r.matches, firsts: r.firsts, seats: r.seats,
                 // Every placement, oldest first: "first place twice" beside the two matches it finished last in.
                 places: r.ranks,
                 // How long a decision took: the median over its matches of each match's median (build 1226).

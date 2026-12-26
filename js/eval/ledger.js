@@ -302,6 +302,25 @@
             budget:funded ? keys.map(k=>[res[k],cost[k]]) : null };
     }
 
+    // What this civilization offers, by the age it needs, as the seat itself was shown it.
+    // Units and buildings name their age; technologies appear once their age is reached.
+    const AGE_ORDER = ['stone', 'neolithic', 'bronze', 'iron'];
+    function noteCatalog(seat, st) {
+        const age = AGE_ORDER.indexOf(st.epoch && st.epoch.currentEpoch);
+        if (age < 0 || !st.units || !st.buildings || !st.research) return;
+        const cat = seat.catalog || (seat.catalog = { age: 0, units: new Map(), buildings: new Map(), techs: new Set() });
+        cat.age = Math.max(cat.age, age);
+        if (!cat.units.size) for (const side of [st.units.trainable, st.units.blocked])
+            for (const host of Object.values(side || {})) for (const [at, list] of Object.entries(host || {}))
+                for (const u of Array.isArray(list) ? list : [])
+                    if (u && u.id && u.id !== 'worker') cat.units.set(u.id, AGE_ORDER.indexOf(at));
+        if (!cat.buildings.size) for (const list of [st.buildings.buildable, st.buildings.blocked])
+            for (const b of Array.isArray(list) ? list : [])
+                if (b && b.type) cat.buildings.set(b.type, AGE_ORDER.indexOf(b.requiredAge || 'stone'));
+        for (const id of st.research.researched || []) cat.techs.add(id);
+        for (const x of st.research.available || []) if (x && x.id) cat.techs.add(x.id);
+    }
+
     function computeStateFacts(st, homeThreat, maxCmds) {
         const blds = Array.isArray(st.friendlyBuildings) ? st.friendlyBuildings : null;
         const wObj = st.workers && typeof st.workers === 'object' ? st.workers : null;
@@ -761,6 +780,7 @@
             const aligned = alignedResults(cmds,o.outcomes,o.parsed);
             if (aligned && outcomes.every(x=>!['unknown','harnessFault'].includes(x.verdict))) retryFacts(st,cmds,outcomes,o.parsed);
             const facts = computeStateFacts(st, homeThreat, seat.maxCommands);
+            noteCatalog(seat, st);
             // Use the provider's end signal. A long reply or silent turn alone
             // proves nothing. Preserve every actual order, even in a cut reply.
             const cutoff = !cmds.length && !outcomes?.length && !o.assistant?.tool_calls?.length &&
@@ -1304,6 +1324,31 @@
             return { units: [...units].sort(), buildings: [...buildings].sort(), techs: [...techs].sort(), orders: [...orders].sort(), score: null };
         }
 
+        // Plain counts for comparing models side by side (js/eval/compare.js). No formula and no
+        // weight; the WAR Score does not read them. Calls a turn and idle workers count only while
+        // a finished Town Center stands: without one there may be nothing left to order.
+        _measured(seat, g, used, plan) {
+            let calls = 0, callTurns = 0, turns = 0, idleSum = 0, idleTurns = 0;
+            for (const t of seat.turns) {
+                if (t.cutoff) continue;
+                turns++;
+                if (t.facts.bldCount == null || !t.facts.hasFinishedTC) continue;
+                callTurns++;
+                calls += t.cmds.filter(c => c.action !== 'wait').length;
+                const w = t.facts.workers;
+                if (w && w.total > 0) { idleSum += clamp01(w.idle / w.total); idleTurns++; }
+            }
+            const cat = seat.catalog, open = m => cat ? [...m].filter(([, a]) => a >= 0 && a <= cat.age).map(([id]) => id) : [];
+            const kinds = cat ? { units: open(cat.units), buildings: open(cat.buildings), techs: [...cat.techs] } : null;
+            const range = kinds ? Object.fromEntries(Object.entries(kinds).map(([k, all]) => [k, [used[k].filter(x => all.includes(x)).length, all.length]])) : null;
+            return {
+                turns, calls, callTurns, idleSum, idleTurns, range, age: cat ? AGE_ORDER[cat.age] : null,
+                judged: g.judged ? g.rated : null, accepted: g.judged ? g.okNonWait : null,
+                rejected: g.judged ? g.constraint + g.reference : null, madeUp: g.judged ? g.reference : null,
+                plans: plan.statements ? plan.revisions + 1 : 0
+            };
+        }
+
         // Duration-invariant cognitive cost and throughput metrics (never inside WAR Score).
         _efficiency(seat, okNonWait, indexVal) {
             const turns = seat.turns;
@@ -1599,14 +1644,16 @@
                 for (const t of s.turns) if (t.sec != null && t.sec > maxSec) maxSec = t.sec;
                 const warmup = s.turns.length > 0 && maxSec < WarEval.WARMUP_SEC && grounding.rated < WarEval.WARMUP_RATED;
 
+                const used = this._versatility(s), plan = this._plan(s.turns);
                 return {
                     id: s.id, seat: s.seat, civ: s.civ, model: s.model, name: s.name,
                     decisions: s.turns.length, warmup,
                     grounding, macro, spatial, tactical, strategy,
-                    versatility: this._versatility(s),
+                    versatility: used,
                     efficiency: this._efficiency(s, okForMetrics, indexVal),
                     drift: this._drift(s.turns),
-                    plan: this._plan(s.turns),
+                    plan,
+                    measured: this._measured(s, grounding, used, plan),
                     harness: this._harness(s),
                     demolition: this._demolition(s),
                     index: { value: indexVal, of: ofCount, parts: WarEval.SCORED.length }

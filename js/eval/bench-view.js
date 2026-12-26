@@ -501,7 +501,7 @@
         const btn = typeof document !== 'undefined' ? document.getElementById('benchBtn') : null;
         if (btn && this.benchMiniSuppressed()) { btn.classList.toggle('sb-on', this._benchFull); btn.setAttribute('aria-pressed', this._benchFull ? 'true' : 'false'); }
         this.updateBenchView();
-        if (on && view==='metrics') document.getElementById('benchFull')?.querySelector?.('.wr-nav [data-view="metrics"]')?.click();
+        if (on && view==='metrics') document.getElementById('benchFull')?.querySelector?.('.bf-body > .bb')?.scrollIntoView?.({block:'start'});
         const back=on && this.benchInAnalyzer() && this.analyzer?.recapReturn;
         if (back) {
             delete this.analyzer.recapReturn;
@@ -753,7 +753,8 @@
     // ---- Multi-Match Series Comparison Board (renders into #benchFull) -----------
     // Works on both a live Arena Series and any saved `war-series-*.json` report
     // (`kind: 'war-series-report/1'`), including reports without `eff` token snapshots.
-    const SERIES_INKS = ['#5cc8ff', '#ffb454', '#9fd08a', '#ff6b6b', '#c59cf0', '#f2e06a'];
+    // The colours of the bar charts above it on the same page.
+    const SERIES_INKS = typeof WarCompare === 'undefined' ? ['#3987e5', '#d95926', '#199e70', '#c98500'] : WarCompare.INKS;
     const roundLinesSvg = (lines, { w, h, n, min = 0, max, cls = '' }) => {
         const top = max != null ? max : Math.max(1, ...lines.map(l => Math.max(0, ...l.v.filter(v => v != null))));
         const pad = 10, span = Math.max(1, w - pad * 2);

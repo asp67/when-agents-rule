@@ -10569,7 +10569,7 @@ class UIManager {
             if (!(opts && opts.auto)) this.showErrorMessage(t('sum.saveNoData'));
             return;
         }
-        const html = WarSeatSurveyEngine.renderHtmlReport(this._lastEvalReport.report);
+        const html = WarSeatSurveyEngine.renderHtmlReport(this._lastEvalReport.report, { logo: s => typeof ModelLogos === 'undefined' ? '' : ModelLogos.ofModel(s.meta) });
         this._downloadTextBlob(html, 'text/html;charset=utf-8', `war-seat-eval-${this._lastEvalReport.baseId}.html`);
         if (!(opts && opts.auto)) this.showInfoMessage(t('sum.saveDone'));
     }

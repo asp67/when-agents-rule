@@ -25,7 +25,7 @@ const server=require('../../serve.cjs').createServer(root);
         await source.route(base+'/fixture',r=>r.fulfill({contentType:'text/html',body:`<!doctype html>
             <meta charset="utf-8"><link rel="stylesheet" href="/css/styles.css">
             <script>const getUiLang=()=>document.documentElement.lang;</script>
-            <script src="/js/eval/recap-report.js"></script><script src="/js/eval/recap.js"></script>
+            <script src="/js/eval/compare.js"></script><script src="/js/eval/recap-report.js"></script><script src="/js/eval/recap.js"></script>
             <body><div class="bf-body" style="height:600px"></div>`}));
         await source.goto(base+'/fixture');
         const read=()=>Array.from(document.querySelectorAll('.wr-choice,.wr-side,.wr-group td,.wr-rounds td'),
@@ -48,18 +48,15 @@ const server=require('../../serve.cjs').createServer(root);
                 WarRecap.mount(document.querySelector('.bf-body'));
             },{lang,count});
             const view=(page,key)=>page.locator('.wr-nav [data-view="'+key+'"]');
-            if(count===4) {
-                assert.ok(await source.locator('.wr-group').isVisible());
-                assert.ok(await source.locator('.wr-pick').isHidden());
-                await view(source,'overview').click();
-            }
+            assert.ok(await source.locator('.wr-group').isVisible());
+            assert.ok(await source.locator('.wr-pick').isHidden());
+            await view(source,'duel').click();
             const picks=source.locator('.wr-pick select');
             await picks.first().selectOption(String(count-1));
             if(count===4) await picks.last().selectOption('0');
-            if(count===4) await source.locator('[data-level=hard]').click();
-            else await source.locator('.wr-filter select').selectOption('hard');
-            const scope=await source.locator('.wr-levels [aria-pressed=true],.wr-filter option:checked').textContent();
-            assert.equal(await view(source,'overview').getAttribute('aria-pressed'),'true');
+            await source.locator('[data-level=hard]').click();
+            const scope=await source.locator('.wr-levels [aria-pressed=true]').textContent();
+            assert.equal(await view(source,'duel').getAttribute('aria-pressed'),'true');
             await view(source,'rounds').click();
             assert.ok(await source.locator('.wr-rounds tbody').isVisible());
             assert.ok(await source.locator('.wr-scores').isHidden());
@@ -77,7 +74,7 @@ const server=require('../../serve.cjs').createServer(root);
             assert.equal(await offline.locator('.wr-axis').count(),5);
             await view(offline,'rounds').click();
             assert.ok(await offline.locator('.wr-rounds tbody').isVisible());
-            await view(offline,'overview').click();
+            await view(offline,'duel').click();
             assert.equal(await offline.locator('.wr-rounds tbody tr').count(),1);
             for (const width of [1200,390]) {
                 await offline.setViewportSize({width,height:844});

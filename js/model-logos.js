@@ -55,6 +55,13 @@ var ModelLogos = {
         const m = ModelLogos._entry(seat);
         return m && ModelLogos.valid(m.logo) ? m.logo : '';
     },
+    // The same for a player of a finished match, by the name and model it was recorded with.
+    ofModel(rec) {
+        const ui = typeof game !== 'undefined' && game && game.ui;
+        if (!ui || (ui.logosOn && !ui.logosOn())) return '';
+        const m = ModelLogos.match(rec, (ui._arenaConfig && ui._arenaConfig.models) || []);
+        return m && ModelLogos.valid(m.logo) ? m.logo : '';
+    },
 
     // ---- Drawing --------------------------------------------------------------------
     _pic(src) {
@@ -90,6 +97,10 @@ var ModelLogos = {
     // A round <img>, or '' without a logo. A short blob: address rather than the data URL:
     // the leaderboard is written anew several times a second.
     html(src, px) {
+        const url = ModelLogos.url(src);
+        return url ? `<img class="model-logo" src="${url}" width="${px}" height="${px}" alt="">` : '';
+    },
+    url(src) {
         if (!ModelLogos.valid(src)) return '';
         const p = ModelLogos._pic(src);
         if (!p.url) {
@@ -97,7 +108,12 @@ var ModelLogos = {
             for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
             p.url = URL.createObjectURL(new Blob([bytes], { type: head.slice(5, head.indexOf(';')) }));
         }
-        return `<img class="model-logo" src="${p.url}" width="${px}" height="${px}" alt="">`;
+        return p.url;
+    },
+    // The kept picture behind such an address, for a page saved to a file.
+    behind(url) {
+        for (const [src, p] of ModelLogos._pics) if (p.url && p.url === url) return src;
+        return '';
     },
 
     // ---- From a file ----------------------------------------------------------------

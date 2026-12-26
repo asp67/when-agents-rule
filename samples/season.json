@@ -83,7 +83,24 @@
       "tacJudged": false,
       "strategyScore": 30.9
      },
-     "latencyMs": 13939.5
+     "latencyMs": 13939.5,
+     "facts": {
+      "turns": 96,
+      "calls": 100,
+      "callTurns": 96,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 89,
+      "idle": 16.806,
+      "idleTurns": 96,
+      "used": null,
+      "open": null,
+      "in": 863964,
+      "out": 98226,
+      "told": 96,
+      "ms": 13939.5
+     }
     },
     {
      "id": "ai_ewedtnd9i",
@@ -149,7 +166,24 @@
       "tacJudged": false,
       "strategyScore": 25.7
      },
-     "latencyMs": 16424.5
+     "latencyMs": 16424.5,
+     "facts": {
+      "turns": 80,
+      "calls": 220,
+      "callTurns": 77,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 69,
+      "idle": 9.23,
+      "idleTurns": 77,
+      "used": null,
+      "open": null,
+      "in": 1180832,
+      "out": 71155,
+      "told": 80,
+      "ms": 16424.5
+     }
     },
     {
      "id": "ai_gs7sngw3k",
@@ -215,7 +249,24 @@
       "tacJudged": false,
       "strategyScore": 77.4
      },
-     "latencyMs": 17688
+     "latencyMs": 17688,
+     "facts": {
+      "turns": 95,
+      "calls": 274,
+      "callTurns": 95,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 95,
+      "idle": 5.535,
+      "idleTurns": 95,
+      "used": null,
+      "open": null,
+      "in": 2235402,
+      "out": 106429,
+      "told": 95,
+      "ms": 17688
+     }
     }
    ]
   },
@@ -300,7 +351,24 @@
       "tacJudged": false,
       "strategyScore": 5.2
      },
-     "latencyMs": 10412
+     "latencyMs": 10412,
+     "facts": {
+      "turns": 68,
+      "calls": 62,
+      "callTurns": 67,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 58,
+      "idle": 1,
+      "idleTurns": 67,
+      "used": null,
+      "open": null,
+      "in": 592546,
+      "out": 75602,
+      "told": 73,
+      "ms": 10412
+     }
     },
     {
      "id": "ai_y520bsama",
@@ -366,7 +434,24 @@
       "tacJudged": false,
       "strategyScore": 27.8
      },
-     "latencyMs": 12542.5
+     "latencyMs": 12542.5,
+     "facts": {
+      "turns": 148,
+      "calls": 107,
+      "callTurns": 77,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 24,
+      "idle": 18.413,
+      "idleTurns": 77,
+      "used": null,
+      "open": null,
+      "in": 2681285,
+      "out": 19991,
+      "told": 148,
+      "ms": 12542.5
+     }
     },
     {
      "id": "ai_8but92ji4",
@@ -432,7 +517,24 @@
       "tacJudged": false,
       "strategyScore": 17.6
      },
-     "latencyMs": 18953.5
+     "latencyMs": 18953.5,
+     "facts": {
+      "turns": 38,
+      "calls": 76,
+      "callTurns": 29,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 37,
+      "idle": 2.669,
+      "idleTurns": 29,
+      "used": null,
+      "open": null,
+      "in": 610817,
+      "out": 35912,
+      "told": 38,
+      "ms": 18953.5
+     }
     },
     {
      "id": "ai_hmi1ph5y7",
@@ -498,7 +600,24 @@
       "tacJudged": false,
       "strategyScore": 92.1
      },
-     "latencyMs": 5926
+     "latencyMs": 5926,
+     "facts": {
+      "turns": 231,
+      "calls": 504,
+      "callTurns": 231,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 85,
+      "idle": 5.156,
+      "idleTurns": 231,
+      "used": null,
+      "open": null,
+      "in": 8508219,
+      "out": 62875,
+      "told": 231,
+      "ms": 5926
+     }
     }
    ]
   },
@@ -583,7 +702,24 @@
       "tacJudged": false,
       "strategyScore": 36.8
      },
-     "latencyMs": 13336
+     "latencyMs": 13336,
+     "facts": {
+      "turns": 214,
+      "calls": 530,
+      "callTurns": 202,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 157,
+      "idle": 12.436,
+      "idleTurns": 201,
+      "used": null,
+      "open": null,
+      "in": 4439774,
+      "out": 379716,
+      "told": 215,
+      "ms": 13336
+     }
     },
     {
      "id": "ai_vrfbnoj58",
@@ -649,7 +785,24 @@
       "tacJudged": false,
       "strategyScore": 35.2
      },
-     "latencyMs": 7131
+     "latencyMs": 7131,
+     "facts": {
+      "turns": 41,
+      "calls": 106,
+      "callTurns": 39,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 33,
+      "idle": 3.495,
+      "idleTurns": 39,
+      "used": null,
+      "open": null,
+      "in": 583340,
+      "out": 26132,
+      "told": 41,
+      "ms": 7131
+     }
     },
     {
      "id": "ai_3naqjagyz",
@@ -715,7 +868,24 @@
       "tacJudged": false,
       "strategyScore": 74.4
      },
-     "latencyMs": 15651
+     "latencyMs": 15651,
+     "facts": {
+      "turns": 214,
+      "calls": 481,
+      "callTurns": 214,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 148,
+      "idle": 3.201,
+      "idleTurns": 214,
+      "used": null,
+      "open": null,
+      "in": 4736824,
+      "out": 290320,
+      "told": 215,
+      "ms": 15651
+     }
     }
    ]
   },
@@ -800,7 +970,24 @@
       "tacJudged": false,
       "strategyScore": 5.3
      },
-     "latencyMs": 13102
+     "latencyMs": 13102,
+     "facts": {
+      "turns": 85,
+      "calls": 162,
+      "callTurns": 82,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 16,
+      "idle": 5.741,
+      "idleTurns": 82,
+      "used": null,
+      "open": null,
+      "in": 1772334,
+      "out": 37152,
+      "told": 85,
+      "ms": 13102
+     }
     },
     {
      "id": "ai_zd34uy1ii",
@@ -866,7 +1053,24 @@
       "tacJudged": false,
       "strategyScore": 44.1
      },
-     "latencyMs": 9689.5
+     "latencyMs": 9689.5,
+     "facts": {
+      "turns": 165,
+      "calls": 218,
+      "callTurns": 156,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 65,
+      "idle": 20.399,
+      "idleTurns": 156,
+      "used": null,
+      "open": null,
+      "in": 3287547,
+      "out": 200109,
+      "told": 166,
+      "ms": 9689.5
+     }
     },
     {
      "id": "ai_ximaaxol7",
@@ -932,7 +1136,24 @@
       "tacJudged": false,
       "strategyScore": 31.7
      },
-     "latencyMs": 11002
+     "latencyMs": 11002,
+     "facts": {
+      "turns": 135,
+      "calls": 366,
+      "callTurns": 135,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 5,
+      "idle": 2.571,
+      "idleTurns": 135,
+      "used": null,
+      "open": null,
+      "in": 3073238,
+      "out": 111106,
+      "told": 135,
+      "ms": 11002
+     }
     },
     {
      "id": "ai_gizfg9wpn",
@@ -998,7 +1219,24 @@
       "tacJudged": false,
       "strategyScore": 77.7
      },
-     "latencyMs": 33170.5
+     "latencyMs": 33170.5,
+     "facts": {
+      "turns": 158,
+      "calls": 379,
+      "callTurns": 158,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 29,
+      "idle": 2.346,
+      "idleTurns": 158,
+      "used": null,
+      "open": null,
+      "in": 3756760,
+      "out": 185367,
+      "told": 158,
+      "ms": 33170.5
+     }
     }
    ]
   },
@@ -1083,7 +1321,24 @@
       "tacJudged": false,
       "strategyScore": 41.9
      },
-     "latencyMs": 69342
+     "latencyMs": 69342,
+     "facts": {
+      "turns": 89,
+      "calls": 263,
+      "callTurns": 89,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 2,
+      "idle": 10.99,
+      "idleTurns": 89,
+      "used": 0,
+      "open": 33,
+      "in": 2236188,
+      "out": 121544,
+      "told": 89,
+      "ms": 69342
+     }
     },
     {
      "id": "ai_8xid43s2v",
@@ -1149,7 +1404,24 @@
       "tacJudged": false,
       "strategyScore": 43.5
      },
-     "latencyMs": 59048
+     "latencyMs": 59048,
+     "facts": {
+      "turns": 93,
+      "calls": 267,
+      "callTurns": 89,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 9,
+      "idle": 17.374,
+      "idleTurns": 89,
+      "used": 0,
+      "open": 33,
+      "in": 2238003,
+      "out": 218369,
+      "told": 96,
+      "ms": 59048
+     }
     },
     {
      "id": "ai_e150faqlz",
@@ -1215,7 +1487,24 @@
       "tacJudged": false,
       "strategyScore": 77.2
      },
-     "latencyMs": 16014
+     "latencyMs": 16014,
+     "facts": {
+      "turns": 102,
+      "calls": 301,
+      "callTurns": 102,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 20,
+      "idle": 3.65,
+      "idleTurns": 102,
+      "used": 0,
+      "open": 32,
+      "in": 2782659,
+      "out": 113371,
+      "told": 102,
+      "ms": 16014
+     }
     },
     {
      "id": "ai_byhh3092a",
@@ -1281,7 +1570,24 @@
       "tacJudged": false,
       "strategyScore": 19.6
      },
-     "latencyMs": 6693
+     "latencyMs": 6693,
+     "facts": {
+      "turns": 102,
+      "calls": 278,
+      "callTurns": 100,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 4,
+      "idle": 12.975,
+      "idleTurns": 100,
+      "used": 0,
+      "open": 27,
+      "in": 2380581,
+      "out": 47156,
+      "told": 102,
+      "ms": 6693
+     }
     }
    ]
   },
@@ -1366,7 +1672,24 @@
       "tacJudged": false,
       "strategyScore": 42.6
      },
-     "latencyMs": 13933
+     "latencyMs": 13933,
+     "facts": {
+      "turns": 129,
+      "calls": 360,
+      "callTurns": 129,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 95,
+      "idle": 4.517,
+      "idleTurns": 129,
+      "used": 0,
+      "open": 32,
+      "in": 3337631,
+      "out": 244810,
+      "told": 131,
+      "ms": 13933
+     }
     },
     {
      "id": "ai_w6bim8ey9",
@@ -1432,7 +1755,24 @@
       "tacJudged": false,
       "strategyScore": 53.9
      },
-     "latencyMs": 20934
+     "latencyMs": 20934,
+     "facts": {
+      "turns": 130,
+      "calls": 360,
+      "callTurns": 124,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 17,
+      "idle": 8.614,
+      "idleTurns": 124,
+      "used": 0,
+      "open": 33,
+      "in": 3936529,
+      "out": 139815,
+      "told": 131,
+      "ms": 20934
+     }
     },
     {
      "id": "ai_h38a96d10",
@@ -1498,7 +1838,24 @@
       "tacJudged": false,
       "strategyScore": 4.3
      },
-     "latencyMs": 7121
+     "latencyMs": 7121,
+     "facts": {
+      "turns": 52,
+      "calls": 125,
+      "callTurns": 48,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 2,
+      "idle": 3.294,
+      "idleTurns": 48,
+      "used": 0,
+      "open": 26,
+      "in": 1052327,
+      "out": 21334,
+      "told": 52,
+      "ms": 7121
+     }
     },
     {
      "id": "ai_kg61ytqge",
@@ -1564,7 +1921,24 @@
       "tacJudged": false,
       "strategyScore": 69.3
      },
-     "latencyMs": 34968
+     "latencyMs": 34968,
+     "facts": {
+      "turns": 106,
+      "calls": 293,
+      "callTurns": 104,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 7,
+      "idle": 15.02,
+      "idleTurns": 104,
+      "used": 0,
+      "open": 33,
+      "in": 3446151,
+      "out": 271985,
+      "told": 113,
+      "ms": 34968
+     }
     }
    ]
   },
@@ -1649,7 +2023,24 @@
       "tacJudged": false,
       "strategyScore": 68.8
      },
-     "latencyMs": 13123
+     "latencyMs": 13123,
+     "facts": {
+      "turns": 279,
+      "calls": 814,
+      "callTurns": 279,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 272,
+      "idle": 6.478,
+      "idleTurns": 279,
+      "used": 0,
+      "open": 33,
+      "in": 15998494,
+      "out": 529086,
+      "told": 279,
+      "ms": 13123
+     }
     },
     {
      "id": "ai_y0uzx5i32",
@@ -1715,7 +2106,24 @@
       "tacJudged": false,
       "strategyScore": 30.5
      },
-     "latencyMs": 13230
+     "latencyMs": 13230,
+     "facts": {
+      "turns": 91,
+      "calls": 275,
+      "callTurns": 89,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 43,
+      "idle": 6.041,
+      "idleTurns": 89,
+      "used": 0,
+      "open": 33,
+      "in": 4344809,
+      "out": 100591,
+      "told": 91,
+      "ms": 13230
+     }
     },
     {
      "id": "ai_mw1bxezqb",
@@ -1781,7 +2189,24 @@
       "tacJudged": false,
       "strategyScore": 41.3
      },
-     "latencyMs": 6661
+     "latencyMs": 6661,
+     "facts": {
+      "turns": 280,
+      "calls": 671,
+      "callTurns": 280,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 8,
+      "idle": 9.916,
+      "idleTurns": 234,
+      "used": 0,
+      "open": 32,
+      "in": 14121725,
+      "out": 118212,
+      "told": 280,
+      "ms": 6661
+     }
     },
     {
      "id": "ai_a8xuhgsyl",
@@ -1847,7 +2272,24 @@
       "tacJudged": false,
       "strategyScore": 38.8
      },
-     "latencyMs": 53598
+     "latencyMs": 53598,
+     "facts": {
+      "turns": 73,
+      "calls": 207,
+      "callTurns": 73,
+      "judged": null,
+      "rejected": null,
+      "madeUp": null,
+      "plans": 38,
+      "idle": 3.217,
+      "idleTurns": 72,
+      "used": 0,
+      "open": 33,
+      "in": 3185090,
+      "out": 106384,
+      "told": 73,
+      "ms": 53598
+     }
     }
    ]
   },
@@ -1932,7 +2374,24 @@
       "tacJudged": true,
       "strategyScore": 87.7
      },
-     "latencyMs": 20627
+     "latencyMs": 20627,
+     "facts": {
+      "turns": 190,
+      "calls": 463,
+      "callTurns": 190,
+      "judged": 440,
+      "rejected": 18,
+      "madeUp": 2,
+      "plans": 25,
+      "idle": 6.918,
+      "idleTurns": 190,
+      "used": 34,
+      "open": 34,
+      "in": 10909126,
+      "out": 58826,
+      "told": 190,
+      "ms": 20627
+     }
     },
     {
      "id": "ai_0xlm6tfisnx",
@@ -1998,7 +2457,24 @@
       "tacJudged": true,
       "strategyScore": 14
      },
-     "latencyMs": 38055
+     "latencyMs": 38055,
+     "facts": {
+      "turns": 29,
+      "calls": 80,
+      "callTurns": 28,
+      "judged": 72,
+      "rejected": 1,
+      "madeUp": 1,
+      "plans": 23,
+      "idle": 2.606,
+      "idleTurns": 28,
+      "used": 13,
+      "open": 21,
+      "in": 642832,
+      "out": 103043,
+      "told": 29,
+      "ms": 38055
+     }
     },
     {
      "id": "ai_0qe60klzvcw",
@@ -2064,7 +2540,24 @@
       "tacJudged": true,
       "strategyScore": 40.8
      },
-     "latencyMs": 54049
+     "latencyMs": 54049,
+     "facts": {
+      "turns": 66,
+      "calls": 188,
+      "callTurns": 66,
+      "judged": 185,
+      "rejected": 5,
+      "madeUp": 0,
+      "plans": 44,
+      "idle": 4.46,
+      "idleTurns": 66,
+      "used": 17,
+      "open": 31,
+      "in": 2439988,
+      "out": 251639,
+      "told": 67,
+      "ms": 54049
+     }
     },
     {
      "id": "ai_0xtkjc8syh6",
@@ -2130,7 +2623,24 @@
       "tacJudged": true,
       "strategyScore": 19.5
      },
-     "latencyMs": 24777
+     "latencyMs": 24777,
+     "facts": {
+      "turns": 131,
+      "calls": 308,
+      "callTurns": 118,
+      "judged": 317,
+      "rejected": 9,
+      "madeUp": 0,
+      "plans": 0,
+      "idle": 5.809,
+      "idleTurns": 118,
+      "used": 25,
+      "open": 27,
+      "in": 14908447,
+      "out": 192068,
+      "told": 133,
+      "ms": 24777
+     }
     }
    ]
   },
@@ -2215,7 +2725,24 @@
       "tacJudged": true,
       "strategyScore": 82
      },
-     "latencyMs": 13888.5
+     "latencyMs": 13888.5,
+     "facts": {
+      "turns": 274,
+      "calls": 395,
+      "callTurns": 274,
+      "judged": 373,
+      "rejected": 24,
+      "madeUp": 2,
+      "plans": 33,
+      "idle": 6.426,
+      "idleTurns": 274,
+      "used": 34,
+      "open": 34,
+      "in": 15018557,
+      "out": 57404,
+      "told": 274,
+      "ms": 13888.5
+     }
     },
     {
      "id": "ai_0u9ehm80go4",
@@ -2281,7 +2808,24 @@
       "tacJudged": true,
       "strategyScore": 25.3
      },
-     "latencyMs": 24136
+     "latencyMs": 24136,
+     "facts": {
+      "turns": 88,
+      "calls": 248,
+      "callTurns": 85,
+      "judged": 247,
+      "rejected": 9,
+      "madeUp": 0,
+      "plans": 56,
+      "idle": 2.168,
+      "idleTurns": 85,
+      "used": 20,
+      "open": 27,
+      "in": 3613369,
+      "out": 217728,
+      "told": 88,
+      "ms": 24136
+     }
     },
     {
      "id": "ai_0jxoe7w9z47",
@@ -2347,7 +2891,24 @@
       "tacJudged": true,
       "strategyScore": 20
      },
-     "latencyMs": 40757
+     "latencyMs": 40757,
+     "facts": {
+      "turns": 60,
+      "calls": 156,
+      "callTurns": 60,
+      "judged": 152,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 13,
+      "idle": 4.124,
+      "idleTurns": 60,
+      "used": 17,
+      "open": 25,
+      "in": 2659801,
+      "out": 222367,
+      "told": 71,
+      "ms": 40757
+     }
     },
     {
      "id": "ai_0csl0dgysfc",
@@ -2413,7 +2974,24 @@
       "tacJudged": true,
       "strategyScore": 46.5
      },
-     "latencyMs": 33234
+     "latencyMs": 33234,
+     "facts": {
+      "turns": 94,
+      "calls": 267,
+      "callTurns": 94,
+      "judged": 259,
+      "rejected": 3,
+      "madeUp": 0,
+      "plans": 26,
+      "idle": 3.335,
+      "idleTurns": 94,
+      "used": 29,
+      "open": 34,
+      "in": 4038848,
+      "out": 218028,
+      "told": 96,
+      "ms": 33234
+     }
     }
    ]
   },
@@ -2498,7 +3076,24 @@
       "tacJudged": true,
       "strategyScore": 43.1
      },
-     "latencyMs": 11549.5
+     "latencyMs": 11549.5,
+     "facts": {
+      "turns": 160,
+      "calls": 211,
+      "callTurns": 132,
+      "judged": 224,
+      "rejected": 33,
+      "madeUp": 0,
+      "plans": 10,
+      "idle": 5.814,
+      "idleTurns": 132,
+      "used": 22,
+      "open": 22,
+      "in": 5521868,
+      "out": 29529,
+      "told": 160,
+      "ms": 11549.5
+     }
     },
     {
      "id": "ai_11iwb3yq2xc",
@@ -2564,7 +3159,24 @@
       "tacJudged": true,
       "strategyScore": 5.4
      },
-     "latencyMs": 39385
+     "latencyMs": 39385,
+     "facts": {
+      "turns": 24,
+      "calls": 65,
+      "callTurns": 24,
+      "judged": 59,
+      "rejected": 5,
+      "madeUp": 0,
+      "plans": 10,
+      "idle": 2.167,
+      "idleTurns": 24,
+      "used": 8,
+      "open": 12,
+      "in": 379409,
+      "out": 63378,
+      "told": 25,
+      "ms": 39385
+     }
     },
     {
      "id": "ai_04q8mykeld9",
@@ -2630,7 +3242,24 @@
       "tacJudged": true,
       "strategyScore": 13.3
      },
-     "latencyMs": 25037.5
+     "latencyMs": 25037.5,
+     "facts": {
+      "turns": 45,
+      "calls": 112,
+      "callTurns": 43,
+      "judged": 114,
+      "rejected": 5,
+      "madeUp": 0,
+      "plans": 4,
+      "idle": 4.064,
+      "idleTurns": 43,
+      "used": 14,
+      "open": 18,
+      "in": 1121358,
+      "out": 135567,
+      "told": 52,
+      "ms": 25037.5
+     }
     },
     {
      "id": "ai_0gqqobakjfh",
@@ -2696,7 +3325,24 @@
       "tacJudged": true,
       "strategyScore": 83.8
      },
-     "latencyMs": 4073.5
+     "latencyMs": 4073.5,
+     "facts": {
+      "turns": 312,
+      "calls": 518,
+      "callTurns": 312,
+      "judged": 505,
+      "rejected": 11,
+      "madeUp": 1,
+      "plans": 23,
+      "idle": 6.043,
+      "idleTurns": 312,
+      "used": 17,
+      "open": 19,
+      "in": 23875578,
+      "out": 592459,
+      "told": 318,
+      "ms": 4073.5
+     }
     }
    ]
   },
@@ -2781,7 +3427,24 @@
       "tacJudged": true,
       "strategyScore": 10.8
      },
-     "latencyMs": 4816
+     "latencyMs": 4816,
+     "facts": {
+      "turns": 87,
+      "calls": 77,
+      "callTurns": 80,
+      "judged": 77,
+      "rejected": 2,
+      "madeUp": 0,
+      "plans": 4,
+      "idle": 5.42,
+      "idleTurns": 80,
+      "used": 12,
+      "open": 21,
+      "in": 1761359,
+      "out": 8014,
+      "told": 87,
+      "ms": 4816
+     }
     },
     {
      "id": "ai_11o4rb2weqi",
@@ -2847,7 +3510,24 @@
       "tacJudged": true,
       "strategyScore": 64
      },
-     "latencyMs": 6472
+     "latencyMs": 6472,
+     "facts": {
+      "turns": 128,
+      "calls": 356,
+      "callTurns": 128,
+      "judged": 349,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 9,
+      "idle": 8.2,
+      "idleTurns": 128,
+      "used": 13,
+      "open": 31,
+      "in": 9248259,
+      "out": 83136,
+      "told": 128,
+      "ms": 6472
+     }
     },
     {
      "id": "ai_0t2alj8efpb",
@@ -2913,7 +3593,24 @@
       "tacJudged": true,
       "strategyScore": 35.9
      },
-     "latencyMs": 8974
+     "latencyMs": 8974,
+     "facts": {
+      "turns": 128,
+      "calls": 361,
+      "callTurns": 124,
+      "judged": 359,
+      "rejected": 5,
+      "madeUp": 0,
+      "plans": 53,
+      "idle": 11.146,
+      "idleTurns": 124,
+      "used": 32,
+      "open": 33,
+      "in": 7469874,
+      "out": 283538,
+      "told": 128,
+      "ms": 8974
+     }
     },
     {
      "id": "ai_0lx1jczvm3x",
@@ -2979,7 +3676,24 @@
       "tacJudged": true,
       "strategyScore": 60.9
      },
-     "latencyMs": 41542.5
+     "latencyMs": 41542.5,
+     "facts": {
+      "turns": 126,
+      "calls": 322,
+      "callTurns": 124,
+      "judged": 319,
+      "rejected": 4,
+      "madeUp": 0,
+      "plans": 17,
+      "idle": 4.823,
+      "idleTurns": 124,
+      "used": 34,
+      "open": 34,
+      "in": 5262925,
+      "out": 102667,
+      "told": 126,
+      "ms": 41542.5
+     }
     }
    ]
   },
@@ -3064,7 +3778,24 @@
       "tacJudged": true,
       "strategyScore": 42.7
      },
-     "latencyMs": 4516
+     "latencyMs": 4516,
+     "facts": {
+      "turns": 64,
+      "calls": 169,
+      "callTurns": 64,
+      "judged": 156,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 5,
+      "idle": 4.534,
+      "idleTurns": 64,
+      "used": 13,
+      "open": 27,
+      "in": 2731331,
+      "out": 50031,
+      "told": 64,
+      "ms": 4516
+     }
     },
     {
      "id": "ai_16rcchwc9au",
@@ -3130,7 +3861,24 @@
       "tacJudged": true,
       "strategyScore": 6.5
      },
-     "latencyMs": 18607
+     "latencyMs": 18607,
+     "facts": {
+      "turns": 110,
+      "calls": 167,
+      "callTurns": 90,
+      "judged": 177,
+      "rejected": 3,
+      "madeUp": 0,
+      "plans": 34,
+      "idle": 17.547,
+      "idleTurns": 90,
+      "used": 17,
+      "open": 26,
+      "in": 3430657,
+      "out": 166152,
+      "told": 110,
+      "ms": 18607
+     }
     },
     {
      "id": "ai_0kartg3uvl7",
@@ -3196,7 +3944,24 @@
       "tacJudged": true,
       "strategyScore": 90.6
      },
-     "latencyMs": 20474
+     "latencyMs": 20474,
+     "facts": {
+      "turns": 102,
+      "calls": 300,
+      "callTurns": 102,
+      "judged": 293,
+      "rejected": 1,
+      "madeUp": 1,
+      "plans": 49,
+      "idle": 3.875,
+      "idleTurns": 102,
+      "used": 26,
+      "open": 33,
+      "in": 6293143,
+      "out": 446747,
+      "told": 117,
+      "ms": 20474
+     }
     },
     {
      "id": "ai_0qq53l1eq06",
@@ -3262,7 +4027,24 @@
       "tacJudged": true,
       "strategyScore": 20
      },
-     "latencyMs": 18051
+     "latencyMs": 18051,
+     "facts": {
+      "turns": 117,
+      "calls": 184,
+      "callTurns": 78,
+      "judged": 225,
+      "rejected": 26,
+      "madeUp": 4,
+      "plans": 12,
+      "idle": 4.588,
+      "idleTurns": 78,
+      "used": 17,
+      "open": 25,
+      "in": 2122179,
+      "out": 39900,
+      "told": 117,
+      "ms": 18051
+     }
     }
    ]
   },
@@ -3347,7 +4129,24 @@
       "tacJudged": true,
       "strategyScore": 94
      },
-     "latencyMs": 4253
+     "latencyMs": 4253,
+     "facts": {
+      "turns": 274,
+      "calls": 361,
+      "callTurns": 274,
+      "judged": 348,
+      "rejected": 7,
+      "madeUp": 1,
+      "plans": 11,
+      "idle": 6.534,
+      "idleTurns": 274,
+      "used": 21,
+      "open": 31,
+      "in": 30935039,
+      "out": 172969,
+      "told": 274,
+      "ms": 4253
+     }
     },
     {
      "id": "ai_0lx6dqsbf9z",
@@ -3413,7 +4212,24 @@
       "tacJudged": true,
       "strategyScore": 6
      },
-     "latencyMs": 17797
+     "latencyMs": 17797,
+     "facts": {
+      "turns": 63,
+      "calls": 97,
+      "callTurns": 55,
+      "judged": 94,
+      "rejected": 2,
+      "madeUp": 0,
+      "plans": 17,
+      "idle": 10.33,
+      "idleTurns": 55,
+      "used": 15,
+      "open": 18,
+      "in": 1288160,
+      "out": 80427,
+      "told": 63,
+      "ms": 17797
+     }
     }
    ]
   },
@@ -3498,7 +4314,24 @@
       "tacJudged": true,
       "strategyScore": 94
      },
-     "latencyMs": 4826
+     "latencyMs": 4826,
+     "facts": {
+      "turns": 388,
+      "calls": 643,
+      "callTurns": 388,
+      "judged": 616,
+      "rejected": 4,
+      "madeUp": 1,
+      "plans": 25,
+      "idle": 13.959,
+      "idleTurns": 388,
+      "used": 12,
+      "open": 32,
+      "in": 52258019,
+      "out": 289903,
+      "told": 388,
+      "ms": 4826
+     }
     },
     {
      "id": "ai_02zswt69krz",
@@ -3564,7 +4397,24 @@
       "tacJudged": true,
       "strategyScore": 6
      },
-     "latencyMs": 14884
+     "latencyMs": 14884,
+     "facts": {
+      "turns": 114,
+      "calls": 152,
+      "callTurns": 79,
+      "judged": 158,
+      "rejected": 2,
+      "madeUp": 0,
+      "plans": 22,
+      "idle": 13.862,
+      "idleTurns": 77,
+      "used": 15,
+      "open": 17,
+      "in": 3615571,
+      "out": 153167,
+      "told": 114,
+      "ms": 14884
+     }
     }
    ]
   },
@@ -3649,7 +4499,24 @@
       "tacJudged": true,
       "strategyScore": 69.1
      },
-     "latencyMs": 41424
+     "latencyMs": 41424,
+     "facts": {
+      "turns": 82,
+      "calls": 228,
+      "callTurns": 82,
+      "judged": 222,
+      "rejected": 4,
+      "madeUp": 2,
+      "plans": 34,
+      "idle": 4.141,
+      "idleTurns": 82,
+      "used": 32,
+      "open": 34,
+      "in": 692353,
+      "out": 138358,
+      "told": 82,
+      "ms": 41424
+     }
     },
     {
      "id": "ai_0771niszao2",
@@ -3715,7 +4582,24 @@
       "tacJudged": true,
       "strategyScore": 12.9
      },
-     "latencyMs": 30109
+     "latencyMs": 30109,
+     "facts": {
+      "turns": 83,
+      "calls": 126,
+      "callTurns": 53,
+      "judged": 147,
+      "rejected": 7,
+      "madeUp": 0,
+      "plans": 25,
+      "idle": 3.338,
+      "idleTurns": 53,
+      "used": 22,
+      "open": 27,
+      "in": 3101387,
+      "out": 121420,
+      "told": 83,
+      "ms": 30109
+     }
     },
     {
      "id": "ai_0yjrou2kcmd",
@@ -3781,7 +4665,24 @@
       "tacJudged": true,
       "strategyScore": 53.5
      },
-     "latencyMs": 6586
+     "latencyMs": 6586,
+     "facts": {
+      "turns": 83,
+      "calls": 223,
+      "callTurns": 83,
+      "judged": 219,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 14,
+      "idle": 3.538,
+      "idleTurns": 83,
+      "used": 24,
+      "open": 33,
+      "in": 2814895,
+      "out": 33579,
+      "told": 83,
+      "ms": 6586
+     }
     }
    ]
   },
@@ -3866,7 +4767,24 @@
       "tacJudged": true,
       "strategyScore": 35.6
      },
-     "latencyMs": 36288.5
+     "latencyMs": 36288.5,
+     "facts": {
+      "turns": 82,
+      "calls": 225,
+      "callTurns": 80,
+      "judged": 223,
+      "rejected": 8,
+      "madeUp": 1,
+      "plans": 31,
+      "idle": 6.206,
+      "idleTurns": 80,
+      "used": 30,
+      "open": 34,
+      "in": 660578,
+      "out": 140660,
+      "told": 82,
+      "ms": 36288.5
+     }
     },
     {
      "id": "ai_0a0u3hwt4kj",
@@ -3932,7 +4850,24 @@
       "tacJudged": true,
       "strategyScore": 39.9
      },
-     "latencyMs": 30981.5
+     "latencyMs": 30981.5,
+     "facts": {
+      "turns": 52,
+      "calls": 140,
+      "callTurns": 52,
+      "judged": 137,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 19,
+      "idle": 3.639,
+      "idleTurns": 52,
+      "used": 27,
+      "open": 28,
+      "in": 672721,
+      "out": 96678,
+      "told": 52,
+      "ms": 30981.5
+     }
     },
     {
      "id": "ai_0wgevva3hic",
@@ -3998,7 +4933,24 @@
       "tacJudged": true,
       "strategyScore": 71.3
      },
-     "latencyMs": 8635
+     "latencyMs": 8635,
+     "facts": {
+      "turns": 84,
+      "calls": 236,
+      "callTurns": 84,
+      "judged": 228,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 17,
+      "idle": 2.962,
+      "idleTurns": 84,
+      "used": 24,
+      "open": 34,
+      "in": 2880113,
+      "out": 31911,
+      "told": 84,
+      "ms": 8635
+     }
     }
    ]
   },
@@ -4083,7 +5035,24 @@
       "tacJudged": true,
       "strategyScore": 15.5
      },
-     "latencyMs": 26985
+     "latencyMs": 26985,
+     "facts": {
+      "turns": 74,
+      "calls": 221,
+      "callTurns": 74,
+      "judged": 209,
+      "rejected": 7,
+      "madeUp": 1,
+      "plans": 9,
+      "idle": 4.538,
+      "idleTurns": 74,
+      "used": 26,
+      "open": 30,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 26985
+     }
     },
     {
      "id": "ai_02vny8tc0p6",
@@ -4149,7 +5118,24 @@
       "tacJudged": true,
       "strategyScore": 72.7
      },
-     "latencyMs": 6806
+     "latencyMs": 6806,
+     "facts": {
+      "turns": 75,
+      "calls": 203,
+      "callTurns": 75,
+      "judged": 200,
+      "rejected": 4,
+      "madeUp": 0,
+      "plans": 5,
+      "idle": 3.704,
+      "idleTurns": 75,
+      "used": 28,
+      "open": 37,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 6806
+     }
     },
     {
      "id": "ai_0w928jq26c4",
@@ -4215,7 +5201,24 @@
       "tacJudged": true,
       "strategyScore": 47.9
      },
-     "latencyMs": 9180.5
+     "latencyMs": 9180.5,
+     "facts": {
+      "turns": 76,
+      "calls": 194,
+      "callTurns": 76,
+      "judged": 192,
+      "rejected": 1,
+      "madeUp": 1,
+      "plans": 1,
+      "idle": 8.934,
+      "idleTurns": 76,
+      "used": 18,
+      "open": 37,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 9180.5
+     }
     }
    ]
   },
@@ -4300,7 +5303,24 @@
       "tacJudged": true,
       "strategyScore": 13
      },
-     "latencyMs": 12.5
+     "latencyMs": 12.5,
+     "facts": {
+      "turns": 40,
+      "calls": 52,
+      "callTurns": 33,
+      "judged": 57,
+      "rejected": 8,
+      "madeUp": 0,
+      "plans": 1,
+      "idle": 3.104,
+      "idleTurns": 33,
+      "used": 11,
+      "open": 20,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 12.5
+     }
     },
     {
      "id": "ai_1154pkpduvp",
@@ -4366,7 +5386,24 @@
       "tacJudged": true,
       "strategyScore": 87
      },
-     "latencyMs": 4952
+     "latencyMs": 4952,
+     "facts": {
+      "turns": 39,
+      "calls": 111,
+      "callTurns": 39,
+      "judged": 109,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 1,
+      "idle": 2.984,
+      "idleTurns": 39,
+      "used": 15,
+      "open": 28,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 4952
+     }
     }
    ]
   },
@@ -4451,7 +5488,24 @@
       "tacJudged": true,
       "strategyScore": 24.4
      },
-     "latencyMs": 17
+     "latencyMs": 17,
+     "facts": {
+      "turns": 44,
+      "calls": 85,
+      "callTurns": 42,
+      "judged": 85,
+      "rejected": 2,
+      "madeUp": 0,
+      "plans": 2,
+      "idle": 2.379,
+      "idleTurns": 42,
+      "used": 10,
+      "open": 11,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 17
+     }
     },
     {
      "id": "ai_13mz4vc5qmr",
@@ -4517,7 +5571,24 @@
       "tacJudged": true,
       "strategyScore": 75.6
      },
-     "latencyMs": 6077
+     "latencyMs": 6077,
+     "facts": {
+      "turns": 44,
+      "calls": 129,
+      "callTurns": 44,
+      "judged": 124,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 1,
+      "idle": 5.274,
+      "idleTurns": 44,
+      "used": 14,
+      "open": 19,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 6077
+     }
     }
    ]
   },
@@ -4602,7 +5673,24 @@
       "tacJudged": true,
       "strategyScore": 4.2
      },
-     "latencyMs": 13
+     "latencyMs": 13,
+     "facts": {
+      "turns": 85,
+      "calls": 59,
+      "callTurns": 44,
+      "judged": 124,
+      "rejected": 41,
+      "madeUp": 0,
+      "plans": 2,
+      "idle": 2.829,
+      "idleTurns": 44,
+      "used": 6,
+      "open": 11,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 13
+     }
     },
     {
      "id": "ai_09gw2l18jjn",
@@ -4668,7 +5756,24 @@
       "tacJudged": true,
       "strategyScore": 95.8
      },
-     "latencyMs": 8688
+     "latencyMs": 8688,
+     "facts": {
+      "turns": 85,
+      "calls": 247,
+      "callTurns": 85,
+      "judged": 244,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 1,
+      "idle": 7.064,
+      "idleTurns": 85,
+      "used": 17,
+      "open": 27,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 8688
+     }
     }
    ]
   },
@@ -4753,7 +5858,24 @@
       "tacJudged": true,
       "strategyScore": 34.9
      },
-     "latencyMs": 12237
+     "latencyMs": 12237,
+     "facts": {
+      "turns": 148,
+      "calls": 411,
+      "callTurns": 143,
+      "judged": 401,
+      "rejected": 7,
+      "madeUp": 2,
+      "plans": 1,
+      "idle": 11.813,
+      "idleTurns": 143,
+      "used": 25,
+      "open": 31,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 12237
+     }
     },
     {
      "id": "ai_0uyjdxdrggi",
@@ -4819,7 +5941,24 @@
       "tacJudged": true,
       "strategyScore": 65.1
      },
-     "latencyMs": 27728
+     "latencyMs": 27728,
+     "facts": {
+      "turns": 147,
+      "calls": 407,
+      "callTurns": 147,
+      "judged": 392,
+      "rejected": 2,
+      "madeUp": 1,
+      "plans": 3,
+      "idle": 13.548,
+      "idleTurns": 146,
+      "used": 25,
+      "open": 29,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 27728
+     }
     }
    ]
   },
@@ -4904,7 +6043,24 @@
       "tacJudged": true,
       "strategyScore": 27.5
      },
-     "latencyMs": 1792.5
+     "latencyMs": 1792.5,
+     "facts": {
+      "turns": 40,
+      "calls": 37,
+      "callTurns": 40,
+      "judged": 36,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 2,
+      "idle": 1.75,
+      "idleTurns": 40,
+      "used": 10,
+      "open": 12,
+      "in": 773384,
+      "out": 18455,
+      "told": 40,
+      "ms": 1792.5
+     }
     },
     {
      "id": "ai_0h1hjxh9s5j",
@@ -4970,7 +6126,24 @@
       "tacJudged": true,
       "strategyScore": 72.5
      },
-     "latencyMs": 6318
+     "latencyMs": 6318,
+     "facts": {
+      "turns": 40,
+      "calls": 60,
+      "callTurns": 40,
+      "judged": 59,
+      "rejected": 27,
+      "madeUp": 27,
+      "plans": 14,
+      "idle": 6.45,
+      "idleTurns": 40,
+      "used": 10,
+      "open": 11,
+      "in": 726738,
+      "out": 91694,
+      "told": 40,
+      "ms": 6318
+     }
     }
    ]
   },
@@ -5055,7 +6228,24 @@
       "tacJudged": true,
       "strategyScore": 80.1
      },
-     "latencyMs": 5872
+     "latencyMs": 5872,
+     "facts": {
+      "turns": 89,
+      "calls": 131,
+      "callTurns": 89,
+      "judged": 128,
+      "rejected": 3,
+      "madeUp": 0,
+      "plans": 18,
+      "idle": 3.688,
+      "idleTurns": 89,
+      "used": 16,
+      "open": 20,
+      "in": 3044793,
+      "out": 193820,
+      "told": 91,
+      "ms": 5872
+     }
     },
     {
      "id": "ai_0h1hjxh9s5j",
@@ -5121,7 +6311,24 @@
       "tacJudged": true,
       "strategyScore": 20
      },
-     "latencyMs": 2022
+     "latencyMs": 2022,
+     "facts": {
+      "turns": 91,
+      "calls": 150,
+      "callTurns": 91,
+      "judged": 148,
+      "rejected": 5,
+      "madeUp": 2,
+      "plans": 2,
+      "idle": 4,
+      "idleTurns": 91,
+      "used": 10,
+      "open": 11,
+      "in": 3006454,
+      "out": 53749,
+      "told": 91,
+      "ms": 2022
+     }
     }
    ]
   },
@@ -5206,7 +6413,24 @@
       "tacJudged": true,
       "strategyScore": 72.7
      },
-     "latencyMs": 54737
+     "latencyMs": 54737,
+     "facts": {
+      "turns": 40,
+      "calls": 115,
+      "callTurns": 40,
+      "judged": 115,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 3,
+      "idle": 3.988,
+      "idleTurns": 40,
+      "used": 20,
+      "open": 39,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 54737
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -5272,7 +6496,24 @@
       "tacJudged": true,
       "strategyScore": 44.5
      },
-     "latencyMs": 355
+     "latencyMs": 355,
+     "facts": {
+      "turns": 41,
+      "calls": 104,
+      "callTurns": 36,
+      "judged": 113,
+      "rejected": 13,
+      "madeUp": 1,
+      "plans": 2,
+      "idle": 3.291,
+      "idleTurns": 36,
+      "used": 27,
+      "open": 37,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 355
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -5338,7 +6579,24 @@
       "tacJudged": true,
       "strategyScore": 21.8
      },
-     "latencyMs": 7122.5
+     "latencyMs": 7122.5,
+     "facts": {
+      "turns": 32,
+      "calls": 90,
+      "callTurns": 31,
+      "judged": 84,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 0,
+      "idle": 5.424,
+      "idleTurns": 31,
+      "used": 11,
+      "open": 29,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 7122.5
+     }
     }
    ]
   },
@@ -5423,7 +6681,24 @@
       "tacJudged": true,
       "strategyScore": 42.1
      },
-     "latencyMs": 326
+     "latencyMs": 326,
+     "facts": {
+      "turns": 79,
+      "calls": 228,
+      "callTurns": 77,
+      "judged": 216,
+      "rejected": 3,
+      "madeUp": 0,
+      "plans": 2,
+      "idle": 16.481,
+      "idleTurns": 77,
+      "used": 22,
+      "open": 39,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 326
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -5489,7 +6764,24 @@
       "tacJudged": true,
       "strategyScore": 19.4
      },
-     "latencyMs": 4779
+     "latencyMs": 4779,
+     "facts": {
+      "turns": 69,
+      "calls": 183,
+      "callTurns": 65,
+      "judged": 184,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 0,
+      "idle": 6.962,
+      "idleTurns": 65,
+      "used": 12,
+      "open": 35,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 4779
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -5555,7 +6847,24 @@
       "tacJudged": true,
       "strategyScore": 75.9
      },
-     "latencyMs": 53851
+     "latencyMs": 53851,
+     "facts": {
+      "turns": 76,
+      "calls": 226,
+      "callTurns": 76,
+      "judged": 225,
+      "rejected": 3,
+      "madeUp": 1,
+      "plans": 0,
+      "idle": 5.292,
+      "idleTurns": 76,
+      "used": 20,
+      "open": 36,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 53851
+     }
     }
    ]
   },
@@ -5640,7 +6949,24 @@
       "tacJudged": true,
       "strategyScore": 39
      },
-     "latencyMs": 5860
+     "latencyMs": 5860,
+     "facts": {
+      "turns": 55,
+      "calls": 141,
+      "callTurns": 51,
+      "judged": 141,
+      "rejected": 1,
+      "madeUp": 1,
+      "plans": 0,
+      "idle": 8.862,
+      "idleTurns": 50,
+      "used": 15,
+      "open": 31,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 5860
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -5706,7 +7032,24 @@
       "tacJudged": true,
       "strategyScore": 77.9
      },
-     "latencyMs": 43853
+     "latencyMs": 43853,
+     "facts": {
+      "turns": 54,
+      "calls": 156,
+      "callTurns": 54,
+      "judged": 151,
+      "rejected": 1,
+      "madeUp": 1,
+      "plans": 1,
+      "idle": 3.194,
+      "idleTurns": 54,
+      "used": 18,
+      "open": 37,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 43853
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -5772,7 +7115,24 @@
       "tacJudged": true,
       "strategyScore": 21.8
      },
-     "latencyMs": 324.5
+     "latencyMs": 324.5,
+     "facts": {
+      "turns": 46,
+      "calls": 133,
+      "callTurns": 45,
+      "judged": 123,
+      "rejected": 0,
+      "madeUp": 0,
+      "plans": 1,
+      "idle": 7.089,
+      "idleTurns": 45,
+      "used": 17,
+      "open": 30,
+      "in": null,
+      "out": null,
+      "told": null,
+      "ms": 324.5
+     }
     }
    ]
   },
@@ -5857,7 +7217,24 @@
       "tacJudged": true,
       "strategyScore": 75.2
      },
-     "latencyMs": 61350
+     "latencyMs": 61350,
+     "facts": {
+      "turns": 77,
+      "calls": 213,
+      "callTurns": 75,
+      "judged": 207,
+      "rejected": 8,
+      "madeUp": 2,
+      "plans": 28,
+      "idle": 4.645,
+      "idleTurns": 75,
+      "used": 34,
+      "open": 37,
+      "in": 2073268,
+      "out": 152446,
+      "told": 77,
+      "ms": 61350
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -5923,7 +7300,24 @@
       "tacJudged": true,
       "strategyScore": 38.9
      },
-     "latencyMs": 19567
+     "latencyMs": 19567,
+     "facts": {
+      "turns": 79,
+      "calls": 173,
+      "callTurns": 67,
+      "judged": 175,
+      "rejected": 7,
+      "madeUp": 1,
+      "plans": 20,
+      "idle": 2.95,
+      "idleTurns": 66,
+      "used": 34,
+      "open": 38,
+      "in": 2093219,
+      "out": 80440,
+      "told": 79,
+      "ms": 19567
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -5989,7 +7383,24 @@
       "tacJudged": true,
       "strategyScore": 18.8
      },
-     "latencyMs": 76024
+     "latencyMs": 76024,
+     "facts": {
+      "turns": 76,
+      "calls": 184,
+      "callTurns": 65,
+      "judged": 198,
+      "rejected": 5,
+      "madeUp": 2,
+      "plans": 25,
+      "idle": 9.24,
+      "idleTurns": 65,
+      "used": 31,
+      "open": 38,
+      "in": 2033405,
+      "out": 247584,
+      "told": 76,
+      "ms": 76024
+     }
     }
    ]
   },
@@ -6074,7 +7485,24 @@
       "tacJudged": true,
       "strategyScore": 57.3
      },
-     "latencyMs": 54357
+     "latencyMs": 54357,
+     "facts": {
+      "turns": 61,
+      "calls": 171,
+      "callTurns": 61,
+      "judged": 170,
+      "rejected": 3,
+      "madeUp": 1,
+      "plans": 9,
+      "idle": 3.944,
+      "idleTurns": 61,
+      "used": 35,
+      "open": 38,
+      "in": 1569507,
+      "out": 102445,
+      "told": 61,
+      "ms": 54357
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -6140,7 +7568,24 @@
       "tacJudged": true,
       "strategyScore": 67.5
      },
-     "latencyMs": 36016
+     "latencyMs": 36016,
+     "facts": {
+      "turns": 94,
+      "calls": 259,
+      "callTurns": 94,
+      "judged": 254,
+      "rejected": 11,
+      "madeUp": 3,
+      "plans": 27,
+      "idle": 4.329,
+      "idleTurns": 94,
+      "used": 33,
+      "open": 38,
+      "in": 2627950,
+      "out": 164428,
+      "told": 94,
+      "ms": 36016
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -6206,7 +7651,24 @@
       "tacJudged": true,
       "strategyScore": 15.2
      },
-     "latencyMs": 33904
+     "latencyMs": 33904,
+     "facts": {
+      "turns": 33,
+      "calls": 72,
+      "callTurns": 28,
+      "judged": 77,
+      "rejected": 4,
+      "madeUp": 2,
+      "plans": 10,
+      "idle": 3.432,
+      "idleTurns": 28,
+      "used": 18,
+      "open": 30,
+      "in": 642181,
+      "out": 58385,
+      "told": 33,
+      "ms": 33904
+     }
     }
    ]
   },
@@ -6291,7 +7753,24 @@
       "tacJudged": true,
       "strategyScore": 32.6
      },
-     "latencyMs": 52068
+     "latencyMs": 52068,
+     "facts": {
+      "turns": 49,
+      "calls": 111,
+      "callTurns": 47,
+      "judged": 112,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 11,
+      "idle": 4.649,
+      "idleTurns": 47,
+      "used": 27,
+      "open": 35,
+      "in": 1162473,
+      "out": 72741,
+      "told": 49,
+      "ms": 52068
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -6357,7 +7836,24 @@
       "tacJudged": true,
       "strategyScore": 40.3
      },
-     "latencyMs": 18499
+     "latencyMs": 18499,
+     "facts": {
+      "turns": 39,
+      "calls": 108,
+      "callTurns": 39,
+      "judged": 105,
+      "rejected": 2,
+      "madeUp": 0,
+      "plans": 7,
+      "idle": 3.935,
+      "idleTurns": 39,
+      "used": 28,
+      "open": 31,
+      "in": 838432,
+      "out": 31258,
+      "told": 39,
+      "ms": 18499
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -6423,7 +7919,24 @@
       "tacJudged": true,
       "strategyScore": 72.7
      },
-     "latencyMs": 63131
+     "latencyMs": 63131,
+     "facts": {
+      "turns": 49,
+      "calls": 138,
+      "callTurns": 49,
+      "judged": 132,
+      "rejected": 2,
+      "madeUp": 0,
+      "plans": 20,
+      "idle": 2.402,
+      "idleTurns": 49,
+      "used": 29,
+      "open": 37,
+      "in": 1246746,
+      "out": 139223,
+      "told": 49,
+      "ms": 63131
+     }
     }
    ]
   },
@@ -6508,7 +8021,24 @@
       "tacJudged": true,
       "strategyScore": 40.5
      },
-     "latencyMs": 45863
+     "latencyMs": 45863,
+     "facts": {
+      "turns": 57,
+      "calls": 140,
+      "callTurns": 52,
+      "judged": 148,
+      "rejected": 1,
+      "madeUp": 1,
+      "plans": 22,
+      "idle": 4.255,
+      "idleTurns": 52,
+      "used": 35,
+      "open": 38,
+      "in": 1412631,
+      "out": 76958,
+      "told": 57,
+      "ms": 45863
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -6574,7 +8104,24 @@
       "tacJudged": true,
       "strategyScore": 26.6
      },
-     "latencyMs": 21003
+     "latencyMs": 21003,
+     "facts": {
+      "turns": 60,
+      "calls": 161,
+      "callTurns": 58,
+      "judged": 162,
+      "rejected": 3,
+      "madeUp": 1,
+      "plans": 16,
+      "idle": 6.273,
+      "idleTurns": 58,
+      "used": 33,
+      "open": 38,
+      "in": 1485321,
+      "out": 58104,
+      "told": 60,
+      "ms": 21003
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -6640,7 +8187,24 @@
       "tacJudged": true,
       "strategyScore": 71.3
      },
-     "latencyMs": 57674.5
+     "latencyMs": 57674.5,
+     "facts": {
+      "turns": 60,
+      "calls": 169,
+      "callTurns": 60,
+      "judged": 165,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 19,
+      "idle": 4.121,
+      "idleTurns": 60,
+      "used": 33,
+      "open": 35,
+      "in": 1590508,
+      "out": 147014,
+      "told": 60,
+      "ms": 57674.5
+     }
     }
    ]
   },
@@ -6725,7 +8289,24 @@
       "tacJudged": true,
       "strategyScore": 84.2
      },
-     "latencyMs": 77046
+     "latencyMs": 77046,
+     "facts": {
+      "turns": 75,
+      "calls": 206,
+      "callTurns": 75,
+      "judged": 203,
+      "rejected": 3,
+      "madeUp": 0,
+      "plans": 29,
+      "idle": 3.845,
+      "idleTurns": 75,
+      "used": 33,
+      "open": 35,
+      "in": 2068419,
+      "out": 234004,
+      "told": 75,
+      "ms": 77046
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -6791,7 +8372,24 @@
       "tacJudged": true,
       "strategyScore": 24.8
      },
-     "latencyMs": 50285
+     "latencyMs": 50285,
+     "facts": {
+      "turns": 40,
+      "calls": 105,
+      "callTurns": 40,
+      "judged": 103,
+      "rejected": 5,
+      "madeUp": 1,
+      "plans": 15,
+      "idle": 5.088,
+      "idleTurns": 40,
+      "used": 21,
+      "open": 31,
+      "in": 916903,
+      "out": 57296,
+      "told": 40,
+      "ms": 50285
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -6857,7 +8455,24 @@
       "tacJudged": true,
       "strategyScore": 36
      },
-     "latencyMs": 20106.5
+     "latencyMs": 20106.5,
+     "facts": {
+      "turns": 76,
+      "calls": 174,
+      "callTurns": 72,
+      "judged": 176,
+      "rejected": 9,
+      "madeUp": 2,
+      "plans": 20,
+      "idle": 4.123,
+      "idleTurns": 72,
+      "used": 32,
+      "open": 37,
+      "in": 1991964,
+      "out": 68225,
+      "told": 76,
+      "ms": 20106.5
+     }
     }
    ]
   },
@@ -6942,7 +8557,24 @@
       "tacJudged": true,
       "strategyScore": 33.6
      },
-     "latencyMs": 80718
+     "latencyMs": 80718,
+     "facts": {
+      "turns": 74,
+      "calls": 171,
+      "callTurns": 70,
+      "judged": 175,
+      "rejected": 5,
+      "madeUp": 3,
+      "plans": 30,
+      "idle": 10.648,
+      "idleTurns": 70,
+      "used": 28,
+      "open": 38,
+      "in": 1948792,
+      "out": 258962,
+      "told": 74,
+      "ms": 80718
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -7008,7 +8640,24 @@
       "tacJudged": true,
       "strategyScore": 20.9
      },
-     "latencyMs": 64932
+     "latencyMs": 64932,
+     "facts": {
+      "turns": 74,
+      "calls": 193,
+      "callTurns": 70,
+      "judged": 196,
+      "rejected": 6,
+      "madeUp": 2,
+      "plans": 19,
+      "idle": 5.769,
+      "idleTurns": 70,
+      "used": 34,
+      "open": 38,
+      "in": 2006605,
+      "out": 135712,
+      "told": 74,
+      "ms": 64932
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -7074,7 +8723,24 @@
       "tacJudged": true,
       "strategyScore": 79.2
      },
-     "latencyMs": 20517
+     "latencyMs": 20517,
+     "facts": {
+      "turns": 76,
+      "calls": 188,
+      "callTurns": 76,
+      "judged": 185,
+      "rejected": 3,
+      "madeUp": 0,
+      "plans": 23,
+      "idle": 2.154,
+      "idleTurns": 76,
+      "used": 31,
+      "open": 35,
+      "in": 2000165,
+      "out": 75420,
+      "told": 76,
+      "ms": 20517
+     }
     }
    ]
   },
@@ -7159,7 +8825,24 @@
       "tacJudged": true,
       "strategyScore": 61
      },
-     "latencyMs": 75346
+     "latencyMs": 75346,
+     "facts": {
+      "turns": 118,
+      "calls": 329,
+      "callTurns": 118,
+      "judged": 320,
+      "rejected": 4,
+      "madeUp": 2,
+      "plans": 45,
+      "idle": 4.279,
+      "idleTurns": 118,
+      "used": 34,
+      "open": 37,
+      "in": 3426457,
+      "out": 383530,
+      "told": 118,
+      "ms": 75346
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -7225,7 +8908,24 @@
       "tacJudged": true,
       "strategyScore": 39.2
      },
-     "latencyMs": 67684.5
+     "latencyMs": 67684.5,
+     "facts": {
+      "turns": 96,
+      "calls": 260,
+      "callTurns": 93,
+      "judged": 253,
+      "rejected": 2,
+      "madeUp": 0,
+      "plans": 24,
+      "idle": 7.838,
+      "idleTurns": 93,
+      "used": 34,
+      "open": 38,
+      "in": 2684824,
+      "out": 199024,
+      "told": 96,
+      "ms": 67684.5
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -7291,7 +8991,24 @@
       "tacJudged": true,
       "strategyScore": 47.6
      },
-     "latencyMs": 34886
+     "latencyMs": 34886,
+     "facts": {
+      "turns": 119,
+      "calls": 295,
+      "callTurns": 115,
+      "judged": 296,
+      "rejected": 6,
+      "madeUp": 0,
+      "plans": 63,
+      "idle": 18.362,
+      "idleTurns": 115,
+      "used": 34,
+      "open": 38,
+      "in": 3402998,
+      "out": 164270,
+      "told": 119,
+      "ms": 34886
+     }
     }
    ]
   },
@@ -7376,7 +9093,24 @@
       "tacJudged": true,
       "strategyScore": 32
      },
-     "latencyMs": 50731
+     "latencyMs": 50731,
+     "facts": {
+      "turns": 49,
+      "calls": 132,
+      "callTurns": 44,
+      "judged": 132,
+      "rejected": 2,
+      "madeUp": 1,
+      "plans": 22,
+      "idle": 3.925,
+      "idleTurns": 44,
+      "used": 36,
+      "open": 38,
+      "in": 1182611,
+      "out": 110104,
+      "told": 49,
+      "ms": 50731
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -7442,7 +9176,24 @@
       "tacJudged": true,
       "strategyScore": 18
      },
-     "latencyMs": 51617.5
+     "latencyMs": 51617.5,
+     "facts": {
+      "turns": 56,
+      "calls": 149,
+      "callTurns": 54,
+      "judged": 149,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 9,
+      "idle": 7.289,
+      "idleTurns": 54,
+      "used": 30,
+      "open": 38,
+      "in": 1412927,
+      "out": 89727,
+      "told": 56,
+      "ms": 51617.5
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -7508,7 +9259,24 @@
       "tacJudged": true,
       "strategyScore": 81.3
      },
-     "latencyMs": 26233.5
+     "latencyMs": 26233.5,
+     "facts": {
+      "turns": 110,
+      "calls": 291,
+      "callTurns": 110,
+      "judged": 289,
+      "rejected": 3,
+      "madeUp": 2,
+      "plans": 20,
+      "idle": 5.503,
+      "idleTurns": 110,
+      "used": 35,
+      "open": 38,
+      "in": 3121492,
+      "out": 128315,
+      "told": 110,
+      "ms": 26233.5
+     }
     }
    ]
   },
@@ -7593,7 +9361,24 @@
       "tacJudged": true,
       "strategyScore": 27.6
      },
-     "latencyMs": 18054
+     "latencyMs": 18054,
+     "facts": {
+      "turns": 78,
+      "calls": 160,
+      "callTurns": 58,
+      "judged": 158,
+      "rejected": 6,
+      "madeUp": 3,
+      "plans": 27,
+      "idle": 7.412,
+      "idleTurns": 58,
+      "used": 29,
+      "open": 37,
+      "in": 2135581,
+      "out": 66381,
+      "told": 78,
+      "ms": 18054
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -7659,7 +9444,24 @@
       "tacJudged": true,
       "strategyScore": 85.7
      },
-     "latencyMs": 67741.5
+     "latencyMs": 67741.5,
+     "facts": {
+      "turns": 78,
+      "calls": 223,
+      "callTurns": 78,
+      "judged": 221,
+      "rejected": 4,
+      "madeUp": 0,
+      "plans": 31,
+      "idle": 5.385,
+      "idleTurns": 78,
+      "used": 32,
+      "open": 38,
+      "in": 2147556,
+      "out": 206508,
+      "told": 78,
+      "ms": 67741.5
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -7725,7 +9527,24 @@
       "tacJudged": true,
       "strategyScore": 14
      },
-     "latencyMs": 57529
+     "latencyMs": 57529,
+     "facts": {
+      "turns": 63,
+      "calls": 149,
+      "callTurns": 54,
+      "judged": 162,
+      "rejected": 3,
+      "madeUp": 1,
+      "plans": 28,
+      "idle": 5.564,
+      "idleTurns": 54,
+      "used": 29,
+      "open": 38,
+      "in": 1660350,
+      "out": 128106,
+      "told": 63,
+      "ms": 57529
+     }
     }
    ]
   },
@@ -7810,7 +9629,24 @@
       "tacJudged": true,
       "strategyScore": 82.5
      },
-     "latencyMs": 19056
+     "latencyMs": 19056,
+     "facts": {
+      "turns": 128,
+      "calls": 290,
+      "callTurns": 128,
+      "judged": 287,
+      "rejected": 6,
+      "madeUp": 2,
+      "plans": 20,
+      "idle": 4.825,
+      "idleTurns": 128,
+      "used": 37,
+      "open": 38,
+      "in": 3733977,
+      "out": 110207,
+      "told": 128,
+      "ms": 19056
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -7876,7 +9712,24 @@
       "tacJudged": true,
       "strategyScore": 41.6
      },
-     "latencyMs": 56678
+     "latencyMs": 56678,
+     "facts": {
+      "turns": 47,
+      "calls": 135,
+      "callTurns": 47,
+      "judged": 133,
+      "rejected": 4,
+      "madeUp": 1,
+      "plans": 18,
+      "idle": 4.404,
+      "idleTurns": 47,
+      "used": 27,
+      "open": 38,
+      "in": 1131316,
+      "out": 115190,
+      "told": 47,
+      "ms": 56678
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -7942,7 +9795,24 @@
       "tacJudged": true,
       "strategyScore": 5.5
      },
-     "latencyMs": 43191
+     "latencyMs": 43191,
+     "facts": {
+      "turns": 35,
+      "calls": 67,
+      "callTurns": 29,
+      "judged": 68,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 9,
+      "idle": 4.731,
+      "idleTurns": 29,
+      "used": 16,
+      "open": 21,
+      "in": 674592,
+      "out": 58708,
+      "told": 35,
+      "ms": 43191
+     }
     }
    ]
   },
@@ -8027,7 +9897,24 @@
       "tacJudged": true,
       "strategyScore": 39
      },
-     "latencyMs": 14926
+     "latencyMs": 14926,
+     "facts": {
+      "turns": 37,
+      "calls": 95,
+      "callTurns": 35,
+      "judged": 93,
+      "rejected": 4,
+      "madeUp": 1,
+      "plans": 5,
+      "idle": 3.282,
+      "idleTurns": 35,
+      "used": 28,
+      "open": 31,
+      "in": 722780,
+      "out": 26060,
+      "told": 37,
+      "ms": 14926
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -8093,7 +9980,24 @@
       "tacJudged": true,
       "strategyScore": 69.8
      },
-     "latencyMs": 53108.5
+     "latencyMs": 53108.5,
+     "facts": {
+      "turns": 42,
+      "calls": 120,
+      "callTurns": 42,
+      "judged": 119,
+      "rejected": 2,
+      "madeUp": 1,
+      "plans": 17,
+      "idle": 3.311,
+      "idleTurns": 42,
+      "used": 27,
+      "open": 38,
+      "in": 1014015,
+      "out": 106534,
+      "told": 42,
+      "ms": 53108.5
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -8159,7 +10063,24 @@
       "tacJudged": true,
       "strategyScore": 35.6
      },
-     "latencyMs": 48944
+     "latencyMs": 48944,
+     "facts": {
+      "turns": 42,
+      "calls": 119,
+      "callTurns": 41,
+      "judged": 112,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 14,
+      "idle": 4.885,
+      "idleTurns": 41,
+      "used": 28,
+      "open": 28,
+      "in": 1015413,
+      "out": 60674,
+      "told": 42,
+      "ms": 48944
+     }
     }
    ]
   },
@@ -8244,7 +10165,24 @@
       "tacJudged": true,
       "strategyScore": 24.8
      },
-     "latencyMs": 23145
+     "latencyMs": 23145,
+     "facts": {
+      "turns": 59,
+      "calls": 150,
+      "callTurns": 57,
+      "judged": 150,
+      "rejected": 3,
+      "madeUp": 2,
+      "plans": 14,
+      "idle": 5.676,
+      "idleTurns": 57,
+      "used": 28,
+      "open": 28,
+      "in": 1472904,
+      "out": 62491,
+      "told": 59,
+      "ms": 23145
+     }
     },
     {
      "id": "ai_15uem0g92e7",
@@ -8310,7 +10248,24 @@
       "tacJudged": true,
       "strategyScore": 73.8
      },
-     "latencyMs": 58222.5
+     "latencyMs": 58222.5,
+     "facts": {
+      "turns": 58,
+      "calls": 166,
+      "callTurns": 58,
+      "judged": 160,
+      "rejected": 3,
+      "madeUp": 2,
+      "plans": 18,
+      "idle": 3.917,
+      "idleTurns": 58,
+      "used": 33,
+      "open": 38,
+      "in": 1516396,
+      "out": 158131,
+      "told": 58,
+      "ms": 58222.5
+     }
     },
     {
      "id": "ai_16x8xf8fq2e",
@@ -8376,7 +10331,24 @@
       "tacJudged": true,
       "strategyScore": 40.1
      },
-     "latencyMs": 62310
+     "latencyMs": 62310,
+     "facts": {
+      "turns": 56,
+      "calls": 146,
+      "callTurns": 56,
+      "judged": 138,
+      "rejected": 1,
+      "madeUp": 0,
+      "plans": 32,
+      "idle": 9.437,
+      "idleTurns": 56,
+      "used": 32,
+      "open": 37,
+      "in": 1393346,
+      "out": 109044,
+      "told": 56,
+      "ms": 62310
+     }
     }
    ]
   }

@@ -200,7 +200,7 @@
                 nextTurn[turns[i-1].turn]=turns[i].turn;
             const scores = categoryScores(s);
             return {
-                name: s.name || s.model || s.id, id: s.id, seat: s.seat, civ: s.civ,
+                name: s.name || s.model || s.id, model: s.model, id: s.id, seat: s.seat, civ: s.civ,
                 decisions: s.decisions, rank: number(row.rank), winner: !!row.winner,
                 warmup: !!s.warmup, scores, index: number(s.index?.value), battles: number(t.battles),
                 lead: s.strategy?.leadShare==null ? null : number(100*s.strategy.leadShare),
@@ -240,7 +240,7 @@
     const copy = {
         en: {
             evidence:["Does the lead hold up?", "Each map or difficulty shows the average point gap after both models played every seat. A dash means some scores or seats were missing.", "Score gap", "Approx. 95% interval", "Each map counts once. If the range includes a tie, the lead is unclear. With few maps these estimates are fragile. A dash means the gap was incomplete or showed too little variation to estimate uncertainty.", "An interval needs at least three maps with matching verified settings, complete rotations and measurable variation.", "Unclear", "Favors"],
-            filter:'Head-to-head', allLevels:'All difficulties', terrain:{easy:'Summer',medium:'Winter',hard:'Desert'},
+            allLevels:'All difficulties', terrain:{easy:'Summer',medium:'Winter',hard:'Desert'},
             observed:['Higher order acceptance rate','Lower share of idle workers','Explored more of the map','Led or tied for power more often'],
             vs:'vs', edge:'Largest average lead', trace:'Compare individual rounds', round:'Round', setup:'Seat & civilization', maps:'Different map seeds', missingSeed:'Seed history incomplete',
             single:'One map seed. Results may differ on other maps.',
@@ -260,7 +260,7 @@
         },
         de: {
             evidence:["Bleibt der Vorsprung bestehen?", "Jede Spalte zeigt den mittleren Punktabstand, nachdem beide Modelle jeden Platz gespielt haben. Ein Strich steht für fehlende Werte oder Plätze.", "Punktabstand", "Ca. 95%-Intervall", "Jede Karte zählt einmal. Enthält das Intervall die Null, bleibt die Führung offen. Bei wenigen Karten ist die Schätzung unsicher. Ein Strich bedeutet fehlende Werte oder zu wenig Streuung.", "Ein Intervall benötigt mindestens drei Karten mit gleichen geprüften Einstellungen, vollständigen Rotationen und messbarer Streuung.", "Unklar", "Vorteil für"],
-            filter:'Direktvergleich', allLevels:'Alle Stufen', terrain:{easy:'Sommer',medium:'Winter',hard:'Wüste'},
+            allLevels:'Alle Stufen', terrain:{easy:'Sommer',medium:'Winter',hard:'Wüste'},
             observed:['Höhere Annahmequote','Geringerer Anteil untätiger Arbeiter','Mehr von der Karte erkundet','Häufiger allein oder gemeinsam an der Spitze der Machtwertung'],
             vs:'zu', edge:'Größter mittlerer Vorsprung', trace:'Einzelne Runden vergleichen', round:'Runde', setup:'Platz & Zivilisation', maps:'Verschiedene Karten-Seeds', missingSeed:'Karten-Seeds unvollständig',
             single:'Ein Karten-Seed. Ob der Vorsprung auf anderen Karten bestehen bleibt, ist offen.',
@@ -280,7 +280,7 @@
         },
         es: {
             evidence:["¿Se mantiene la ventaja?", "Cada columna muestra la diferencia media de puntos tras jugar ambos modelos en cada posición. Una raya indica que faltan puntuaciones o posiciones.", "Diferencia", "Intervalo aprox. del 95 %", "Cada mapa cuenta una vez. Si el intervalo incluye el cero, la ventaja es incierta. Con pocos mapas la estimación es frágil. Una raya indica datos incompletos o variación insuficiente.", "El intervalo requiere al menos tres mapas con ajustes verificados idénticos, rotaciones completas y variación medible.", "Sin claridad", "Favorece a"],
-            filter:'Comparación directa', allLevels:'Todas las dificultades', terrain:{easy:'Verano',medium:'Invierno',hard:'Desierto'},
+            allLevels:'Todas las dificultades', terrain:{easy:'Verano',medium:'Invierno',hard:'Desierto'},
             observed:['Mayor tasa de aceptación','Menor proporción de trabajadores inactivos','Exploró más terreno','Lideró en poder con más frecuencia, incluidos los empates'],
             vs:'frente a', edge:'Mayor ventaja media', trace:'Comparar rondas individuales', round:'Ronda', setup:'Puesto y civilización', maps:'Semillas de mapa distintas', missingSeed:'Faltan semillas de mapa',
             single:'Solo se usó una semilla. No sabemos si la ventaja se mantiene en otros mapas.',
@@ -300,7 +300,7 @@
         },
         zh: {
             evidence:["领先优势稳定吗？", "双方都轮换所有席位后，每列显示平均分差。横线表示分数或席位不完整。", "分差", "约 95% 区间", "每张地图只计一次。若区间包含零，则领先优势不明确。地图较少时，估计不稳定。横线表示数据不完整或差异波动过小。", "估算区间需要至少三张地图，设置相同且经过验证，席位轮换完整，分差存在可测的波动。", "尚不明确", "倾向于"],
-            filter:'两两比较', allLevels:'全部难度', terrain:{easy:'夏季',medium:'冬季',hard:'沙漠'},
+            allLevels:'全部难度', terrain:{easy:'夏季',medium:'冬季',hard:'沙漠'},
             observed:['指令通过率更高','闲置工人的比例更低','探索了更多地图区域','实力领先或并列第一的时间占比更高'],
             vs:'对比', edge:'平均领先幅度最大', trace:'逐局比较', round:'局次', setup:'座位与文明', maps:'不同的地图种子数', missingSeed:'地图种子记录不完整',
             single:'只使用了一个地图种子，无法判断换地图后能否保持优势。',
@@ -1218,7 +1218,8 @@
 
     // Each player contributes at most one observation per round. Preserve the
     // distinction between a missing score and a zero, even in older reports.
-    function groupResults(models,difficulty) {
+    // `match`: one match, in the order it was won instead of the order of the scores.
+    function groupResults(models,difficulty,match) {
         const rounds=new Map(), scales=new Set();
         const entries=models.map(model=>{
             const byRound=new Map();
@@ -1233,7 +1234,7 @@
             }
             const ranked=history.filter(h=>h.rank!=null);
             const result=model.standings?.[difficulty || 'all'];
-            return {name:model.name,byRound,history,result,firsts:ranked.filter(h=>h.rank===1).length,ranked:ranked.length};
+            return {name:model.name,logo:logoOf(model,26),civ:model.civ,turns:model.turns,byRound,history,result,firsts:ranked.filter(h=>h.rank===1).length,ranked:ranked.length};
         });
         const mixed=scales.size>1;
         // Never order models by a score from a different selection of rounds.
@@ -1241,7 +1242,8 @@
             if (mixed || !rounds.size || m.history.length!==rounds.size) m.result=null;
         }
         // Match poolSeries tie breakers, sharing ranks before its alphabetical fallback.
-        const compare=(a,b)=>b.result.index-a.result.index || b.result.rating-a.result.rating ||
+        const placed=m=>m.history[0]?.rank ?? Infinity;
+        const compare=match ? (a,b)=>placed(a)-placed(b) || 0 : (a,b)=>b.result.index-a.result.index || b.result.rating-a.result.rating ||
             b.result.firsts-a.result.firsts;
         entries.sort((a,b)=>a.result && b.result ? compare(a,b) : Number(!!b.result)-Number(!!a.result));
         for (let i=0;i<entries.length && entries[i].result;i++) {
@@ -1251,6 +1253,7 @@
                 prev.tied=m.tied=true;
             } else m.rank=i+1;
         }
+        if (match) for (const m of entries) { m.rank=m.history[0]?.rank ?? null; m.tied=false; }
         const columns=axes.map(key=>{
             const values=entries.map(({history})=>{
                 const valid=mixed?[]:history.filter(h=>Number.isFinite(h.scores[key]));
@@ -1267,12 +1270,24 @@
         return {entries,columns,mixed,rounds:[...rounds.values()].sort((a,b)=>a.round-b.round)};
     }
 
-    function groupTable(models,difficulty) {
-        const {entries,columns,mixed,rounds}=groupResults(models,difficulty);
+    const compareApi=()=>root.WarCompare || (typeof require==='function' ? require('./compare.js') : null);
+    const logoOf=(model,px)=>{
+        const L=root.ModelLogos, src=L ? L.ofModel(model) : '';
+        return !src ? '' : px ? L.html(src,px) : L.url(src);
+    };
+    // Every model side by side in bar charts (js/eval/compare.js), under the scoreboard.
+    function charts(data,level) {
+        const C=compareApi();
+        return C ? C.html(data.map(m=>({...m,logo:logoOf(m),matches:m.matches.filter(x=>!level || x.level===level)})),uiLanguage()) : '';
+    }
+    const chartBox=data=>'<div class="wr-compare" data-compare="'+escape(JSON.stringify(data))+'">'+charts(data)+'</div>';
+
+    function groupTable(models,difficulty,match) {
+        const {entries,columns,mixed,rounds}=groupResults(models,difficulty,match);
         const h=help(), t=h.group, c=lang(), w=labels();
         const v=h.standings, ranked=entries.some(m=>m.rank);
-        const head='<tr><th scope="col">'+(ranked?hint(v.rank,v.order)+' · ':'')+h.model+'</th>'+
-            (ranked?'<th scope="col">'+hint(v.pooled,v.poolHelp)+'</th>':'')+'<th scope="col">'+hint(w[19],t.places)+'</th>'+
+        const head='<tr><th scope="col">'+(ranked?(match?t.place:hint(v.rank,v.order))+' · ':'')+h.model+'</th>'+
+            (ranked?'<th scope="col">'+(match?hint(...match):hint(v.pooled,v.poolHelp))+'</th>':'')+(match?'':'<th scope="col">'+hint(w[19],t.places)+'</th>')+
             c.axes.map((title,i)=>'<th scope="col">'+hint(title,h.axes[i])+'</th>').join('')+'</tr>';
         const first=rounds[0]?.round;
         const body=entries.map((m,j)=>{
@@ -1286,16 +1301,18 @@
                 return '<td><span class="wr-metric '+mark+'"'+explain(tip)+'><small>'+t.short[i]+'</small>'+value+tag+'</span></td>';
             }).join('');
             const start=m.byRound.get(first)?.seat;
-            const seat=Number.isInteger(start) && start>=0 && start<entries.length ?
+            const seat=match ? '<small>'+escape(m.civ||'—')+' · '+m.turns+' '+w[22]+'</small>' : Number.isInteger(start) && start>=0 && start<entries.length ?
                 '<small>'+t.seat+' '+(start+1)+' · '+c.round+' '+first+'</small>' : '';
             const position=m.rank ? (m.tied?'=':'')+m.rank : '—';
             const badge=ranked?'<span class="wr-rank'+(m.rank?' rank-'+m.rank:'')+'"'+
-                explain((m.tied?v.tie+' · ':'')+v.rank+' '+position+' · '+v.order)+'>'+position+'</span>':'';
-            const score=ranked?'<td class="wr-pooled"><small>'+v.pooled+'</small>'+
-                hint(m.result?m.result.index.toFixed(1):'—',m.result?v.poolHelp:h.missing)+'</td>':'';
-            return '<tr><th scope="row"><div>'+badge+'<span class="wr-model">'+escape(m.name)+seat+'</span></div></th>'+
-                score+'<td class="wr-firsts"><small>'+w[19]+'</small>'+hint(place,t.places)+'</td>'+cells+'</tr>';
+                (match?'':explain((m.tied?v.tie+' · ':'')+v.rank+' '+position+' · '+v.order))+'>'+position+'</span>':'';
+            const score=ranked?'<td class="wr-pooled"><small>'+(match?match[0]:v.pooled)+'</small>'+
+                hint(m.result?m.result.index.toFixed(1):'—',!m.result?h.missing:match?match[1]:v.poolHelp)+'</td>':'';
+            return '<tr><th scope="row"><div>'+badge+''+m.logo+'<span class="wr-model">'+escape(m.name)+seat+'</span></div></th>'+
+                score+(match?'':'<td class="wr-firsts"><small>'+w[19]+'</small>'+hint(place,t.places)+'</td>')+cells+'</tr>';
         }).join('');
+        const table='<table class="wr-group"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>';
+        if (match) return table;
         const matches=rounds.map(h=>{
             const level=h.difficulty?c.terrain[h.difficulty]:'';
             const cells=entries.map(m=>{
@@ -1306,7 +1323,7 @@
             }).join('');
             return '<tr><th scope="row">'+h.round+' · '+level+'<small>'+escape(h.seed??'—')+'</small></th>'+cells+'</tr>';
         }).join('');
-        return '<table class="wr-group"><thead>'+head+'</thead><tbody>'+body+'</tbody></table>'+
+        return table+
             '<p>'+(ranked?v.order+' ':'')+(mixed?c.mixed:t.note)+'</p><details class="wr-places"><summary>'+t.schedule+' · '+rounds.length+'</summary>'+
             '<div class="wr-scroll" tabindex="0"><table><thead><tr><th scope="col">'+c.round+'</th>'+
             entries.map(m=>'<th scope="col">'+escape(m.name)+'</th>').join('')+'</tr></thead><tbody>'+matches+'</tbody></table></div></details>';
@@ -1314,21 +1331,25 @@
 
     const uiLanguage=()=>typeof getUiLang==='function' ? getUiLang() : 'en';
     const saveButton=context=>root.WarRecapReport?.button(uiLanguage(),context) || '';
+    function matchTable(models) {
+        const C=compareApi(), L=C && (C.TEXT[uiLanguage()] || C.TEXT.en);
+        return groupTable(models.map(s=>({name:s.name,model:s.model,civ:s.civ,turns:s.decisions,
+            history:[{round:1,seat:s.seat,rank:s.rank,scores:Object.fromEntries(axes.map((k,i)=>[k,s.scores[i]]))}],
+            standings:{all:s.index==null ? null : {index:s.index,rating:0,firsts:0}}
+        })),null,L ? [L.index[0],L.index[2]] : ['WAR Score','']);
+    }
     function duel(models,isSeries=false) {
         if(models.length<2) return '';
         const c=lang();
         const levels=isSeries ? Object.keys(c.terrain).filter(k=>models.some(s=>s.history.some(h=>h.difficulty===k))) : [];
-        const group=isSeries && models.length>=3;
-        const buttons=group && levels.length>1 ? '<div class="wr-levels">'+['',...levels].map(k=>
+        const buttons=levels.length>1 ? '<div class="wr-levels">'+['',...levels].map(k=>
             '<button type="button" data-level="'+k+'" aria-pressed="'+(!k)+'">'+(c.terrain[k]||c.allLevels)+'</button>').join('')+'</div>' : '';
-        const filter=!group && levels.length>1 ? '<label class="wr-filter">'+c.filter+'<select><option value="">'+c.allLevels+'</option>'+
-            levels.map(k=>'<option value="'+k+'">'+c.terrain[k]+'</option>').join('')+'</select></label>' : '';
         const picker=j=>'<label>'+help().model+' '+(j?'B':'A')+'<select aria-label="'+(j ? c.right : c.left)+'">'+models.map((s,i)=>
             '<option value="'+i+'"'+(i===j?' selected':'')+'>'+escape((!isSeries && s.rank ? '#'+s.rank+' · ' : '')+s.name)+'</option>').join('')+'</select>'+
             '<span class="wr-choice" aria-hidden="true">'+escape((!isSeries && models[j].rank?'#'+models[j].rank+' · ':'')+models[j].name)+'</span></label>';
         return '<div class="wr-duel" data-models="'+escape(JSON.stringify(models))+'" data-series="'+Number(isSeries)+'">'+
-            buttons+(group?'<div class="wr-overview" aria-live="polite">'+groupTable(models)+'</div>':'')+
-            '<div class="wr-pick">'+picker(0)+'<strong>'+c.title+'</strong>'+picker(1)+'</div>'+filter+
+            buttons+'<div class="wr-overview" aria-live="polite">'+(isSeries ? groupTable(models) : matchTable(models))+'</div>'+
+            '<div class="wr-pick">'+picker(0)+'<strong>'+c.title+'</strong>'+picker(1)+'</div>'+
             '<p class="wr-guide">'+help().how+'</p>'+
             '<div class="wr-panel" aria-live="polite">'+comparison(models[0],models[1],isSeries)+'</div>'+
             '<p class="wr-method">'+ (isSeries ? c.series : c.observationNote+' '+labels()[17])+'</p></div>';
@@ -1349,12 +1370,11 @@
         if (winner && heading && heading.textContent.endsWith(' · '+winner.textContent)) {
             heading.setAttribute('data-wr-away','');
         }
-        const group=duel.querySelector('.wr-overview');
         const names={
-            en:['Results','Standings','Overview','Head to head','Age timing','Orders & retries','Under pressure','All models','Rotation','Rounds','Scores & costs','Players & timeline','Series totals','Share chart'],
-            de:['Ergebnisse','Rangliste','Überblick','Direktvergleich','Zeitalter','Aufträge & Korrekturen','Unter Druck','Alle Modelle','Rotation','Runden','Werte & Kosten','Spieler & Verlauf','Gesamtserie','Grafik teilen'],
-            es:['Resultados','Clasificación','Resumen','Cara a cara','Edades','Órdenes y reintentos','Bajo presión','Todos los modelos','Rotación','Rondas','Puntos y costes','Jugadores y evolución','Serie completa','Compartir gráfico'],
-            zh:['结果','排名','概览','直接对比','时代升级','指令与重试','遭受攻击','所有模型','轮换','各轮结果','得分与成本','玩家与时间线','系列赛总计','分享图表']
+            en:['Results','Overview','Head to head','Age timing','Orders & retries','Under pressure','All models','Rotation','Rounds','Scores & costs','Players & timeline','Series totals','Share chart'],
+            de:['Ergebnisse','Überblick','Direktvergleich','Zeitalter','Aufträge & Korrekturen','Unter Druck','Alle Modelle','Rotation','Runden','Werte & Kosten','Spieler & Verlauf','Gesamtserie','Grafik teilen'],
+            es:['Resultados','Resumen','Cara a cara','Edades','Órdenes y reintentos','Bajo presión','Todos los modelos','Rotación','Rondas','Puntos y costes','Jugadores y evolución','Serie completa','Compartir gráfico'],
+            zh:['结果','概览','直接对比','时代升级','指令与重试','遭受攻击','所有模型','轮换','各轮结果','得分与成本','玩家与时间线','系列赛总计','分享图表']
         };
         const w=names[locale] || names.en;
         const nav=doc.createElement('nav');
@@ -1368,25 +1388,34 @@
             if (parts.length) pages.set(key,{label,parts});
         };
         const totals=section.querySelector('.wr-totals');
-        if (summary) add('players',w[11],...summary.querySelectorAll('#summaryReel,#summarySeatsSection,#summaryChart,.summary-details'));
-        add('standings',w[1],group);
-        add('overview',group?w[3]:w[2],panel.querySelector('.wr-scores'),duel.querySelector('.wr-guide'),duel.querySelector('.wr-method'));
-        add('timing',w[4],panel.querySelector('.wr-timing'));
-        add('orders',w[5],panel.querySelector('.wr-retries'),panel.querySelector('.wr-inspect'));
-        add('pressure',w[6],panel.querySelector('.wr-pressure'));
-        add('models',w[7],section.querySelector('.wr-all'));
-        add('rotation',w[8],panel.querySelector('.wr-evidence'));
-        add('rounds',w[9],panel.querySelector('.wr-roundlog'));
-        add('totals',w[12],totals);
-        const standaloneMetrics=section.parentNode?.querySelector?.(':scope > :is(.bb,.wr-metrics)');
-        add('metrics',w[10],board?.querySelector('.bb') || standaloneMetrics,...(summary?.querySelectorAll('#summaryProfile > :is(.bench-head,.bm,.bench-evidence,.summary-profile-note,.summary-board-btn)') || []));
-        if (summary) add('share',w[13],summary.querySelector('#summaryProfile > .bf-share'));
-        const shared=new Set(['overview','timing','orders','pressure','rotation','rounds']);
+        if (summary) add('players',w[10],...summary.querySelectorAll('#summaryReel,#summarySeatsSection,#summaryChart,.summary-details'));
+        // The scoreboard, the charts, then scores and costs, on one page.
+        const costs=board?.querySelector('.bb') || section.parentNode?.querySelector?.(':scope > :is(.bb,.wr-metrics)');
+        section.querySelector('.wr-costs')?.remove();
+        let title=null;
+        if (costs) {
+            title=doc.createElement('h4');
+            title.className='wr-costs';
+            title.textContent=w[9];
+            section.append(title);
+        }
+        add('overview',w[1],duel.querySelector('.wr-overview'),section.querySelector('.wr-compare'),title,costs,
+            ...(summary?.querySelectorAll('#summaryProfile > :is(.bench-head,.bm,.bench-evidence,.summary-profile-note,.summary-board-btn)') || []));
+        add('duel',w[2],panel.querySelector('.wr-scores'),duel.querySelector('.wr-guide'),duel.querySelector('.wr-method'));
+        add('timing',w[3],panel.querySelector('.wr-timing'));
+        add('orders',w[4],panel.querySelector('.wr-retries'),panel.querySelector('.wr-inspect'));
+        add('pressure',w[5],panel.querySelector('.wr-pressure'));
+        add('models',w[6],section.querySelector('.wr-all'));
+        add('rotation',w[7],panel.querySelector('.wr-evidence'));
+        add('rounds',w[8],panel.querySelector('.wr-roundlog'));
+        add('totals',w[11],totals);
+        if (summary) add('share',w[12],summary.querySelector('#summaryProfile > .bf-share'));
+        const shared=new Set(['duel','timing','orders','pressure','rotation','rounds']);
         const pick=duel.querySelector('.wr-pick');
         const notice=panel.querySelector(':scope > .wr-fair');
         const maps=panel.querySelector('.wr-map-note');
         const mixed=panel.querySelector('.wr-mixed');
-        const levels=duel.querySelector('.wr-levels,.wr-filter,.wr-scope');
+        const levels=duel.querySelector('.wr-levels,.wr-scope');
         const hide=(node,off)=>node?.toggleAttribute('data-wr-away',off);
         const activate=key=>{
             if (!pages.has(key)) key=pages.keys().next().value;
@@ -1395,12 +1424,12 @@
                 page.btn.setAttribute('aria-pressed',String(k===key));
                 for (const el of page.parts) hide(el,k!==key);
             }
-            hide(maps,!['overview','rotation','rounds'].includes(key));
-            hide(mixed,key!=='overview' && key!=='rounds');
+            hide(maps,!['duel','rotation','rounds'].includes(key));
+            hide(mixed,key!=='duel' && key!=='rounds');
             hide(pick,!shared.has(key));
-            hide(levels,!shared.has(key) && key!=='standings');
-            hide(notice,key!=='overview' && key!=='orders');
-            hide(duel,!shared.has(key) && key!=='standings');
+            hide(levels,!shared.has(key) && key!=='overview');
+            hide(notice,key!=='duel' && key!=='orders');
+            hide(duel,!shared.has(key) && key!=='overview');
             if (key==='models') section.querySelector('.wr-all').open=true;
             if (key==='rounds') panel.querySelector('.wr-rounds').open=true;
             if (key==='rotation') panel.querySelector('.wr-evidence').open=true;
@@ -1430,12 +1459,10 @@
             const duel=section.querySelector('.wr-duel');
             const picks=duel.querySelectorAll('.wr-pick select');
             const levels=duel.querySelectorAll('.wr-levels button');
-            const filter=duel.querySelector('.wr-filter select');
             if (state.pair.every((v,i)=>picks[i]?.options[v])) {
                 picks.forEach((p,i)=>{p.value=state.pair[i];});
                 if (state.level) {
                     for (const b of levels) b.setAttribute('aria-pressed',String(b.dataset.level===state.level));
-                    if (filter) filter.value=state.level;
                 }
                 updateComparison(duel,picks[0],!!state.level);
             }
@@ -1448,13 +1475,13 @@
         if (!section?.dataset?.view) return;
         return {view:section.dataset.view,
             pair:[...section.querySelectorAll('.wr-pick select')].map(p=>p.value),
-            level:section.querySelector('.wr-levels [aria-pressed=true]')?.dataset.level || section.querySelector('.wr-filter select')?.value};
+            level:section.querySelector('.wr-levels [aria-pressed=true]')?.dataset.level};
     }
 
     function updateComparison(host,changed,restoreLevel=false) {
         const picks=host.querySelectorAll('.wr-pick select');
         const models=JSON.parse(host.dataset.models);
-        const level=host.querySelector('.wr-levels [aria-pressed="true"]')?.dataset.level || host.querySelector('.wr-filter select')?.value;
+        const level=host.querySelector('.wr-levels [aria-pressed="true"]')?.dataset.level;
         if (changed) {
             const other=picks[0]===changed ? picks[1] : picks[0];
             if (changed.value===other.value) other.selectedIndex=Number(changed.dataset.previous ?? (changed===picks[0]?0:1));
@@ -1470,6 +1497,8 @@
                 overview.innerHTML=groupTable(models,level);
                 overview.querySelector('details').open=open;
             }
+            const box=host.closest('.war-recap')?.querySelector('.wr-compare');
+            if (box) box.innerHTML=charts(JSON.parse(box.dataset.compare),level);
         }
         host.querySelector('.wr-panel').innerHTML=comparison(models[picks[0].value],models[picks[1].value],host.dataset.series==='1',level);
         const section=host.closest('.war-recap');
@@ -1478,7 +1507,7 @@
 
     root.document?.addEventListener?.('change',event=>{
         const el=event.target;
-        if (el.matches?.('.wr-pick select, .wr-filter select')) updateComparison(el.closest('.wr-duel'),el.matches('.wr-pick select')?el:null);
+        if (el.matches?.('.wr-pick select')) updateComparison(el.closest('.wr-duel'),el);
     });
     root.document?.addEventListener?.('click',event=>{
         const download=event.target.closest?.('.wr-download');
@@ -1540,7 +1569,15 @@
                 callout='<p class="wr-callout">'+fill(lang().winnerVsProfile,name(d.winner),d.winner.index.toFixed(1),top.index.toFixed(1))+'</p>';
             }
         }
-        return '<section class="war-recap">'+save+'<small>'+w[0]+'</small><h3>'+hero+'</h3>'+callout+duel(models.map(({nextTurn,errors,...s})=>s))+
+        const profiles=ledger.profile().seats, C=compareApi();
+        const side=C ? models.filter(s=>s.decisions).map(s=>{
+            const p=profiles.find(x=>x.id===s.id);
+            return {name:s.name,model:s.model,
+                ink:C.inkOf(d.seats.findIndex(x=>x.id===s.id),d.seats.length),
+                matches:[C.ofSeat({facts:C.facts(p),rank:s.rank,warmup:s.warmup,decisions:s.decisions,
+                    scores:{index:s.index,...Object.fromEntries(axes.map((k,i)=>[k,s.scores[i]]))}})]};
+        }) : [];
+        return '<section class="war-recap">'+save+'<small>'+w[0]+'</small><h3>'+hero+'</h3>'+callout+duel(models.map(({nextTurn,errors,...s})=>s))+chartBox(side)+
             '<details class="wr-all"><summary>'+lang().all+'</summary><div class="wr-facts">'+facts.join('')+
             '</div><div class="wr-scroll" tabindex="0"><table><thead><tr><th></th>'+d.seats.map(s=>'<th scope="col">'+(ui.teamDotHtml ? ui.teamDotHtml(s.seat,10)+' ' : '')+(s.rank?'#'+s.rank+' · ':'')+name(s)+'<small>'+esc(s.civ)+' · '+s.decisions+' '+w[22]+'</small></th>').join('')+'</tr></thead><tbody>'+
             row(w[7],s=>s.rated ? bar(s.rate)+' <small>'+s.ok+' / '+s.rated+'</small>' : '—')+
@@ -1579,9 +1616,8 @@
         };
         // Pool each available difficulty once. Only numerical summaries travel
         // with the picker. A seat can belong to a different model every round.
-        const out=models.map(s=>({name:s.name || s.model || '?',
+        const out=models.map(s=>({name:s.name || s.model || '?',model:s.model,
             history:Array.isArray(s.history) ? s.history.map(entry) : []}));
-        if (models.length<3) return out;
         const summary=s=>Number.isFinite(s?.pooled?.index) ?
             {index:s.pooled.index,rating:number(s.plRating)??1500,firsts:number(s.firsts)??0} : null;
         const levels=new Set(out.flatMap(m=>m.history.map(h=>h.difficulty)).filter(Boolean));
@@ -1601,7 +1637,13 @@
         if (!p || !p.models?.length) return '';
         const w = labels(), esc = x => ui.escapeHtml(String(x ?? '—'));
         const models=seriesModels(p.models,payload?.matches);
-        const panel=models.filter(m=>m.history.length).length>=2 ? duel(models,true) : '';
+        const C=compareApi(), rounds=(payload?.matches || []).filter(m=>Array.isArray(m?.seats)).slice().sort((a,b)=>(a.round||0)-(b.round||0));
+        const key=s=>s.seriesKey || (typeof WarSeason==='undefined' ? null : WarSeason.modelKey(s));
+        const side=!C ? [] : p.models.map((m,i)=>({name:models[i].name,model:m.model,ink:C.inkOf(i,p.models.length),matches:rounds.flatMap(r=>{
+            const seat=r.seats.find(s=>key(s)===m.key), h=models[i].history.find(x=>x.round===r.round);
+            return seat && h ? [{...C.ofSeat({...seat,scores:{...h.scores,index:h.index}}),level:h.difficulty}] : [];
+        })}));
+        const panel=models.filter(m=>m.history.length).length>=2 ? duel(models,true)+(side.some(m=>m.matches.length) ? chartBox(side) : '') : '';
         const terrain=new Set(models.flatMap(m=>m.history.map(h=>h.difficulty)));
         const onlyLevel=terrain.size===1 ? lang().terrain[terrain.values().next().value] : null;
         const seed=payload.seed==null ? null : (typeof t==='function'?t('series.baseSeed'):help().map)+' '+payload.seed;

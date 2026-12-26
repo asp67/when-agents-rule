@@ -20,6 +20,7 @@ class SeasonPage {
         this.samples = null;        // the shipped entries, once fetched
         this.showSamples = true;
         this.note = '';
+        this.chartsOpen = {};       // which groups have their bar charts folded out
         this.shareOpen = {};        // which groups have their chart open, and
         this.shareY = 'index';      // what stands on its upright axis: the Index, or first places
     }
@@ -147,7 +148,7 @@ class SeasonPage {
         const L = k => this.esc(WarSeason.label(k)), signed = v => (v > 0 ? '+' : '') + v.toFixed(1);
         // Every placement, oldest first; a long history shows its newest twelve.
         const places = m => { const a = m.places || []; return a.length ? (a.length > 12 ? '… ' : '') + a.slice(-12).map(x => this.esc(x.rank)).join(' · ') : '–'; };
-        const rows = g.models.map(m => `<tr><th scope="row" title="${this.esc(m.model || '')}">${this.esc(m.name || m.model || '?')}${this.viaTag(m.via)}</th><td>${m.matches}</td><td>${m.firsts}</td>`
+        const rows = g.models.map(m => `<tr><th scope="row" title="${this.esc(m.model || '')}">${this.logo(m)}${this.esc(m.name || m.model || '?')}${this.viaTag(m.via)}</th><td>${m.matches}</td><td>${m.firsts}</td>`
             + `<td class="sn-places" title="${this.esc(t('season.placesTip'))}">${places(m)}</td>`
             + WarSeason.PARTS.map(p => this.cell(m.parts[p], g.leaders[p] === m.key, m.spread && m.spread[p])).join('') + '</tr>').join('');
         // Raw models and agent harnesses in one table: said under it.
@@ -171,11 +172,24 @@ class SeasonPage {
             <p class="season-note">${this.esc(t('season.seedCount', { n: g.seeds || 0 }))}</p>
             <div class="season-scroll"><table class="season-table"><thead>${this.head()}</thead><tbody>${rows}</tbody></table></div>
             <p class="season-verdict">${this.esc(verdict)}</p>${mixed}${mixedParts}
+            ${this.charts(g)}
             ${h2h ? `<h4>${this.esc(t('season.headToHead'))}</h4><ul class="season-list">${h2h}</ul>` : ''}
             ${swaps ? `<h4>${this.esc(t('season.swaps'))}</h4><ul class="season-list">${swaps}</ul>` : ''}
             ${this.share(g)}
         </section>`;
     }
+    logo(m) { return typeof ModelLogos === 'undefined' ? '' : ModelLogos.html(ModelLogos.ofModel(m), 20); }
+    // The models of a group side by side in bar charts (js/eval/compare.js).
+    charts(g) {
+        if (typeof WarCompare === 'undefined' || g.models.length < 2) return '';
+        const key = g.id + '/' + g.scale, id = this.esc(String(key).replace(/['\\]/g, '')), open = !!this.chartsOpen[key];
+        const lang = typeof getUiLang === 'function' ? getUiLang() : 'en', L = WarCompare.TEXT[lang] || WarCompare.TEXT.en;
+        const models = () => g.models.map(m => ({ name: m.name || m.model || '?', matches: m.seats.map(WarCompare.ofSeat),
+            logo: typeof ModelLogos === 'undefined' ? '' : ModelLogos.url(ModelLogos.ofModel(m)) }));
+        return `<details class="season-share"${open ? ' open' : ''} ontoggle="game.ui.seasonPage().chartsToggle('${id}', this.open)"><summary>${this.esc(L.title)}</summary>`
+            + (open ? WarCompare.html(models(), lang) : '') + '</details>';
+    }
+    chartsToggle(key, open) { if (!!this.chartsOpen[key] === !!open) return; this.chartsOpen[key] = !!open; this.render(); }
     stratifiedSwaps(list) {
         if (!list || !list.length) return '';
         const L = k => this.esc(WarSeason.label(k)), signed = v => (v > 0 ? '+' : '') + v.toFixed(1);
@@ -193,7 +207,7 @@ class SeasonPage {
     // A group as one picture (js/eval/share.js): a point a model, how fast it decides to
     // the right, its mean Index upward with a whisker from its lowest match to its highest;
     // or the share of its matches it placed first in.
-    static get INKS() { return ['#5cc8ff', '#ffb454', '#9fd08a', '#ff6b6b', '#c59cf0', '#f2e06a', '#7fd0bd', '#e89ac0']; }
+    static get INKS() { return typeof WarCompare === 'undefined' ? ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'] : WarCompare.INKS; }
     shareSpec(g, y = this.shareY) {
         const wins = y === 'wins', count = n => n === 1 ? t('share.oneMatch') : t('share.matches', { n });
         return {
