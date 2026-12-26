@@ -416,7 +416,7 @@
                 `<button type="button" class="ms-nav-tab ${curTab === key ? 'on' : ''}" data-ms-do="nav" data-ms-id="${key}" ${curTab === key ? 'aria-current="page"' : ''}>${e(label)}${extra}</button>`;
             const langVal = typeof getUiLang === 'function' ? getUiLang() : 'en';
             const langOpts = (window.I18N_LANGS || [{ code: 'en', label: 'EN' }, { code: 'de', label: 'DE' }, { code: 'es', label: 'ES' }, { code: 'zh', label: '中文' }])
-                .map(l => `<option value="${l.code}" ${l.code === langVal ? 'selected' : ''}>${e(l.code.toUpperCase())}</option>`).join('');
+                .map(l => `<option value="${l.code}" ${l.code === langVal ? 'selected' : ''}>${e(l.code.slice(0, 2).toUpperCase())}</option>`).join('');
             const pop = document.getElementById('warPrefsPop');
             const prefsOpen = !!(pop && !pop.hidden);
 
@@ -919,6 +919,12 @@
             return String(m[k] == null ? '' : m[k]).trim();
         },
 
+        // The languages a model can be told to answer in. An interface language without a name
+        // for the prompt (Portuguese) is not one of them.
+        msModelLangs() {
+            const names = window.I18N_MODEL_LANG_NAME;
+            return (window.I18N_LANGS || [{ code: 'en', label: 'English' }]).filter(l => !names || names[l.code]);
+        },
         msCmpControlHtml(m, side, spec) {
             const e = s => this.escapeHtml(s == null ? '' : String(s));
             const dk = `cmp_${side}_${spec.k}`;
@@ -926,7 +932,7 @@
                 return `<label class="ms-check"><input type="checkbox" data-ms-k="${dk}" ${m[spec.k] ? 'checked' : ''}><span>${e(t(m[spec.k] ? 'ms.on' : 'ms.off'))}</span></label>`;
             }
             if (spec.type === 'lang') {
-                const langs = window.I18N_LANGS || [{ code: 'en', label: 'English' }];
+                const langs = this.msModelLangs();
                 return `<select class="ms-select" data-ms-k="${dk}">${langs.map(l => `<option value="${l.code}" ${(m.language || 'en') === l.code ? 'selected' : ''}>${e((window.I18N_MODEL_LANG_NAME || {})[l.code] || l.label)}</option>`).join('')}</select>`;
             }
             if (spec.type === 'lanes') {
@@ -1474,7 +1480,7 @@
                     ? `<span class="mdl-note warn">${e(t('ar.modelNotListed'))}</span>`
                     : `<span class="mdl-note">${e(t('ar.modelPickHint', { n: modelIds.length }))}</span>`);
             const selAuth = v => (m.auth && m.auth.type === v) ? 'selected' : '';
-            const langOpts = (window.I18N_LANGS || []).map(l => `<option value="${l.code}" ${(m.language || 'en') === l.code ? 'selected' : ''}>${e((window.I18N_MODEL_LANG_NAME || {})[l.code] || l.label)}</option>`).join('');
+            const langOpts = this.msModelLangs().map(l => `<option value="${l.code}" ${(m.language || 'en') === l.code ? 'selected' : ''}>${e((window.I18N_MODEL_LANG_NAME || {})[l.code] || l.label)}</option>`).join('');
             const prov = typeof OpenAIAIManager !== 'undefined' ? OpenAIAIManager.resolveProvider(m) : 'openai';
             const isOllama = prov === 'ollama';
             const defs = typeof OpenAIAIManager !== 'undefined' ? OpenAIAIManager.samplingDefaults(prov) : { temperature: null, topP: null, topK: null };

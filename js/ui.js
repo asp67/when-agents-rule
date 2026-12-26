@@ -3668,6 +3668,11 @@ class UIManager {
             const text = el('text', { x: x.toFixed(1), y: (y + 15).toFixed(1), 'text-anchor': 'middle', class: 'eval-text' }, parent);
             for (const p of parts) { const s = el('tspan', p.fill ? { fill: p.fill } : {}, text); s.textContent = p.text; }
         };
+        // An attacked type is an id (town_center); its name stands in the tables.
+        const typeName = x => {
+            const d = (typeof getBuildingDef === 'function' && getBuildingDef(x)) || (typeof getUnitDef === 'function' && getUnitDef(x));
+            return d && d.name ? tg(d.name) : String(x).replace(/_/g, ' ');
+        };
         const ticks = [];   // one tick per place, however many steps were carried out there
         for (const m of items) {
             const mg = el('g', { opacity: m.opacity.toFixed(2), class: 'eval-mark eval-' + m.kind });
@@ -3689,7 +3694,7 @@ class UIManager {
                         .map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' '), class: 'eval-arrow-head' }, mg);
                 }
                 plate(mg, m.x, m.y + 16, [{ text: who(m.id) + ' ', fill: ink(m.id) },
-                    { text: m.wonder ? t('mark.answerWonder') : t('mark.answer', { what: m.what.map(x => tg(String(x).replace(/_/g, ' '))).join(', ') }) }], 'is-answer');
+                    { text: m.wonder ? t('mark.answerWonder') : t('mark.answer', { what: m.what.map(typeName).join(', ') }) }], 'is-answer');
             } else {
                 const parts = [{ text: '⚔ ' }];
                 m.sides.forEach((s, k) => { if (k) parts.push({ text: ' · ' }); parts.push({ text: t('mark.lost', { who: who(s.id), n: s.lost }), fill: ink(s.id) }); });

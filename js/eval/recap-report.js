@@ -9,7 +9,8 @@
         es: ['Guardar comparación', 'HTML sin conexión con nombres de modelos, resultados y turnos. Sin transcripción ni repetición.',
             'Los turnos corresponden al historial de decisiones de cada modelo.', 'No se pudo guardar la comparación.'],
         zh: ['保存对比', '离线 HTML 包含模型名称、得分及回合编号，不含对话记录或回放。',
-            '回合编号对应各模型自己的决策记录。', '无法保存对比。']
+            '回合编号对应各模型自己的决策记录。', '无法保存对比。'],
+        'pt-BR': ['Salvar comparação', 'HTML offline com nomes dos modelos, pontuações e referências de turnos. Sem transcrição nem replay.', 'Os números dos turnos se referem ao histórico de decisões de cada modelo.', 'Não foi possível salvar a comparação.']
     };
     const language = value => Object.hasOwn(text,value) ? value : 'en';
     const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

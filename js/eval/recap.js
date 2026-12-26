@@ -232,7 +232,8 @@
         en: ['Match recap','Winner','Held the Wonder','Most power at the finish','Highest acceptance rate','Fastest median reply','Most ground explored','Orders accepted','Map explored','Idle workers','Immediate raid responses','No raids','Typical reply / slowest 10% from','Output tokens per accepted order','Final power','Review failed orders','Turn','One match. Orders exclude waits and contested actions. Reply times include the serving setup. A single raid gives little evidence.','Series recap','First places','Finishes','Repeated games on the same map are linked. Treat this as a description of this series.','Decisions','No recorded winner','Missing data','Next decision'],
         de: ['Spielbilanz','Sieger','Weltwunder gehalten','Höchste Stärke am Ende','Höchste Annahmequote','Schnellste Antwort im Median','Größtes erkundetes Gebiet','Angenommene Befehle','Karte erkundet','Untätige Arbeiter','Sofort auf Überfälle reagiert','Keine Überfälle','Median / langsamste 10 % ab','Ausgabetoken je angenommenem Befehl','Stärke am Ende','Fehler prüfen','Zug','Ein Spiel. Warten und umkämpfte Aktionen zählen nicht. Antwortzeiten hängen auch vom Server ab. Ein Überfall sagt wenig aus.','Serienbilanz','Erste Plätze','Plätze','Spiele auf derselben Karte hängen zusammen. Die Werte beschreiben diese Serie.','Entscheidungen','Kein Sieger verzeichnet','Fehlende Daten','Nächste Entscheidung'],
         es: ['Resumen de partida','Ganador','Defendió la Maravilla','Mayor poder final','Mayor tasa de aceptación','Respuesta mediana más rápida','Más terreno explorado','Órdenes aceptadas','Mapa explorado','Trabajadores inactivos','Respuestas inmediatas a incursiones','Sin incursiones','Mediana / 10 % más lento desde','Tokens de salida por orden aceptada','Poder final','Revisar errores','Turno','Una partida. Se excluyen esperas y órdenes disputadas. Los tiempos dependen del servidor. Una incursión aporta poca evidencia.','Resumen de serie','Primeros puestos','Puestos','Las partidas en el mismo mapa están relacionadas. Estos datos describen esta serie.','Decisiones','Sin ganador registrado','Sin datos','Siguiente decisión'],
-        zh: ['对局回顾','获胜者','守住奇观','最终实力最高','指令接受率最高','回复中位时间最短','探索最多','已接受指令','地图探索率','闲置工人','遇袭后立即响应','未受袭','中位数 / 最慢 10% 起点','每条已接受指令的输出词元','最终实力','查看失败指令','回合','仅一局。排除等待和有争议的指令。回复时间也受服务器影响。一次袭击不足以得出结论。','系列赛回顾','第一名次数','名次','同一地图上的多局比赛相互关联。结果仅描述本系列赛。','决策次数','未记录获胜者','缺少数据','下一次决策']
+        zh: ['对局回顾','获胜者','守住奇观','最终实力最高','指令接受率最高','回复中位时间最短','探索最多','已接受指令','地图探索率','闲置工人','遇袭后立即响应','未受袭','中位数 / 最慢 10% 起点','每条已接受指令的输出词元','最终实力','查看失败指令','回合','仅一局。排除等待和有争议的指令。回复时间也受服务器影响。一次袭击不足以得出结论。','系列赛回顾','第一名次数','名次','同一地图上的多局比赛相互关联。结果仅描述本系列赛。','决策次数','未记录获胜者','缺少数据','下一次决策'],
+        'pt-BR': ['Resumo da partida', 'Vencedor', 'Manteve a Maravilha', 'Mais poder no final', 'Maior taxa de aceitação', 'Resposta mediana mais rápida', 'Mais terreno explorado', 'Ordens aceitas', 'Mapa explorado', 'Trabalhadores ociosos', 'Respostas imediatas a incursões', 'Nenhuma incursão', 'Resposta típica / 10% mais lentas a partir de', 'Tokens de saída por ordem aceita', 'Poder final', 'Rever ordens com falha', 'Turno', 'Uma partida. As ordens não incluem esperas nem ações disputadas. Os tempos de resposta também dependem do servidor. Uma única incursão diz pouco.', 'Resumo da série', 'Primeiros lugares', 'Colocações', 'Partidas repetidas no mesmo mapa estão relacionadas. Encare isto como uma descrição desta série.', 'Decisões', 'Nenhum vencedor registrado', 'Dados ausentes', 'Próxima decisão']
     };
     const labels = () => words[typeof getUiLang === 'function' ? getUiLang() : 'en'] || words.en;
     const percent = v => v == null ? '—' : v.toFixed(1)+'%';
@@ -254,7 +255,7 @@
             lead:'Power lead incl. ties', battles:'Battles', errors:'Recorded refusals', clear:'No rated orders refused', next:'Next turn, orders accepted', again:'Same issue again',
             reasons:['Insufficient resources','Building unavailable at this age','Unit unavailable at this age','Invalid map tile','No workers available to build','No workers available for farms','No workers to reassign','Target out of sight','Missing input','Unreadable command','Invalid reference','Requirement unmet'],
             tie:'Tie', gap:'pts', inspect:'Most frequent refusal', rounds:'Rounds with scores',
-            naturalWins:'Natural wins', draws:'draws',
+            naturalWins:'Natural wins', draws:'draws', draw:'draw',
             stratifiedNote:'{0} balanced worlds ({1} games, seat & civ swapped per difficulty). Descriptive evidence for this series.',
             winnerVsProfile:'{0} won on the board despite a lower Match Profile ({1} vs {2}) — natural victory always decides the match.'
         },
@@ -274,7 +275,7 @@
             lead:'Stärkste Partei inkl. Gleichstand', battles:'Gefechte', errors:'Abgelehnte Befehle', clear:'Kein gewerteter Befehl abgelehnt', next:'Im Folgezug angenommen', again:'Gleicher Fehler erneut',
             reasons:['Ressourcen fehlen','Gebäude in diesem Zeitalter nicht verfügbar','Einheit in diesem Zeitalter nicht verfügbar','Ungültiges Kartenfeld','Keine Arbeiter zum Bauen verfügbar','Keine Arbeiter für Felder verfügbar','Keine Arbeiter zum Umverteilen','Ziel außer Sicht','Fehlende Angabe','Unlesbarer Befehl','Ungültiger Verweis','Voraussetzung fehlt'],
             tie:'Gleichstand', gap:'Pkt.', inspect:'Häufigster Ablehnungsgrund', rounds:'Runden mit Wertung',
-            naturalWins:'Echte Siege', draws:'Unentschieden',
+            naturalWins:'Echte Siege', draws:'Unentschieden', draw:'Unentschieden',
             stratifiedNote:'{0} ausgeglichene Welten ({1} Partien, Startplatz & Zivilisation je Stufe getauscht). Beschreibender Überblick für diese Serie.',
             winnerVsProfile:'{0} gewann das Spiel trotz niedrigerem Spielprofil ({1} gegen {2}) — der Sieg auf der Karte zählt immer.'
         },
@@ -294,7 +295,7 @@
             lead:'Liderazgo en poder con empates', battles:'Batallas', errors:'Órdenes rechazadas', clear:'Ninguna orden evaluada fue rechazada', next:'Órdenes aceptadas en el siguiente turno', again:'Se repitió el problema',
             reasons:['Recursos insuficientes','Edificio no disponible en esta edad','Unidad no disponible en esta edad','Casilla no válida','Sin trabajadores para construir','Sin trabajadores para granjas','Sin trabajadores para reasignar','Objetivo fuera de vista','Falta un parámetro','Orden ilegible','Referencia no válida','Requisito incumplido'],
             tie:'Empate', gap:'pts', inspect:'Motivo de rechazo más frecuente', rounds:'Rondas puntuadas',
-            naturalWins:'Victorias naturales', draws:'empates',
+            naturalWins:'Victorias naturales', draws:'empates', draw:'empate',
             stratifiedNote:'{0} mundos equilibrados ({1} partidas, asiento y civilización intercambiados por dificultad). Evidencia descriptiva de esta serie.',
             winnerVsProfile:'{0} ganó la partida pese a un perfil inferior ({1} frente a {2}): la victoria en el mapa siempre decide.'
         },
@@ -314,9 +315,53 @@
             lead:'实力领先（含并列）', battles:'战斗次数', errors:'被拒绝的指令', clear:'没有被拒绝的已评分指令', next:'下一回合接受的非等待指令', again:'同一问题再次出现',
             reasons:['资源不足','当前时代无法建造此建筑','当前时代无法训练此单位','地图格无效','没有工人可供建造','没有工人可供耕作','没有工人可供调配','目标不在视野内','缺少参数','无法解析指令','引用无效','未满足条件'],
             tie:'持平', gap:'分', inspect:'最常见的拒绝原因', rounds:'有评分的对局',
-            naturalWins:'自然胜场', draws:'平局',
+            naturalWins:'自然胜场', draws:'平局', draw:'平局',
             stratifiedNote:'共 {0} 个均衡世界（{1} 局，各难度互换席位与文明）。仅作本系列赛的描述性记录。',
             winnerVsProfile:'{0} 虽然对局画像分数较低（{1} 对比 {2}），但赢得了实际对局——自然胜负始终决定结果。'
+        },
+        'pt-BR': {
+            evidence: ['A vantagem se sustenta?', 'Cada mapa ou dificuldade mostra a diferença média de pontos depois que os dois modelos jogaram em todas as posições. Um traço significa que faltavam pontuações ou posições.', 'Diferença de pontos', 'Intervalo aprox. de 95%', 'Cada mapa conta uma vez. Se o intervalo inclui um empate, a vantagem é incerta. Com poucos mapas, essas estimativas são frágeis. Um traço significa que a diferença estava incompleta ou variou pouco demais para estimar a incerteza.', 'Um intervalo precisa de pelo menos três mapas com as mesmas configurações verificadas, rotações completas e variação mensurável.', 'Incerto', 'Favorece'],
+            allLevels: 'Todas as dificuldades',
+            terrain: { easy: 'Verão', medium: 'Inverno', hard: 'Deserto' },
+            observed: ['Maior taxa de aceitação de ordens', 'Menor taxa de trabalhadores ociosos', 'Explorou mais do mapa', 'Liderou ou empatou em poder com mais frequência'],
+            vs: 'contra',
+            edge: 'Maior vantagem média',
+            trace: 'Comparar rodadas individuais',
+            round: 'Rodada',
+            setup: 'Posição e civilização',
+            maps: 'Sementes de mapa diferentes',
+            missingSeed: 'Histórico de sementes incompleto',
+            single: 'Uma única semente de mapa. Os resultados podem ser diferentes em outros mapas.',
+            traceHelp: 'Cada célula mostra as duas pontuações na ordem da seleção. O negrito marca a maior. Um traço significa que não há pontuação utilizável.',
+            muted: 'Amostra inicial. São necessárias mais decisões para uma comparação direta.',
+            mixed: 'Escalas de pontuação diferentes. Compare estas rodadas separadamente.',
+            title: 'Confronto direto',
+            all: 'Todos os modelos e histórico de turnos',
+            left: 'Modelo da esquerda',
+            right: 'Modelo da direita',
+            axes: ['Cumprimento das regras', 'Economia e produção', 'Exploração e navegação', 'Combate e reação', 'Controle ao longo do tempo'],
+            observationNote: 'Os números abaixo de cada barra mostram só parte dos dados.',
+            series: 'Cada rodada em comum conta uma vez na pontuação média. “À frente” conta as pontuações maiores. A linha extra mostra um aspecto do jogo nessas rodadas quando os dois modelos têm registros.',
+            shared: 'Rodadas em comum',
+            led: 'À frente',
+            early: 'Amostra inicial',
+            unknown: 'Sem dados comparáveis',
+            lead: 'Liderança em poder, incl. empates',
+            battles: 'Batalhas',
+            errors: 'Recusas registradas',
+            clear: 'Nenhuma ordem avaliada foi recusada',
+            next: 'Ordens aceitas no turno seguinte',
+            again: 'O mesmo problema de novo',
+            reasons: ['Recursos insuficientes', 'Construção indisponível nesta era', 'Unidade indisponível nesta era', 'Quadrado do mapa inválido', 'Nenhum trabalhador disponível para construir', 'Nenhum trabalhador disponível para as fazendas', 'Nenhum trabalhador para redistribuir', 'Alvo fora da vista', 'Falta uma informação', 'Comando ilegível', 'Referência inválida', 'Requisito não cumprido'],
+            tie: 'Empate',
+            gap: 'pts',
+            inspect: 'Recusa mais frequente',
+            rounds: 'Rodadas com pontuação',
+            naturalWins: 'Vitórias naturais',
+            draws: 'empates',
+            draw: 'empate',
+            stratifiedNote: '{0} mundos equilibrados ({1} partidas, posição e civilização trocadas em cada dificuldade). Dados descritivos desta série.',
+            winnerVsProfile: '{0} venceu no tabuleiro apesar de ficar atrás no perfil da partida ({1} contra {2}): a vitória natural sempre decide a partida.'
         }
     };
     const lang = () => copy[typeof getUiLang === 'function' ? getUiLang() : 'en'] || copy.en;
@@ -511,6 +556,38 @@
             best:'该模型平均领先最多的类别。分数表示在该类别中领先的局数与有效局数。',
             by:'领先',range:'{0} 至 {1}',overall:'整个系列',
             naturalWins:'实际自然胜场（奇观或最后存活），与五项描述性对局画像分开展示。手动结束的对局不计入。'
+        },
+        'pt-BR': {
+            pressure: { title: 'Sob pressão', note: 'Os tempos mostram quando o modelo recebeu cada relatório. Uma ordem de resposta é a que cumpriu os critérios, mesmo que uma perda tenha vindo antes.', replay: ' Selecione um turno para ver a visão do modelo.', attack: 'Incursão', wonder: 'Maravilha rival avistada', lost: 'Perda relatada', held: 'O alerta terminou sem perda registrada', open: 'Alerta ainda aberto na última observação', none: 'Nenhuma ordem de resposta em {0} decisões', unknown: 'Registro de resposta incompleto', order: 'Ordem de resposta', actions: { attack_target: 'Atacar', move_units: 'Mover unidades', build_structure: 'Construir uma torre', repair_building: 'Reparar uma construção', assign_workers: 'Redistribuir trabalhadores' }, more: 'Mais incidentes', view: 'Ver turno' },
+            observed: { facts: ['{0} de {1} ordens aceitas ({2})', 'Trabalhadores ociosos · {2} em {1} turnos', 'Erros de local · {0} | Ordens com um local · {1}', 'Respondeu prontamente a {0} de {1} incursões', 'Colocação média · {0} de {1}'], notes: ['Conta as ordens avaliadas nestas rodadas. Esperas e ordens disputadas ficam de fora.', 'Proporção média de trabalhadores ociosos nos turnos observados. Menor é melhor.', 'O jogo conta separadamente os erros de local e as ordens que usam um local. Eles abrangem ações diferentes.', 'Uma resposta conta se vier na decisão que revelou a incursão ou na seguinte. As incursões dependem dos oponentes.', 'O primeiro lugar é o melhor. A pontuação também considera o poder durante o jogo.'] },
+            group: { high: 'Maior', low: 'Menor', places: 'Primeiros lugares entre as partidas com colocação registrada.', mean: '{0} fez em média {1} de 100. Partidas pontuadas · {2}.', note: 'As pontuações por categoria são médias de 0 a 100. Os destaques só comparam modelos quando as mesmas partidas contam para todos. Passe o mouse, toque ou foque uma pontuação para ver os detalhes.', schedule: 'Rotação de posições e colocações', place: 'Colocação', seat: 'Pos. inicial', short: ['Regras', 'Economia', 'Exploração', 'Combate', 'Controle'] },
+            standings: { rank: 'Posição', pooled: 'WAR combinado', order: 'Ordenados pelo WAR combinado nas rodadas selecionadas. Empates são decididos pelo rating de colocação e depois pelos primeiros lugares. Modelos ainda empatados dividem a posição.', tie: 'Empatado', poolHelp: 'O WAR combinado reúne os dados brutos das rodadas selecionadas. As colunas de categorias mostram as médias por rodada.' },
+            metrics: ['Ordens aceitas divididas pelas ordens avaliadas. Esperas e conflitos de sincronia ficam de fora.', 'Maior proporção do mapa explorada em qualquer momento da partida.', 'Proporção média de trabalhadores ociosos nos turnos observados. Menor é melhor.', 'Incursões respondidas imediatamente entre todas as mostradas ao modelo.', 'O tempo de resposta típico é a mediana. Uma em cada dez respostas levou aproximadamente o segundo valor ou mais. O servidor afeta os dois tempos.', 'Tokens de saída gastos por ordem válida. Um valor menor significa menos texto gerado por ordem.', 'Poder no final da partida. O modelo com mais poder ainda pode perder.'],
+            model: 'Modelo',
+            map: 'Semente do mapa',
+            how: 'As pontuações vão de 0 a 100. Maior é melhor. Passe o mouse, toque ou foque um valor sublinhado para ver uma explicação.',
+            axes: ['Com que frequência as ordens respeitam as regras do jogo. Alvos inválidos e erros repetidos custam mais. Esperar não rende pontos.', 'Como o modelo desenvolve seu povoado, mantém os trabalhadores ocupados e usa recursos e oportunidades de produção.', 'Quanto terreno o modelo revela, quais rivais encontra e com que precisão escolhe os locais.', 'Quanto o modelo destrói em comparação com o que perde e como responde a incursões e Maravilhas rivais.', 'Quanto poder o modelo mantém ao longo da partida e em que lugar termina.'],
+            score: '{0} fez em média {1} de 100. Teve a maior pontuação em {2} de {3} rodadas com pontuação para os dois modelos. Empates não contam para nenhum.',
+            single: '{0} fez {1} de 100. O número abaixo mostra só parte dos dados.',
+            gap: '{0} ficou à frente de {1} por {2} pontos.',
+            tie: 'As pontuações exibidas são iguais.',
+            shared: 'Rodadas em que os dois modelos jogaram. Cada categoria usa só as rodadas em que ambos têm pontuação utilizável.',
+            missing: 'Falta uma pontuação ou não houve dados suficientes. Isto não conta como zero.',
+            skipped: 'Falta um conjunto completo de pontuações para todas as posições iniciais. Veja as rodadas individuais abaixo.',
+            seed: 'Uma semente identifica o traçado do mapa. Os dois modelos se revezaram nas mesmas posições iniciais.',
+            block: 'Pontuações médias de {0} rodadas ({1}). {2} fez {3} e {4} fez {5}.',
+            round: 'Rodada {0}. {1} fez {2} e {3} fez {4} de 100.',
+            intro: 'Cada célula indica o modelo com a maior média e a vantagem dele em pontos. Um traço significa que faltam pontuações utilizáveis na rotação.',
+            ci: 'O intervalo de confiança aproximado de 95% estima de quanto pode ser a vantagem média. Cada mapa conta uma vez. Se qualquer um dos modelos puder estar à frente, aparecem os dois nomes.',
+            unsure: 'O intervalo inclui o zero. Estes mapas não determinam qual modelo está à frente.',
+            noCI: 'Um intervalo precisa de pontuações completas em pelo menos três mapas comparáveis e de alguma variação na diferença.',
+            lineup: 'O número é a posição inicial. A civilização permanece nela enquanto os modelos se revezam.',
+            record: 'Primeiros lugares entre as partidas jogadas, seguidos das colocações na ordem das rodadas. “Ordens aceitas” conta as ordens válidas entre as avaliadas. Esperas ficam de fora.',
+            best: 'A categoria com a maior vantagem média deste modelo. A fração conta as rodadas em que ele liderou essa categoria.',
+            by: 'por',
+            range: '{0} a {1}',
+            overall: 'Série inteira',
+            naturalWins: 'Vitórias naturais de fato (Maravilha ou último de pé), separadas das cinco barras descritivas do perfil da partida. Encerramentos manuais ficam de fora.'
         }
     };
     const help=()=>guidance[typeof getUiLang==='function'?getUiLang():'en'] || guidance.en;
@@ -680,6 +757,35 @@
             early:'指令过早',refused:'{0}需要{1}。升级尚未完成，训练指令被拒绝。',
             accepted:'已看到{1}，再次训练{0}的指令获接受。',pending:'没有证据表明本时代内后续同类指令获接受。',
             scope:'每次升级只列出首次证实的过早请求。接受指令不代表训练已经完成。'
+        },
+        'pt-BR': {
+            drift: 'Ordens fora da contagem de erros porque eram válidas na situação que o modelo viu',
+            fair: 'O relógio do jogo não para quando o limite de tokens corta uma resposta. Uma resposta cortada antes de qualquer chamada não conta como oportunidade de decisão nem como espera passiva.',
+            cap: 'Limite de tokens antes de uma chamada · não contado',
+            plan: 'Plano enviado sem ordens de jogo',
+            resources: ['Comida', 'Madeira', 'Pedra', 'Ouro'],
+            cost: 'Disponível / necessário',
+            underway: 'Avanço ainda em andamento · {0}%',
+            first: 'Chegou antes',
+            title: 'O momento dos avanços de era',
+            ages: ['Neolítico', 'Bronze', 'Ferro'],
+            ready: 'Recursos suficientes',
+            order: 'Turno da ordem',
+            reached: 'Era alcançada',
+            ahead: '{0} chegou primeiro à nova era ({1}), com {2} de vantagem.',
+            same: 'Os dois pediram cada um destes avanços no primeiro turno possível com recursos suficientes.',
+            later: '{0} já tinha recursos para avançar de era ({1}) no turno {2}. O avanço aceito veio no turno {3}.',
+            guide: 'Tempo de jogo (min:s). Os dois primeiros tempos vêm das observações do modelo. O último vem do relógio do jogo. Um traço significa dados insuficientes.',
+            tips: ['Primeiro turno registrado com recursos para todos os custos, sem contar respostas cortadas antes de qualquer chamada. Os recursos podem mudar antes de uma ordem ser executada.', 'Início da decisão que pediu o avanço aceito. Não é o momento da execução.', 'Conclusão registrada pelo jogo. Uma observação posterior pode mostrar o resultado bem mais tarde.'],
+            caveat: 'Uma diferença pode refletir economias, momentos de observação ou prioridades diferentes. Estes exemplos não alteram a pontuação.',
+            evidence: 'Verificar os turnos',
+            started: 'Avanço aceito',
+            visible: 'Nova era visível',
+            early: 'Uma ordem veio cedo demais',
+            refused: '{0} exigia a era seguinte ({1}). A ordem de treinamento foi recusada enquanto o avanço estava em andamento.',
+            accepted: 'A nova era ({1}) estava visível e outra ordem para {0} foi aceita.',
+            pending: 'Nenhuma aceitação posterior confirmada nessa era.',
+            scope: 'Primeiro pedido prematuro verificado em cada avanço. A aceitação não confirma que o treinamento terminou.'
         }
     };
     function timing(a,b) {
@@ -806,6 +912,29 @@
             price:'{0} · 可用 {1}，需要 {2}',
             refused:'被拒',ok:'获接受',more:'其他案例',why:'指令被接受后仍可能需要时间完成。记录无法说明重试的原因。',
             source:'请求的工人数和原分组。',cost:'模型看到的资源减去同一回复中先前获接受指令的已知成本。'
+        },
+        'pt-BR': {
+            title: 'Depois de uma recusa',
+            guide: 'Compare a primeira nova tentativa do mesmo tipo dentro das três decisões seguintes. Estes exemplos não afetam a pontuação.',
+            scope: 'Comparamos a mesma pesquisa, a mesma construção no mesmo local pedido ou o mesmo recurso no mesmo destino. Cortes antes de uma chamada são ignorados. A falta de uma nova tentativa pode significar que as prioridades mudaram ou que a partida terminou.',
+            changed: 'Mudou a origem dos trabalhadores',
+            accepted: 'Aceita depois',
+            blocked: 'Mesmo obstáculo',
+            unknown: 'Nenhuma nova tentativa confirmada',
+            none: 'Nenhum exemplo deste tipo para este modelo.',
+            idle: 'Ociosos',
+            people: 'Coletar {0}',
+            workers: 'Trabalhadores do grupo “{0}” · {1}',
+            assignIdleTaken: 'Os trabalhadores ociosos já foram usados antes nesta resposta',
+            assignFromEmpty: 'Nenhum trabalhador nesse grupo',
+            assignFromBusy: 'Todos os trabalhadores desse grupo estavam ocupados',
+            price: '{0} · {1} disponíveis, {2} necessários',
+            refused: 'Recusada',
+            ok: 'Aceita',
+            more: 'Outros casos',
+            why: 'Uma ordem aceita ainda pode levar tempo para terminar. O registro não mostra por que o modelo tentou de novo.',
+            source: 'Trabalhadores pedidos deste grupo. O número é a quantidade pedida.',
+            cost: 'Recursos na visão do modelo depois de subtrair os custos conhecidos das ordens já aceitas na mesma resposta.'
         }
     };
     function retryPanel(a,b) {
@@ -1040,9 +1169,9 @@
                 const gap=data.outcomes.gaps[j];
                 if (gap==null) return '<td>'+hint('—',h.skipped)+'</td>';
                 const [aw,bw,dr]=b.wins;
-                const score=aw+'–'+bw+(dr?' ('+dr+' '+c.draws+')':'');
+                const score=aw+'–'+bw+(dr?' ('+dr+' '+(dr===1 ? c.draw : c.draws)+')':'');
                 const lbl=aw>bw ? '<strong class="wr-h0">'+escape(display(left))+'</strong> '+score
-                    : bw>aw ? '<strong class="wr-h1">'+escape(display(right))+'</strong> '+bw+'–'+aw+(dr?' ('+dr+' '+c.draws+')':'')
+                    : bw>aw ? '<strong class="wr-h1">'+escape(display(right))+'</strong> '+bw+'–'+aw+(dr?' ('+dr+' '+(dr===1 ? c.draw : c.draws)+')':'')
                     : c.tie+' '+score;
                 return '<td>'+hint(lbl,h.naturalWins)+'</td>';
             }).join('');
@@ -1207,7 +1336,7 @@
                 outcomeHead='<p class="wr-outcome-bar">'+hint('<strong>'+c.naturalWins+':</strong> '+
                     '<span class="wr-h0">'+escape(a.name)+' '+aw+'</span> · '+
                     '<span class="wr-h1">'+escape(b.name)+' '+bw+'</span>'+
-                    (dr ? ' · '+dr+' '+c.draws : ''),help().naturalWins)+'</p>'+
+                    (dr ? ' · '+dr+' '+(dr===1 ? c.draw : c.draws) : ''),help().naturalWins)+'</p>'+
                     (disagree ? '<p class="wr-callout">'+disagree+'</p>' : '');
             }
         }
@@ -1374,7 +1503,8 @@
             en:['Results','Overview','Head to head','Age timing','Orders & retries','Under pressure','All models','Rotation','Rounds','Scores & costs','Players & timeline','Series totals','Share chart'],
             de:['Ergebnisse','Überblick','Direktvergleich','Zeitalter','Aufträge & Korrekturen','Unter Druck','Alle Modelle','Rotation','Runden','Werte & Kosten','Spieler & Verlauf','Gesamtserie','Grafik teilen'],
             es:['Resultados','Resumen','Cara a cara','Edades','Órdenes y reintentos','Bajo presión','Todos los modelos','Rotación','Rondas','Puntos y costes','Jugadores y evolución','Serie completa','Compartir gráfico'],
-            zh:['结果','概览','直接对比','时代升级','指令与重试','遭受攻击','所有模型','轮换','各轮结果','得分与成本','玩家与时间线','系列赛总计','分享图表']
+            zh:['结果','概览','直接对比','时代升级','指令与重试','遭受攻击','所有模型','轮换','各轮结果','得分与成本','玩家与时间线','系列赛总计','分享图表'],
+            'pt-BR': ['Resultados', 'Visão geral', 'Confronto direto', 'Avanços de era', 'Ordens e novas tentativas', 'Sob pressão', 'Todos os modelos', 'Rotação', 'Rodadas', 'Pontuações e custos', 'Jogadores e linha do tempo', 'Totais da série', 'Compartilhar gráfico']
         };
         const w=names[locale] || names.en;
         const nav=doc.createElement('nav');

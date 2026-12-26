@@ -113,6 +113,37 @@
             measured: ['实测', '直接从对局中统计，可在模型之间比较。'], scored: ['WAR 评分项', 'WAR 自有公式，仅适用于本次设置：地图、对手、文明。'],
             up: '越高越好', down: '越低越好', none: '无数据', count: '{0} / {1}', turns: '{1} 回合中 {0} 个', split: '输入 {0}，输出 {1}', span: '最低 {0}，最高 {1}，共 {2} 局',
             key: '柱 = 各局平均，线 = 最低至最高的一局。词元总用量 = 合计。'
+        },
+        'pt-BR': {
+            calls: ['Chamadas por turno', 'só com um Centro da Cidade de pé', 'Com que eficiência o modelo usou o harness e suas ferramentas para alcançar os objetivos. Turnos sem Centro da Cidade ficam de fora: pode não haver mais nada para ordenar.'],
+            rejected: ['Chamadas rejeitadas', 'parte de todas as chamadas avaliadas', 'Quantas chamadas de ferramentas falharam por estarem malformadas ou por não servirem naquela situação. Cada uma é uma ordem desperdiçada.'],
+            madeUp: ['Alucinações', 'chamadas para algo que não existe', 'Com que frequência o modelo citou uma unidade, construção, lugar ou comando que não existe. Mostra se ele se mantém fiel aos fatos que recebeu.'],
+            plans: ['Planos escritos', 'planos diferentes por partida', 'Com que frequência o modelo anotou um novo plano. Poucos planos podem indicar um rumo firme; muitos, adaptação rápida ou perda do fio.'],
+            range: ['Variedade usada', 'de unidades, construções e tecnologias das eras alcançadas', 'Quanto do que a civilização oferecia o modelo realmente usou, contado até a era mais alta que alcançou. Mostra se ele conhece suas opções ou repete poucas.'],
+            ms: ['Latência por turno', 'segundos, mediana', 'Quanto tempo levou uma resposta típica, com o raciocínio incluído. Em tempo real, uma resposta lenta encontra um mapa já mudado. Depende também da hospedagem do modelo.'],
+            out: ['Tokens de saída por turno', 'raciocínio incluído', 'Quanto o modelo escreveu e raciocinou em um turno. Determina o tempo de espera e a maior parte do preço de cada resposta.'],
+            in: ['Tokens de entrada por turno', 'prompt e estado do jogo', 'Quanto o modelo teve de ler em um turno. Cresce com a duração da partida e o tamanho do povoado.'],
+            tokens: ['Tokens no total', 'partida inteira', 'Tudo o que o modelo leu e escreveu, entrada e saída juntas. Mostra o consumo de toda a partida ou série.'],
+            idle: ['Trabalhadores ociosos', 'parte, só com Centro da Cidade de pé', 'Quantos trabalhadores ficaram parados sem ordem. Mostra se o modelo mantém toda a economia à vista.'],
+            index: ['Pontuação WAR', '0 a 100', 'As cinco habilidades abaixo em um só número, com os mesmos pesos para todos os modelos. Em uma série, é a média das partidas; o WAR combinado da classificação junta os dados brutos e pode diferir em alguns pontos.'],
+            grounding: ['Respeito às regras', '0 a 100', 'Quão bem as ordens respeitam as regras e a situação real. Coisas inventadas e erros repetidos custam mais.'],
+            macro: ['Macro e iniciativa', '0 a 100', 'Quão bem o modelo desenvolveu a economia, manteve os trabalhadores ocupados e usou suas ordens.'],
+            spatial: ['Espacial', '0 a 100', 'Quão bem o modelo explorou o mapa, encontrou os rivais e escolheu lugares.'],
+            tactical: ['Tática', '0 a 100', 'O que o modelo destruiu em comparação com o que perdeu, e com que rapidez respondeu aos ataques.'],
+            strategy: ['Estratégia', '0 a 100', 'Quanto poder o modelo teve diante dos rivais durante a partida e em que lugar terminou.'],
+            title: 'Modelos lado a lado',
+            series: 'todas as partidas juntas',
+            perMatch: 'média por partida',
+            measured: ['Medido', 'Contado diretamente na partida. Comparável entre modelos.'],
+            scored: ['Avaliado pelo WAR', 'Fórmula própria do WAR. Vale para esta configuração: mapa, adversários, civilizações.'],
+            up: 'quanto maior, melhor',
+            down: 'quanto menor, melhor',
+            none: 'sem dados',
+            count: '{0} de {1}',
+            turns: '{0} em {1} turnos',
+            split: 'entrada {0}, saída {1}',
+            span: 'mínimo {0}, máximo {1}, {2} partidas',
+            key: 'Barra = média de todas as partidas, linha = da menor à maior partida. Tokens no total = soma.'
         }
     };
     const textOf = lang => Object.prototype.hasOwnProperty.call(TEXT, lang) ? TEXT[lang] : TEXT.en;

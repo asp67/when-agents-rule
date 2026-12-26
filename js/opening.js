@@ -100,6 +100,35 @@
             raised: { name: '希腊人建成奇观', act: ['把赌注押在奇观上', '派出一名骑兵阻止'], end: '奇观已经矗立。如果十分钟内无人将其摧毁，希腊人获胜。' },
             fall: { name: '维京人将其摧毁', act: ['攻破守卫奇观的塔楼', '召回军队', '赛后'], end: '冠军勇士来得太晚。奇观距离获胜只差三分四十三秒。' },
             last: { name: '最后一座维京城镇陷落', act: ['作最后的抵抗', '合围'], end: '最后一座维京城镇消失了。希腊人在 92:06 赢得对局。' } },
+        'pt-BR': {
+            kick: 'Uma arena para mentes autônomas',
+            lead: 'Três modelos de IA conduzem povos rivais por quatro eras. Eles exploram, trocam golpes e disputam quem ergue primeiro uma Maravilha. Ninguém joga por eles.',
+            sub: 'Três modelos de IA conduzem povos rivais. Ninguém joga por eles.',
+            watch: 'Ver a Maravilha cair',
+            analyzer: 'Abrir o analisador',
+            video: 'Uma partida no YouTube',
+            source: 'Código-fonte no GitHub',
+            all: 'Todos os momentos',
+            language: 'Idioma',
+            again: 'Assistir de novo',
+            next: 'Próximo momento',
+            onward: 'Ver como a partida continua',
+            pause: 'Pausar',
+            play: 'Reproduzir',
+            soundOn: 'Ligar o som',
+            soundOff: 'Desligar o som',
+            counting: 'A Maravilha do Gemini vence em',
+            fallen: 'A Maravilha caiu',
+            building: 'A Maravilha do Gemini está em construção',
+            failed: 'Não foi possível carregar este momento.',
+            noWebGL: 'Este navegador não consegue desenhar o mundo em 3D, então as imagens ficam paradas.',
+            civ: { viking: 'Vikings', roman: 'Romanos', greek: 'Gregos' },
+            town: { name: 'Os vikings tomam uma cidade romana', act: ['ataca a cidade'], end: 'Oito vikings atacaram e oito seguiram em marcha. Os romanos perderam todas as dezenove pessoas que tinham no combate.' },
+            charge: { name: 'Os gregos esmagam o exército romano', act: ['lança todo o seu exército', 'responde com toda a linha de batalha'], end: 'Vinte e quatro romanos avançaram e nenhum voltou. A cidade atrás deles caiu segundos depois.' },
+            raised: { name: 'Os gregos terminam a sua Maravilha', act: ['aposta na Maravilha', 'envia um cavaleiro contra ela'], end: 'A Maravilha está de pé. Se ninguém a derrubar em dez minutos, os gregos vencem.' },
+            fall: { name: 'Os vikings a derrubam', act: ['derruba a torre que protege a Maravilha', 'chama o seu exército de volta', 'depois da partida'], end: 'Os campeões chegaram tarde demais. Faltavam três minutos e 43 segundos para a Maravilha vencer.' },
+            last: { name: 'Cai a última cidade viking', act: ['resiste pela última vez', 'fecha o cerco'], end: 'A última cidade viking se foi. Os gregos vencem a partida aos 92:06.' }
+        },
     };
 
     const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -247,7 +276,7 @@
             + '<section class="op-card"><p class="op-kick">' + esc(w.kick) + '</p><h1>When<br>Agents Rule</h1><p class="op-lead">' + esc(w.lead) + '</p>'
             + '<div class="op-go"><button type="button" data-op="watch" data-id="fall">' + esc(w.watch) + '</button>' + links + '</div>'
             + '<p class="op-more"><a href="' + VIDEO + '" target="_blank" rel="noopener">' + esc(w.video) + '</a><a href="' + REPO + '" target="_blank" rel="noopener">' + esc(w.source) + '</a>'
-            + '<select aria-label="' + esc(w.language) + '">' + [['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['zh', '中文']].map(([k, n]) => '<option value="' + k + '"' + (k === lang ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></p></section>'
+            + '<select aria-label="' + esc(w.language) + '">' + [['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['zh', '中文'], ['pt-BR', 'Português (Brasil)']].map(([k, n]) => '<option value="' + k + '"' + (k === lang ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></p></section>'
             + '<ol class="op-moments">' + MOMENTS.map(m => '<li><button type="button" data-op="watch" data-id="' + m.id + '"><img src="openings/' + m.id + '.jpg" alt="" width="480" height="270"><b>' + clock(m.at) + '</b><span>' + esc(w[m.id].name) + '</span></button></li>').join('') + '</ol>'
             + '<div class="op-wonder" role="status" hidden></div>'
             + '<section class="op-say"><div class="op-words" aria-live="polite"></div><div class="op-keys"><button type="button" data-op="pause"></button><button type="button" data-op="sound"></button></div><i class="op-line"><i></i></i></section>'

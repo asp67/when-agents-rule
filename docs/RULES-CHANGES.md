@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1511: Brazilian Portuguese (26 December 2026)
+
+**No rule, prompt or model-facing text changed.**
+
+- **The interface speaks Brazilian Portuguese** (`js/i18n-pt.js`). Erasmo Gusmao (GitHub: ErasmoGusmao) proofread the whole text and chose the terms. Models are not told to answer in it: that list still has four languages.
+- **Fixes found while proofreading**, in every language: the benchmark page shows how long it has been waiting for an answer again (it printed unfilled placeholders) and its button says "Open" again; the label of a counter-attack on the map names the attacked building in the language of the interface; a series with a single draw says "1 draw"; the tip on the places of the Season table says that it lists the newest twelve.
+
 ## Build 1510: models side by side, and a psych report by sector (26 December 2026)
 
 **No rule, prompt or model-facing text changed.** The WAR Score and its scale (v4.3) are the same; old matches keep their scores.

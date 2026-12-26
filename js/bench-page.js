@@ -575,7 +575,7 @@ class BenchPage {
                     ${this.esc(t('bench.runOf', { i: step.iteration, n: run.runs }))} ·
                     ${this.esc(t('bench.roundOf', { r: Math.min(run.round + 1, run.rounds || step.scenario.rounds), n: run.rounds || step.scenario.rounds }))}
                     ${run.lastMs != null ? ' · ' + this.esc(t(run.lastAnswered === false ? 'bench.lastNoAnswer' : 'bench.lastAnswer', { s: (run.lastMs / 1000).toFixed(1) })) : ''}</p>
-                <p class="bench-now bench-wait">${this.esc(t('bench.waiting', { s: Math.max(0, Math.round((Date.now() - (run.askedAt || Date.now())) / 1000)) }))}</p>` : ''}
+                <p class="bench-now bench-wait">${this.esc(t('bench.asking', { s: Math.max(0, Math.round((Date.now() - (run.askedAt || Date.now())) / 1000)) }))}</p>` : ''}
                 ${run.unanswered ? `<p class="bench-note">${this.esc(t('bench.noAnswerLive', { n: run.unanswered }))}</p>` : ''}
             </section>
             <div class="arena-setup-buttons">
@@ -882,7 +882,7 @@ class BenchPage {
             <td>${m.runs.length}</td><td>${m.eps.length}</td>
             <td>${m.agg.all.score.mean == null ? '–' : `${m.agg.all.score.mean.toFixed(2)} <span class="bench-ci">[${m.agg.all.score.lo.toFixed(2)}–${m.agg.all.score.hi.toFixed(2)}]</span>`}</td>
             <td>${m.lastRun && m.lastRun.at ? this.esc(new Date(m.lastRun.at).toLocaleString()) : '–'}</td>
-            <td><button class="lib-io-btn" data-k="${this.esc(m.key)}" onclick="game.ui.benchPage().renderHistory(this.dataset.k)">${t('bench.open')}</button></td></tr>`).join('');
+            <td><button class="lib-io-btn" data-k="${this.esc(m.key)}" onclick="game.ui.benchPage().renderHistory(this.dataset.k)">${t('bench.openRun')}</button></td></tr>`).join('');
         this.el('benchBody').innerHTML = this.nav('overview') + `
             <section class="arena-section bench-results">
                 <h3>${t('bench.overviewTitle')}</h3>

@@ -101,7 +101,7 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 - **📄 Exports** — the evaluation as `results_<datetime>.md`, and the full **transcript** as JSONL: every state sent, every reply, every harness answer, with the results and the economy timeline at the end.
 - **🎞️ [Analyze Transcript](#%EF%B8%8F-analyze-transcript)** — load a saved transcript and read a finished match back, turn by turn, in the same 3D engine.
 - **🧪 [Benchmark](#-benchmark)** — fixed scenarios, the same for every model.
-- **🌍 Fully localized UI** — English, German, Spanish, Simplified Chinese, with the *model's* language chosen separately from the interface language.
+- **🌍 Fully localized UI** — English, German, Spanish, Simplified Chinese and Brazilian Portuguese (proofread by [Erasmo Gusmao](https://github.com/ErasmoGusmao)), with the *model's* language chosen separately from the interface language.
 
 **The rest**
 - **🏛️ Explore civilizations** — every civilization's buildings and units in summer, winter or desert, Stone through Iron Age, at any time of day: `/?showcase=1&civ=greek` (also `egyptian`, `persian`, `yamato`, `roman`, `viking`, `maya`). [Scope, graphics settings and verification](docs/VISUAL_MILESTONE.md).

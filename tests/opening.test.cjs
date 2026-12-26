@@ -1,5 +1,5 @@
 // The public page's front page (js/opening.js) and the takes it plays (openings/*.json).
-// The page is words in four languages over prepared stretches of one match: what can go
+// The page is words in five languages over prepared stretches of one match: what can go
 // wrong unseen is a word missing in one of them, a take that no longer fits the camera and
 // the captions cut for it, or a match that is no longer published.
 const test = require('node:test'), assert = require('node:assert/strict');
@@ -11,9 +11,9 @@ const take = id => JSON.parse(read('openings/' + id + '.json'));
 
 const shape = o => Array.isArray(o) ? o.map(shape) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map(k => [k, shape(o[k])])) : typeof o;
 
-test('every word of the front page is there in the four languages of the game', () => {
-    assert.deepEqual(Object.keys(W.WORDS).sort(), ['de', 'en', 'es', 'zh']);
-    for (const lang of ['de', 'es', 'zh']) {
+test('every word of the front page is there in the five languages of the game', () => {
+    assert.deepEqual(Object.keys(W.WORDS).sort(), ['de', 'en', 'es', 'pt-BR', 'zh']);
+    for (const lang of ['de', 'es', 'pt-BR', 'zh']) {
         assert.deepEqual(shape(W.WORDS[lang]), shape(W.WORDS.en), lang);
         assert.notEqual(W.WORDS[lang].lead, W.WORDS.en.lead);
     }
