@@ -49,12 +49,14 @@ test('at night a house throws light on the ground, a field does not, and nothing
 
 test('the moon is a little brighter, and the hours without a moon are as dark as before', () => {
     const { A } = engine(), L = A.LIGHT, sun = [1, .95, .86], sky = [.53, .7, .86];
-    const night = A.previewTime('summer', 'night'), look = lit => A.lighting(night, sun, sky, 'summer', 1, { sun: { lit: 0 }, moon: { lit } });
+    const night = A.previewTime('summer', 'night'), look = lit => A.lighting(night, sun, sky, 'summer', 1, { sun: { lit: 0, el: -40 }, moon: { lit }, byMoon: true });
     const now = [look(1), look(0)], was = L.moonBright.slice(), fill = L.moonFill;
     L.moonBright = [0, 0, 0]; L.moonFill = 0;
     const old = [look(1), look(0)];
     L.moonBright = was; L.moonFill = fill;
-    now[0].key.forEach((v, i) => assert.ok(v > old[0].key[i] * 1.1 && v < old[0].key[i] * 1.3, 'all of it, 1.6 times, was harsh on summer land (build 1495)'));
+    // Its brightness: the colour is the moon's own (build 1512, tests/sky.test.cjs).
+    const luma = c => .299 * c[0] + .587 * c[1] + .114 * c[2], gain = luma(now[0].key) / luma(old[0].key);
+    assert.ok(gain > 1.1 && gain < 1.3, 'all of it, 1.6 times, was harsh on summer land (build 1495)');
     assert.deepEqual(Array.from(now[1].key), Array.from(old[1].key));
     assert.deepEqual(Array.from(now[1].fillHigh), Array.from(old[1].fillHigh));
     // A tenth darker to the eye, which is a fifth of the light (build 1495); by day nothing.

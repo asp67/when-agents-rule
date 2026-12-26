@@ -5063,6 +5063,7 @@
             gl.uniform3fv(this.prog.uniforms.uFillLow, atmosphere.fillLow);
             gl.uniform4fv(this.prog.uniforms.uGrade, atmosphere.grade);
             gl.uniform1f(this.prog.uniforms.uRim, atmosphere.rim);
+            gl.uniform1f(this.prog.uniforms.uPale, atmosphere.pale);
             // Contact shading: the occlusion map over the playable square, and how strong.
             const occl = this._occlStrength() && this._occl && this._occl.texture ? this._occl : null;
             gl.activeTexture(gl.TEXTURE5);

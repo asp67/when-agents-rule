@@ -109,6 +109,31 @@
         const elevation=low+(high-low)*Math.cos(phase*Math.PI/2);
         return [Math.cos(elevation)*Math.cos(azimuth),Math.sin(elevation),Math.cos(elevation)*Math.sin(azimuth)];
     };
+    // The scene in the tone of the body that lights it (build 1512, asp67): a low sun's gold, a
+    // moon's silver. Amounts of light, so linear; the light keeps its brightness and changes only
+    // its colour. gold: from where the sun starts to turn, low and rose: on the horizon in the
+    // evening and in the morning. share: how much of that tone the light takes. pale: how much
+    // colour things lose by moonlight, as they do to the eye. Lamps, fires and lit windows are
+    // light of their own and are not in it. Strong where it adds, gentle where it does not: sand
+    // is orange before the sun is, and by a silver moon sand and grass go grey.
+    const STRONG_SUN = { share: 1, gold: [1, 0.58, 0.25], low: [1, 0.40, 0.09], rose: [1, 0.46, 0.28] };
+    const GENTLE_SUN = { share: 0.8, gold: [1, 0.66, 0.36], low: [1, 0.50, 0.18], rose: [1, 0.55, 0.36] };
+    const STRONG_MOON = { share: 1, tone: [0.40, 0.62, 1], pale: 0.40 };
+    const GENTLE_MOON = { share: 0.8, tone: [0.50, 0.68, 1], pale: 0.20 };
+    EngineAtmosphere.TINT = {
+        from: 24, full: 6,                  // the sun's height, in degrees, where it begins and where all of it is there
+        summer: { sun: STRONG_SUN, moon: GENTLE_MOON },
+        desert: { sun: GENTLE_SUN, moon: GENTLE_MOON },
+        winter: { sun: STRONG_SUN, moon: STRONG_MOON }
+    };
+    const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x-a)/(b-a))); return t*t*(3-2*t); };
+    const blend3 = (a, b, k) => a.map((v,i) => v+(b[i]-v)*k), luma3 = c => .299*c[0]+.587*c[1]+.114*c[2];
+    const tinted = (key, heavens, theme) => {
+        const T=EngineAtmosphere.TINT, land=T[theme]||T.summer, el=heavens.sun.el, own=heavens.byMoon ? land.moon : land.sun;
+        const tone=heavens.byMoon ? own.tone : blend3(own.gold, heavens.dawn ? own.rose : own.low, ease(9,2,el));
+        const k=luma3(key)/luma3(tone);
+        return blend3(key, tone.map(v=>v*k), own.share*(heavens.byMoon ? 1 : ease(T.from,T.full,el)));
+    };
     // daylight() and, from it, what the Atmospheric shader is given: the key light (sun
     // or moon), the fill from above and from below, the grade (gain per channel, then
     // saturation) and the strength of the rim.
@@ -121,7 +146,7 @@
         const sunk=lower>1?Math.pow(lower,EngineAtmosphere.SUN.comp):1;
         const n=day.night, dusk=4*n*(1-n), share=L.moonShare[theme]??1, ground=L.ground[theme]||L.ground.summer;
         const fillHigh=day.sky.map((v,i)=>v*v*L.fillSky+L.fillFloor+n*L.nightFill[i]);
-        const key=day.sun.map((v,i)=>{
+        let key=day.sun.map((v,i)=>{
             const sunlit=L.skyUp[i]+v*L.sunUp;                           // flat ground in full sun, as it looked
             const byDay=Math.max(0,(sunlit*sunlit-fillHigh[i])/L.sunUp), byNight=v*v*L.moonGain;
             if(heavens){
@@ -134,11 +159,13 @@
             return (byDay+(byNight*(1+share*L.moonBright[i])-byDay)*n)*(1+dusk*L.duskKey[i])*sunk;
         });
         const less=1-n*L.dark; for(let i=0;i<3;i++){key[i]*=less;fillHigh[i]*=less;}
+        if(heavens) key=tinted(key,heavens,theme);
+        const T=EngineAtmosphere.TINT, pale=heavens?(T[theme]||T.summer).moon.pale*n*heavens.moon.lit:0;
         const fillLow=key.map((v,i)=>v*ground[i]*L.bounce+fillHigh[i]*L.fillLow);
         return { night:n, sun:day.sun, sky:day.sky, key, fillHigh, fillLow, air:EngineAtmosphere.air(day), airRate:EngineAtmosphere.AIR.rate,
             grade:[1+dusk*L.duskGain[0],1+dusk*L.duskGain[1],1+dusk*L.duskGain[2],
                 L.saturation+(L.nightSaturation-L.saturation)*n+dusk*L.duskSaturation],
-            rim:L.rim+(L.nightRim-L.rim)*n };
+            rim:L.rim+(L.nightRim-L.rim)*n, pale };
     };
     // Snap in the light's image plane: rounding world X/Z leaves fractional
     // shadow texels after the sun rotation, which makes edges crawl during pans.
@@ -388,6 +415,7 @@
         uniform vec3 uKey, uFillHigh, uFillLow;
         uniform vec4 uGrade;
         uniform float uRim;
+        uniform float uPale;
         uniform float uFigureFill;
         uniform sampler2D uOccl;
         uniform vec2 uOcclMap;
@@ -908,15 +936,22 @@
             vec3 col = albedo*light + uSky*uSky*wetSand*0.07;
             // Sky light along an edge turned away from the eye, on things that stand:
             // it is what lifts a figure off the ground at night.
+            float edge = uMaterial < 0.5 || uMaterial > 2.5 ? 1.0-max(dot(n,eye),0.0) : 0.0;
+            col += albedo*uFillHigh*edge*edge*edge*uRim;
+            // By moonlight things lose their colour (EngineAtmosphere.TINT). Here, where only the
+            // moon and the sky have shone on them: what lamps, fires and windows add below keeps its own.
+            if (uPale > 0.0) {
+                col = sqrt(col);
+                col = mix(col, vec3(dot(col,vec3(0.299,0.587,0.114))), uPale);
+                col *= col;
+            }
             if (uMaterial < 0.5 || uMaterial > 2.5) {
-                float rim = 1.0-max(dot(n,eye),0.0);
-                col += albedo*uFillHigh*rim*rim*rim*uRim;
                 // A soft key from above keeps the original cloth and badge colours.
                 // A little sky reflection catches dark hair and leather at grazing angles.
                 if (uFigureFill > 0.0) {
                     float top = 0.5 + 0.5*n.y;
                     col += uFigureFill*contact*(albedo*(0.26+0.74*top)
-                        + vec3(0.040,0.055,0.080)*rim*rim*top);
+                        + vec3(0.040,0.055,0.080)*edge*edge*top);
                 }
             }
             // One nearby entrance lamp per building, without extra light/shadow passes.

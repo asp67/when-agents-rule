@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1512: the scene in the light of its sun and moon (26 December 2026)
+
+**No rule, prompt or model-facing text changed.** The light at noon is the same as before.
+
+- **The light takes the tone of what stands in the sky** (`EngineAtmosphere.TINT`): a low sun's gold, rosier in the morning, and a moon's silver. It changes the colour of the light, not its brightness. Strong at sunrise and sunset in summer and on snow, and by moonlight on snow; gentle in the desert and by moonlight in summer.
+- **By moonlight things lose some of their colour, lamps do not.** Fires, lanterns, lit windows and the glow they throw on walls and ground are light of their own and keep their colour.
+- **The morning sky no longer jumps.** With the sun 6 to 9 degrees up it went from rose to orange in one step, in every land.
+
 ## Build 1511: Brazilian Portuguese (26 December 2026)
 
 **No rule, prompt or model-facing text changed.**

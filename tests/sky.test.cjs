@@ -264,3 +264,61 @@ test('the path of light on the water goes by what of the disc still stands above
     assert.match(A.fragment, /lightPath\(sea, uMoonDisc\.xyz, uAbove\.zw,/);
     assert.match(A.fragment, /skyColour\(normalize\(reflect\(-eye,wn\)\*vec3\(1\.0,0\.55,1\.0\)\), uMoonDisc\.w\*uAbove\.z\)/);
 });
+
+// Build 1512 (asp67: "apply their light tone to the main lighting of the scene").
+const SUNS = { summer: [[0.96, 0.84, 0.66], [0.42, 0.60, 0.79]], desert: [[0.99, 0.82, 0.59], [0.66, 0.71, 0.75]], winter: [[0.74, 0.77, 0.83], [0.60, 0.67, 0.76]] };
+const lightAt = (s, land) => { const h = at(s, land); return A.lighting(s, ...SUNS[land], land, REST[1] / h.light[1], h); };
+const untinted = f => { const T = A.TINT, was = JSON.stringify(T); for (const l of LANDS) { T[l] = { sun: Object.assign({}, T[l].sun, { share: 0 }), moon: Object.assign({}, T[l].moon, { share: 0, pale: 0 }) }; }
+    try { return f(); } finally { Object.assign(T, JSON.parse(was)); } };
+const luma = c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], plain = l => JSON.parse(JSON.stringify(l));
+
+test('the scene is lit in the tone of what stands in the sky: its colour changes, its brightness and noon do not', () => {
+    for (const land of LANDS) {
+        for (let s = 0; s < 720; s += 3) {
+            const now = lightAt(s, land), was = untinted(() => lightAt(s, land)), h = at(s, land);
+            assert.ok(Math.abs(luma(now.key) - luma(was.key)) < 1e-9, land + ' keeps its brightness at ' + s);
+            assert.deepEqual(plain(now.fillHigh), plain(was.fillHigh));
+            if (!h.byMoon && h.sun.el >= A.TINT.from) assert.deepEqual(plain(now), plain(was), land + ': a high sun is as it was, at ' + s);
+        }
+        const [day, dusk] = A.daySchedule(land); let low = 0, high = 0;
+        for (let s = 0; s < 360; s += 0.5) { const h = at(s, land); if (!low && !h.byMoon && h.sun.el < 3) low = s; if (h.byMoon && h.moon.el > 30 && !high) high = s; }
+        assert.ok(low && high, land + ' ' + day + ' ' + dusk);
+        const evening = lightAt(low, land).key, before = untinted(() => lightAt(low, land)).key;
+        assert.ok(evening[0] / evening[2] > 1.3 * before[0] / before[2], land + ': the low sun is more golden');
+        const night = lightAt(high, land).key, blue = untinted(() => lightAt(high, land)).key;
+        assert.ok(night[2] / night[0] < 0.8 * blue[2] / blue[0] && night[2] > night[1] && night[1] > night[0], land + ': moonlight is silver, still on the blue side');
+    }
+    assert.ok(A.TINT.winter.moon.pale > A.TINT.desert.moon.pale && A.TINT.desert.sun.share < A.TINT.summer.sun.share, 'strong where it adds');
+});
+
+test('the tint comes and goes without a jump, and nothing is pale by day or while no moon is up', () => {
+    for (const land of LANDS) {
+        // A jump is a step unlike the one before it; a fast but steady fade is none.
+        let worst = 0, when = 0, last = lightAt(0, land), step = [0, 0, 0, 0];
+        for (let s = 0.25; s <= 720; s += 0.25) {
+            const l = lightAt(s, land), h = at(s, land), now = [0, 1, 2].map(i => l.key[i] - last.key[i]).concat(l.pale - last.pale);
+            assert.ok(l.key.every(v => Number.isFinite(v) && v >= 0), land + ' at ' + s);
+            now.forEach((v, i) => { const d = Math.abs(v - step[i]); if (d > worst) { worst = d; when = s; } });
+            if (h.moon.lit === 0 || l.night === 0) assert.equal(l.pale, 0, land + ' at ' + s);
+            last = l; step = now;
+        }
+        assert.ok(worst < 0.01, land + ': ' + worst.toFixed(4) + ' at ' + when);
+    }
+    assert.equal(A.lighting(0, ...SUNS.winter, 'winter').pale, 0);
+});
+
+test('the colours of the sky never jump, not even where the morning becomes the day', () => {
+    for (const land of LANDS) {
+        const look = s => { const c = K.colours(at(s, land), lightAt(s, land).night, land); return [...c.hi, ...c.mid, ...c.lo]; };
+        let last = look(0), worst = 0, when = 0;
+        for (let s = 0.25; s <= 720; s += 0.25) { const now = look(s), d = Math.max(...now.map((v, i) => Math.abs(v - last[i]))); if (d > worst) { worst = d; when = s; } last = now; }
+        assert.ok(worst < 0.02, land + ': ' + worst.toFixed(3) + ' in a quarter second, at ' + when);
+    }
+});
+
+test('lamps, fires and lit windows are not in it: the colour goes before their light is added', () => {
+    const src = read('js/engine/atmosphere.js'), pale = src.indexOf('if (uPale > 0.0)');
+    assert.ok(pale > src.indexOf('vec3 col = albedo*light') && pale > 0);
+    assert.ok(pale < src.indexOf('uFigureFill*contact') && pale < src.indexOf('vec4 localLight=uLocalLights[i]') && pale < src.indexOf('// Lit windows: a building'));
+    assert.match(read('js/engine/gamerenderer.js'), /uniform1f\(this\.prog\.uniforms\.uPale, atmosphere\.pale\)/);
+});

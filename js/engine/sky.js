@@ -99,7 +99,7 @@
         const w = (byMoon ? turned(t - rises, sets - rises) : turned(now - up, set - up)) * RAD, noon = Math.atan2(rest[2], rest[0]) - (P.east + 90) * RAD;
         const az = P.east * RAD + w + (byMoon ? 0 : noon * Math.sin(w) ** 2), el = low + (high - low) * Math.sin(w);
         return { sun, moon, byMoon, light: [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)],
-            shine: byMoon ? moon.lit : step(-2.6, -.3, sun.el), dawn: t > day + dusk + night / 2 ? 1 : 0 };
+            shine: byMoon ? moon.lit : step(-2.6, -.3, sun.el), dawn: t > day + dusk + night / 2 || t < day / 2 ? 1 : 0 };   // until noon (build 1512): the day begins with the sun 6 to 9 degrees up, and there the sky jumped from rose to orange
     };
     // The burning hour: it gathers while the sun comes down, holds until only the last
     // sliver of the disc is left, and goes out with it; a dim red stays for a while.
