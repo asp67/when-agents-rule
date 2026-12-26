@@ -62,7 +62,7 @@ test('the shader fades the land out of sight from that map, not the mist and not
     assert.match(shader, /mix\(col, vec3\(gray\), away\*uSight\.y\)\*\(1\.0 - 0\.1152\*away\)/,
         'the visibility mask controls dimming independently of the desaturation setting');
     // Its own texture unit, over the fog plane's square.
-    assert.match(renderer, /gl\.activeTexture\(gl\.TEXTURE6\);[\s\S]{0,200}gl\.uniform1i\(this\.prog\.uniforms\.uSightMap, 6\);/);
+    assert.match(renderer, /gl\.activeTexture\(gl\.TEXTURE6\);[\s\S]{0,200}gl\.uniform1i\((?:this\.)?prog\.uniforms\.uSightMap, 6\);/);
     assert.match(renderer, /this\._sightSize = fow\.displayWorldSize \|\| fow\.mapSize \|\| 800;/);
     assert.equal((renderer.match(/TEXTURE6/g) || []).length, 1, 'no other map on that unit');
 });

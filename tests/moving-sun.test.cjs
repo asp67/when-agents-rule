@@ -72,5 +72,5 @@ test('on since build 1193, and off still means exactly as before', () => {
     assert.match(r, /const heavens = this\._heavens = this\.movingSun && this\.visualStyle !== 'classic' \? EngineSky\.heavens\(hour, this\._theme, rest\) : null;/);
     // The shadow map and the shader read the same direction, the one of this frame.
     assert.match(r, /EngineAtmosphere\.shadowCamera\(M\(\),this\.cameraTarget,this\._halfH,target\.size,this\.sunDir\)/);
-    assert.match(r, /gl\.uniform3fv\(this\.prog\.uniforms\.uSunDir, this\.sunDir\);/);
+    assert.match(r, /gl\.uniform3fv\((?:this\.)?prog\.uniforms\.uSunDir, this\.sunDir\);/);
 });

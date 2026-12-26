@@ -51,8 +51,8 @@ test('the air thickens with how many times farther a thing is than what the came
     const fade = src.indexOf('gl_FragColor = vec4(mix(col,uSkyOn > 0.5 ? skyColour(vec3(-eye.x,0.0,-eye.z))*(1.0-0.15*uAtmosphere) : uSky,haze),alpha*uAlpha*vInst.a);');
     assert.ok(fade > 0 && src.indexOf('uAir.a*(1.0-exp(') < fade);
     const r = read('js/engine/gamerenderer.js');
-    assert.match(r, /gl\.uniform4fv\(this\.prog\.uniforms\.uAir, atmosphere\.air \|\| \[0, 0, 0, 0\]\);/);
-    assert.match(r, /gl\.uniform2f\(this\.prog\.uniforms\.uAirDist, cam\.dist \|\| 1, atmosphere\.airRate \|\| 0\);/);
+    assert.match(r, /gl\.uniform4fv\((?:this\.)?prog\.uniforms\.uAir, atmosphere\.air \|\| \[0, 0, 0, 0\]\);/);
+    assert.match(r, /gl\.uniform2f\((?:this\.)?prog\.uniforms\.uAirDist, cam\.dist \|\| 1, atmosphere\.airRate \|\| 0\);/);
     assert.equal(A.lighting(0, [1, 1, 1], [0.5, 0.6, 0.8], 'summer').airRate, A.AIR.rate);
     assert.match(r, /tanHalf, aspect, dist,/, 'the camera carries that distance');
 });

@@ -164,7 +164,7 @@ test('the shader lays a particle along the picture\'s right and up, in its own c
     assert.equal((s.match(/varying mediump vec4 vInst;/g) || []).length, 2, 'named alike in both shaders');
     const r = read('js/engine/gamerenderer.js');
     assert.match(r, /const inst = obj\.buf\.instance \? \(obj\.buf\.stride === 8 \? 2 : 1\) : 0;/);
-    assert.match(r, /gl\.uniform3f\(this\.prog\.uniforms\.uBillRight, cam\.view\[0\], cam\.view\[4\], cam\.view\[8\]\);\s+gl\.uniform3f\(this\.prog\.uniforms\.uBillUp, cam\.view\[1\], cam\.view\[5\], cam\.view\[9\]\);/);
+    assert.match(r, /gl\.uniform3f\((?:this\.)?prog\.uniforms\.uBillRight, cam\.view\[0\], cam\.view\[4\], cam\.view\[8\]\);\s+gl\.uniform3f\((?:this\.)?prog\.uniforms\.uBillUp, cam\.view\[1\], cam\.view\[5\], cam\.view\[9\]\);/);
 });
 
 test('the renderer: dust bursts are particles on every tier; sparks and trails only where the tier has them', () => {

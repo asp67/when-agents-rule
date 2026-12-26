@@ -133,6 +133,10 @@
             const prefix = this._rolling ? '#define ROLLING_GROUND\n' : '';
             this.prog = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.vertex, prefix + EngineAtmosphere.fragment);
             this.shadowProg = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.shadowVertex, EngineAtmosphere.shadowFragment);
+            // The woods from photographs of their trees (js/engine/treephotos.js); ?photos=0
+            // draws every tree itself, to compare.
+            this._photos = typeof EngineTreePhotos !== 'undefined' && !/[?&]photos=0(&|$)/.test(window.location.search || '')
+                ? EngineTreePhotos.create(this.gl, prefix) : null;
             this.sunDir = M().normalize([-0.65, 0.72, 0.36]);
             // The light travels through the day and the shadows with it (on since build 1193)
             // (EngineAtmosphere.sunDirection). false: it stands where it always has.
@@ -314,6 +318,18 @@
                 if (two) gl.disable(gl.CULL_FACE);
                 GLCore.drawMesh(gl,this.shadowProg,obj.buf);
                 if (two) gl.enable(gl.CULL_FACE);
+            }
+            // The photographed trees cast what the sun sees of them.
+            const photos = this._photos && this._photos.sheet && this._dl.photos && this._dl.photos.length ? this._photos : null;
+            if (photos) {
+                gl.useProgram(photos.shadow);
+                const P = photos.shadow.uniforms;
+                gl.uniformMatrix4fv(P.uLightMatrix, false, this._lightMatrix);
+                gl.uniform3fv(P.uSunDir, this.sunDir);
+                if (this._land) this._bindLand(P);
+                photos.bind(photos.shadow);
+                for (const p of this._dl.photos) if (!p.ghost) GLCore.drawMesh(gl, photos.shadow, p.buf);
+                gl.useProgram(this.shadowProg);
             }
             // A shadow has no material: a building casts as one shape, not batch by batch,
             // and so does a unit, its limbs moved by the same bones as in the picture.
@@ -1549,38 +1565,15 @@
                 const kind = this._treeSpecies(res, i), look = EngineRenderer.TREE_LOOK[kind];
                 const standing = [e.opaque.length, e.blended.length];
                 add('disc', [2.2, 14], 'shadow', TRS(res.x, 0.05, res.z, s * look.shade, 1, s * look.shade), true);
-                if (look.style) {
-                    const style=look.style;
-                    const model=TRS(res.x,0,res.z,s,s,s,rot);
-                    add('seasonalTree',[style,i%4,'bark'],style==='palm'?'palmBark':'worldBark',model);
-                    if(look.foliage){
-                        add('seasonalTree',[style,i%4,'foliage'],look.needles?'worldNeedles':'worldFoliage',model);
-                        if(Array.isArray(look.foliage))e.opaque[e.opaque.length-1].tint=look.foliage;
-                    }
-                    if(look.snow){
-                        add('seasonalTree',[style,i%4,'snow'],'white',model);
-                        e.opaque[e.opaque.length-1].tint=[.87,.92,.96];
-                    }
-                } else {
-                    add('cylinder', [0.24, 0.4, 2.4, 7], 'worldBark', TRS(res.x, 1.2 * s, res.z, s, s, s, rot));
-                    // Its foot flares into the ground (b1349).
-                    add('cylinder', [0.4, 0.62, 0.5, 8], 'worldBark', TRS(res.x, 0.25 * s, res.z, s, s, s, rot));
-                    // The crown is a few masses (EngineMesh.oakMasses, b1349); a limb runs from the
-                    // trunk into each, starting on the trunk's axis and ending inside its mass. One
-                    // cylinder for every limb, stretched to its length by its matrix.
-                    const crown=TRS(res.x,3.6*s,res.z,2.15*s,1.38*s,1.88*s,rot), foot=[res.x,2.1*s,res.z];
-                    for(const [mx,my,mz] of EngineMesh.oakMasses(i%4)) {
-                        const to=[0,1,2].map(r=>crown[r]*mx*.7+crown[4+r]*my*.7+crown[8+r]*mz*.7+crown[12+r]);
-                        const d=to.map((v,k)=>v-foot[k]), len=Math.hypot(...d), up=d.map(v=>v/len);
-                        const right=m3.normalize(m3.cross(Math.abs(up[1])>.99?[1,0,0]:[0,1,0],up)), fwd=m3.cross(right,up);
-                        add('cylinder',[.06,.16,1,6],'worldBark',[...right.map(v=>v*s),0,...up.map(v=>v*len),0,...fwd.map(v=>v*s),0,...foot.map((v,k)=>v+d[k]/2),1]);
-                    }
-                    add('leafCrown',[i%4],'worldFoliage',crown);
-                }
+                // With photographs, in one of the shapes that were photographed and as rich as
+                // then: coming close must not change a tree.
+                const posing = !!this._photos;
+                this._standingTree(kind, posing ? EngineTreePhotos.VARIANTS[i & 1] : i % 4, res.x, res.z, s, rot, add, TRS, posing);
                 // As it is used up (b1362, asp67) it is felled: the standing tree and its soft
                 // shadow go under 2/3 of it left, and its trunk lies beside its stump; under 1/3
                 // half the log is left. The stump stays until the node is empty.
-                for (const en of e.opaque.slice(standing[0]).concat(e.blended.slice(standing[1]))) en.stages = [0, 1];
+                for (const en of e.opaque.slice(standing[0]).concat(e.blended.slice(standing[1]))) { en.stages = [0, 1]; en.standing = en.texName !== 'shadow'; }
+                e.photo = { kind, v: i, x: res.x, z: res.z, size: s, rot, until: 1 };
                 this._felledTree(res, i, kind, s, add);
                 // Undergrowth: a low shrub or two at the foot of some trees. It is the tree's,
                 // and goes when the node is used up.
@@ -1627,6 +1620,65 @@
             }
             this._resEntries.set(res, e);
             return e;
+        }
+
+        // A grown tree as it stands: trunk, limbs, crown. In the woods, and in front of the
+        // camera that takes its photographs (_photographTrees).
+        // posing: with the crown that stands for them.
+        _standingTree(kind, v, x, z, s, rot, add, TRS, posing = false) {
+            const as = (...args) => posing ? [...args, false, true] : args;
+            const m3 = M(), look = EngineRenderer.TREE_LOOK[kind];
+            if (look.style) {
+                const style=look.style;
+                const model=TRS(x,0,z,s,s,s,rot);
+                add('seasonalTree',as(style,v,'bark'),style==='palm'?'palmBark':'worldBark',model);
+                if(look.foliage){
+                    const leaves=add('seasonalTree',as(style,v,'foliage'),look.needles?'worldNeedles':'worldFoliage',model);
+                    if(Array.isArray(look.foliage))leaves.tint=look.foliage;
+                }
+                if(look.snow){
+                    add('seasonalTree',as(style,v,'snow'),'white',model).tint=[.87,.92,.96];
+                }
+            } else {
+                add('cylinder', [0.24, 0.4, 2.4, 7], 'worldBark', TRS(x, 1.2 * s, z, s, s, s, rot));
+                // Its foot flares into the ground (b1349).
+                add('cylinder', [0.4, 0.62, 0.5, 8], 'worldBark', TRS(x, 0.25 * s, z, s, s, s, rot));
+                // The crown is a few masses (EngineMesh.oakMasses, b1349); a limb runs from the
+                // trunk into each, starting on the trunk's axis and ending inside its mass. One
+                // cylinder for every limb, stretched to its length by its matrix.
+                const crown=TRS(x,3.6*s,z,2.15*s,1.38*s,1.88*s,rot), foot=[x,2.1*s,z];
+                for(const [mx,my,mz] of EngineMesh.oakMasses(v)) {
+                    const to=[0,1,2].map(r=>crown[r]*mx*.7+crown[4+r]*my*.7+crown[8+r]*mz*.7+crown[12+r]);
+                    const d=to.map((v,k)=>v-foot[k]), len=Math.hypot(...d), up=d.map(v=>v/len);
+                    const right=m3.normalize(m3.cross(Math.abs(up[1])>.99?[1,0,0]:[0,1,0],up)), fwd=m3.cross(right,up);
+                    add('cylinder',[.06,.16,1,6],'worldBark',[...right.map(v=>v*s),0,...up.map(v=>v*len),0,...fwd.map(v=>v*s),0,...foot.map((v,k)=>v+d[k]/2),1]);
+                }
+                add('leafCrown',posing?[v,true,true]:[v],'worldFoliage',crown);
+            }
+        }
+
+        // The photographs of this land's trees, taken when its first wood is drawn. False
+        // where there are none; then the trees themselves are drawn, as before.
+        _photographTrees() {
+            const P = this._photos;
+            if (!P) return false;
+            const land = EngineRenderer.TREES[this._theme] ? this._theme : 'summer';
+            // Taken again larger when Low is left, never smaller: Auto may go to and fro.
+            const tile = this.graphicsQuality === 'low' ? EngineTreePhotos.TILE : EngineTreePhotos.FINE;
+            if (P.sheet && P.sheet.key === land && P.sheet.tex === this.tex && P.sheet.tile >= tile) return true;
+            const m3 = M(), TRS = (x, y, z, sx, sy, sz, ry) => m3.multiply(m3.multiply(m3.translation(x, y, z), m3.rotationY(ry || 0)), m3.scaling(sx, sy, sz));
+            const parts = (kind, v) => {
+                const out = [];
+                this._standingTree(kind, v, 0, 0, 1, 0, (k, args, tex, model) => {
+                    const en = { mesh: EngineMesh[k](...args), tex: this.tex[tex], model, leaf: tex === 'worldFoliage' || tex === 'worldNeedles' };
+                    out.push(en);
+                    return en;
+                }, TRS, true);
+                return out;
+            };
+            if (!P.take(land, EngineRenderer.TREES[land], parts, tile)) { this._photos = null; return false; }
+            P.sheet.tex = this.tex;
+            return true;
         }
 
         // A berry bush (b1335): four clumps of glossy leaves, a big one in the middle, with
@@ -1745,7 +1797,8 @@
                 return en;
             };
             add('disc', [2.2, 14], 'shadow', TRS(y.x, 0.05, y.z, cs * look.shade, 1, cs * look.shade), true);
-            if (look.style) {
+            if (this._photos) this._standingTree(this._treeSpecies(res, i), EngineTreePhotos.VARIANTS[v & 1], y.x, y.z, cs, y.rot, (k, args, tex, model) => add(k, args, tex, model), TRS, true);
+            else if (look.style) {
                 const model = TRS(y.x, 0, y.z, cs, cs, cs, y.rot);
                 add('seasonalTree', [look.style, v, 'bark', true], look.style === 'palm' ? 'palmBark' : 'worldBark', model);
                 if (look.foliage) add('seasonalTree', [look.style, v, 'foliage', true], look.needles ? 'worldNeedles' : 'worldFoliage', model, false, Array.isArray(look.foliage) ? look.foliage : null);
@@ -1757,7 +1810,8 @@
             // Cut down too (b1362, asp67: "so no treeling just vanishes"): from YOUNG_FELLED on,
             // when its tree's log is half gone, a stump of its own size stands in its place.
             const kind = this._treeSpecies(res, i), [radius, , stems] = EngineRenderer.FELLED[kind] || EngineRenderer.FELLED.oak;
-            for (const en of e.opaque.concat(e.blended)) en.stages = [0, EngineRenderer.YOUNG_FELLED];
+            for (const en of e.opaque.concat(e.blended)) { en.stages = [0, EngineRenderer.YOUNG_FELLED]; en.standing = en.texName !== 'shadow'; }
+            e.photo = { kind: this._treeSpecies(res, i), v: v, x: y.x, z: y.z, size: cs, rot: y.rot, until: EngineRenderer.YOUNG_FELLED };
             for (const en of this._stump(y.x, y.z, (stems ? radius * 1.6 : look.style ? radius * 1.12 : 0.36) * cs, 0.36 * cs, look.style === 'palm' ? 'palmBark' : 'worldBark', y.rot, add))
                 en.stages = [EngineRenderer.YOUNG_FELLED, Infinity];
             return e;
@@ -1915,12 +1969,19 @@
                 if (g.ghostBuf) GLCore.deleteMeshBuffers(gl, g.ghostBuf);
                 GLCore.deleteMeshBuffers(gl, g.buf);
             }
+            for (const c of this._resChunks.list) for (const g of (c.near || []).concat(c.photos || [])) if (g) {
+                if (g.ghostBuf) GLCore.deleteMeshBuffers(gl, g.ghostBuf);
+                GLCore.deleteMeshBuffers(gl, g.buf);
+            }
             this._resChunks = null;
         }
 
         // Built the first time the chunk has something to show, so the forests under fog
         // cost nothing until they are found.
-        _buildResourceChunk(c) {
+        // near: only the standing trees themselves, wanted when the camera is close; without it
+        // and with photographs, everything else.
+        _buildResourceChunk(c, near = false) {
+            const split = !!this._photos;
             const rs = this.terrain.resources, gl = this.gl;
             const src = this._resSrc || (this._resSrc = new Map());
             // flat: every corner reads one texel of the tint strip (see _propTintSlot).
@@ -1960,20 +2021,24 @@
                 g.nv += nv;
             };
             for (const mb of c.members) {
+                const had = near ? mb.ranges.length : 0;
                 const e = mb.entries || (mb.of ? this._youngTreeEntries(rs[mb.i], mb.i, mb.young)   // a prop brings its own
                     : this._resourceEntries(rs[mb.i], mb.i));
                 for (const [en, blend] of [...e.opaque.map(x => [x, false]), ...e.blended.map(x => [x, true])]) {
+                    if (split && !!en.standing !== near) continue;
                     const m = mesh(en.kind, en.args, en.flat, en.grain);
                     place(en.texName + '|' + (en.tint ? en.tint.join(',') : '') + '|' + blend,
                         () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend }), mb, m, en.model, en.stages);
                     // (A part may say it casts nothing: a petal, a pebble.)
                     if (!blend && !en.noCast) place('caster', () => ({ caster: true }), mb, m, en.model, en.stages);
                 }
+                if (split && !near && e.photo) mb.photo = e.photo;
+                if (near) mb.nearFrom = had;
             }
             const one = this._identity || (this._identity = M().identity());
             // Built at stage 0: a part that comes only later (rubble) is collapsed from the start.
             const later = new Map();
-            for (const mb of c.members) for (const r of mb.ranges) if (r.from > 0) (later.get(r.g) || later.set(r.g, []).get(r.g)).push(r);
+            for (const mb of c.members) for (const r of near ? mb.ranges.slice(mb.nearFrom) : mb.ranges) if (r.from > 0) (later.get(r.g) || later.set(r.g, []).get(r.g)).push(r);
             for (const g of groups) {
                 const merged = EngineMesh.mergeMeshes(g.items);
                 g.pos = merged.positions.slice();           // the shown copy, to restore from
@@ -1985,7 +2050,21 @@
                 if (!g.caster && (g.tex === this.tex.worldBark || g.tex === this.tex.palmBark)) g.entry.material = EngineRenderer.FOREST_BARK;
                 g.items = null;
             }
+            if (near) {
+                // Built whole, among nodes some of which are felled, hidden or ghosts by now.
+                c.near = groups;
+                if (c.ghosts) this._buildGhostBuffers(c, groups);
+                for (const mb of c.members) if (!mb.shown || mb.ghost || mb.stage) {
+                    const { shown, ghost, stage } = mb, all = mb.ranges;
+                    mb.ranges = all.slice(mb.nearFrom);
+                    mb.shown = true; mb.ghost = false;
+                    this._showResource(mb, shown, stage, ghost);
+                    mb.ranges = all; mb.stage = stage;
+                }
+                return;
+            }
             c.groups = groups;
+            c.photosStale = true;
             // Built shown; anything not to be shown is collapsed by the caller's pass.
             for (const mb of c.members) mb.shown = true;
             c.shown = c.members.length;
@@ -1995,9 +2074,9 @@
         // ghost has its corners there and none in the first set. Made when a chunk first has
         // a ghost to show, so a match nobody watches through a seat's eyes never pays for it.
         // A shadow has none: a ghost casts nothing.
-        _buildGhostBuffers(c) {
+        _buildGhostBuffers(c, groups = c.near ? c.groups.concat(c.near) : c.groups) {
             const one = this._identity || (this._identity = M().identity());
-            for (const g of c.groups) {
+            for (const g of groups) {
                 if (g.caster) continue;
                 g.ghostBuf = GLCore.createTwinBuffers(this.gl, g.buf, g.pos.length / 3);
                 g.ghost = { buf: g.ghostBuf, tex: g.tex, tint: g.tint || undefined, model: one, alpha: EngineRenderer.NODE_GHOST };
@@ -2049,8 +2128,39 @@
             return EngineRenderer.OUTCROP_STAGES.filter(at => share < at).length;
         }
 
+        // How far the camera is on its way in: from 1 on a photograph would be stretched, and the
+        // trees themselves are drawn (a few dozen are in such a picture). Never on Low: close up
+        // they cost a small graphics chip more than the photographs, and speed is what Low is for.
+        _treesNear() {
+            if (!this._photographTrees()) return 1;
+            if (this.graphicsQuality === 'low') return 0;
+            const unit = (this.PH || this.H || 900) / (2 * this._halfH);      // pixels to a unit of the world
+            return unit * EngineRenderer.PHOTO_TREE / (this._photos.sheet.tile * 1.35);
+        }
+
+        // The standing trees of a chunk as entries for the photographs: solid ones and ghosts.
+        _chunkPhotos(c) {
+            const gl = this.gl, P = this._photos, lists = [[], []];
+            for (const mb of c.members) {
+                const p = mb.photo;
+                if (!p || !mb.shown || mb.stage >= p.until) continue;
+                lists[mb.ghost ? 1 : 0].push(p.x, p.z, p.size * Math.cos(p.rot), p.size * Math.sin(p.rot), P.slotOf(p.kind, p.v), 0, 0, 1);
+            }
+            c.photos = lists.map((l, n) => {
+                const old = c.photos && c.photos[n];
+                if (!l.length) { if (old) old.buf.instances = 0; return old || null; }
+                if (old) { GLCore.setInstances(gl, old.buf, new Float32Array(l)); return old; }
+                return { buf: GLCore.createInstances(gl, P.barrel, new Float32Array(l), 8), ghost: n === 1 };
+            }).filter((p, n) => p || n === 0);
+            c.photosStale = false;
+        }
+
         _pushResourceChunks(dl) {
             const { list } = this._resourceChunks(), rs = this.terrain.resources;
+            // Close up, or nearly, the trees themselves are built, a chunk of the wood a frame;
+            // until its own are ready a chunk keeps its photographs.
+            const closing = this._photos ? this._treesNear() : 0, near = closing >= 1;
+            let build = closing > 0.7 ? 1 : 0;
             const margin = EngineRenderer.RES_CHUNK * 0.71 + 14;
             // The model's view (js/seat-view.js), when it is on. Then the seat's memory decides
             // alone and the node's own flag, which is the spectator's fog, is not asked:
@@ -2099,7 +2209,7 @@
                 if (wantGhosts && !c.ghosts) this._buildGhostBuffers(c);
                 let shown = 0, ghosts = 0;
                 for (const mb of c.members) {
-                    if (mb.want !== mb.shown || mb.wantGhost !== !!mb.ghost || (mb.want && mb.wantStage !== mb.stage)) this._showResource(mb, mb.want, mb.wantStage, mb.wantGhost);
+                    if (mb.want !== mb.shown || mb.wantGhost !== !!mb.ghost || (mb.want && mb.wantStage !== mb.stage)) this._showResource(mb, mb.want, mb.wantStage, mb.wantGhost), c.photosStale = true;
                     if (mb.shown) shown++;
                     if (mb.ghost) ghosts++;
                 }
@@ -2108,7 +2218,14 @@
                 // A ghost is drawn in the blended pass, unlit and without a shadow, as a
                 // remembered building is.
                 const solid = shown > ghosts;
-                for (const g of c.groups) {
+                if (this._photos) {
+                    if (build && !c.near) { this._buildResourceChunk(c, true); build = 0; }
+                    if (!near || !c.near) {
+                        if (c.photosStale) this._chunkPhotos(c);
+                        for (const p of c.photos) if (p && p.buf.instances) (dl.photos || (dl.photos = [])).push(p);
+                    }
+                }
+                for (const g of near && c.near ? c.groups.concat(c.near) : c.groups) {
                     if (g.caster) { if (solid) (dl.casters || (dl.casters = [])).push(g.entry); continue; }
                     if (solid) (g.blend ? dl.blended : dl.opaque).push(g.entry);
                     if (ghosts) dl.blended.push(g.ghost);
@@ -3852,6 +3969,7 @@
             const dl = this._dl;
             dl.opaque.length = 0; dl.blended.length = 0; dl.bars.length = 0;
             (dl.casters || (dl.casters = [])).length = 0;
+            (dl.photos || (dl.photos = [])).length = 0;
             // The second picture is built first and stamps with the number the main run takes next.
             const inset = !!this._insetPass, frameDt = dt;
             const frameNo = inset ? (this._frameNo || 0) + 1 : (this._frameNo = (this._frameNo || 0) + 1);
@@ -5045,31 +5163,34 @@
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
             if (sky) this._skyFx.draw(cam, now, atmosphere.night, heavens, sky);
             gl.useProgram(this.prog);
-            gl.uniform1f(this.prog.uniforms.uSkyOn, sky ? 1 : 0);
-            gl.uniform1f(this.prog.uniforms.uShine, heavens ? heavens.shine : 1);
-            if (sky) EngineSky.send(gl, this.prog.uniforms, heavens, sky);
-            gl.uniformMatrix4fv(this.prog.uniforms.uProj, false, cam.proj);
-            gl.uniformMatrix4fv(this.prog.uniforms.uView, false, cam.view);
+            // Told to every program that paints the scene: the photographed trees have one of
+            // their own, made of the same shader.
+            const tell = prog => {
+            gl.uniform1f(prog.uniforms.uSkyOn, sky ? 1 : 0);
+            gl.uniform1f(prog.uniforms.uShine, heavens ? heavens.shine : 1);
+            if (sky) EngineSky.send(gl, prog.uniforms, heavens, sky);
+            gl.uniformMatrix4fv(prog.uniforms.uProj, false, cam.proj);
+            gl.uniformMatrix4fv(prog.uniforms.uView, false, cam.view);
             // The picture's own right and up, in the world: a particle is a square laid along them.
-            gl.uniform3f(this.prog.uniforms.uBillRight, cam.view[0], cam.view[4], cam.view[8]);
-            gl.uniform3f(this.prog.uniforms.uBillUp, cam.view[1], cam.view[5], cam.view[9]);
-            gl.uniform3fv(this.prog.uniforms.uSunDir, this.sunDir);
-            gl.uniform3fv(this.prog.uniforms.uSunColor, this._sun);
-            gl.uniform3fv(this.prog.uniforms.uAmbient, AMBIENT.map((v,i)=>v*(1-atmosphere.night*[0.60,0.51,0.34][i])));
-            gl.uniform1f(this.prog.uniforms.uNight, atmosphere.night);
+            gl.uniform3f(prog.uniforms.uBillRight, cam.view[0], cam.view[4], cam.view[8]);
+            gl.uniform3f(prog.uniforms.uBillUp, cam.view[1], cam.view[5], cam.view[9]);
+            gl.uniform3fv(prog.uniforms.uSunDir, this.sunDir);
+            gl.uniform3fv(prog.uniforms.uSunColor, this._sun);
+            gl.uniform3fv(prog.uniforms.uAmbient, AMBIENT.map((v,i)=>v*(1-atmosphere.night*[0.60,0.51,0.34][i])));
+            gl.uniform1f(prog.uniforms.uNight, atmosphere.night);
             // Atmospheric lighting (EngineAtmosphere.lighting): the key, the two fills, the grade.
-            gl.uniform3fv(this.prog.uniforms.uKey, atmosphere.key);
-            gl.uniform3fv(this.prog.uniforms.uFillHigh, atmosphere.fillHigh);
-            gl.uniform3fv(this.prog.uniforms.uFillLow, atmosphere.fillLow);
-            gl.uniform4fv(this.prog.uniforms.uGrade, atmosphere.grade);
-            gl.uniform1f(this.prog.uniforms.uRim, atmosphere.rim);
-            gl.uniform1f(this.prog.uniforms.uPale, atmosphere.pale);
+            gl.uniform3fv(prog.uniforms.uKey, atmosphere.key);
+            gl.uniform3fv(prog.uniforms.uFillHigh, atmosphere.fillHigh);
+            gl.uniform3fv(prog.uniforms.uFillLow, atmosphere.fillLow);
+            gl.uniform4fv(prog.uniforms.uGrade, atmosphere.grade);
+            gl.uniform1f(prog.uniforms.uRim, atmosphere.rim);
+            gl.uniform1f(prog.uniforms.uPale, atmosphere.pale);
             // Contact shading: the occlusion map over the playable square, and how strong.
             const occl = this._occlStrength() && this._occl && this._occl.texture ? this._occl : null;
             gl.activeTexture(gl.TEXTURE5);
             gl.bindTexture(gl.TEXTURE_2D, occl ? occl.texture : this.tex.white);
-            gl.uniform1i(this.prog.uniforms.uOccl, 5);
-            gl.uniform2f(this.prog.uniforms.uOcclMap, occl ? 1 / occl.span : 0, occl ? this._occlStrength() : 0);
+            gl.uniform1i(prog.uniforms.uOccl, 5);
+            gl.uniform2f(prog.uniforms.uOcclMap, occl ? 1 / occl.span : 0, occl ? this._occlStrength() : 0);
             // Broad variation of open ground: how much lighter and darker, and how much the
             // meadow leans toward dry or lush with it. Snow only rolls; it does not turn green.
             // Not on Low: six sines on every piece of ground are what that tier is there to
@@ -5077,75 +5198,79 @@
             // 5 % more without this one).
             const vary = this.graphicsQuality === 'low' ? EngineRenderer.GROUND_VARY.none
                 : (EngineRenderer.GROUND_VARY[this._theme] || EngineRenderer.GROUND_VARY.summer);
-            gl.uniform2f(this.prog.uniforms.uGroundVary, vary[0], vary[1]);
-            gl.uniform4fv(this.prog.uniforms.uSoil, this._soil || [0.5, 0.45, 0.35, 0]);
+            gl.uniform2f(prog.uniforms.uGroundVary, vary[0], vary[1]);
+            gl.uniform4fv(prog.uniforms.uSoil, this._soil || [0.5, 0.45, 0.35, 0]);
             this._nightFactor = atmosphere.night || 0;
             const atmoActive = this.visualStyle !== 'classic' && this.graphicsQuality !== 'low';
-            gl.uniform1f(this.prog.uniforms.uCloudShadow, atmoActive && this.cloudShadows !== false ? (this.graphicsQuality === 'cinematic' ? 0.17 : 0.13) : 0);
+            gl.uniform1f(prog.uniforms.uCloudShadow, atmoActive && this.cloudShadows !== false ? (this.graphicsQuality === 'cinematic' ? 0.17 : 0.13) : 0);
             // Seen from high up the light and shade of the hills outweighed the towns (build 1488).
             const plain = this.visualStyle === 'classic';
-            gl.uniform1f(this.prog.uniforms.uCalm, plain ? 0 : EngineRenderer.CALM * this._rise(EngineRenderer.CALM_HEIGHT));
-            gl.uniform1f(this.prog.uniforms.uPane, plain ? 0 : this._rise(EngineRenderer.VILLAGE));
-            gl.uniform1f(this.prog.uniforms.uReliefStrength, atmoActive ? (this.graphicsQuality === 'cinematic' ? 1.0 : 0.65) : 0);
-            gl.uniform3fv(this.prog.uniforms.uSky, this._sky);
-            gl.uniform2fv(this.prog.uniforms.uHaze, cam.haze);
+            gl.uniform1f(prog.uniforms.uCalm, plain ? 0 : EngineRenderer.CALM * this._rise(EngineRenderer.CALM_HEIGHT));
+            gl.uniform1f(prog.uniforms.uPane, plain ? 0 : this._rise(EngineRenderer.VILLAGE));
+            gl.uniform1f(prog.uniforms.uReliefStrength, atmoActive ? (this.graphicsQuality === 'cinematic' ? 1.0 : 0.65) : 0);
+            gl.uniform3fv(prog.uniforms.uSky, this._sky);
+            gl.uniform2fv(prog.uniforms.uHaze, cam.haze);
             // The air between: its colour and amount at this hour, and the distance it is counted from.
-            gl.uniform4fv(this.prog.uniforms.uAir, atmosphere.air || [0, 0, 0, 0]);
-            gl.uniform2f(this.prog.uniforms.uAirDist, cam.dist || 1, atmosphere.airRate || 0);
+            gl.uniform4fv(prog.uniforms.uAir, atmosphere.air || [0, 0, 0, 0]);
+            gl.uniform2f(prog.uniforms.uAirDist, cam.dist || 1, atmosphere.airRate || 0);
             gl.activeTexture(gl.TEXTURE0);
-            gl.uniform1i(this.prog.uniforms.uTex, 0);
-            if (this._land) this._bindLand(this.prog.uniforms);
-            gl.uniform3fv(this.prog.uniforms.uEye,cam.localEye || cam.eye);
+            gl.uniform1i(prog.uniforms.uTex, 0);
+            if (this._land) this._bindLand(prog.uniforms);
+            gl.uniform3fv(prog.uniforms.uEye,cam.localEye || cam.eye);
             // No time reset: the old modulo teleported waves every 68 minutes.
-            gl.uniform1f(this.prog.uniforms.uTime,now/1000);
-            gl.uniform1f(this.prog.uniforms.uSparkle, this._reducedMotion ? 0 : 1);
-            gl.uniform1f(this.prog.uniforms.uPixel, 349 / (this.PH || this.H || 900));      // 20 degrees from top to bottom
+            gl.uniform1f(prog.uniforms.uTime,now/1000);
+            gl.uniform1f(prog.uniforms.uSparkle, this._reducedMotion ? 0 : 1);
+            gl.uniform1f(prog.uniforms.uPixel, 349 / (this.PH || this.H || 900));      // 20 degrees from top to bottom
             const lens = EngineRenderer.FOCUS, tallNow = this.PH || this.H || 900;
-            gl.uniform4f(this.prog.uniforms.uLensBlur, this._focusNow == null ? lens.line : this._focusNow, lens.band,
+            gl.uniform4f(prog.uniforms.uLensBlur, this._focusNow == null ? lens.line : this._focusNow, lens.band,
                 this._postAble() ? lens.blur * this._focusAmount() * tallNow / 1080 : 0, 1 / tallNow);
-            gl.uniform1f(this.prog.uniforms.uGrassTime,(now/1000)%(Math.PI*20));
+            gl.uniform1f(prog.uniforms.uGrassTime,(now/1000)%(Math.PI*20));
             // Gusts cross the grass (b1203), unless the viewer asked for less motion.
-            gl.uniform1f(this.prog.uniforms.uGust,this._reducedMotion?0:1);
-            gl.uniform1f(this.prog.uniforms.uClothTime,(this.game?._environmentSeconds||0)%Math.PI);
-            gl.uniform1f(this.prog.uniforms.uClutterFog,this._clutterFogActive?1:0);
-            gl.uniform1f(this.prog.uniforms.uClutterMapSize,this._fow()?.mapSize || 800);
+            gl.uniform1f(prog.uniforms.uGust,this._reducedMotion?0:1);
+            gl.uniform1f(prog.uniforms.uClothTime,(this.game?._environmentSeconds||0)%Math.PI);
+            gl.uniform1f(prog.uniforms.uClutterFog,this._clutterFogActive?1:0);
+            gl.uniform1f(prog.uniforms.uClutterMapSize,this._fow()?.mapSize || 800);
             gl.activeTexture(gl.TEXTURE4);
             gl.bindTexture(gl.TEXTURE_2D,this._clutterVisibilityTex || this.tex.white);
-            gl.uniform1i(this.prog.uniforms.uClutterVisibility,4);
+            gl.uniform1i(prog.uniforms.uClutterVisibility,4);
             // The land out of sight, faded (b1345): its map, one over the fog's span, how much.
             const sightOn = this._sightFade > 0 && this._sightTex && this._sightCanvas;
             gl.activeTexture(gl.TEXTURE6);
             gl.bindTexture(gl.TEXTURE_2D, sightOn ? this._sightTex : this.tex.white);
-            gl.uniform1i(this.prog.uniforms.uSightMap, 6);
-            gl.uniform2f(this.prog.uniforms.uSight, sightOn ? 1 / this._sightSize : 0, sightOn ? this._sightFade : 0);
+            gl.uniform1i(prog.uniforms.uSightMap, 6);
+            gl.uniform2f(prog.uniforms.uSight, sightOn ? 1 / this._sightSize : 0, sightOn ? this._sightFade : 0);
             gl.activeTexture(gl.TEXTURE0);
-            gl.uniform1f(this.prog.uniforms.uAtmosphere,this.visualStyle === 'classic' ? 0 : 1);
-            gl.uniformMatrix4fv(this.prog.uniforms.uLightMatrix,false,this._lightMatrix);
-            gl.uniform1f(this.prog.uniforms.uShadowStrength,this._shadowStrength);
-            gl.uniform1f(this.prog.uniforms.uShadowTexel,this._shadowTarget ? 1/this._shadowTarget.size : 1);
-            gl.uniform1f(this.prog.uniforms.uShadowDepthPerTexel,this._shadowCamera ? this._shadowCamera.depthPerTexel : 0);
-            gl.uniform3fv(this.prog.uniforms.uShadowRight,this._shadowCamera ? this._shadowCamera.right : this.WHITE);
-            gl.uniform3fv(this.prog.uniforms.uShadowUp,this._shadowCamera ? this._shadowCamera.up : this.WHITE);
+            gl.uniform1f(prog.uniforms.uAtmosphere,this.visualStyle === 'classic' ? 0 : 1);
+            gl.uniformMatrix4fv(prog.uniforms.uLightMatrix,false,this._lightMatrix);
+            gl.uniform1f(prog.uniforms.uShadowStrength,this._shadowStrength);
+            gl.uniform1f(prog.uniforms.uShadowTexel,this._shadowTarget ? 1/this._shadowTarget.size : 1);
+            gl.uniform1f(prog.uniforms.uShadowDepthPerTexel,this._shadowCamera ? this._shadowCamera.depthPerTexel : 0);
+            gl.uniform3fv(prog.uniforms.uShadowRight,this._shadowCamera ? this._shadowCamera.right : this.WHITE);
+            gl.uniform3fv(prog.uniforms.uShadowUp,this._shadowCamera ? this._shadowCamera.up : this.WHITE);
             gl.activeTexture(gl.TEXTURE1);
             gl.bindTexture(gl.TEXTURE_2D,this._shadowTarget ? this._shadowTarget.texture : this.tex.white);
-            gl.uniform1i(this.prog.uniforms.uShadowMap,1);
+            gl.uniform1i(prog.uniforms.uShadowMap,1);
             gl.activeTexture(gl.TEXTURE2);
             gl.bindTexture(gl.TEXTURE_2D,this.tex.coast || this.tex.white);
-            gl.uniform1i(this.prog.uniforms.uCoast,2);
+            gl.uniform1i(prog.uniforms.uCoast,2);
             gl.activeTexture(gl.TEXTURE3);
             const detail = this.graphicsQuality === 'low' ? this.tex.paintedCover : this.tex.groundDetail;
             gl.bindTexture(gl.TEXTURE_2D,detail || this.tex.white);
-            gl.uniform1i(this.prog.uniforms.uGroundDetail,3);
+            gl.uniform1i(prog.uniforms.uGroundDetail,3);
             // The gravel painted into dry ground, on every tier since b1360 (High's alone before):
             // it costs nothing more, the texel is read for the grain anyway.
-            gl.uniform1f(this.prog.uniforms.uPebbleGround,this._theme !== 'winter' ? 1 : 0);
-            gl.uniform1f(this.prog.uniforms.uGrayGravel,this._theme === 'desert' ? 0 : 1);
+            gl.uniform1f(prog.uniforms.uPebbleGround,this._theme !== 'winter' ? 1 : 0);
+            gl.uniform1f(prog.uniforms.uGrayGravel,this._theme === 'desert' ? 0 : 1);
             // Lit snow and sand came out of the tone curve at 0.97 and 0.96 in their
             // brightest channel -- past the top of the bloom's knee (0.78-0.96), so full
             // bloom on near-white ground. These gains bring noon ground to about 0.88.
-            gl.uniform1f(this.prog.uniforms.uGroundGain,this._theme === 'winter' ? 0.89 : (this._theme === 'desert' ? 0.91 : 1));
-            gl.uniform4fv(this.prog.uniforms.uGroundCover,this._groundCover || [0,0,0,0]);
-            gl.uniform1f(this.prog.uniforms.uInstanceWorld, TexGen.TERRAIN_WORLD);
+            gl.uniform1f(prog.uniforms.uGroundGain,this._theme === 'winter' ? 0.89 : (this._theme === 'desert' ? 0.91 : 1));
+            gl.uniform4fv(prog.uniforms.uGroundCover,this._groundCover || [0,0,0,0]);
+            gl.uniform1f(prog.uniforms.uInstanceWorld, TexGen.TERRAIN_WORLD);
+            };
+            const photos = this._dl.photos && this._dl.photos.length && this._photos && this._photos.sheet ? this._photos : null;
+            if (photos) { gl.useProgram(photos.prog); tell(photos.prog); gl.useProgram(this.prog); }
+            tell(this.prog);
             gl.activeTexture(gl.TEXTURE0);
 
             // Each draw sets only what differs from the one before it (b1082): most of a
@@ -5238,6 +5363,21 @@
                 if (both) gl.enable(gl.CULL_FACE);
             };
 
+            // The photographed trees: solid ones with the solid things, ghosts with the blended.
+            // Their leaves' edges are softened by the canvas's own samples, not by blending.
+            const drawPhotos = ghosts => {
+                if (!photos) return;
+                gl.useProgram(photos.prog);
+                photos.bind(photos.prog);
+                const P = photos.prog.uniforms;
+                gl.uniform3fv(P.uTint, this.WHITE);
+                gl.uniform1f(P.uAlpha, ghosts ? EngineRenderer.NODE_GHOST : 1);
+                gl.uniform1f(P.uUnlit, ghosts ? 1 : 0);
+                if (!ghosts) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); }
+                for (const p of this._dl.photos) if (p.ghost === ghosts) GLCore.drawMesh(gl, photos.prog, p.buf);
+                if (!ghosts) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }
+                gl.useProgram(this.prog);
+            };
             if (own && own.shade > 0) {
                 // The corner shade lies on what stands and on the ground. The grass comes after
                 // it: blades would only shade each other, and brown the meadow. So does the open
@@ -5245,15 +5385,17 @@
                 // shaded like a corner, a dark line across the water (asp67, build 1485).
                 const later = o => o.grassBlades || o === this._sea, after = this._dl.opaque.filter(later);
                 draw(after.length ? this._dl.opaque.filter(o => !later(o)) : this._dl.opaque, 0);
+                drawPhotos(false);
                 if (this._postFx.occlude(cam, this._halfH, own.shade)) gl.useProgram(this.prog);
                 if (after.length) draw(after, 0);
-            } else draw(this._dl.opaque, 0);
+            } else { draw(this._dl.opaque, 0); drawPhotos(false); }
             if (own && this._movers?.length) this._postFx.soften(this,cam,this._movers);
 
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
             draw(this._dl.blended, 1);
+            drawPhotos(true);
             if (this._fogEntry) draw([this._fogEntry], 1);
             // Not in the second picture: a ping is made to be seen from far off and runs 40
             // units out, which floods a close picture of the fight it comes from.
@@ -5421,6 +5563,8 @@
     // ghost is drawn unlit and shadowless already, the haze over explored ground lies on top
     // of it, and late in a match nearly every node a seat knows is one.
     EngineRenderer.NODE_GHOST = 0.8;
+    // About how much of the world a photograph of a tree shows (_treesNear).
+    EngineRenderer.PHOTO_TREE = 8;
     // Focus on a close-up (tiltShift): full from a camera half-height of near down, none
     // from far up; the sharp band lies around line of the picture (0.5 = its middle,
     // where the camera looks), band of the picture's height to either side; blur is the

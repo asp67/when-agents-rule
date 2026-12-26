@@ -845,7 +845,7 @@
     const clumpInto = (out, rand, centre, outward, size, per, normal, shaded, spread = 1.4, lift = .25, jitter = .9) => {
         const C = EngineMesh.LEAF_CELLS;
         for (let k = 0; k < per; k++) {
-            const deep = k === 0, j = [rand() - .5, rand() - .5, rand() - .5];
+            const deep = k === 0 && per > 1, j = [rand() - .5, rand() - .5, rand() - .5];
             const at = centre.map((v, q) => v - outward[q] * size * (deep ? .5 : 0) + j[q] * size * jitter + outward[q] * size * lift);
             const face = norm3(outward.map((v, q) => v + j[q] * spread + (q === 1 ? .3 : 0)));
             const side = norm3(cross3(face, Math.abs(face[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), up = cross3(side, face);
@@ -909,6 +909,35 @@
         return out;
     };
 
+    // The crown that stands for its photographs (js/engine/treephotos.js): the same masses in
+    // the same places, but each a heap of leafy tufts with hollows between, every tuft rounded
+    // for the light. Some twenty times the leaves of the crown on the map; it is drawn once.
+    // masses: [x, y, z, radius]; squash: how flat a mass lies.
+    const tuftedCrown = (masses, variant, squash, lobed) => {
+        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 57 + 19), out = { positions: [], normals: [], uvs: [], indices: [] };
+        for (const [mx, my, mz, r] of masses) {
+            const m = [mx, my, mz], tufts = Math.round(EngineMesh.TUFTS.per * (lobed ? 1.5 : 1));
+            appendInto(out, intoCell(EngineMesh.sphere(1, 9, 6), C.fill, [r * .68, r * .6 * squash, r * .68]), m);
+            for (let k = 0; k < tufts; k++) {
+                const y = .97 - (k + .5) / tufts * 1.72, ring = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.39996 + variant * 1.3 + mx * 3 + (rand() - .5) * .5;
+                const dir = norm3([ring * Math.cos(th), y, ring * Math.sin(th)]), R = r * EngineMesh.TUFTS.size * (.78 + rand() * .5) * (lobed ? .8 : 1);
+                const edge = lobed ? crownPoint(dir[0], dir[1], dir[2], variant) : dir;
+                const c = m.map((v, q) => v + edge[q] * (r - R * .8) * (q === 1 ? squash * .94 : .98) * (.9 + rand() * .16));
+                const leaves = EngineMesh.TUFTS.leaves, low = y < -.35;
+                for (let l = 0; l < leaves; l++) {
+                    const ly = 1 - (l + .5) / leaves * 1.7, lr = Math.sqrt(Math.max(0, 1 - ly * ly)), la = l * 2.39996 + k;
+                    // Round the way out of the mass, not round the vertical.
+                    const side = norm3(cross3(dir, Math.abs(dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), up = cross3(side, dir);
+                    const o = norm3(dir.map((v, q) => v * ly + side[q] * lr * Math.cos(la) + up[q] * lr * Math.sin(la)));
+                    const at = c.map((v, q) => v + o[q] * R * .72), normal = () => norm3(o.map((v, q) => v * .62 + dir[q] * .38));
+                    clumpInto(out, rand, at, o, R * .5, 1, normal, low || rand() < .16, 1.1, .5, .3);
+                }
+            }
+        }
+        return out;
+    };
+    EngineMesh.TUFTS = { per: 17, size: .44, leaves: 13 };
+
     // A broadleaf's crown in leaf cards: clumps spread over the canopy's outline (more on
     // top than beneath), five or six cards a clump, round the coarse canopy as its core.
     // fine: true the oak's (b1349: in masses, oakCrown); false a small crown (an acacia's pads,
@@ -917,7 +946,8 @@
     // bush's cards lie on their core, small and many (EngineMesh.LEAF_TUNE); the others stand
     // out past it. The olive's core is the lobed canopy, the others' a plain ball. Its size is
     // the caller's scale, as the canopy's is.
-    EngineMesh.leafCrown = (variant = 0, fine = true) => {
+    EngineMesh.leafCrown = (variant = 0, fine = true, posing = false) => {
+        if (posing) return fine === true ? tuftedCrown(EngineMesh.oakMasses(variant), variant, .9, false) : tuftedCrown([[0, 0, 0, 1]], variant, 1, true);
         if (fine === true) return oakCrown(variant);
         const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : fine === 'oakling' ? 4 : fine === 'olive' ? 5 : 1, rand = cardRng(variant * 31 + kind * 7);
         const lobed = kind === 1 || kind === 5, T = EngineMesh.LEAF_TUNE[fine];
@@ -1092,9 +1122,10 @@
     // forks and one fine crown). Overhaul step A5: three kinds a land.
     // young (b1330): the young trees drawn round a tree, half its size or less, built lighter:
     // no twigs or a pine's side branches (under its boughs), coarse crowns, coarser boughs.
-    EngineMesh.seasonalTree = (style, variant = 0, material = 'bark', young = false) => {
+    EngineMesh.seasonalTree = (style, variant = 0, material = 'bark', young = false, posing = false) => {
         const m=window.M3D,parts=[];
         const add=(kind,args,texture,position,scale=[1,1,1])=>{
+            if(posing&&kind==='leafCrown')args=[args[0],args[1],true];
             if(texture===material)parts.push({kind,args,m:m.multiply(m.translation(...position),m.scaling(...scale))});
         };
         // A part with a matrix of its own (a palm's fronds lean and droop).

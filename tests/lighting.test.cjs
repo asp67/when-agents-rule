@@ -113,7 +113,7 @@ test('every uniform the renderer sets is one the shaders declare', () => {
     const src = read('js/engine/gamerenderer.js'), declared = new Set();
     for (const text of [A.vertex, A.fragment]) for (const m of text.matchAll(/uniform\s+(?:(?:lowp|mediump|highp)\s+)?\w+\s+([^;]+);/g))
         for (const name of m[1].split(',')) declared.add(name.trim().replace(/\[\d+\]$/, ''));
-    const used = new Set([...src.matchAll(/(?:this\.prog\.uniforms|\bU)\.(u[A-Z]\w*)/g)].map(m => m[1]));
+    const used = new Set([...src.matchAll(/(?:\bprog\.uniforms|\bU)\.(u[A-Z]\w*)/g)].map(m => m[1]));
     assert.ok(used.size > 30 && ['uKey', 'uFillHigh', 'uFillLow', 'uGrade', 'uRim'].every(u => used.has(u)));
     assert.deepEqual([...used].filter(u => !declared.has(u)), [], 'set by the renderer, declared by no shader');
     // And each of the five is given what lighting() returns under that name.

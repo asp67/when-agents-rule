@@ -267,8 +267,8 @@ test('the shader: broad variation and relief on open ground, bare soil and thinn
     assert.equal(R.YARD, 1);
     assert.match(src, /yard: box\.apron \? EngineRenderer\.YARD : 0/);
     assert.match(src, /apron: b\.type !== 'farm'/);
-    assert.match(src, /gl\.uniform4fv\(this\.prog\.uniforms\.uSoil, this\._soil \|\| \[0\.5, 0\.45, 0\.35, 0\]\);/);
-    assert.match(src, /gl\.uniform2f\(this\.prog\.uniforms\.uGroundVary, vary\[0\], vary\[1\]\);/);
+    assert.match(src, /gl\.uniform4fv\((?:this\.)?prog\.uniforms\.uSoil, this\._soil \|\| \[0\.5, 0\.45, 0\.35, 0\]\);/);
+    assert.match(src, /gl\.uniform2f\((?:this\.)?prog\.uniforms\.uGroundVary, vary\[0\], vary\[1\]\);/);
     assert.ok(R.WORN.summer[1] > R.WORN.winter[1] && R.WORN.summer[1] > R.WORN.desert[1], 'a path shows most across a meadow');
     // In Simple lighting the map is not read (its strength is zero there), so nothing is worn and nothing thins.
     assert.match(f, /if \(uOcclMap\.y > 0\.0 && onGround\) \{/);

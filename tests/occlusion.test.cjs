@@ -246,7 +246,7 @@ test('the shader reads the map for the ground and the grass, never under fog, an
     // Simple lighting is not touched by it.
     assert.doesNotMatch(f, /legacy[^;\n]*contact/);
     const src = read('js/engine/gamerenderer.js'), html = read('index.html');
-    assert.match(src, /gl\.activeTexture\(gl\.TEXTURE5\);\s+gl\.bindTexture\(gl\.TEXTURE_2D, occl \? occl\.texture : this\.tex\.white\);\s+gl\.uniform1i\(this\.prog\.uniforms\.uOccl, 5\);\s+gl\.uniform2f\(this\.prog\.uniforms\.uOcclMap, occl \? 1 \/ occl\.span : 0, occl \? this\._occlStrength\(\) : 0\);/);
+    assert.match(src, /gl\.activeTexture\(gl\.TEXTURE5\);\s+gl\.bindTexture\(gl\.TEXTURE_2D, occl \? occl\.texture : this\.tex\.white\);\s+gl\.uniform1i\((?:this\.)?prog\.uniforms\.uOccl, 5\);\s+gl\.uniform2f\((?:this\.)?prog\.uniforms\.uOcclMap, occl \? 1 \/ occl\.span : 0, occl \? this\._occlStrength\(\) : 0\);/);
     assert.match(src, /this\._syncFog\(\);\s+this\._syncOcclusion\(\);/);
     assert.ok(html.indexOf('js/engine/occlusion.js') > 0 && html.indexOf('js/engine/occlusion.js') < html.indexOf('js/engine/gamerenderer.js'));
 });

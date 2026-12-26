@@ -182,7 +182,7 @@
     };
     // One nearest-neighbour lookup, including on batched trees and grass.
     // Older GPUs and the explicit flat mode compile without vertex texture reads.
-    const landHeight = `
+    const landHeight = EngineAtmosphere.landHeight = `
         #ifdef ROLLING_GROUND
         uniform highp sampler2D uLand;
         uniform vec3 uLandGrid; // width, reciprocal cell size, maximum height

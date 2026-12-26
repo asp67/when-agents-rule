@@ -320,5 +320,5 @@ test('lamps, fires and lit windows are not in it: the colour goes before their l
     const src = read('js/engine/atmosphere.js'), pale = src.indexOf('if (uPale > 0.0)');
     assert.ok(pale > src.indexOf('vec3 col = albedo*light') && pale > 0);
     assert.ok(pale < src.indexOf('uFigureFill*contact') && pale < src.indexOf('vec4 localLight=uLocalLights[i]') && pale < src.indexOf('// Lit windows: a building'));
-    assert.match(read('js/engine/gamerenderer.js'), /uniform1f\(this\.prog\.uniforms\.uPale, atmosphere\.pale\)/);
+    assert.match(read('js/engine/gamerenderer.js'), /uniform1f\((?:this\.)?prog\.uniforms\.uPale, atmosphere\.pale\)/);
 });

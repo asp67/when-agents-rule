@@ -67,7 +67,7 @@ test('dry ground generates no grass; green areas have dense low cover that takes
     // the placed corner, and the renderer tells it how wide the map is.
     const shader=read('js/engine/atmosphere.js');
     assert.match(shader,/if \(sown\) vUv = stone \? vec2\(-1\.0, stoneShade\) : local\.xz \/ uInstanceWorld \+ 0\.5;/);
-    assert.match(read('js/engine/gamerenderer.js'),/gl\.uniform1f\(this\.prog\.uniforms\.uInstanceWorld, TexGen\.TERRAIN_WORLD\);/);
+    assert.match(read('js/engine/gamerenderer.js'),/gl\.uniform1f\((?:this\.)?prog\.uniforms\.uInstanceWorld, TexGen\.TERRAIN_WORLD\);/);
 });
 
 test('clutter stays on explored terrain after units leave, but never on unexplored terrain',()=>{
@@ -517,7 +517,7 @@ test('gusts travel across the grass with the wind, and between gusts it flutters
     const factors=[...s.matchAll(/uGrassTime\*([0-9.]+)/g)].map(m=>Number(m[1]));
     assert.ok(factors.length>=4);
     for(const f of factors)assert.ok(Math.abs(f*10-Math.round(f*10))<1e-9,'a factor of '+f+' would jump at the wrap');
-    assert.match(read('js/engine/gamerenderer.js'),/gl\.uniform1f\(this\.prog\.uniforms\.uGrassTime,\(now\/1000\)%\(Math\.PI\*20\)\);/);
+    assert.match(read('js/engine/gamerenderer.js'),/gl\.uniform1f\((?:this\.)?prog\.uniforms\.uGrassTime,\(now\/1000\)%\(Math\.PI\*20\)\);/);
     // Bent over, the blades are paler toward the tip; pebbles and everything else are untouched.
     assert.match(s,/if \(uVegetation > 0\.5\) base \*= mix\(0\.90,1\.06,vGrassTip\) \* \(1\.0 \+ 0\.15\*vGust\*vGrassTip\);/);
     assert.match(s,/vGust = 0\.0;\s+if \(uVegetation > 0\.5 && vPebble < 0\.5\) \{/);
@@ -526,5 +526,5 @@ test('gusts travel across the grass with the wind, and between gusts it flutters
 });
 
 test('a viewer who asked for less motion gets no gusts',()=>{
-    assert.match(read('js/engine/gamerenderer.js'),/gl\.uniform1f\(this\.prog\.uniforms\.uGust,this\._reducedMotion\?0:1\);/);
+    assert.match(read('js/engine/gamerenderer.js'),/gl\.uniform1f\((?:this\.)?prog\.uniforms\.uGust,this\._reducedMotion\?0:1\);/);
 });

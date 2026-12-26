@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1516: trees drawn from photographs of themselves (27 December 2026)
+
+**No rule, prompt or model-facing text changed.** The same trees stand in the same places.
+
+- **Each kind of tree is photographed from 64 directions when a land is first drawn**, and a tree on the map is a hull of some 118 triangles that wears the photographs taken from nearest the camera. It was 1,500 to 3,000 triangles. Light, shadows, felling and the model's view work as before.
+- Broadleaf crowns are heaps of leafy tufts with hollows between them, and young trees are small grown ones. A kind stands in two shapes instead of four.
+- Close to the camera Balanced and High draw the trees themselves; Low keeps the photographs. Without WebGL 2, or with `?photos=0`, every tree is drawn as in build 1515.
+- Measured on an integrated graphics chip at 1920x1080: a town on Low 57 to 37 ms a frame, the whole map 71 to 49. Close up on Balanced it costs 2 ms more.
+
 ## Build 1515: the legionary carries his pilum (26 December 2026)
 
 **No rule, prompt or model-facing text changed.** Same health, attack, reach and pace.
