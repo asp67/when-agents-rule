@@ -3412,8 +3412,11 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
     .summary-content:has(.wr-nav) .winner-model {font-size:17px;}
 }
 .summary-content:has(.wr-nav) #summaryProfile {padding:0 16px 12px;}
-.summary-content:has(.wr-nav) #summaryProfile .bm {display:block;overflow:auto;}
-.summary-content:has(.wr-nav) #summaryProfile .bm :is(th,td) {min-width:120px;overflow-wrap:anywhere;}
+.summary-content:has(.wr-nav) #summaryProfile .bm :is(th,td) {overflow-wrap:anywhere;}
+@media (max-width:760px) {   /* a scroll box is only as wide as its words: on a wide screen it left half the page empty */
+    .summary-content:has(.wr-nav) #summaryProfile .bm {display:block;overflow:auto;}
+    .summary-content:has(.wr-nav) #summaryProfile .bm :is(th,td) {min-width:120px;}
+}
 .summary-content:has(.wr-nav) .summary-series {margin-bottom:12px;padding:12px 16px;background:#202923;}
 .summary-content:has(.wr-nav) .series-head {margin:0;}
 .summary-content:has(.wr-nav) .summary-buttons {margin-top:12px;}

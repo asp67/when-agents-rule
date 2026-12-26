@@ -97,3 +97,9 @@ test('all bars are equally wide, and the saved psych report draws them as the ga
         assert.ok(rule && report.includes(rule), q);
     }
 });
+
+test('the Comparison table fills the results screen: it is a scroll box on narrow screens only', () => {
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'css/styles.css'), 'utf8').replace(/\r/g, '');
+    const at = css.indexOf('#summaryProfile .bm {display:block'), before = css.slice(0, at);
+    assert.ok(at > 0 && before.lastIndexOf('@media (max-width:760px)') > before.lastIndexOf('\n}'));
+});

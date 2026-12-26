@@ -1287,7 +1287,7 @@
                 + `</tr></thead><tbody>${rows}<tr class="bm-indexrow"><th scope="row" title="${esc(t('eval.indexDesc'))}">${esc(t('eval.index'))}</th>${index}</tr>`
                 + `<tr class="bm-costrow"><th scope="row" title="${esc(t('bench.b.batchDistTip'))}">${esc(t('bench.b.batchShort'))}</th>${bwCells}</tr>`
                 + `<tr class="bm-costrow"><th scope="row" title="${esc(t('bench.rangeRowTip'))}">${esc(t('bench.range'))}<small>${esc(t('bench.rangeUnit'))}</small></th>${range}</tr>`
-                + `<tr class="bm-costrow"><th scope="row" title="${esc(t('bench.effRowTip'))}">${esc(t('bench.eff'))}</th>${cost}</tr></tbody></table>`;
+                + `<tr class="bm-costrow"><th scope="row" title="${esc(t('bench.effRowTip'))}">${esc(t('bench.eff'))}<small>${esc(t('bench.effUnit'))}</small></th>${cost}</tr></tbody></table>`;
 
             if (ev && seatOf(ev.id)) {
                 const s = seatOf(ev.id);

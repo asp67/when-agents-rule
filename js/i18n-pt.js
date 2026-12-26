@@ -1275,7 +1275,8 @@ I18N['pt-BR'] = {
     "spec.benchTitle": "Painéis Bench: perfil de jogo em 5 pilares, uso da capacidade de comando, custo cognitivo e variação ao longo da partida (B)",
 
     "bench.matrix": "Comparação",
-    "bench.eff": "Custo",
+    "bench.eff": "Latência",
+    "bench.effUnit": "tokens de saída por ordem",
     "bench.t.title": "Onde deu errado",
     "bench.t.tip": "as decisões que vale a pena ler, com o tempo da partida; um clique abre a decisão na transcrição",
     "bench.t.loop": "Loop",
@@ -1488,7 +1489,7 @@ I18N['pt-BR'] = {
     "eval.groundingWaits": "Só esperas até agora ({n}): uma espera nunca pode ser recusada, então não há nada para avaliar.",
     "eval.indexTip": "Pontuação WAR com pesos fixos em {n} de {parts} pilares (20% Respeito às regras, 25% Macro e iniciativa, 15% Espacial, 15% Tática, 25% Dominância).",
 
-    "bench.indexOf": "média de {n}",
+    "bench.indexOf": "ponderada",
     "bench.range": "Variedade usada",
     "bench.rangeUnit": "unidades · construções · tecnologias",
     "bench.rangeTip": "Usados com sucesso. Tipos de unidades: {units}. Construções: {buildings}. Tecnologias: {techs}. São fatos, não uma pontuação: a variedade só conta quando dá para mostrar onde ela ajudou.",

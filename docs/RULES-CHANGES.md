@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1514: the Comparison table says what it shows (26 December 2026)
+
+**No rule, prompt or model-facing text changed.** Every score is the same.
+
+- **WAR Score reads "weighted", no longer "mean of 5".** It has always been weighted: Grounding 20 %, Macro & Agency 25 %, Spatial 15 %, Tactical 15 %, Strategy 25 %. A plain average of the five gives another number.
+- **"Cost" is now "Latency"** with "output tokens per order" under it. That is what the row shows; there was never a price in it.
+- On the results screen the table fills the width again.
+
 ## Build 1513: tokens used, split into input and output (26 December 2026)
 
 **No rule, prompt or model-facing text changed.** No number is counted differently.
