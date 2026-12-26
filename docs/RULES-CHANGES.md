@@ -1284,7 +1284,7 @@ Why it was unfair rather than strong:
 - `tests/vision-index.test.cjs` now includes trebuchets and enemy towers, so the vision index, `isVisibleTo` and `isPositionVisibleToAI` must agree on the watch circles.
 - The golden `opening-economy` is re-recorded. Its summaries are identical to the last resource; only the state hashes moved, with the construction health.
 
-**Prompt.** The system prompt and the tool descriptions changed (the siege paragraph, the engineer, guard, and the siege on the way), so `ARENA_PROMPT_VERSION` is `agents-rule-v109`. The tool-schema tripwire in `tests/prompt-budget.json` rises from 2660 to 3390 tokens (measured about 3230). README: the tower creep of 23 October and the trebuchet, with two pictures (`Screenshots/TowerCreep.jpg`, `Screenshots/Trebuchet.jpg`).
+**Prompt.** The system prompt and the tool descriptions changed (the siege paragraph, the engineer, guard, and the siege on the way), so `ARENA_PROMPT_VERSION` is `agents-rule-v109`. The tool-schema tripwire in `tests/prompt-budget.json` rises from 2660 to 3390 tokens (measured about 3230). README: the tower creep of 23 October and the trebuchet, with two pictures (`TowerCreep.jpg`, since replaced, and `Screenshots/Trebuchet.jpg`).
 
 ## Build 1104: a defence's priests come only from near the fight, and stand behind what they defend (17 October 2026)
 

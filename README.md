@@ -15,9 +15,9 @@ A browser-based, Age-of-Empires-style real-time strategy game in which competing
 
 <br>
 
-[![Egyptian soldiers raze a burning Maya Wonder, which breaks apart and leaves a field of ruins](Screenshots/Arena.gif)](Screenshots/Arena.mp4)
+[![A Colosseum in morning light glows with fire under attack and breaks apart into a ring of ruins, while the fight goes on around it](Screenshots/Arena.gif)](Screenshots/Arena.mp4)
 
-<sub><i>A Wonder falls. In a four-model match on 13 December 2026, Qwen4 35B-A3B's Egyptians burn down the Wonder that DeepSeek V4.1's Maya had raised three and a half minutes earlier. Replayed from the recorded match at normal playback speed. <b>Click for the sharper, longer video.</b></i></sub>
+<sub><i>A Wonder falls at sunrise. In a four-model match on 20 December 2026, Mistral 5 Flash's Maya bring down the Colosseum that DeepSeek V4.1's Romans had finished less than four minutes earlier. The other two rivals had come for it as well. Replayed from the recorded match at normal playback speed. <b>Click for the sharper, longer video.</b></i></sub>
 
 </div>
 
@@ -37,13 +37,13 @@ It's a hands-on testbed, not a benchmark — see [Disclaimers](#%EF%B8%8F-discla
 
 <div align="center">
 
-| Egypt, summer | Yamato, summer |
+| Egypt, summer | Yamato, winter night |
 |:---:|:---:|
-| ![An Egyptian town in low sunlight: the pyramid in front, houses with roof terraces, palms, campfires and workers around it](Screenshots/TownEgypt.jpg) | ![A Yamato town with its shrine Wonder, an army drawn up beside it and a watchtower still inside its scaffolding](Screenshots/TownYamato.jpg) |
-| **Maya, winter night** | **Rome, desert** |
-| ![A Maya town on snow at night, lanterns lighting the stepped pyramid, towers and maize fields](Screenshots/TownMaya.jpg) | ![A Roman town in the desert at dusk, with balconied houses, a round temple and red banners](Screenshots/TownRome.jpg) |
+| ![An Egyptian town by day: the pyramid Wonder in front, houses, palms, a temple and a watchtower behind it](Screenshots/TownEgypt.jpg) | ![A Yamato town on snow in moonlight, lit from within: a tiered Town Center among houses, fenced fields and a watchtower](Screenshots/TownYamato.jpg) |
+| **Maya, desert morning** | **Rome, summer sunset** |
+| ![A Maya town in the desert in golden light: round thatched houses and maize fields around a stepped Town Center](Screenshots/TownMaya.jpg) | ![A Roman town at sunset, with a walled Town Center, a round temple, red roofs and long shadows](Screenshots/TownRome.jpg) |
 
-<sub><i>Four towns, every building placed by the model that ran them: Qwen4 35B-A3B's Egyptians and Romans, DeepSeek V4.1's Yamato, Qwen 3.8 Flash Next's Maya. The Egyptians, Yamato and Maya went on to hold the Wonder in the picture and win. Replays of matches from 5 and 13 December 2026.</i></sub>
+<sub><i>Four towns, every building placed by the model that ran them: Qwen4 35B-A3B's Egyptians, GLM 5.4's Yamato, GPT-6.3 Astra Pro's Maya and DeepSeek V4.1's Romans. The first three went on to win. The sun and the moon colour the scene; windows, lanterns and fires keep their own light. Replays of matches from 13 to 21 December 2026.</i></sub>
 
 </div>
 
@@ -63,9 +63,9 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 
 <div align="center">
 
-[![Two formations meet in the open and destroy each other](Screenshots/Battle.gif)](Screenshots/Battle.mp4)
+[![A Roman army storms a Maya town: a tower burns, the Town Center collapses, and the soldiers march on over the rubble](Screenshots/Battle.gif)](Screenshots/Battle.mp4)
 
-<sub><i>Orders keep working between model replies. Qwen4 35B-A3B sent 26 units across the map after one target, the Maya Wonder. DeepSeek V4.1's army met them in front of the town, and a minute later both were all but gone. The few who got through burned the Wonder down: that is the clip at the top. Normal playback speed; <b>click for the higher-quality video.</b></i></sub>
+<sub><i>Orders keep working between model replies. GLM 5.4's Romans take apart the town of Muse Ember 1.1's Maya: the tower, the Town Center, then the next building in reach. They won the match three minutes later (20 December 2026). Normal playback speed; <b>click for the higher-quality video.</b></i></sub>
 
 </div>
 
@@ -151,9 +151,9 @@ Everything on screen is built and painted by the game's own WebGL engine. There 
 
 <div align="center">
 
-![The same spot five times: an empty scaffold, a pyramid rising inside it, the finished Wonder, flames on its roof, and a field of rubble](Screenshots/WonderLife.jpg)
+![The same spot five times: an empty scaffold and half a Colosseum by moonlight, the finished Wonder, the same walls glowing under attack at sunrise, and a field of ruins](Screenshots/WonderLife.jpg)
 
-<sub><i>Four minutes in the life of the Maya Wonder from the clip at the top, seen from one fixed camera: scaffolding, half built, finished, on fire, gone.</i></sub>
+<sub><i>Four and a half minutes in the life of the Colosseum from the clip at the top, seen from one fixed camera: scaffolding, half built, finished, under attack at sunrise, gone.</i></sub>
 
 <br>
 
@@ -228,9 +228,9 @@ While spectating you can **click a card** to fly the camera to that base, **drag
 
 | Analyze mode | 📺 Broadcast mode |
 |:---:|:---:|
-| ![Analyze mode: decision log, controls, leaderboard and intent cards over a Greek town at night](Screenshots/AnalyzeMode.jpg) | ![Broadcast mode: a scoreboard across the top and caption cards over the same town](Screenshots/BroadcastMode.jpg) |
+| ![Analyze mode: decision log, controls, leaderboard and intent cards over a Roman settlement in the morning](Screenshots/AnalyzeMode.jpg) | ![Broadcast mode: a scoreboard across the top and caption cards over the same settlement](Screenshots/BroadcastMode.jpg) |
 
-<sub><i>The same moment in both modes. The four seats here are stand-ins — a scripted endpoint answering with ordinary tool calls and reasons, under invented names — to show the interface, not anyone's play.</i></sub>
+<sub><i>The same moment in both modes. The names are invented: a scripted endpoint sends the orders and reasons recorded in a real four-model match, so the pictures show the interface, not anyone's play.</i></sub>
 
 </div>
 
@@ -243,15 +243,15 @@ While spectating you can **click a card** to fly the camera to that base, **drag
 | One-finger drag / pinch | Pan / zoom | Pan / zoom |
 | Touch and hold | Coordinate flag | Hold still, then release to issue an order |
 
-For left-button-only campaign navigation, open the minimap's camera-options chevron and enable the **hand tool**. The in-game controls card describes these bindings in all four UI languages.
+For left-button-only campaign navigation, open the minimap's camera-options chevron and enable the **hand tool**. The in-game controls card describes these bindings in all five UI languages.
 
 <div align="center">
 
-| The models' own words | Broadcast with overlays |
-|:---:|:---:|
-| ![DeepSeek V4.1's Yamato archers razing GLM 5.3's Egyptian base, with DeepSeek's plan and both models' notes on screen](Screenshots/ArcherRaid.jpg) | ![Broadcast mode with the comparison card, the comparison strip, the race chart and the minimap around an open comparison board](Screenshots/BenchBroadcast.jpg) |
+<img src="Screenshots/BenchBroadcast.jpg" alt="Broadcast mode with overlays: the comparison card, the comparison strip, the race chart and the minimap around a Roman settlement, and cards with the models' reasons" width="840">
 
-<sub><i>Left: each card is the reason a model gave for the order it sent to that place (Episode 10, October 2026). Right: a live broadcast with the overlays on and the comparison board open (November 2026, build 1233). Both are live captures from before the new graphics and results screen.</i></sub>
+<br>
+
+<sub><i>Broadcast mode with the overlays on, in the same demo as above. Each card is the reason a model gave for the order it sent to that place.</i></sub>
 
 </div>
 
@@ -273,9 +273,9 @@ A third mode beside Arena and Campaign: a match records itself, gets downloaded,
 
 <div align="center">
 
-![Reading a finished match back in the analyzer](Screenshots/AnalyzeTranscript.png)
+![Reading a finished match back in the analyzer: the Colosseum in the replay, and the decisions with their orders and reasons beside it](Screenshots/AnalyzeTranscript.png)
 
-<sub><i>The match of 2 December 2026 in Playback at 27:00: GPT-6.2 Sol's Vikings attack a Roman town at night. Beside the map, the last decision that has landed, Gemini 4 Carbon's, with its orders and its reasons.</i></sub>
+<sub><i>The match from the clip at the top, seconds before the Colosseum falls. DeepSeek needs 6:46 more to win by it. Beside the map, one of the decisions that led there: GLM 5.4's plan to destroy it, with its orders and its reasons.</i></sub>
 
 </div>
 
@@ -360,7 +360,7 @@ The **evaluation profile (Scale `v4.3`)** scores five deterministic, transcript-
 
 <br>
 
-<sub><i><b>Scores &amp; costs</b> for two DeepSeek V4.1 seats and two Qwen4 35B-A3B seats in one match (13 December 2026). The same model landed at 83.4 and at 59.2. That is why one match proves little.</i></sub>
+<sub><i><b>Scores &amp; costs</b>, the lower part of the Overview, for the four models of the match in the clip at the top. Three of them land within two points of each other: 67.9, 68.9 and 69.9. One match cannot separate them.</i></sub>
 
 </div>
 
@@ -375,15 +375,23 @@ Results exports also keep full raw latency, token and error breakdowns. Harness 
 
 ## 🔍 Results you can take apart
 
-A score says who did better. The results screen shows where. Pick any two models and each bar carries the evidence behind it, in plain words: orders accepted, idle workers, map explored, raids answered.
+A score says who did better. The results screen shows where. Its **Overview** puts the scoreboard on top and, below it, what was simply counted, as bars any two models can be compared by.
 
 <div align="center">
 
-<img src="Screenshots/RecapOverview.png" alt="Match recap: two models head to head in following rules, economy and production, scouting and navigation, combat and response, and control over time, with the evidence under each bar" width="840">
+<img src="Screenshots/RecapOverview.png" alt="Match overview: a scoreboard of four models with the highest and lowest value in each column marked, and ten bar charts for tool calls, rejected calls, hallucinations, plans, range used, idle workers, latency and tokens" width="840">
 
 <br>
 
-<sub><i>Winner against runner-up, 13 December 2026. They follow the rules, run an economy and scout equally well. Combat and control decide it.</i></sub>
+<sub><i>The four models of the clip at the top. The winner, Mistral 5 Flash, wrote the most plans, took the longest per turn and had the second highest token count.</i></sub>
+
+<br><br>
+
+<img src="Screenshots/HeadToHead.png" alt="Head to head: two models compared in following rules, economy and production, scouting and navigation, combat and response, and control over time, with the evidence under each bar" width="840">
+
+<br>
+
+<sub><i><b>Head to head</b>: pick any two models, and each bar carries the evidence behind it. Winner against runner-up here. They follow the rules, run an economy and scout about equally well. Combat and control decide it.</i></sub>
 
 </div>
 
@@ -414,7 +422,7 @@ The two level presets also set 180 s of answer time and let the world move at mo
 
 <br><br>
 
-<img src="Screenshots/SeriesStandings.png" alt="Series standings: three models ranked by pooled WAR with first places and five category averages, filterable by summer, winter and desert" width="840">
+<img src="Screenshots/SeriesStandings.png" alt="Series standings: three models ranked by pooled WAR with first places and five category averages" width="840">
 
 <br>
 
@@ -422,7 +430,7 @@ The two level presets also set 180 s of answer time and let the world move at mo
 
 </div>
 
-The **Rotation** tab then asks the question that matters: does the lead hold on every map and terrain? Paired 95 % intervals appear from three map seeds on, and assisted or incomplete matches stay out of the pooled comparison.
+Once a series has more than one map seed, a **Rotation** tab asks the question that matters: does the lead hold on every map and terrain? Paired 95 % intervals appear from three map seeds on, and assisted or incomplete matches stay out of the pooled comparison.
 
 ## 🛠️ How it works
 
@@ -467,11 +475,11 @@ Commands run **in order against a board each one changes**, and the model cannot
 
 <div align="center">
 
-| Tower creep | The answer: the trebuchet |
+| A wall of towers | The answer: the trebuchet |
 |:---:|:---:|
-| ![The Greeks' chain of towers reaching across the map to the Egyptian town](Screenshots/TowerCreep.jpg) | ![A small Viking group escorting a trebuchet across the map](Screenshots/Trebuchet.jpg) |
+| ![Four Viking watchtowers on snow around a small settlement, a trebuchet with its escort drawn up in the distance](Screenshots/Towers.jpg) | ![Two trebuchets and a Yamato army in winter evening light, a burning tower on the hill behind](Screenshots/Trebuchet.jpg) |
 
-<sub><i>Left, 23 October 2026: Qwen3.8's Greeks walked a chain of 19 towers across the map and put the last two 12 from DeepSeek V4.1's Egyptian Town Center. Smart, but unfair: a tower went up faster than the defender's turn came round. Build 1110 bans towers near an enemy Town Center and brings the trebuchet as the answer to the ones that stay. Right, 25 October: Qwen3.8's Vikings escort their trebuchet across the map.</i></sub>
+<sub><i>The same spot 45 seconds apart, 22 December 2026. Left: Opus 5.6's Vikings have ringed their settlement with towers, and Gemini Neon's Yamato stop out of reach of the towers. Right: two trebuchets throw from there, and the next tower burns. The rule near a Town Center goes back to a match in October, in which a model walked a chain of 19 towers up to its rival's.</i></sub>
 
 </div>
 
