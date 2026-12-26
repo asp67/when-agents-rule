@@ -3470,6 +3470,9 @@ body.race-view .second-cam { bottom: calc(var(--mm-bottom) + 212px); }
 .cmp-bar{flex:0 0 52px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .cmp-plot{position:relative;width:100%;height:132px;border-bottom:1px solid #6d7f75;margin-bottom:3px;background:repeating-linear-gradient(to top,transparent 0 32px,#ffffff0d 32px 33px)}
 .cmp-plot u{position:absolute;left:9px;width:34px;bottom:0;border-radius:3px 3px 0 0;min-height:1px}
+.cmp-plot u.is-under{border-radius:0;filter:brightness(.58)}
+.cmp-plot u.is-over{min-height:3px;border-top:1px solid #0d1411}
+.cmp-chart.is-split{padding-bottom:0}.is-split .cmp-bar small+small{margin-top:-3px}.is-split .cmp-bar em{height:115px}
 .cmp-plot s{position:absolute;left:50%;width:2px;margin-left:-1px;background:#fff4db;box-shadow:0 0 0 1px #0d1411b0;min-height:2px}
 .cmp-plot s::before,.cmp-plot s::after{content:"";position:absolute;left:-7px;width:16px;height:2px;background:#fff4db;box-shadow:0 0 0 1px #0d1411b0}
 .cmp-plot s::before{top:0}.cmp-plot s::after{bottom:0}

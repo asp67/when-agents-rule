@@ -31,13 +31,26 @@ test('a bar is the mean of the matches, its line runs from the lowest to the hig
 test('tokens used are added up over a series, but only between models with the same number of matches', () => {
     const f = n => ({ in: n * 1e6, out: n * 1e5, told: 10 }), t = spec('tokens');
     const same = C.chart(t, [model('A', f(1), f(2)), model('B', f(1), f(1))]);
-    assert.deepEqual(bars(same), [['3.3M', '&nbsp;', 'A'], ['2.2M', '&nbsp;', 'B']]);
+    assert.deepEqual(bars(same), [['3.3M', 'in 3.0M', 'A'], ['2.2M', 'in 2.0M', 'B']]);
+    assert.match(same, /<small>in 3\.0M<\/small><small>out 300k<\/small>/);
     assert.match(same, /<small>all matches together<\/small>/);
     assert.match(same, /input 3\.0M, output 300k/);
     const uneven = C.chart(t, [model('A', f(1), f(3)), model('B', f(1))]);
     assert.match(uneven, /<small>average per match<\/small>/);
     assert.deepEqual(bars(uneven).map(b => b[0]), ['2.2M', '1.1M']);
     assert.match(C.chart(t, [model('A', f(1))]), /<small>whole match<\/small>/);
+});
+
+test('a bar of tokens used is input below and output on top, and the two add up to it', () => {
+    const t = spec('tokens'), height = (html, cls) => [...html.matchAll(new RegExp('<u class="' + cls + '" style="(?:bottom:[\\d.]+%;)?height:([\\d.]+)%', 'g'))].map(m => +m[1]);
+    const html = C.chart(t, [model('A', { in: 3e6, out: 1e6, told: 5 }, { in: 1e6, out: 1e6, told: 5 }, { in: null, out: null }), model('B', { in: 1e6, out: 1e6, told: 5 })]);
+    // The match without tokens counts for neither: average 2M in, 1M out.
+    assert.match(html, /<b>3\.0M<\/b><small>in 2\.0M<\/small><small>out 1\.0M<\/small>/);
+    const under = height(html, 'is-under'), over = height(html, 'is-over');
+    assert.ok(Math.abs(under[0] - 2 * over[0]) < .05 && Math.abs(under[1] - over[1]) < .05, String([under, over]));
+    for (const lang of Object.keys(C.TEXT)) assert.equal(C.TEXT[lang].parts.length, 2, lang);
+    assert.doesNotMatch(C.chart(spec('in'), [model('A', { in: 9, out: 9, told: 3 })]), /is-under/);
+    const keys = C.MEASURED.map(s => s.key); assert.equal(keys.indexOf('idle') + 1, keys.indexOf('ms'), 'idle workers stand before latency');
 });
 
 test('calls per turn and idle workers count only while a Town Center stands', () => {

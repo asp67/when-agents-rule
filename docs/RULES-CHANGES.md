@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1513: tokens used, split into input and output (26 December 2026)
+
+**No rule, prompt or model-facing text changed.** No number is counted differently.
+
+- **Tokens used** shows both halves of a bar, input dark and output bright, with both numbers under the total: providers charge them at different prices.
+- **Idle workers** stand before latency, so the charts on how a model played come first, then those on speed and tokens.
+
 ## Build 1512: the scene in the light of its sun and moon (26 December 2026)
 
 **No rule, prompt or model-facing text changed.** The light at noon is the same as before.
