@@ -1574,7 +1574,7 @@
                 // As it is used up (b1362, asp67) it is felled: the standing tree and its soft
                 // shadow go under 2/3 of it left, and its trunk lies beside its stump; under 1/3
                 // half the log is left. The stump stays until the node is empty.
-                for (const en of e.opaque.slice(standing[0]).concat(e.blended.slice(standing[1]))) { en.stages = [0, 1]; en.standing = !EngineRenderer.TREE_LOOK[kind].plain && en.texName !== 'shadow'; }
+                for (const en of e.opaque.slice(standing[0]).concat(e.blended.slice(standing[1]))) { en.stages = [0, 1]; en.standing = !EngineRenderer.TREE_LOOK[kind].plain && en.texName !== 'shadow' && en.texName !== 'worldBark'; }
                 if (!EngineRenderer.TREE_LOOK[kind].plain) e.photo = { kind, v: i, x: res.x, z: res.z, size: s, rot, until: 1 };
                 this._felledTree(res, i, kind, s, add);
                 // Undergrowth: a low shrub or two at the foot of some trees. It is the tree's,
@@ -1672,8 +1672,11 @@
             if (P.sheet && P.sheet.key === land && P.sheet.tex === this.tex) return true;
             const m3 = M(), TRS = (x, y, z, sx, sy, sz, ry) => m3.multiply(m3.multiply(m3.translation(x, y, z), m3.rotationY(ry || 0)), m3.scaling(sx, sy, sz));
             const parts = (kind, v) => {
+                // The crown alone: a trunk is a few hundred triangles and always drawn itself (b1518);
+                // in a photograph it tore where a limb hid the limb behind it.
                 const out = [];
                 this._standingTree(kind, v, 0, 0, 1, 0, (k, args, tex, model) => {
+                    if (tex === 'worldBark') return {};
                     const en = { mesh: EngineMesh[k](...args), tex: this.tex[tex], model, leaf: tex === 'worldFoliage' || tex === 'worldNeedles' || tex === 'worldBoughs' };
                     out.push(en);
                     return en;
@@ -1814,7 +1817,7 @@
             // Cut down too (b1362, asp67: "so no treeling just vanishes"): from YOUNG_FELLED on,
             // when its tree's log is half gone, a stump of its own size stands in its place.
             const kind = this._treeSpecies(res, i), [radius, , stems] = EngineRenderer.FELLED[kind] || EngineRenderer.FELLED.oak;
-            for (const en of e.opaque.concat(e.blended)) { en.stages = [0, EngineRenderer.YOUNG_FELLED]; en.standing = !look.plain && en.texName !== 'shadow'; }
+            for (const en of e.opaque.concat(e.blended)) { en.stages = [0, EngineRenderer.YOUNG_FELLED]; en.standing = !look.plain && en.texName !== 'shadow' && en.texName !== 'worldBark'; }
             if (!look.plain) e.photo = { kind, v, x: y.x, z: y.z, size: cs, rot: y.rot, until: EngineRenderer.YOUNG_FELLED };
             for (const en of this._stump(y.x, y.z, (stems ? radius * 1.6 : look.style ? radius * 1.12 : 0.36) * cs, 0.36 * cs, look.style === 'palm' ? 'palmBark' : 'worldBark', y.rot, add))
                 en.stages = [EngineRenderer.YOUNG_FELLED, Infinity];
@@ -2133,13 +2136,24 @@
         }
 
         // How far the camera is on its way in: from 1 on a photograph would be stretched, and the
-        // trees themselves are drawn (a few dozen are in such a picture). Never on Low: close up
-        // they cost a small graphics chip more than the photographs, and speed is what Low is for.
+        // trees themselves are drawn (a few dozen are in such a picture). On Low later, when only
+        // a handful are left in it (b1518; it was never, and close up the trees were a blur).
         _treesNear() {
             if (!this._photographTrees()) return 1;
-            if (this.graphicsQuality === 'low') return 0;
             const unit = (this.PH || this.H || 900) / (2 * this._halfH);      // pixels to a unit of the world
-            return unit * EngineRenderer.PHOTO_TREE / (this._photos.sheet.tile * 1.35);
+            return unit * EngineRenderer.PHOTO_TREE / (this._photos.sheet.tile * (this.graphicsQuality === 'low' ? 1.7 : 0.85));
+        }
+
+        // How near the nearest tree of a block of wood is, on the scale of _treesNear, which goes by
+        // what the camera looks at: with the camera low, trees stand far in front of that (b1518;
+        // a photograph right before the camera came apart in swirls).
+        _woodNear(c, closing) {
+            const eye = (this._cam || this._computeCam()).localEye, far = closing * this._halfH / Math.tan(10 * Math.PI / 180);
+            const dist = (x, z, less) => Math.hypot(Math.hypot(x - eye[0], z - eye[2]) - less, eye[1] - 3);
+            if (Math.hypot(c.x - eye[0], c.z - eye[2]) > 48 && dist(c.x, c.z, 48) * 0.7 > far) return 0;
+            let least = Infinity;
+            for (const mb of c.members) if (mb.photo && mb.shown) least = Math.min(least, dist(mb.photo.x, mb.photo.z, 0));
+            return far / Math.max(1, least - 2);
         }
 
         // The standing trees of a chunk as entries for the photographs: solid ones and ghosts.
@@ -2163,8 +2177,8 @@
             const { list } = this._resourceChunks(), rs = this.terrain.resources;
             // Close up, or nearly, the trees themselves are built, a chunk of the wood a frame;
             // until its own are ready a chunk keeps its photographs.
-            const closing = this._photos ? this._treesNear() : 0, near = closing >= 1;
-            let build = closing > 0.7 ? 1 : 0;
+            const zoom = this._photos ? this._treesNear() : 0;
+            let build = 1;
             const margin = EngineRenderer.RES_CHUNK * 0.71 + 14;
             // The model's view (js/seat-view.js), when it is on. Then the seat's memory decides
             // alone and the node's own flag, which is the spectator's fog, is not asked:
@@ -2221,9 +2235,9 @@
                 if (!shown || this._cull(c.x, c.z, margin)) continue;
                 // A ghost is drawn in the blended pass, unlit and without a shadow, as a
                 // remembered building is.
-                const solid = shown > ghosts;
+                const solid = shown > ghosts, closing = this._photos ? this._woodNear(c, zoom) : 0, near = closing >= 1;
                 if (this._photos) {
-                    if (build && !c.near) { this._buildResourceChunk(c, true); build = 0; }
+                    if (build && closing > 0.7 && !c.near) { this._buildResourceChunk(c, true); build = 0; }
                     if (!near || !c.near) {
                         if (c.photosStale) this._chunkPhotos(c);
                         for (const p of c.photos) if (p && p.buf.instances) (dl.photos || (dl.photos = [])).push(p);

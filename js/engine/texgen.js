@@ -1130,9 +1130,9 @@
     };
     // Bark (b1347): deep furrows running up the trunk between raised plates, each plate lit
     // on one edge. The old bark was faint stripes on a flat brown. Tiles both ways.
-    TexGen.treeBark = (theme, seed = 44, size = 128) => {
+    TexGen.treeBark = (theme, seed = 44, size = 256) => {
         const rand = TexGen.rng(seed), c = canvas(size), ctx = c.getContext('2d'), img = ctx.createImageData(size, size);
-        const base = theme === 'desert' ? [116, 96, 70] : theme === 'winter' ? [92, 80, 66] : [100, 81, 58];
+        const base = theme === 'desert' ? [126, 107, 82] : theme === 'winter' ? [112, 101, 88] : [128, 111, 88];   // grey-brown (b1518): as red as it was it looked like leather
         const fine = TexGen.noiseSampler(32, rand), grit = TexGen.noiseSampler(64, rand), patch = TexGen.noiseSampler(6, rand);
         // Each furrow wanders by a noise of its own up the trunk and is wide and narrow by
         // turns; the plates between are broken across here and there.
@@ -1147,10 +1147,10 @@
             }
             const w = .02 + .045 * width(lane / lanes, v);
             const furrow = Math.max(0, 1 - Math.abs(near) / w);
-            const crack = Math.max(0, (breaks(u, v) - .66) * 4) * Math.max(0, 1 - furrow * 2);
+            const crack = Math.max(0, (breaks(u, v) - .58) * 4) * Math.max(0, 1 - furrow * 2);
             const plate = 1 - furrow, lit = near > 0 ? 1 : -.4;
             const tone = plate * (5 * lit * Math.min(1, Math.abs(near) / (w * 2.5)) + (fine(u * 2 % 1, v) - .5) * 30 + (grit(u, v) - .5) * 16 + (patch(u, v) - .5) * 18)
-                - Math.pow(furrow, .7) * 58 - crack * 36;
+                - Math.pow(furrow, .8) * (22 + 34 * width(v, lane / lanes)) - crack * 52;
             const i = (y * size + x) * 4;
             for (let ch = 0; ch < 3; ch++) img.data[i + ch] = clamp255(base[ch] + tone);
             img.data[i + 3] = 255;
@@ -1206,7 +1206,7 @@
     // A broadleaf's spray: some two hundred leaves every way in its middle and outward at its edge, those
     // high in the picture lit and those low in their own shade, drawn bottom first so the
     // lit ones lie over. Its outline is ragged; its middle dense, so it holds at a distance.
-    const broadleafSpray = (ctx, x0, y0, S, base, rand, dark, many = 210, big = 1) => {
+    const broadleafSpray = (ctx, x0, y0, S, base, rand, dark) => {
         const cx = x0 + S / 2, cy = y0 + S / 2, R = S * .47, leaves = [];
         ctx.lineCap = 'round';
         // A twig or two across it, not from its middle: a star of twigs made every card a rosette.
@@ -1216,13 +1216,13 @@
             ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * R * .55 - Math.sin(a) * o, cy - Math.sin(a) * R * .55 + Math.cos(a) * o);
             ctx.lineTo(cx + Math.cos(a) * R * .5 - Math.sin(a) * o, cy + Math.sin(a) * R * .5 + Math.cos(a) * o); ctx.stroke();
         }
-        for (let k = 0; k < many; k++) {
-            const a = rand() * 6.283, d = R * (.04 + .7 * Math.pow(rand(), .65)) * (big > 1 ? 1.1 : 1), L = S * (.08 + rand() * .045) * big;
+        for (let k = 0; k < 210; k++) {
+            const a = rand() * 6.283, d = R * (.04 + .7 * Math.pow(rand(), .65)), L = S * (.08 + rand() * .045);
             leaves.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, dir: (d < R * .45 ? rand() * 6.283 : a + (rand() - .5) * 2.2), L, W: L * (.46 + rand() * .14), n: rand() });
         }
         leaves.sort((p, q) => q.y - p.y);
         for (const l of leaves) {
-            const t = Math.max(0, Math.min(1, .62 - (l.y - cy) / R * .42 + (l.n - .5) * (big > 1 ? .95 : .4))) * (1 - dark * .45);
+            const t = Math.max(0, Math.min(1, .62 - (l.y - cy) / R * .42 + (l.n - .5) * .4)) * (1 - dark * .45);
             ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.dir);
             leaf(ctx, l.L, l.W, tone(base, t, dark), tone(base, t * .55, dark));
             ctx.restore();
@@ -1295,16 +1295,39 @@
         fillCell(ctx, size, TexGen.leafCanopy(theme, seed, 256));
         return c;
     };
-    // The same for a tree seen whole (b1517): a spray is some sixty tufts, light and dark, with
-    // gaps between. At the size a tree has on the map finer leaves melt into one flat disc.
-    TexGen.boughAtlas = (theme, seed = 59, size = 512) => {
+    // A bough's end: twigs from the middle outward and leaves along both sides of each, so that
+    // no leaf hangs in the air. Leaves large and of many tones: at the size a tree has on the map
+    // small ones melt into one flat disc.
+    const boughSpray = (ctx, x0, y0, S, base, rand, dark) => {
+        const cx = x0 + S / 2, cy = y0 + S / 2, R = S * .485, leaves = [], N = 9;
+        const put = (x, y, dir, L) => leaves.push({ x, y, dir, L, W: L * (.36 + rand() * .1), n: rand() });
+        ctx.lineCap = 'round'; ctx.strokeStyle = tone([74, 66, 40], .4 - dark * .2, 0);
+        for (let k = 0; k < N; k++) {
+            const a = (k + rand() * .7) / N * 6.283, reach = R * (.68 + rand() * .16), bend = (rand() - .5) * .5;
+            const at = s => [cx + Math.cos(a + bend * s) * reach * s, cy + Math.sin(a + bend * s) * reach * s];
+            ctx.lineWidth = S * .012; ctx.beginPath(); ctx.moveTo(cx, cy);
+            for (let s = .25; s <= 1; s += .25) ctx.lineTo(...at(s));
+            ctx.stroke();
+            for (let j = 0; j < 5; j++) for (const hand of [-1, 1]) put(...at(.22 + j * .17), a + bend + hand * (.75 + rand() * .4), S * (.135 + rand() * .05) * (1 - j * .06));
+            put(...at(.97), a + bend, S * (.14 + rand() * .03));
+        }
+        for (let k = 0; k < 12; k++) put(cx + (rand() - .5) * R * .5, cy + (rand() - .5) * R * .5, rand() * 6.283, S * (.14 + rand() * .05));
+        leaves.sort((p, q) => (q.y - p.y) + (q.n - p.n) * S * .4);
+        for (const l of leaves) {
+            const t = Math.max(0, Math.min(1, .56 - (l.y - cy) / R * .3 + (l.n - .5) * .8)) * (1 - dark * .45);
+            ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.dir);
+            leaf(ctx, l.L, l.W, tone(base, t, dark), tone(base, t * .6, dark));
+            ctx.restore();
+        }
+    };
+    TexGen.boughAtlas = (theme, seed = 59, size = 1024) => {
         const c = canvas(size), ctx = c.getContext('2d'), base = (TREE_GREENS[theme] || TREE_GREENS.summer).map(v => v * 1.08);
-        inCell(ctx, size, CELLS.lit, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0, 62, 1.75));
-        inCell(ctx, size, CELLS.shade, (x, y, w) => broadleafSpray(ctx, x, y, w, base.map(v => v * .8), TexGen.rng(seed + 2), 1, 70, 1.75));
+        inCell(ctx, size, CELLS.lit, (x, y, w) => boughSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0));
+        inCell(ctx, size, CELLS.shade, (x, y, w) => boughSpray(ctx, x, y, w, base.map(v => v * .8), TexGen.rng(seed + 2), 1));
         fillCell(ctx, size, TexGen.leafCanopy(theme, seed, 256));
         return c;
     };
-    TexGen.needleAtlas = (theme, seed = 57, size = 512) => {
+    TexGen.needleAtlas = (theme, seed = 57, size = 1024) => {
         const leafGreen = TREE_GREENS[theme] || TREE_GREENS.summer, base = [leafGreen[0] * .5, leafGreen[1] * .68, leafGreen[2] * .52];   // a fir is near black-green (b1349)
         const c = canvas(size), ctx = c.getContext('2d');
         inCell(ctx, size, CELLS.lit, (x, y, w) => needleSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0));

@@ -914,34 +914,108 @@
     // Tuscan road, spruces after a snowfall. Drawn some 64 times when a land is first shown and
     // then only close to the camera, so they may cost what they cost: 2 to 4 thousand triangles.
 
-    // A crown of boughs: count of them over an ellipsoid (from its top down to `low`), each a
-    // flat heap of small sprays with its own light and shadow, the whole a little uneven.
+    // A skin over a grid of points (rows of equal length), lit smoothly: each corner's normal is
+    // that of the skin round it. outward(r, c): a direction it must face. closed: a row runs in a
+    // ring, its last point its first again.
+    const skinInto = (out, P, uv, outward, closed) => {
+        const base = out.positions.length / 3, R = P.length, W = P[0].length, less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
+            const left = closed && c === 0 ? W - 2 : Math.max(0, c - 1), right = closed && c === W - 1 ? 1 : Math.min(W - 1, c + 1), o = outward(r, c);
+            let n = cross3(less(P[r][right], P[r][left]), less(P[Math.min(R - 1, r + 1)][c], P[Math.max(0, r - 1)][c]));
+            if (Math.hypot(...n) < 1e-9) n = o;
+            if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) n = n.map(v => -v);
+            out.positions.push(...P[r][c]); out.normals.push(...norm3(n)); out.uvs.push(...uv(r, c));
+        }
+        const at = i => [0, 1, 2].map(k => out.positions[i * 3 + k]), facing = i => [0, 1, 2].map(k => out.normals[i * 3 + k]);
+        for (let r = 0; r + 1 < R; r++) for (let c = 0; c + 1 < W; c++) {
+            const i = base + r * W + c;
+            for (const [p, q, t] of [[i, i + 1, i + W], [i + 1, i + W + 1, i + W]]) {
+                const f = cross3(less(at(q), at(p)), less(at(t), at(p))), n = [p, q, t].map(facing).reduce((x, y) => [x[0] + y[0], x[1] + y[1], x[2] + y[2]]);
+                if (Math.hypot(...f) < 1e-9) continue;
+                if (f[0] * n[0] + f[1] * n[1] + f[2] * n[2] >= 0) out.indices.push(p, q, t); else out.indices.push(p, t, q);
+            }
+        }
+    };
+    // A trunk or a limb in one piece (b1518): a skin round a smooth curve through the points,
+    // its thickness given at each. It was a cylinder from joint to joint, and close to the camera
+    // every joint gaped. foot: how far its roots spread over the ground (a share of its radius).
+    // tile: the length of bark one picture covers; round: how often it goes round.
+    EngineMesh.limb = (points, radii, sides = 8, per = 3, foot = 0, tile = 1.6, round = 1) => {
+        const out = { positions: [], normals: [], uvs: [], indices: [] }, spine = [], thick = [], last = points.length - 1;
+        const curve = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+        for (let k = 0; k < last; k++) for (let j = 0; j < per + (k === last - 1 ? 1 : 0); j++) {
+            const q = [Math.max(0, k - 1), k, k + 1, Math.min(last, k + 2)], t = j / per;
+            spine.push([0, 1, 2].map(i => curve(...q.map(n => points[n][i]), t)));
+            thick.push(radii[k] + (radii[k + 1] - radii[k]) * t);
+        }
+        let side = null, way = 0; const ways = [], rows = spine.map((p, r) => {
+            const next = spine[Math.min(spine.length - 1, r + 1)], prev = spine[Math.max(0, r - 1)], along = norm3(next.map((v, i) => v - prev[i]));
+            if (r) way += Math.hypot(...p.map((v, i) => v - spine[r - 1][i]));
+            ways.push(way);
+            side = side || (Math.abs(along[0]) < .9 ? [1, 0, 0] : [0, 0, 1]);
+            const off = side[0] * along[0] + side[1] * along[1] + side[2] * along[2];
+            side = norm3(side.map((v, i) => v - along[i] * off));
+            const other = cross3(along, side), low = foot ? Math.pow(Math.max(0, 1 - Math.max(0, p[1]) / .62), 2) * foot : 0;
+            return Array.from({ length: sides + 1 }, (_, c) => {
+                const a = (c % sides) / sides * 6.28318, root = 1 + low * (.75 + .45 * Math.cos(a * 4 + 1) + .3 * Math.cos(a * 3 + points[last][0] * 9));
+                const x = Math.cos(a) * thick[r] * root, y = Math.sin(a) * thick[r] * root;
+                return p.map((v, i) => v + side[i] * x + other[i] * y);
+            });
+        });
+        skinInto(out, rows, (r, c) => [c / sides * round, ways[r] / tile], (r, c) => rows[r][c].map((v, i) => v - spine[r][i] + 1e-6), true);
+        return out;
+    };
+
+    // A spray of leaves: a card with its middle raised, so that it has a body from every side. A
+    // flat one is a floating dash when it is seen on edge.
+    const sprayInto = (out, rand, at, outward, size, n, cell, spread) => {
+        const face = norm3(outward.map((v, q) => v + (rand() - .5) * spread + (q === 1 ? .25 : 0)));
+        const side = norm3(cross3(face, Math.abs(face[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), up = cross3(side, face);
+        const spin = rand() * 6.283, s = size * (.85 + rand() * .4), base = out.positions.length / 3;
+        for (let k = 0; k < 5; k++) {
+            const a = spin + k * 1.5708, u = k < 4 ? Math.cos(a) * s * 1.414 : 0, v = k < 4 ? Math.sin(a) * s * 1.414 : 0, lift = k < 4 ? -.2 * s : .32 * s;
+            const off = [0, 1, 2].map(i => side[i] * u + up[i] * v);
+            out.positions.push(...at.map((c, i) => c + off[i] + face[i] * lift));
+            out.normals.push(...norm3(n.map((c, i) => c + off[i] / s * .35)));
+            out.uvs.push(...cellUv(cell, ...[[0, 0], [1, 0], [1, 1], [0, 1], [.5, .5]][k]));
+        }
+        for (let k = 0; k < 4; k++) out.indices.push(base + k, base + (k + 1) % 4, base + 4);
+    };
+
+    // A crown of boughs: count of them over an ellipsoid (from its top down to `low`; flatter
+    // beneath than above), each a flat heap of small sprays with its own light and shadow, the
+    // whole a little uneven. Inside it is leaves too, in shade: from the grass one looks up into it.
     const boughsInto = (out, rand, centre, radii, o) => {
-        const C = EngineMesh.LEAF_CELLS;
-        appendInto(out, intoCell(EngineMesh.sphere(1, 9, 6), C.fill, radii.map(v => v * .7)), centre);
+        const C = EngineMesh.LEAF_CELLS, squash = y => y < 0 ? .5 : 1;
+        appendInto(out, intoCell(EngineMesh.sphere(1, 8, 5), C.fill, radii.map((v, q) => v * (q === 1 ? .26 : .42))), [centre[0], centre[1] + radii[1] * .16, centre[2]]);
+        for (let k = 0; k < o.inner; k++) {
+            const y = 1 - (k + .5) / o.inner * 2, ring = Math.sqrt(1 - y * y), th = k * 2.39996, dir = [ring * Math.cos(th), y, ring * Math.sin(th)];
+            sprayInto(out, rand, centre.map((v, q) => v + dir[q] * radii[q] * .62 * (q === 1 ? squash(y) : 1)), dir, o.spray * 1.7, dir, C.shade, .7);
+        }
         for (let k = 0; k < o.count; k++) {
             const y = 1 - (k + .5) / o.count * (1 - o.low), ring = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.39996 + o.turn;
             const wave = 1 + .09 * Math.sin(th * 3 + o.turn * 2 + y * 4) + .06 * Math.sin(th * 5 - o.turn) + (rand() - .5) * o.uneven;
             const dir = norm3([ring * Math.cos(th), y, ring * Math.sin(th)]), R = o.size * (.75 + rand() * .55);
-            const c = centre.map((v, q) => v + dir[q] * Math.max(.1, radii[q] - R * (q === 1 ? .45 : .7)) * wave);
+            const c = centre.map((v, q) => v + dir[q] * Math.max(.1, radii[q] - R * (q === 1 ? .45 : .7)) * wave * (q === 1 ? squash(y) : 1));
             for (let l = 0; l < o.sprays; l++) {
-                const ly = 1 - (l + .5) / o.sprays * 1.55, lr = Math.sqrt(Math.max(0, 1 - ly * ly)), la = l * 2.39996 + k;
+                const ly = 1 - (l + .5) / o.sprays * 1.8, lr = Math.sqrt(Math.max(0, 1 - ly * ly)), la = l * 2.39996 + k;
                 const out_ = [lr * Math.cos(la), ly, lr * Math.sin(la)];
-                if (out_[0] * dir[0] + out_[1] * dir[1] + out_[2] * dir[2] < -.55) continue;   // inside the crown: never seen
+                if (out_[0] * dir[0] + out_[1] * dir[1] + out_[2] * dir[2] < -.45) continue;   // inside the crown: never seen
                 const at = [c[0] + out_[0] * R, c[1] + out_[1] * R * .52, c[2] + out_[2] * R], n = norm3(out_.map((v, q) => v * .8 + dir[q] * .2));
-                clumpInto(out, rand, at, norm3(out_.map((v, q) => v + dir[q] * .3)), o.spray, 1, () => n, ly < o.dark || Math.hypot(...at.map((v, q) => (v - centre[q]) / radii[q])) < o.deep, 1.5, 0, .5);
+                const deep = ly < o.dark || dir[1] < -.45 || Math.hypot(...at.map((v, q) => (v - centre[q]) / (radii[q] * (q === 1 ? squash(v - centre[q]) : 1)))) < o.deep;
+                sprayInto(out, rand, at, norm3(out_.map((v, q) => v + dir[q] * .3)), o.spray, n, deep ? C.shade : C.lit, 1.1);
             }
         }
         return out;
     };
     // An oak: one broad dome on a short trunk, wider than it is high.
     EngineMesh.oakDome = (variant = 0) => boughsInto({ positions: [], normals: [], uvs: [], indices: [] }, cardRng(variant * 57 + 19),
-        [.05 * (variant - 1.5), 3.0, 0], [2.18, 1.42 + variant * .05, 2.06], { count: 30, low: -.5, turn: variant * 1.3, size: .66, sprays: 28, spray: .26, dark: .05, deep: .86, uneven: .3 });
+        [.05 * (variant - 1.5), 3.0, 0], [2.18, 1.42 + variant * .05, 2.06], { count: 38, low: -.9, inner: 44, turn: variant * 1.3, size: .66, sprays: 26, spray: .27, dark: -.05, deep: .86, uneven: .3 });
     // An olive: low, broad and open, of smaller boughs.
     EngineMesh.oliveDome = (variant = 0) => {
         const out = { positions: [], normals: [], uvs: [], indices: [] }, rand = cardRng(variant * 41 + 7), lean = (variant - 1.5) * .12;
         [[lean - .85, 2.35, .3, 1.15], [lean + .9, 2.3, -.3, 1.1], [lean + .05, 2.75, .45, 1.2]].forEach(([x, y, z, r], j) =>
-            boughsInto(out, rand, [x, y, z], [r, r * .66, r * .95], { count: 15, low: -.6, turn: variant + j * 2, size: .5, sprays: 22, spray: .21, dark: 0, deep: .72, uneven: .2 }));
+            boughsInto(out, rand, [x, y, z], [r, r * .66, r * .95], { count: 16, low: -.9, inner: 14, turn: variant + j * 2, size: .5, sprays: 18, spray: .21, dark: -.05, deep: .72, uneven: .2 }));
         return out;
     };
     // A cypress: a flame, broadest at a third of its height and drawn to a point, of small
@@ -976,49 +1050,60 @@
         }
         return { list, H, rand };
     };
+    // Half the width of a branch's needles at s of its length, 0 to 1.
+    const needleWidth = (b, s) => (.12 + b.L * .2) * (s < .55 ? .62 + s * .7 : 1 - Math.pow((s - .55) / .52, 2) * .82);
     EngineMesh.spruceNeedles = (variant = 0, tall = false) => {
         const C = EngineMesh.LEAF_CELLS, S = spruceBranches(variant, tall), out = { positions: [], normals: [], uvs: [], indices: [] }, rows = [];
-        // The dark inside, so that no light shows through the tree.
-        for (let r = 0; r <= 5; r++) rows.push(Array.from({ length: 8 }, (_, c) => { const a = c / 7 * 6.283, R = (tall ? .72 : .92) * Math.pow(1 - r / 5, .85); return { p: [Math.cos(a) * R, .55 + r / 5 * (S.H - .9), Math.sin(a) * R], n: [Math.cos(a), .4, Math.sin(a)], uv: cellUv(C.fill, c / 7, r / 5) }; }));
+        // The dark inside, a narrow one: what is seen between the branches is more branches.
+        for (let r = 0; r <= 4; r++) rows.push(Array.from({ length: 8 }, (_, c) => { const a = c / 7 * 6.283, R = (tall ? .34 : .42) * Math.pow(1 - r / 4, .85); return { p: [Math.cos(a) * R, .75 + r / 4 * (S.H - 1.1), Math.sin(a) * R], n: [Math.cos(a), .1, Math.sin(a)], uv: cellUv(C.shade, .3 + c / 7 * .4, .45 + r / 40) }; }));
         gridInto(out, rows);
+        // A branch's needles: a low roof along it, its ridge the branch.
+        const roof = (cell, spine, half, side, pitch, d, up) => [-1, 1].forEach(hand => {
+            for (let k = 0; k + 1 < spine.length; k++) {
+                const P = [spine[k], spine[k + 1], spine[k + 1], spine[k]].map((p, q) => { const w = q < 2 ? 0 : half[q === 2 ? k + 1 : k]; return [p[0] + side[0] * w * hand, p[1] - w * pitch, p[2] + side[2] * w * hand]; });
+                const ridge = norm3([d[0] * .5, up, d[2] * .5]), eave = norm3([d[0] * .5 + side[0] * hand * .8, up * .7, d[2] * .5 + side[2] * hand * .8]), u = n => n / (spine.length - 1);
+                cardInto(out, P, [[u(k), .5], [u(k + 1), .5], [u(k + 1), .5 + hand * .5], [u(k), .5 + hand * .5]].map(([x, y]) => cellUv(cell, x, y)), [ridge, ridge, eave, eave]);
+            }
+        });
         for (const b of S.list) {
-            const side = [-b.d[2], 0, b.d[0]], half = .13 + b.L * .20, sp = [.12, .6, 1.06].map(b.at), n = norm3([b.d[0] * .8, .75, b.d[2] * .8]);
-            stripInto(out, C.lit, sp, [half * .8, half, half * .7].map(h => side.map(v => v * h)), () => n);
+            const side = [-b.d[2], 0, b.d[0]], along = [.04, .4, .75, 1.07];
+            roof(C.lit, along.map(b.at), along.map(s => needleWidth(b, s) * 1.18), side, .55, b.d, .8);
             // Twigs hanging beneath it.
-            stripInto(out, C.shade, [.3, 1.02].map(b.at), [half * .75, half * .6].map(h => [side[0] * h * .35, -h, side[2] * h * .35]), () => norm3([b.d[0], .15, b.d[2]]));
+            const hang = [.12, .6, 1].map(b.at), drop = [.75, 1, .5].map(v => v * (.1 + b.L * .16));
+            for (let k = 0; k < 2; k++) cardInto(out, [hang[k], hang[k + 1], [hang[k + 1][0], hang[k + 1][1] - drop[k + 1], hang[k + 1][2]], [hang[k][0], hang[k][1] - drop[k], hang[k][2]]],
+                [[k / 2, .52], [(k + 1) / 2, .52], [(k + 1) / 2, 1], [k / 2, 1]].map(([x, y]) => cellUv(C.shade, x, y)), Array(4).fill(norm3([b.d[0] + side[0] * .4, .1, b.d[2] + side[2] * .4])));
+            // Behind and below it a shorter one in the shade, half way to its neighbour.
+            const a = b.a + .3, d = [Math.cos(a), 0, Math.sin(a)], y = b.at(0)[1] - .17, L = b.L * .72;
+            roof(C.shade, [.1, .55, 1].map(s => [d[0] * L * s, y - L * .3 * s * s, d[2] * L * s]), [.6, 1, .4].map(v => v * (.12 + b.L * .2)), [-d[2], 0, d[0]], .3, d, .4);
         }
-        stripInto(out, C.lit, [[0, S.H - .7, 0], [0, S.H + .1, 0]], [[.13, 0, 0], [.05, 0, 0]], () => [0, .6, .8]);
-        stripInto(out, C.lit, [[0, S.H - .7, 0], [0, S.H + .1, 0]], [[0, 0, .13], [0, 0, .05]], () => [.8, .6, 0]);
+        const tip = S.H - .75;
+        for (let k = 0; k < 3; k++) { const a = k * 1.047, w = [Math.cos(a) * .16, 0, Math.sin(a) * .16]; stripInto(out, C.lit, [[0, tip, 0], [0, S.H + .08, 0]], [w, w.map(v => v * .35)], () => norm3([-w[2], .1, w[0]])); }
         return out;
     };
+    // The snow on them: on each branch one soft back of it, draped over the ridge, broad and
+    // narrow by turns and thin toward its ends; here and there it has slid off and green shows.
     EngineMesh.spruceSnow = (variant = 0, tall = false) => {
         const S = spruceBranches(variant, tall), rand = cardRng(variant * 71 + 11), out = { positions: [], normals: [], uvs: [], indices: [] };
-        // A pad of snow: a low back of six sides lying along d, bowed down at its far end.
-        const lump = (c, d, long, wide, high, drop = .3) => {
-            const base = out.positions.length / 3, side = [-d[2], 0, d[0]];
-            out.positions.push(c[0], c[1] + high, c[2]); out.normals.push(d[0] * .1, 1, d[2] * .1); out.uvs.push(.5, .5);
-            for (let k = 0; k < 6; k++) {
-                const a = k / 6 * 6.283, r = .82 + rand() * .36, u = Math.cos(a) * long * r, v = Math.sin(a) * wide * r;
-                out.positions.push(c[0] + d[0] * u + side[0] * v, c[1] - high * .5 - u * drop, c[2] + d[2] * u + side[2] * v);
-                out.normals.push(...norm3([d[0] * Math.cos(a) + side[0] * Math.sin(a), .8, d[2] * Math.cos(a) + side[2] * Math.sin(a)])); out.uvs.push(.5, .5);
+        const drape = (from, to, at, d, width, high, pitch) => {
+            const side = [-d[2], 0, d[0]], rows = [], N = 6;
+            for (let r = 0; r <= N; r++) {
+                const q = .5 - .5 * Math.cos(r / N * Math.PI), s = from + (to - from) * q, full = Math.pow(Math.sin(Math.PI * (.015 + q * .97)), .5), p = at(s), h = high * full * (r % 2 ? 1.2 : .8) * (.8 + rand() * .4), w = width(s) * full;
+                const wl = w * (.55 + rand() * .75), wr = w * (.55 + rand() * .75);   // lumps, not a petal
+                rows.push([-1, -.72, 0, .72, 1].map((c, k) => {
+                    const off = c * (c < 0 ? wl : wr);
+                    return [p[0] + side[0] * off, p[1] - Math.abs(off) * pitch + [-.03, .68 * h, h, .68 * h, -.03][k] + .02, p[2] + side[2] * off];
+                }));
             }
-            for (let k = 0; k < 6; k++) out.indices.push(base, base + 1 + (k + 1) % 6, base + 1 + k);
+            skinInto(out, rows, () => [.5, .5], () => [d[0] * .2, 1, d[2] * .2], false);
         };
-        // On each branch one long back to its tip and a finger to either side; here and there
-        // it has slid off, and the green shows.
         for (const b of S.list) {
-            const g = .8 + b.rand * .45, turned = a => { const cs = Math.cos(a), sn = Math.sin(a); return [b.d[0] * cs - b.d[2] * sn, 0, b.d[0] * sn + b.d[2] * cs]; };
-            const pad = (s, a, long, wide) => {
-                const at = b.at(s), d = turned(a), off = a ? b.L * .13 * Math.sign(a) : 0;
-                lump([at[0] - b.d[2] * off, at[1] + .045, at[2] + b.d[0] * off], d, long * g, wide * g, .075 * g, .12 + s * .38);
-            };
-            const bare = rand();
-            if (bare > .1) pad(.48, 0, b.L * .24 + .05, .07 + b.L * .055);
-            if (bare < .9) pad(.86, 0, b.L * .19 + .06, .075 + b.L * .06);
-            if (rand() > .25) pad(.66, .75, b.L * .17 + .05, .05 + b.L * .045);
-            if (rand() > .25) pad(.66, -.75, b.L * .17 + .05, .05 + b.L * .045);
+            if (b.rand < .07) continue;
+            const from = .14 + rand() * .16, high = (.04 + b.L * .035) * (.8 + b.rand * .5), split = b.L > .7 && rand() < .45 ? .5 + rand() * .12 : 0;
+            const width = s => needleWidth(b, s) * (.5 + b.rand * .2);
+            if (split) { drape(from, split, b.at, b.d, width, high, .5); drape(split - .02, (.86 + b.rand * .1), b.at, b.d, width, high, .5); }
+            else drape(from, (.86 + b.rand * .1), b.at, b.d, width, high * 1.1, .5);
         }
-        lump([0, S.H - .28, 0], [1, 0, 0], .1, .1, .16);
+        appendInto(out, { ...EngineMesh.sphere(1, 7, 4), positions: EngineMesh.sphere(1, 7, 4).positions.map((v, i) => v * [.075, .13, .075][i % 3]) }, [0, S.H - .16, 0]);
         return out;
     };
 
@@ -1041,10 +1126,11 @@
             // A lying crown's clumps sit just out on its core (.74 of the outline): the oakling's
             // and the bush's on the ball, the olive's on the lobed canopy. The others' stand on
             // the lobed outline, a ball's too (the young acacia's).
-            const at = T ? .8 : .94, centre = T && !lobed ? [r * Math.cos(th) * at, y * at, r * Math.sin(th) * at] : crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * at);
+            // A bush's and a desert pad's further in and flatter (b1518): on edge they stood out as loose leaves.
+            const at = kind === 2 ? .74 : .8, centre = T && !lobed ? [r * Math.cos(th) * at, y * at, r * Math.sin(th) * at] : crownPoint(r * Math.cos(th), y, r * Math.sin(th), variant).map(v => v * at);
             const normal = p => { const o = norm3(p), l = norm3(p.map((w, i) => w - centre[i] * .7)); return norm3(o.map((v, i) => v * .55 + l[i] * .45)); };
-            if (T) clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, .7, 0, .5);
-            else clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, kind === 3 ? .7 : 1.4);
+            if (T) clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, kind === 2 ? .45 : .7, 0, .5);
+            else clumpInto(out, rand, centre, norm3(centre), size, per, normal, centre[1] < -.2, kind === 3 ? .6 : .8);
         }
         return out;
     };
@@ -1220,29 +1306,30 @@
             const forward=m.cross(right,up),mid=a.map((v,i)=>(v+b[i])/2);
             parts.push({kind:'cylinder',args:[r1,r0,length,6],m:[...right,0,...up,0,...forward,0,...mid,1]});
         };
+        // A trunk or a limb in one piece (EngineMesh.limb).
+        const limb=(points,radii,...how)=>add('limb',[points,radii,...how],'bark',[0,0,0]);
         if(posing&&POSING.has(style)) {
             // The trunk alone, or the crown alone (see the crowns that stand for their photographs).
             if(style==='oak') {
-                const top=[.05*(variant-1.5),1.75,0];
-                branch([0,-.05,0],[0,.45,0],.62,.42);branch([0,.45,0],top,.42,.33);
+                const x=.05*(variant-1.5),bow=.1*Math.cos(variant*2.1);
+                limb([[0,-.12,0],[0,.08,0],[.01,.3,0],[bow*.6,.8,.03],[x+bow*.5,1.45,.05],[x,2.3,0],[x-.1,3.3,.1]],[.4,.4,.37,.32,.29,.2,.07],10,2,.85,1.7,2);
                 for(let k=0;k<6;k++) {
-                    const a=k*1.047+variant*.9,knee=[Math.cos(a)*.95,2.45+(k%2)*.25,Math.sin(a)*.9];
-                    branch([top[0],top[1]-.25+(k%3)*.1,top[2]],knee,.2,.13);
-                    branch(knee,[Math.cos(a+.2)*1.5,3.0+(k%2)*.45,Math.sin(a+.2)*1.4],.13,.05);
+                    const a=k*1.047+variant*.9+(k%2)*.25,h=1.2+(k%3)*.17,c=Math.cos(a),s=Math.sin(a),out=1.35+(k%2)*.25;
+                    limb([[x+bow*.5,h-.3,.04],[x+c*.2,h,s*.2],[c*.62,h+.5,s*.6],[c*out*.8+s*.12,h+.95,s*out*.75-c*.12],[c*out,h+1.5,s*out*.95]],[.2,.19,.13,.085,.03],6,2,0,1.3);
                 }
-                branch(top,[top[0],3.6,.1],.27,.1);
                 add('oakDome',[variant],'foliage',[0,0,0]);
             } else if(style==='olive') {
-                const lean=(variant-1.5)*.12,fork=[lean,1.1,.05];
-                branch([0,-.05,0],[0,.3,0],.46,.33);branch([0,.3,0],fork,.33,.24);
-                for(const tip of [[lean-.85,2.2,.3],[lean+.9,2.15,-.3],[lean+.05,2.5,.45]])branch(fork,tip,.19,.08);
+                const lean=(variant-1.5)*.12,twist=variant%2?1:-1;
+                limb([[0,-.12,0],[0,.08,0],[.05*twist,.32,.03],[.1*twist,.72,-.05],[lean,1.12,.05]],[.3,.3,.27,.23,.21],10,2,.8,1.4,2);
+                [[lean-.85,2.3,.3],[lean+.9,2.25,-.3],[lean+.05,2.65,.45]].forEach((tip,k)=>
+                    limb([[.09*twist,.78,-.04],[lean+(tip[0]-lean)*.1,1.12,.05+tip[2]*.1],[lean+(tip[0]-lean)*.5+.08*twist,1.55,tip[2]*.45],tip],[.19,.18,.12,.05],6,2,0,1.2));
                 add('oliveDome',[variant],'foliage',[0,0,0]);
             } else if(style==='cypress') {
-                branch([0,-.05,0],[0,1.5,0],.2,.13);
+                limb([[0,-.12,0],[0,.08,0],[.01,.35,0],[0,.8,0],[0,1.6,0]],[.17,.17,.15,.13,.1],8,1,.6,1.4);
                 add('cypressFlame',[variant],'foliage',[0,0,0]);
             } else {
                 const tall=style==='tallpine';
-                branch([0,-.05,0],[0,tall?5.4:4.4,0],.25,.05);
+                limb([[0,-.12,0],[0,.08,0],[0,.35,0],[0,1.2,0],[0,tall?5.6:4.6,0]],[.23,.23,.2,.17,.03],7,1,.6,1.6);
                 add('spruceNeedles',[variant,tall],'foliage',[0,0,0]);
                 add('spruceSnow',[variant,tall],'snow',[0,0,0]);
             }
@@ -1277,11 +1364,9 @@
                 add('leafCrown',[(variant+j)%4,'olive'],'foliage',[tip[0]*1.06,tip[1]+.2,tip[2]*1.06],[1.42-j*.07,.74,1.28]);   // a little lower: the cards stand out past the crown
             });
         } else if(style==='palm') {
-            // A bent trunk in three lengths, a heart, and sixteen fronds that rise and then hang.
+            // A bent trunk (one piece since b1518), a heart, and sixteen fronds that rise and then hang.
             const bend=.18+variant*.05,top=[bend*2.6,4.3+variant*.3,.1];
-            branch([0,0,0],[bend*.6,1.5,0],.24,.19);
-            branch([bend*.6,1.5,0],[bend*1.6,3.0,.05],.19,.15);
-            branch([bend*1.6,3.0,.05],top,.15,.12);
+            limb([[0,-.1,0],[bend*.02,.3,0],[bend*.5,1.4,0],[bend*1.5,2.9,.05],top],[.27,.21,.18,.15,.13],8,2,.25,1.5);
             add('sphere',[1,6,4],'bark',top,[.26,.22,.26]);
             // Twelve fronds (b1349): the young ones high and upright in the middle, the old ones
             // low and hanging.
@@ -1294,23 +1379,24 @@
             // A thorn bush grown to a small tree: three thin stems under two flat pads of leaves.
             for(let j=0;j<3;j++) {
                 const a=j*2.094+variant;
-                branch([Math.cos(a)*.12,0,Math.sin(a)*.12],[Math.cos(a)*.7,1.6+j*.12,Math.sin(a)*.7],.09,.04);
+                limb([[Math.cos(a)*.1,-.05,Math.sin(a)*.1],[Math.cos(a+.3)*.26,.6,Math.sin(a+.3)*.26],[Math.cos(a)*.7,1.84+j*.06,Math.sin(a)*.7]],[.095,.07,.035],6,2,.3,1.1);
             }
             add('leafCrown',[variant,false],'foliage',[0,1.9,0],[1.5,.3,1.3]);
             add('leafCrown',[(variant+1)%4,false],'foliage',[.5,2.08,.3],[.9,.22,.8]);
         } else {
             const desert=style==='desert',lean=(variant-1.5)*.09;
-            branch([0,0,0],[lean,2.4,0],.3,.15);
-            branch([lean,2.4,0],[lean*.8,3.8,.1],.15,.035);
+            // Trunk and boughs each in one piece (b1518), every bough grown out of the trunk's inside.
+            limb([[0,-.12,0],[0,.1,0],[lean*.2+.03,.7,.03],[lean,2.3,0],[lean*.8,3.85,.1]],[.24,.24,.2,.14,.02],8,2,.7,1.6);
             for(let j=0;j<5;j++) {
                 const a=j*2.399+variant*.7,y=1.5+j*.29;
                 const reach=(desert?1.8:1.35)+(j%2)*.3;
-                const start=[lean*y/2.4,y,0],joint=[Math.cos(a)*reach*.65,y+.85,Math.sin(a)*reach*.65];
+                const joint=[Math.cos(a)*reach*.65,y+.85,Math.sin(a)*reach*.65];
                 const tip=[Math.cos(a)*reach,y+(desert?1.25:1.7),Math.sin(a)*reach];
-                branch(start,joint,.12,.065);branch(joint,tip,.065,.012);
-                const split=[joint[0]+Math.cos(a+.8)*.65,joint[1]+.75,joint[2]+Math.sin(a+.8)*.65];
-                branch(joint,split,.045,.009);
-                branch(tip,[tip[0]+Math.cos(a-.7)*.38,tip[1]+.4,tip[2]+Math.sin(a-.7)*.38],.018,.004);
+                limb([[lean*y/2.4,y-.25,0],[Math.cos(a)*reach*.2,y+.22,Math.sin(a)*reach*.2],joint,tip],[.11,.095,.055,.01],young?4:6,young?1:2,0,1.2);
+                if(!young) {
+                    const split=[joint[0]+Math.cos(a+.8)*.65,joint[1]+.75,joint[2]+Math.sin(a+.8)*.65],mid=joint.map((v,i)=>v*.97+tip[i]*.03);
+                    limb([mid,[joint[0]+Math.cos(a+.5)*.3,joint[1]+.42,joint[2]+Math.sin(a+.5)*.3],split],[.04,.028,.006],4,1,0,1);
+                }
                 if(desert && (j+variant)%3!==0)add('leafCrown',[(j+variant)%4,young?'young':false],'foliage',tip,[.64,.27,.55]);
             }
         }

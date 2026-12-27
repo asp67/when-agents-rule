@@ -67,3 +67,28 @@ test('thin trees are drawn as they are, and never photographed', () => {
     assert.match(src, /TREES\[land\]\.filter\(k => !EngineRenderer\.TREE_LOOK\[k\]\.plain\)/);
     assert.equal((src.match(/if \(!(?:look|EngineRenderer\.TREE_LOOK\[kind\])\.plain\) e\.photo = /g) || []).length, 2);
 });
+
+// asp67 with the camera in the grass, 27 December 2026: "not a fan of the trunks".
+test('a limb is one closed skin: no gap at a joint, every side facing out', () => {
+    const pts = [[0, 0, 0], [.2, 1, 0], [.9, 1.8, .2], [1, 3, 0]], m = Mesh.limb(pts, [.4, .3, .2, .05], 8, 3, .5), W = 9, P = m.positions;
+    const at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], rows = P.length / 3 / W;
+    assert.equal(rows, 10);
+    for (let r = 0; r < rows; r++) assert.ok(Math.hypot(...at(r * W).map((v, k) => v - at(r * W + W - 1)[k])) < 1e-9, 'ring ' + r + ' closes');
+    for (let i = 0; i < m.indices.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map(k => at(m.indices[i + k])), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+        const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], n = [0, 1, 2].map(k => m.normals[m.indices[i] * 3 + k]);
+        assert.ok(f[0] * n[0] + f[1] * n[1] + f[2] * n[2] >= -1e-9, 'triangle ' + i / 3);
+    }
+});
+
+test('a trunk is never photographed, and a tree near the camera is not either', () => {
+    const src = fs.readFileSync(path.join(root, 'js/engine/gamerenderer.js'), 'utf8');
+    assert.match(src, /if \(tex === 'worldBark'\) return \{\};/);
+    assert.equal((src.match(/en\.texName !== 'shadow' && en\.texName !== 'worldBark'/g) || []).length, 2, 'grown and young: the bark is drawn at every distance');
+    const body = src.slice(src.indexOf('        _woodNear(c, closing) {'), src.indexOf('        // The standing trees of a chunk as entries'));
+    const { near } = vm.runInNewContext('({ near: function ' + body.trim().replace('_woodNear', '') + ' })', { Math });
+    const cam = { _cam: { localEye: [0, 20, 0] }, _halfH: 10 }, wood = (x, z) => ({ x, z, members: [{ shown: true, photo: { x, z } }] });
+    assert.ok(near.call(cam, wood(0, 12), .5) > 1, 'right before the camera, though it looks far away');
+    assert.ok(near.call(cam, wood(0, 60), .5) < 1);
+    assert.equal(near.call(cam, wood(0, 400), .5), 0);
+});

@@ -19,9 +19,9 @@
 // The trees themselves are drawn where a photograph would be stretched (see `near`), and
 // everywhere on a machine without WebGL 2. Pictures only: no rule knows about any of this.
 (function () {
-    // TILE: a photograph's edge in texels. STEPS: how often a line of sight is asked again how
+    // TILE: a photograph's edge in texels (the shape's is half that). STEPS: how often a line of sight is asked again how
     // deep the tree lies. SURE: how fast a photograph that disagrees about it loses its say.
-    const VIEWS = 8, TILE = 192, RINGS = 8, SIDES = 8, FILL = 0.86, STEPS = 2, SURE = '16.0';
+    const VIEWS = 8, TILE = 256, RINGS = 8, SIDES = 8, FILL = 0.86, STEPS = 2, SURE = '16.0';
     const VARIANTS = [0, 3];                 // of the four shapes a kind is built in
     const COLS = 3, DARK = '0.46', BRIGHT = '1.1';     // a leaf that sees none of the sky, and all of it
     const T = { VIEWS, TILE, RINGS, SIDES, VARIANTS };
@@ -39,7 +39,7 @@
     // tree reaches from its axis there, so that a straight wall between two rings has all of
     // it inside. Returns { rings: [[radius, height] ...], cy, R }: also the ball round it.
     T.hull = parts => {
-        let top = 0, low = 0;
+        let top = 0, low = Infinity;
         const each = fn => { for (const p of parts) { const v = p.mesh.positions, m = p.model; for (const i of p.mesh.indices) fn(
             m[0]*v[i*3]+m[4]*v[i*3+1]+m[8]*v[i*3+2]+m[12], m[1]*v[i*3]+m[5]*v[i*3+1]+m[9]*v[i*3+2]+m[13], m[2]*v[i*3]+m[6]*v[i*3+1]+m[10]*v[i*3+2]+m[14]); } };
         each((x, y) => { top = Math.max(top, y); low = Math.min(low, y); });
@@ -139,7 +139,7 @@
         vec3 found(vec4 at, vec2 more) {
             vec2 go = vec2(at.w, more.x); float t = 0.0;
             for (int i = 0; i < ${STEPS}; i++)
-                t = clamp((at.z + 1.0 - 2.0*texture2D(uPhotoShape, at.xy - go*t, 0.5).b)/more.y, 0.0, 2.0);
+                t = clamp((at.z + 1.0 - 2.0*texture2D(uPhotoShape, at.xy - go*t).b)/more.y, 0.0, 2.0);
             return vec3(at.xy - go*t, t);
         }`;
     const vertex = () => `
@@ -371,14 +371,13 @@
             drop() { if (self.sheet) { gl.deleteTexture(self.sheet.colour); gl.deleteTexture(self.sheet.shape); self.sheet = null; } },
             take(key, kinds, partsOf, tile = TILE) {
                 self.drop();
-                const one = VIEWS * tile, big = one * 2, W = one * COLS, H = one * VARIANTS.length, started = performance.now();
+                const one = VIEWS * tile, W = one * COLS, H = one * VARIANTS.length, started = performance.now();
                 const hull = new Float32Array(SLOTS * RINGS * 2), slots = new Float32Array(SLOTS * 4), sheet = { key, kinds, tile, hull, slots, scale: [1 / COLS, 1 / VARIANTS.length] };
-                const colour = texture(W, H, true), shape = texture(W, H, true), room = [texture(big, big), texture(big, big)], depth = gl.createRenderbuffer(), draw = gl.createFramebuffer(), into = gl.createFramebuffer();
-                gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-                gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, big, big);
+                const rooms = [one * 1.5, one], colour = texture(W, H, true), shape = texture(W / 2, H / 2, true), room = rooms.map(n => texture(n, n)), depths = rooms.map(() => gl.createRenderbuffer()), draw = gl.createFramebuffer(), into = gl.createFramebuffer();
+                rooms.forEach((n, i) => { gl.bindRenderbuffer(gl.RENDERBUFFER, depths[i]); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, n, n); });
                 gl.bindFramebuffer(gl.FRAMEBUFFER, draw);
                 gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, room[0], 0);
-                gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+                gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depths[0]);
                 const cull = gl.isEnabled(gl.CULL_FACE), blend = gl.isEnabled(gl.BLEND);
                 gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE0);
                 let ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
@@ -391,6 +390,8 @@
                         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, asShape ? null : room[1]); gl.activeTexture(gl.TEXTURE0);
                         gl.bindFramebuffer(gl.FRAMEBUFFER, draw);
                         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, room[asShape], 0);
+                        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depths[asShape]);
+                        const big = rooms[asShape], small = asShape ? one / 2 : one;
                         gl.viewport(0, 0, big, big);
                         gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
                         gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -409,10 +410,10 @@
                                 GLCore.drawMesh(gl, take, p.buf);
                             }
                         }
-                        // Four samples to a texel: half the size, onto its place on the sheet.
+                        // Several samples to a texel: smaller, onto its place on the sheet.
                         gl.bindFramebuffer(gl.FRAMEBUFFER, into);
                         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
-                        gl.viewport(k * one, v * one, one, one);
+                        gl.viewport(k * small, v * small, small, small);
                         gl.disable(gl.DEPTH_TEST);
                         const press = asShape ? fill : half;
                         gl.useProgram(press); gl.bindTexture(gl.TEXTURE_2D, room[asShape]); gl.uniform1i(press.uniforms.uTex, 0);
@@ -422,7 +423,7 @@
                     for (const p of ready) GLCore.deleteMeshBuffers(gl, p.buf);
                 }
                 gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-                gl.deleteFramebuffer(draw); gl.deleteFramebuffer(into); gl.deleteRenderbuffer(depth); for (const t of room) gl.deleteTexture(t);
+                gl.deleteFramebuffer(draw); gl.deleteFramebuffer(into); for (const d of depths) gl.deleteRenderbuffer(d); for (const t of room) gl.deleteTexture(t);
                 gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
                 if (cull) gl.enable(gl.CULL_FACE);
                 if (blend) gl.enable(gl.BLEND);
