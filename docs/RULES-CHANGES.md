@@ -6,14 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
-## Build 1516: trees drawn from photographs of themselves (27 December 2026)
+## Build 1517: trees drawn from photographs of themselves (27 December 2026)
 
 **No rule, prompt or model-facing text changed.** The same trees stand in the same places.
 
 - **Each kind of tree is photographed from 64 directions when a land is first drawn**, and a tree on the map is a hull of some 118 triangles that wears the photographs taken from nearest the camera. It was 1,500 to 3,000 triangles. Light, shadows, felling and the model's view work as before.
-- Broadleaf crowns are heaps of leafy tufts with hollows between them, and young trees are small grown ones. A kind stands in two shapes instead of four.
+- **Oak, olive, cypress and spruce are new**, after photographs of real ones: the oak one broad dome of boughs, the cypress a narrow flame, the spruce with its snow lying along the branches. The oak is no wider than before. Young trees are small grown ones, and a kind stands in two shapes instead of four.
+- Bare trees and palms are drawn as they are at every distance. They are thin, and a photograph tears a twig.
 - Close to the camera Balanced and High draw the trees themselves; Low keeps the photographs. Without WebGL 2, or with `?photos=0`, every tree is drawn as in build 1515.
-- Measured on an integrated graphics chip at 1920x1080: a town on Low 57 to 37 ms a frame, the whole map 71 to 49. Close up on Balanced it costs 2 ms more.
+- Measured on an integrated graphics chip at 1920x1080 on Low, a frame: summer town 56 to 37 ms, whole map 71 to 49; winter town 43 to 35, whole map 56 to 49; desert about the same.
+- (Build 1516 was a trial of this and never published. Its photographs stood double when the camera tilted.)
 
 ## Build 1515: the legionary carries his pilum (26 December 2026)
 

@@ -909,34 +909,118 @@
         return out;
     };
 
-    // The crown that stands for its photographs (js/engine/treephotos.js): the same masses in
-    // the same places, but each a heap of leafy tufts with hollows between, every tuft rounded
-    // for the light. Some twenty times the leaves of the crown on the map; it is drawn once.
-    // masses: [x, y, z, radius]; squash: how flat a mass lies.
-    const tuftedCrown = (masses, variant, squash, lobed) => {
-        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 57 + 19), out = { positions: [], normals: [], uvs: [], indices: [] };
-        for (const [mx, my, mz, r] of masses) {
-            const m = [mx, my, mz], tufts = Math.round(EngineMesh.TUFTS.per * (lobed ? 1.5 : 1));
-            appendInto(out, intoCell(EngineMesh.sphere(1, 9, 6), C.fill, [r * .68, r * .6 * squash, r * .68]), m);
-            for (let k = 0; k < tufts; k++) {
-                const y = .97 - (k + .5) / tufts * 1.72, ring = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.39996 + variant * 1.3 + mx * 3 + (rand() - .5) * .5;
-                const dir = norm3([ring * Math.cos(th), y, ring * Math.sin(th)]), R = r * EngineMesh.TUFTS.size * (.78 + rand() * .5) * (lobed ? .8 : 1);
-                const edge = lobed ? crownPoint(dir[0], dir[1], dir[2], variant) : dir;
-                const c = m.map((v, q) => v + edge[q] * (r - R * .8) * (q === 1 ? squash * .94 : .98) * (.9 + rand() * .16));
-                const leaves = EngineMesh.TUFTS.leaves, low = y < -.35;
-                for (let l = 0; l < leaves; l++) {
-                    const ly = 1 - (l + .5) / leaves * 1.7, lr = Math.sqrt(Math.max(0, 1 - ly * ly)), la = l * 2.39996 + k;
-                    // Round the way out of the mass, not round the vertical.
-                    const side = norm3(cross3(dir, Math.abs(dir[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), up = cross3(side, dir);
-                    const o = norm3(dir.map((v, q) => v * ly + side[q] * lr * Math.cos(la) + up[q] * lr * Math.sin(la)));
-                    const at = c.map((v, q) => v + o[q] * R * .72), normal = () => norm3(o.map((v, q) => v * .62 + dir[q] * .38));
-                    clumpInto(out, rand, at, o, R * .5, 1, normal, low || rand() < .16, 1.1, .5, .3);
-                }
+    // ---- the crowns that stand for their photographs (js/engine/treephotos.js) ----
+    // After asp67's pictures of 27 December 2026: an oak alone in a field, the cypresses of a
+    // Tuscan road, spruces after a snowfall. Drawn some 64 times when a land is first shown and
+    // then only close to the camera, so they may cost what they cost: 2 to 4 thousand triangles.
+
+    // A crown of boughs: count of them over an ellipsoid (from its top down to `low`), each a
+    // flat heap of small sprays with its own light and shadow, the whole a little uneven.
+    const boughsInto = (out, rand, centre, radii, o) => {
+        const C = EngineMesh.LEAF_CELLS;
+        appendInto(out, intoCell(EngineMesh.sphere(1, 9, 6), C.fill, radii.map(v => v * .7)), centre);
+        for (let k = 0; k < o.count; k++) {
+            const y = 1 - (k + .5) / o.count * (1 - o.low), ring = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.39996 + o.turn;
+            const wave = 1 + .09 * Math.sin(th * 3 + o.turn * 2 + y * 4) + .06 * Math.sin(th * 5 - o.turn) + (rand() - .5) * o.uneven;
+            const dir = norm3([ring * Math.cos(th), y, ring * Math.sin(th)]), R = o.size * (.75 + rand() * .55);
+            const c = centre.map((v, q) => v + dir[q] * Math.max(.1, radii[q] - R * (q === 1 ? .45 : .7)) * wave);
+            for (let l = 0; l < o.sprays; l++) {
+                const ly = 1 - (l + .5) / o.sprays * 1.55, lr = Math.sqrt(Math.max(0, 1 - ly * ly)), la = l * 2.39996 + k;
+                const out_ = [lr * Math.cos(la), ly, lr * Math.sin(la)];
+                if (out_[0] * dir[0] + out_[1] * dir[1] + out_[2] * dir[2] < -.55) continue;   // inside the crown: never seen
+                const at = [c[0] + out_[0] * R, c[1] + out_[1] * R * .52, c[2] + out_[2] * R], n = norm3(out_.map((v, q) => v * .8 + dir[q] * .2));
+                clumpInto(out, rand, at, norm3(out_.map((v, q) => v + dir[q] * .3)), o.spray, 1, () => n, ly < o.dark || Math.hypot(...at.map((v, q) => (v - centre[q]) / radii[q])) < o.deep, 1.5, 0, .5);
             }
         }
         return out;
     };
-    EngineMesh.TUFTS = { per: 17, size: .44, leaves: 13 };
+    // An oak: one broad dome on a short trunk, wider than it is high.
+    EngineMesh.oakDome = (variant = 0) => boughsInto({ positions: [], normals: [], uvs: [], indices: [] }, cardRng(variant * 57 + 19),
+        [.05 * (variant - 1.5), 3.0, 0], [2.18, 1.42 + variant * .05, 2.06], { count: 30, low: -.5, turn: variant * 1.3, size: .66, sprays: 28, spray: .26, dark: .05, deep: .86, uneven: .3 });
+    // An olive: low, broad and open, of smaller boughs.
+    EngineMesh.oliveDome = (variant = 0) => {
+        const out = { positions: [], normals: [], uvs: [], indices: [] }, rand = cardRng(variant * 41 + 7), lean = (variant - 1.5) * .12;
+        [[lean - .85, 2.35, .3, 1.15], [lean + .9, 2.3, -.3, 1.1], [lean + .05, 2.75, .45, 1.2]].forEach(([x, y, z, r], j) =>
+            boughsInto(out, rand, [x, y, z], [r, r * .66, r * .95], { count: 15, low: -.6, turn: variant + j * 2, size: .5, sprays: 22, spray: .21, dark: 0, deep: .72, uneven: .2 }));
+        return out;
+    };
+    // A cypress: a flame, broadest at a third of its height and drawn to a point, of small
+    // upright sprays packed in ridges.
+    EngineMesh.cypressFlame = (variant = 0) => {
+        const C = EngineMesh.LEAF_CELLS, rand = cardRng(variant * 13 + 3), H = 5.9 + variant * .3, W = .74 + (variant % 2) * .08, foot = .62;
+        const reach = t => W * Math.pow(Math.max(0, t), .42) * Math.pow(Math.max(0, 1 - t), .8) * 1.72;
+        const out = { positions: [], normals: [], uvs: [], indices: [] }, rows = [];
+        for (let r = 0; r <= 9; r++) rows.push(Array.from({ length: 9 }, (_, c) => { const a = c / 8 * 6.283, R = reach(r / 9) * .78; return { p: [Math.cos(a) * R, foot + r / 9 * H * .97, Math.sin(a) * R], n: [Math.cos(a), .2, Math.sin(a)], uv: cellUv(C.fill, c / 8, r / 9) }; }));
+        gridInto(out, rows);
+        const sprays = 760;
+        for (let k = 0; k < sprays; k++) {
+            const t = Math.pow((k + .5) / sprays, .86) * .985, th = k * 2.39996, ridge = Math.sin(th * 5 + variant + t * 5) * .6 + Math.sin(th * 8 - t * 9) * .4;
+            const R = reach(t) * (1 + ridge * .09 + (rand() - .5) * .1), dx = Math.cos(th), dz = Math.sin(th), long = (.3 + rand() * .16) * (.55 + .45 * Math.min(1, reach(t) / W * 1.3)), half = long * .36;
+            const lean = .16 + rand() * .22, up = norm3([dx * lean, 1, dz * lean]), at = [dx * R, foot + t * H, dz * R], turn = (rand() - .5) * 1.1, sx = -dz * Math.cos(turn) + dx * Math.sin(turn), sz = dx * Math.cos(turn) + dz * Math.sin(turn);
+            const n = norm3([dx + sx * ridge * .3 + (rand() - .5) * .5, .32 + (rand() - .5) * .3, dz + sz * ridge * .3 + (rand() - .5) * .5]);
+            stripInto(out, ridge < -.45 ? C.shade : C.lit, [at.map((v, i) => v - up[i] * long * .4), at.map((v, i) => v + up[i] * long * .6)], [[sx * half, 0, sz * half], [sx * half, 0, sz * half]], () => n);
+        }
+        return out;
+    };
+    // A spruce under snow: whorls of branches up a straight trunk, each going out and hanging at
+    // its tip, needles beneath, and on its back the snow in lumps, not one sheet.
+    const spruceBranches = (variant, tall) => {
+        const rand = cardRng(variant * 23 + (tall ? 5 : 1)), H = tall ? 6.4 + variant * .3 : 5.3 + variant * .36, W = tall ? 1.2 : 1.5, list = [], whorls = tall ? 19 : 16;
+        for (let w = 0; w < whorls; w++) {
+            const t = Math.pow(w / (whorls - 1), .92), y = .62 + t * (H - .95), n = Math.round(11 - t * 6), len = W * (Math.pow(1 - t, .82) * .95 + .07);
+            for (let k = 0; k < n; k++) {
+                const a = (k + (rand() - .5) * .5) / n * 6.283 + w * 1.13 + variant, L = len * (.8 + rand() * .36), d = [Math.cos(a), 0, Math.sin(a)], hang = L * (.30 + rand() * .22) * (1 - t * .4), y0 = y + (rand() - .5) * .16;
+                const at = s => [d[0] * L * s, y0 + L * .10 * s - hang * s * s, d[2] * L * s];
+                list.push({ a, d, L, at, t, rand: rand(), w });
+            }
+        }
+        return { list, H, rand };
+    };
+    EngineMesh.spruceNeedles = (variant = 0, tall = false) => {
+        const C = EngineMesh.LEAF_CELLS, S = spruceBranches(variant, tall), out = { positions: [], normals: [], uvs: [], indices: [] }, rows = [];
+        // The dark inside, so that no light shows through the tree.
+        for (let r = 0; r <= 5; r++) rows.push(Array.from({ length: 8 }, (_, c) => { const a = c / 7 * 6.283, R = (tall ? .72 : .92) * Math.pow(1 - r / 5, .85); return { p: [Math.cos(a) * R, .55 + r / 5 * (S.H - .9), Math.sin(a) * R], n: [Math.cos(a), .4, Math.sin(a)], uv: cellUv(C.fill, c / 7, r / 5) }; }));
+        gridInto(out, rows);
+        for (const b of S.list) {
+            const side = [-b.d[2], 0, b.d[0]], half = .13 + b.L * .20, sp = [.12, .6, 1.06].map(b.at), n = norm3([b.d[0] * .8, .75, b.d[2] * .8]);
+            stripInto(out, C.lit, sp, [half * .8, half, half * .7].map(h => side.map(v => v * h)), () => n);
+            // Twigs hanging beneath it.
+            stripInto(out, C.shade, [.3, 1.02].map(b.at), [half * .75, half * .6].map(h => [side[0] * h * .35, -h, side[2] * h * .35]), () => norm3([b.d[0], .15, b.d[2]]));
+        }
+        stripInto(out, C.lit, [[0, S.H - .7, 0], [0, S.H + .1, 0]], [[.13, 0, 0], [.05, 0, 0]], () => [0, .6, .8]);
+        stripInto(out, C.lit, [[0, S.H - .7, 0], [0, S.H + .1, 0]], [[0, 0, .13], [0, 0, .05]], () => [.8, .6, 0]);
+        return out;
+    };
+    EngineMesh.spruceSnow = (variant = 0, tall = false) => {
+        const S = spruceBranches(variant, tall), rand = cardRng(variant * 71 + 11), out = { positions: [], normals: [], uvs: [], indices: [] };
+        // A pad of snow: a low back of six sides lying along d, bowed down at its far end.
+        const lump = (c, d, long, wide, high, drop = .3) => {
+            const base = out.positions.length / 3, side = [-d[2], 0, d[0]];
+            out.positions.push(c[0], c[1] + high, c[2]); out.normals.push(d[0] * .1, 1, d[2] * .1); out.uvs.push(.5, .5);
+            for (let k = 0; k < 6; k++) {
+                const a = k / 6 * 6.283, r = .82 + rand() * .36, u = Math.cos(a) * long * r, v = Math.sin(a) * wide * r;
+                out.positions.push(c[0] + d[0] * u + side[0] * v, c[1] - high * .5 - u * drop, c[2] + d[2] * u + side[2] * v);
+                out.normals.push(...norm3([d[0] * Math.cos(a) + side[0] * Math.sin(a), .8, d[2] * Math.cos(a) + side[2] * Math.sin(a)])); out.uvs.push(.5, .5);
+            }
+            for (let k = 0; k < 6; k++) out.indices.push(base, base + 1 + (k + 1) % 6, base + 1 + k);
+        };
+        // On each branch one long back to its tip and a finger to either side; here and there
+        // it has slid off, and the green shows.
+        for (const b of S.list) {
+            const g = .8 + b.rand * .45, turned = a => { const cs = Math.cos(a), sn = Math.sin(a); return [b.d[0] * cs - b.d[2] * sn, 0, b.d[0] * sn + b.d[2] * cs]; };
+            const pad = (s, a, long, wide) => {
+                const at = b.at(s), d = turned(a), off = a ? b.L * .13 * Math.sign(a) : 0;
+                lump([at[0] - b.d[2] * off, at[1] + .045, at[2] + b.d[0] * off], d, long * g, wide * g, .075 * g, .12 + s * .38);
+            };
+            const bare = rand();
+            if (bare > .1) pad(.48, 0, b.L * .24 + .05, .07 + b.L * .055);
+            if (bare < .9) pad(.86, 0, b.L * .19 + .06, .075 + b.L * .06);
+            if (rand() > .25) pad(.66, .75, b.L * .17 + .05, .05 + b.L * .045);
+            if (rand() > .25) pad(.66, -.75, b.L * .17 + .05, .05 + b.L * .045);
+        }
+        lump([0, S.H - .28, 0], [1, 0, 0], .1, .1, .16);
+        return out;
+    };
 
     // A broadleaf's crown in leaf cards: clumps spread over the canopy's outline (more on
     // top than beneath), five or six cards a clump, round the coarse canopy as its core.
@@ -946,8 +1030,7 @@
     // bush's cards lie on their core, small and many (EngineMesh.LEAF_TUNE); the others stand
     // out past it. The olive's core is the lobed canopy, the others' a plain ball. Its size is
     // the caller's scale, as the canopy's is.
-    EngineMesh.leafCrown = (variant = 0, fine = true, posing = false) => {
-        if (posing) return fine === true ? tuftedCrown(EngineMesh.oakMasses(variant), variant, .9, false) : tuftedCrown([[0, 0, 0, 1]], variant, 1, true);
+    EngineMesh.leafCrown = (variant = 0, fine = true) => {
         if (fine === true) return oakCrown(variant);
         const kind = fine === 'shrub' ? 2 : fine === 'young' ? 3 : fine === 'oakling' ? 4 : fine === 'olive' ? 5 : 1, rand = cardRng(variant * 31 + kind * 7);
         const lobed = kind === 1 || kind === 5, T = EngineMesh.LEAF_TUNE[fine];
@@ -1122,10 +1205,10 @@
     // forks and one fine crown). Overhaul step A5: three kinds a land.
     // young (b1330): the young trees drawn round a tree, half its size or less, built lighter:
     // no twigs or a pine's side branches (under its boughs), coarse crowns, coarser boughs.
+    const POSING = new Set(['oak', 'olive', 'cypress', 'pine', 'tallpine']);   // the kinds with a crown of their own to stand for their photographs
     EngineMesh.seasonalTree = (style, variant = 0, material = 'bark', young = false, posing = false) => {
         const m=window.M3D,parts=[];
         const add=(kind,args,texture,position,scale=[1,1,1])=>{
-            if(posing&&kind==='leafCrown')args=[args[0],args[1],true];
             if(texture===material)parts.push({kind,args,m:m.multiply(m.translation(...position),m.scaling(...scale))});
         };
         // A part with a matrix of its own (a palm's fronds lean and droop).
@@ -1137,7 +1220,33 @@
             const forward=m.cross(right,up),mid=a.map((v,i)=>(v+b[i])/2);
             parts.push({kind:'cylinder',args:[r1,r0,length,6],m:[...right,0,...up,0,...forward,0,...mid,1]});
         };
-        if(style==='pine'||style==='tallpine') {
+        if(posing&&POSING.has(style)) {
+            // The trunk alone, or the crown alone (see the crowns that stand for their photographs).
+            if(style==='oak') {
+                const top=[.05*(variant-1.5),1.75,0];
+                branch([0,-.05,0],[0,.45,0],.62,.42);branch([0,.45,0],top,.42,.33);
+                for(let k=0;k<6;k++) {
+                    const a=k*1.047+variant*.9,knee=[Math.cos(a)*.95,2.45+(k%2)*.25,Math.sin(a)*.9];
+                    branch([top[0],top[1]-.25+(k%3)*.1,top[2]],knee,.2,.13);
+                    branch(knee,[Math.cos(a+.2)*1.5,3.0+(k%2)*.45,Math.sin(a+.2)*1.4],.13,.05);
+                }
+                branch(top,[top[0],3.6,.1],.27,.1);
+                add('oakDome',[variant],'foliage',[0,0,0]);
+            } else if(style==='olive') {
+                const lean=(variant-1.5)*.12,fork=[lean,1.1,.05];
+                branch([0,-.05,0],[0,.3,0],.46,.33);branch([0,.3,0],fork,.33,.24);
+                for(const tip of [[lean-.85,2.2,.3],[lean+.9,2.15,-.3],[lean+.05,2.5,.45]])branch(fork,tip,.19,.08);
+                add('oliveDome',[variant],'foliage',[0,0,0]);
+            } else if(style==='cypress') {
+                branch([0,-.05,0],[0,1.5,0],.2,.13);
+                add('cypressFlame',[variant],'foliage',[0,0,0]);
+            } else {
+                const tall=style==='tallpine';
+                branch([0,-.05,0],[0,tall?5.4:4.4,0],.25,.05);
+                add('spruceNeedles',[variant,tall],'foliage',[0,0,0]);
+                add('spruceSnow',[variant,tall],'snow',[0,0,0]);
+            }
+        } else if(style==='pine'||style==='tallpine') {
             // The tall pine: a fifth taller than the pine and a fifth slimmer, five skirts
             // instead of four. Its skirts sit almost square on the trunk: the sideways shift
             // that gives the broad pine its uneven outline made a slim tree look crooked

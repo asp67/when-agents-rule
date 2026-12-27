@@ -388,6 +388,7 @@
                 palmBark: T(TexGen.palmBark(theme,46)),         // b1349: the stubs of old fronds
                 worldFoliage: T(TexGen.leafAtlas(theme,55)),
                 worldNeedles: T(TexGen.needleAtlas(theme,57)),
+                worldBoughs: T(TexGen.boughAtlas(theme,59)),    // b1517: the crowns that are photographed
                 worldStone: T(TexGen.worldSurface('stone',theme,77)),
                 worldOre: T(TexGen.nodeRock(theme,88)),
                 nodeStone: T(TexGen.nodeRock(theme,78,false)),
@@ -447,14 +448,15 @@
                 [4, ['masonry', 'limestone', 'rock', 'worldStone', 'worldOre', 'nodeStone']],
                 [5, ['rooftile', 'neutralRoof', 'plaster', 'berry']],
                 [6, ['wood', 'bark', 'worldBark', 'palmBark', 'thatch', 'turf']],
-                [7, ['foliage', 'worldFoliage', 'worldNeedles', 'berries']]
+                [7, ['foliage', 'worldFoliage', 'worldNeedles', 'worldBoughs', 'berries']]
             ]) for (const k of names) if (this.tex[k]) this.tex[k]._mat = mat;
             // The woods' leaves are foliage that the shader varies over the world (b1330).
             if (this.tex.worldFoliage) this.tex.worldFoliage._mat = 7.25;
             // A conifer's needles too (b1347). Both are leaf cards (b1348): cut out where clear
             // in the shader, and seen from both faces (_twoSided, in the draw and the shadow).
             if (this.tex.worldNeedles) this.tex.worldNeedles._mat = 7.25;
-            for (const k of ['worldFoliage', 'worldNeedles']) if (this.tex[k]) this.tex[k]._twoSided = true;
+            if (this.tex.worldBoughs) this.tex.worldBoughs._mat = 7.25;
+            for (const k of ['worldFoliage', 'worldNeedles', 'worldBoughs']) if (this.tex[k]) this.tex[k]._twoSided = true;
             // Project the terrain colour onto its soil -> cover palette axis.
             // Keeping this in a uniform leaves the colour texture fully opaque.
             const palette=TexGen.TERRAIN_PALETTES[theme] || TexGen.TERRAIN_PALETTES.summer;
@@ -1572,8 +1574,8 @@
                 // As it is used up (b1362, asp67) it is felled: the standing tree and its soft
                 // shadow go under 2/3 of it left, and its trunk lies beside its stump; under 1/3
                 // half the log is left. The stump stays until the node is empty.
-                for (const en of e.opaque.slice(standing[0]).concat(e.blended.slice(standing[1]))) { en.stages = [0, 1]; en.standing = en.texName !== 'shadow'; }
-                e.photo = { kind, v: i, x: res.x, z: res.z, size: s, rot, until: 1 };
+                for (const en of e.opaque.slice(standing[0]).concat(e.blended.slice(standing[1]))) { en.stages = [0, 1]; en.standing = !EngineRenderer.TREE_LOOK[kind].plain && en.texName !== 'shadow'; }
+                if (!EngineRenderer.TREE_LOOK[kind].plain) e.photo = { kind, v: i, x: res.x, z: res.z, size: s, rot, until: 1 };
                 this._felledTree(res, i, kind, s, add);
                 // Undergrowth: a low shrub or two at the foot of some trees. It is the tree's,
                 // and goes when the node is used up.
@@ -1633,12 +1635,16 @@
                 const model=TRS(x,0,z,s,s,s,rot);
                 add('seasonalTree',as(style,v,'bark'),style==='palm'?'palmBark':'worldBark',model);
                 if(look.foliage){
-                    const leaves=add('seasonalTree',as(style,v,'foliage'),look.needles?'worldNeedles':'worldFoliage',model);
+                    const leaves=add('seasonalTree',as(style,v,'foliage'),look.needles?'worldNeedles':posing&&style==='olive'?'worldBoughs':'worldFoliage',model);
                     if(Array.isArray(look.foliage))leaves.tint=look.foliage;
                 }
                 if(look.snow){
                     add('seasonalTree',as(style,v,'snow'),'white',model).tint=[.87,.92,.96];
                 }
+            } else if (posing) {
+                const model = TRS(x, 0, z, s, s, s, rot);
+                add('seasonalTree', ['oak', v, 'bark', false, true], 'worldBark', model);
+                add('seasonalTree', ['oak', v, 'foliage', false, true], 'worldBoughs', model).tint = look.leaves;
             } else {
                 add('cylinder', [0.24, 0.4, 2.4, 7], 'worldBark', TRS(x, 1.2 * s, z, s, s, s, rot));
                 // Its foot flares into the ground (b1349).
@@ -1653,7 +1659,7 @@
                     const right=m3.normalize(m3.cross(Math.abs(up[1])>.99?[1,0,0]:[0,1,0],up)), fwd=m3.cross(right,up);
                     add('cylinder',[.06,.16,1,6],'worldBark',[...right.map(v=>v*s),0,...up.map(v=>v*len),0,...fwd.map(v=>v*s),0,...foot.map((v,k)=>v+d[k]/2),1]);
                 }
-                add('leafCrown',posing?[v,true,true]:[v],'worldFoliage',crown);
+                add('leafCrown',[v],'worldFoliage',crown);
             }
         }
 
@@ -1663,20 +1669,18 @@
             const P = this._photos;
             if (!P) return false;
             const land = EngineRenderer.TREES[this._theme] ? this._theme : 'summer';
-            // Taken again larger when Low is left, never smaller: Auto may go to and fro.
-            const tile = this.graphicsQuality === 'low' ? EngineTreePhotos.TILE : EngineTreePhotos.FINE;
-            if (P.sheet && P.sheet.key === land && P.sheet.tex === this.tex && P.sheet.tile >= tile) return true;
+            if (P.sheet && P.sheet.key === land && P.sheet.tex === this.tex) return true;
             const m3 = M(), TRS = (x, y, z, sx, sy, sz, ry) => m3.multiply(m3.multiply(m3.translation(x, y, z), m3.rotationY(ry || 0)), m3.scaling(sx, sy, sz));
             const parts = (kind, v) => {
                 const out = [];
                 this._standingTree(kind, v, 0, 0, 1, 0, (k, args, tex, model) => {
-                    const en = { mesh: EngineMesh[k](...args), tex: this.tex[tex], model, leaf: tex === 'worldFoliage' || tex === 'worldNeedles' };
+                    const en = { mesh: EngineMesh[k](...args), tex: this.tex[tex], model, leaf: tex === 'worldFoliage' || tex === 'worldNeedles' || tex === 'worldBoughs' };
                     out.push(en);
                     return en;
                 }, TRS, true);
                 return out;
             };
-            if (!P.take(land, EngineRenderer.TREES[land], parts, tile)) { this._photos = null; return false; }
+            if (!P.take(land, EngineRenderer.TREES[land].filter(k => !EngineRenderer.TREE_LOOK[k].plain), parts)) { this._photos = null; return false; }
             P.sheet.tex = this.tex;
             return true;
         }
@@ -1810,8 +1814,8 @@
             // Cut down too (b1362, asp67: "so no treeling just vanishes"): from YOUNG_FELLED on,
             // when its tree's log is half gone, a stump of its own size stands in its place.
             const kind = this._treeSpecies(res, i), [radius, , stems] = EngineRenderer.FELLED[kind] || EngineRenderer.FELLED.oak;
-            for (const en of e.opaque.concat(e.blended)) { en.stages = [0, EngineRenderer.YOUNG_FELLED]; en.standing = en.texName !== 'shadow'; }
-            e.photo = { kind: this._treeSpecies(res, i), v: v, x: y.x, z: y.z, size: cs, rot: y.rot, until: EngineRenderer.YOUNG_FELLED };
+            for (const en of e.opaque.concat(e.blended)) { en.stages = [0, EngineRenderer.YOUNG_FELLED]; en.standing = !look.plain && en.texName !== 'shadow'; }
+            if (!look.plain) e.photo = { kind, v, x: y.x, z: y.z, size: cs, rot: y.rot, until: EngineRenderer.YOUNG_FELLED };
             for (const en of this._stump(y.x, y.z, (stems ? radius * 1.6 : look.style ? radius * 1.12 : 0.36) * cs, 0.36 * cs, look.style === 'palm' ? 'palmBark' : 'worldBark', y.rot, add))
                 en.stages = [EngineRenderer.YOUNG_FELLED, Infinity];
             return e;
@@ -5499,14 +5503,16 @@
     EngineRenderer.YOUNG_OAK_CROWN = 2.4;
     EngineRenderer.TREES = { summer: ['oak', 'olive', 'cypress'], winter: ['pine', 'tallPine', 'bare'], desert: ['acacia', 'palm', 'thorn'] };
     EngineRenderer.TREE_LOOK = {
-        oak: { shade: 1, crown: 2.65 },
+        oak: { shade: 1, crown: 2.65, leaves: [.82, .88, .74] },
         olive: { style: 'olive', foliage: true, shade: 0.85, crown: 2.7 },
-        cypress: { style: 'cypress', foliage: [0.6, 0.76, 0.62], needles: true, shade: 0.55, crown: 0.8 },
+        cypress: { style: 'cypress', foliage: [0.72, 0.84, 0.62], needles: true, shade: 0.55, crown: 0.8 },
         pine: { style: 'pine', foliage: [0.82, 0.94, 1], needles: true, snow: true, shade: 1, crown: 1.9 },
         tallPine: { style: 'tallpine', foliage: [0.82, 0.94, 1], needles: true, snow: true, shade: 0.85, crown: 1.5 },
-        bare: { style: 'bare', shade: 0.8, crown: 1.95 },
+        // plain: thin wood or fronds. A photograph tears a twig, and there is little to save:
+        // it is drawn as it is at every distance (b1517).
+        bare: { style: 'bare', plain: true, shade: 0.8, crown: 1.95 },
         acacia: { style: 'desert', foliage: [0.78, 0.78, 0.66], shade: 1, crown: 2.75 },
-        palm: { style: 'palm', foliage: [0.74, 0.92, 0.62], shade: 0.7, crown: 3.05 },
+        palm: { style: 'palm', plain: true, foliage: [0.74, 0.92, 0.62], shade: 0.7, crown: 3.05 },
         thorn: { style: 'thorn', foliage: [0.78, 0.78, 0.66], shade: 0.75, crown: 1.8 }
     };
     // Undergrowth: the share of trees with a shrub or two at their foot, and its tint.

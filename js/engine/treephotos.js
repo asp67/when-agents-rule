@@ -9,21 +9,22 @@
 // dozen triangles just round its shape, onto which the three photographs taken from nearest
 // the camera's direction are laid and mixed.
 //
-// The hull and not a flat card, for two reasons. Its depth is about the tree's own, so a
-// worker stands behind a trunk and in front of a crown. And a point of a photograph lies near
-// its true place in space, so the three photographs agree and the crown does not swim as the
-// camera turns. The leaves are lit where they face, by the picture's own shader, at every
+// A photograph knows how deep the tree lies at each of its points. The line of sight enters the
+// hull and is followed to that depth in each of the three, so they show the same leaf at the
+// same place: the crown does not swim or stand double as the camera turns, close up neither,
+// and two crowns grown into each other meet leaf by leaf. The leaves are lit where they face, by the picture's own shader, at every
 // hour. The sun is one more direction to look from: the shadow is cut out of the photographs
 // taken from where it stands.
 //
 // The trees themselves are drawn where a photograph would be stretched (see `near`), and
 // everywhere on a machine without WebGL 2. Pictures only: no rule knows about any of this.
 (function () {
-    // TILE: a photograph's edge in texels; FINE: on the tiers above Low.
-    const VIEWS = 8, TILE = 128, FINE = 192, RINGS = 8, SIDES = 8, FILL = 0.86;
+    // TILE: a photograph's edge in texels. STEPS: how often a line of sight is asked again how
+    // deep the tree lies. SURE: how fast a photograph that disagrees about it loses its say.
+    const VIEWS = 8, TILE = 192, RINGS = 8, SIDES = 8, FILL = 0.86, STEPS = 2, SURE = '16.0';
     const VARIANTS = [0, 3];                 // of the four shapes a kind is built in
-    const COLS = 3, DARK = '0.42', BRIGHT = '0.92';     // a leaf that sees none of the sky, and all of it
-    const T = { VIEWS, TILE, FINE, RINGS, SIDES, VARIANTS };
+    const COLS = 3, DARK = '0.46', BRIGHT = '1.1';     // a leaf that sees none of the sky, and all of it
+    const T = { VIEWS, TILE, RINGS, SIDES, VARIANTS };
 
     // Where frame (i, j) looks from: the unit square folded over the half sphere (a
     // hemispherical octahedron), so the directions lie about evenly. No frame looks
@@ -91,16 +92,15 @@
         uniform vec4 uHull[${SLOTS * RINGS / 2}];
         uniform vec4 uSlot[${SLOTS}];        // middle's height, radius, column, row
         uniform vec2 uSheet;                 // one over the sheet's columns and rows
-        varying vec4 vPhotoA, vPhotoB, vPhotoC; varying vec3 vPhotoMix;
+        varying vec4 vPhotoA, vPhotoB, vPhotoC, vPhotoD; varying vec2 vPhotoE; varying vec3 vPhotoMix;
         ${lookFrom}
-        // Where on a photograph the line of sight through q lies, at the depth of the tree's
-        // middle (xy), and how far it moves for a unit of depth toward the photographer (zw).
-        vec4 onPhoto(vec2 cell, vec3 q, vec3 to, vec2 slot) {
+        // Where on a photograph a point of the hull lies and how deep (at), and how both change
+        // for a step along the line of sight, toward whoever looks (step).
+        void onPhoto(vec2 cell, vec3 q, vec3 to, vec2 slot, out vec3 at, out vec3 step) {
             vec3 d = lookFrom(cell), right = normalize(cross(vec3(0.0,1.0,0.0), d)), up = cross(d, right);
-            vec2 slope = vec2(dot(to,right), dot(to,up))/max(dot(to,d), 0.2);
-            vec2 at = vec2(dot(q,right), dot(q,up)) - slope*dot(q,d);
             const float s = ${(FILL / 2 / VIEWS).toFixed(8)};
-            return vec4((slot + (cell + 0.5)*${(1 / VIEWS).toFixed(8)} + at*s)*uSheet, slope*s*uSheet);
+            at = vec3((slot + (cell + 0.5)*${(1 / VIEWS).toFixed(8)} + vec2(dot(q,right), dot(q,up))*s)*uSheet, dot(q,d));
+            step = vec3(vec2(dot(to,right), dot(to,up))*s*uSheet, max(dot(to,d), 0.3));
         }
         // The corner of the hull in the tree's own space, unturned.
         vec3 hullCorner(float slot, vec3 a) {
@@ -110,9 +110,10 @@
             return vec3(a.x*ring.x, ring.y, a.z*ring.x);
         }
         // Which three photographs, how much of each, and where on them this corner lies.
-        // to: from the tree to whoever looks, in the tree's own space.
-        void photograph(vec3 p, vec3 to, vec4 slot) {
-            vec3 sight = to = normalize(vec3(to.x, max(to.y, 0.0), to.z));
+        // to: from the tree to whoever looks, in the tree's own space; line: from this corner to
+        // them, in one measure for every corner.
+        void photograph(vec3 p, vec3 to, vec3 line, vec4 slot) {
+            to = normalize(vec3(to.x, max(to.y, 0.0), to.z));
             to /= abs(to.x) + to.y + abs(to.z);
             vec2 at = (vec2(to.x + to.z, to.z - to.x)*0.5 + 0.5)*${(VIEWS - 1).toFixed(1)};
             vec2 cell = min(floor(at), ${(VIEWS - 2).toFixed(1)}), f = at - cell;
@@ -121,21 +122,25 @@
             // The nearest photograph counts most: an even mix of three is a soft one.
             vPhotoMix *= vPhotoMix*vPhotoMix; vPhotoMix /= vPhotoMix.x + vPhotoMix.y + vPhotoMix.z;
             vec3 q = (p - vec3(0.0, slot.x, 0.0))/slot.y;
-            vPhotoA = onPhoto(cell + (low ? vec2(0.0) : vec2(1.0)), q, sight, slot.zw);
-            vPhotoB = onPhoto(cell + vec2(1.0,0.0), q, sight, slot.zw);
-            vPhotoC = onPhoto(cell + vec2(0.0,1.0), q, sight, slot.zw);
+            vec3 at0, step0;
+            onPhoto(cell + (low ? vec2(0.0) : vec2(1.0)), q, line, slot.zw, at0, step0); vPhotoA = vec4(at0, step0.x); vPhotoD.xy = step0.yz;
+            onPhoto(cell + vec2(1.0,0.0), q, line, slot.zw, at0, step0); vPhotoB = vec4(at0, step0.x); vPhotoD.zw = step0.yz;
+            onPhoto(cell + vec2(0.0,1.0), q, line, slot.zw, at0, step0); vPhotoC = vec4(at0, step0.x); vPhotoE = step0.yz;
         }`;
-    // A point of a photograph: first how deep the tree is where the line of sight crosses its
-    // middle, then the point that far along the line. Without this the photographs disagree
-    // about everything that is not on the tree's axis, and it is seen double.
+    // The point of a photograph that the line of sight meets. It enters the hull at `at`; the
+    // photograph says how deep the tree lies there, so the line is followed to that depth, and
+    // once more from where that is. Without this the photographs disagree about everything but
+    // the tree's middle, and it is seen double. (Beyond the tree's outline a photograph holds
+    // the depth of the nearest part of it, so a line that starts beside the tree finds it.)
     const find = `
-        varying vec4 vPhotoA, vPhotoB, vPhotoC; varying vec3 vPhotoMix;
+        varying vec4 vPhotoA, vPhotoB, vPhotoC, vPhotoD; varying vec2 vPhotoE; varying vec3 vPhotoMix;
         uniform sampler2D uPhotoShape;
-        vec2 found(vec4 at) {
-            // Asked of a smaller copy, and less the thinner the tree is there: a depth that
-            // jumped at every leaf would tear the outline.
-            float cover = texture2D(uTex, at.xy, 1.5).a;
-            return at.xy + at.zw*(texture2D(uPhotoShape, at.xy, 1.5).b/max(cover, 0.02)*2.0 - 1.0)*smoothstep(0.02, 0.35, cover);
+        // xy: that point; z: how far along the line.
+        vec3 found(vec4 at, vec2 more) {
+            vec2 go = vec2(at.w, more.x); float t = 0.0;
+            for (int i = 0; i < ${STEPS}; i++)
+                t = clamp((at.z + 1.0 - 2.0*texture2D(uPhotoShape, at.xy - go*t, 0.5).b)/more.y, 0.0, 2.0);
+            return vec3(at.xy - go*t, t);
         }`;
     const vertex = () => `
         ${EngineAtmosphere.landHeight}
@@ -146,6 +151,7 @@
         varying mediump float vGrassTip, vPebble, vGust;
         varying vec3 vNormal, vWorld;
         varying vec2 vRoot, vUv, vTurn;
+        varying vec3 vPlace;
         #ifdef ROLLING_GROUND
         varying mediump float vAltitude;
         #endif
@@ -156,17 +162,26 @@
             vec4 slot = uSlot[int(aInstanceColor.x + 0.5)];
             vec3 p = hullCorner(aInstanceColor.x, aPosition);
             vec4 world = vec4(aInstance.x + (c*p.x + s*p.z)*size, p.y*size, aInstance.y + (c*p.z - s*p.x)*size, 1.0);
-            vec3 to = uEye - vec3(aInstance.x, slot.x*size, aInstance.y);
-            photograph(p, vec3(c*to.x - s*to.z, to.y, s*to.x + c*to.z), slot);
+            float land = 0.0;
+            #ifdef ROLLING_GROUND
+            land = vAltitude = elevation(aInstance.xy);
+            #endif
+            // Close up the lines of sight spread, so each corner has its own. (uEye is given over
+            // the land it looks at: the hill's height is off it already.)
+            vec3 to = (uEye - vec3(aInstance.x, 0.0, aInstance.y))/size;
+            to = vec3(c*to.x - s*to.z, to.y, s*to.x + c*to.z);
+            vec3 middle = vec3(0.0, slot.x, 0.0);
+            float way = length(to - middle);
+            photograph(p, to - middle, (to - p)/way, slot);
+            // For the depth of what is found: a step along the line is this share of the way to
+            // the eye, and what a depth is in the picture's terms.
+            vPlace = vec3(slot.y/way, uProj[2][2], uProj[3][2]);
             vInst = vec4(1.0); vGrassTip = 0.0; vPebble = 0.0; vGust = 0.0;
             vUv = vec2(0.0); vRoot = aInstance.xy; vTurn = vec2(c, s);
             vec3 out_ = normalize(vec3(p.x, (p.y - slot.x)*0.6, p.z) + vec3(0.0, 0.001, 0.0));
             vNormal = vec3(c*out_.x + s*out_.z, out_.y, c*out_.z - s*out_.x);
             vWorld = world.xyz;
-            #ifdef ROLLING_GROUND
-            vAltitude = elevation(aInstance.xy);
-            world.y += vAltitude;
-            #endif
+            world.y += land;
             vec4 vp = uView * world;
             vDepth = -vp.z;
             vShadow = uLightMatrix * world;
@@ -182,7 +197,8 @@
             float size = length(aInstance.zw), c = aInstance.z/size, s = aInstance.w/size;
             vec3 p = hullCorner(aInstanceColor.x, aPosition);
             vec4 world = vec4(aInstance.x + (c*p.x + s*p.z)*size, p.y*size, aInstance.y + (c*p.z - s*p.x)*size, 1.0);
-            photograph(p, vec3(c*uSunDir.x - s*uSunDir.z, uSunDir.y, s*uSunDir.x + c*uSunDir.z), uSlot[int(aInstanceColor.x + 0.5)]);
+            vec3 sun = vec3(c*uSunDir.x - s*uSunDir.z, uSunDir.y, s*uSunDir.x + c*uSunDir.z);
+            photograph(p, sun, sun, uSlot[int(aInstanceColor.x + 0.5)]);
             #ifdef ROLLING_GROUND
             world.y += elevation(aInstance.xy);
             #endif
@@ -195,7 +211,7 @@
         ${find}
         varying highp float vLightZ;
         void main() {
-            if (texture2D(uTex,found(vPhotoA)).a*vPhotoMix.x + texture2D(uTex,found(vPhotoB)).a*vPhotoMix.y + texture2D(uTex,found(vPhotoC)).a*vPhotoMix.z < 0.45) discard;
+            if (texture2D(uTex,found(vPhotoA,vPhotoD.xy).xy).a*vPhotoMix.x + texture2D(uTex,found(vPhotoB,vPhotoD.zw).xy).a*vPhotoMix.y + texture2D(uTex,found(vPhotoC,vPhotoE).xy).a*vPhotoMix.z < 0.45) discard;
             float depth = min(vLightZ,1.0-1.0/65025.0);
             vec2 enc = fract(depth*vec2(1.0,255.0));
             enc.x -= enc.y/255.0;
@@ -211,11 +227,21 @@
         swap('uniform mediump float uVegetation;', '');
         swap('uniform float uMist;', '');
         swap('uniform float uBuildHeight;', '');
-        swap('vec4 t = texture2D(uTex, vUv);', `vec2 pa = found(vPhotoA), pb = found(vPhotoB), pc = found(vPhotoC);
-            vec4 t = texture2D(uTex,pa,-0.7)*vPhotoMix.x + texture2D(uTex,pb,-0.7)*vPhotoMix.y + texture2D(uTex,pc,-0.7)*vPhotoMix.z;
+        swap('vec4 t = texture2D(uTex, vUv);', `vec3 pa = found(vPhotoA,vPhotoD.xy), pb = found(vPhotoB,vPhotoD.zw), pc = found(vPhotoC,vPhotoE);
+            vec4 ta = texture2D(uTex,pa.xy,-0.7), tb = texture2D(uTex,pb.xy,-0.7), tc = texture2D(uTex,pc.xy,-0.7);
+            vec4 sa = texture2D(uPhotoShape,pa.xy), sb = texture2D(uPhotoShape,pb.xy), sc = texture2D(uPhotoShape,pc.xy);
+            // A photograph whose tree is not where the line ended (a bough hides from it what is
+            // seen from here) has nothing to say about this point: it counts for little.
+            vec3 off = (vec3(vPhotoA.z - pa.z*vPhotoD.y, vPhotoB.z - pb.z*vPhotoD.w, vPhotoC.z - pc.z*vPhotoE.y) + 1.0 - 2.0*vec3(sa.b,sb.b,sc.b))*${SURE};
+            vec3 mixed = vPhotoMix/(1.0 + off*off);
+            mixed /= mixed.x + mixed.y + mixed.z;
+            vec4 t = ta*mixed.x + tb*mixed.y + tc*mixed.z;
             float cover = t.a;
-            if (cover < 0.25) discard;
-            vec4 shape = (texture2D(uPhotoShape,pa)*vPhotoMix.x + texture2D(uPhotoShape,pb)*vPhotoMix.y + texture2D(uPhotoShape,pc)*vPhotoMix.z)/cover;
+            if (cover < 0.3) discard;
+            // Where the leaf is, not the hull: two crowns grown into each other meet leaf by leaf.
+            float deep = vDepth*(1.0 + dot(vec3(pa.z,pb.z,pc.z),mixed)*vPlace.x);
+            gl_FragDepth = clamp(0.5 - 0.5*vPlace.y + 0.5*vPlace.z/deep, 0.0, 1.0);
+            vec4 shape = (sa*mixed.x*ta.a + sb*mixed.y*tb.a + sc*mixed.z*tc.a)/cover;
             vec2 bent = shape.rg*2.0 - 1.0;
             vec3 facing = vec3((bent.x - bent.y)*0.5, 0.0, (bent.x + bent.y)*0.5);
             facing.y = 1.0 - abs(facing.x) - abs(facing.z);`);
@@ -224,12 +250,12 @@
         swap('vec3 n = normalize(vNormal);', 'vec3 n = facing; n = normalize(vec3(vTurn.x*n.x + vTurn.y*n.z, n.y, vTurn.x*n.z - vTurn.y*n.x));');
         swap('relief*visibility(n)', 'relief*visibility(normalize(vNormal))');
         swap('(back * 0.38 + wrap) * uReliefStrength', '(back * 0.38 + wrap) * uReliefStrength * shape.a');
-        swap('float alpha = uMaterial > 0.5 && uMaterial < 2.5 ? 1.0 : t.a;', 'float alpha = uUnlit > 0.5 ? 1.0 : clamp((cover - 0.25)*2.0, 0.0, 1.0);');
+        swap('float alpha = uMaterial > 0.5 && uMaterial < 2.5 ? 1.0 : t.a;', 'float alpha = uUnlit > 0.5 ? 1.0 : clamp((cover - 0.3)*2.5, 0.0, 1.0);');
         return `#define uMaterial 7.25
         #define uVegetation 0.0
         #define uMist 0.0
         #define uBuildHeight 0.0
-        ` + src.replace(/varying vec2 vUv;/, 'varying vec2 vUv, vTurn;' + find);
+        ` + src.replace(/varying vec2 vUv;/, 'varying vec2 vUv, vTurn; varying vec3 vPlace;' + find);
     };
 
     // Taking the photographs: a mesh as it stands, straight at the camera, no light on it.
@@ -259,7 +285,7 @@
                 // faces down is lit as if it faced sideways), then how deep it lies.
                 vec3 n = normalize(vN); n.y = max(n.y, 0.0);
                 n /= abs(n.x) + n.y + abs(n.z);
-                gl_FragColor = vec4(vec2(n.x + n.z, n.z - n.x)*0.5 + 0.5, vDeep*0.5 + 0.5, uLeaf);
+                gl_FragColor = vec4(vec2(n.x + n.z, n.z - n.x)*0.5 + 0.5, vDeep*0.5 + 0.5, 0.5 + 0.5*uLeaf);
                 return;
             }
             // How much of the sky a leaf sees. The photographs of the shape hold how far away
@@ -276,27 +302,55 @@
                 all += w; sky += w*(1.0 - smoothstep(0.03, 0.22, there - dot(vQ,d)));
             }
             sky /= all;
-            float open = mix(${DARK}, uLeaf > 0.5 ? ${BRIGHT} : 1.0, sky);
+            float open = mix(${DARK}, uLeaf > 0.5 ? ${BRIGHT} : 1.08, sky);
             gl_FragColor = vec4(t.rgb*uTint*open, 1.0);
         }`;
     const halfFragment = `
         precision highp float; uniform sampler2D uTex; varying vec2 vUv;
         void main() { gl_FragColor = texture2D(uTex,vUv); }`;
+    // The shape at half the size: the mean of what is there of the four, and what is (alpha:
+    // half for wood and snow, whole for leaf). Where nothing is, the nearest part's.
+    const fillFragment = `
+        precision highp float; uniform sampler2D uTex; uniform vec2 uTile; varying vec2 vUv;   // uTile: photographs across, one over the room's texels
+        void main() {
+            vec2 lo = floor(vUv*uTile.x)/uTile.x + uTile.y*0.5, hi = lo + 1.0/uTile.x - uTile.y;
+            vec4 sum = vec4(0.0); float n = 0.0;
+            for (int i = 0; i < 4; i++) {
+                vec4 t = texture2D(uTex, vUv + (vec2(mod(float(i),2.0), floor(float(i)*0.5)) - 0.5)*uTile.y);
+                if (t.a > 0.25) { sum += t; n += 1.0; }
+            }
+            for (int r = 0; r < 12; r++) {
+                if (n > 0.0) break;
+                float far = 1.5*pow(1.42, float(r));
+                for (int k = 0; k < 12; k++) {
+                    float a = float(k)*0.5236 + float(r)*0.26;
+                    vec4 t = texture2D(uTex, (floor(clamp(vUv + vec2(cos(a),sin(a))*far*uTile.y, lo, hi)/uTile.y) + 0.5)*uTile.y);
+                    if (t.a > 0.25) { sum += t; n += 1.0; }
+                }
+            }
+            gl_FragColor = n > 0.0 ? vec4(sum.rgb/n, sum.a/n*2.0 - 1.0) : vec4(0.5, 0.5, 0.5, 0.0);
+        }`;
     const halfVertex = `attribute vec3 aPosition; varying vec2 vUv; void main() { vUv = aPosition.xy*0.5 + 0.5; gl_Position = vec4(aPosition.xy,0.0,1.0); }`;
 
     T.supported = gl => !!gl && gl.warVersion === 2 && !!GLCore.instancingOf(gl)
         && gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) > 8 && gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) >= 128;
 
+    // The picture's program is told in the newer shader language, for there alone a pixel may
+    // say its own depth.
+    const newer = (src, fragment) => '#version 300 es\n' + (fragment ? 'precision highp float;\nout vec4 pixel_;\n#define gl_FragColor pixel_\n#define varying in\n#define texture2D texture\n'
+        : '#define attribute in\n#define varying out\n#define texture2D texture\n') + src.replace(/\bpatch\b/g, 'patch_');   // (a word it keeps for itself)
+
     // For a renderer: its programs, and the sheet of the land it shows. partsOf(kind, variant)
     // gives a tree's parts at the origin: [{ mesh, tex, tint, model, leaf }].
     T.create = (gl, prefix) => {
         if (!T.supported(gl)) return null;
-        let prog, shadow, take, half;
+        let prog, shadow, take, half, fill;
         try {
-            prog = GLCore.compileProgram(gl, prefix + vertex(), prefix + T.fragment());
+            prog = GLCore.compileProgram(gl, newer(prefix + vertex()), newer(prefix + T.fragment(), true));
             shadow = GLCore.compileProgram(gl, prefix + shadowVertex(), shadowFragment);
             take = GLCore.compileProgram(gl, takeVertex, takeFragment);
             half = GLCore.compileProgram(gl, halfVertex, halfFragment);
+            fill = GLCore.compileProgram(gl, halfVertex, fillFragment);
         } catch (e) { console.warn('[trees] no photographs on this machine:', e.message); return null; }
         const barrel = GLCore.createMeshBuffers(gl, T.barrel());
         const quad = GLCore.createMeshBuffers(gl, { positions: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], normals: new Array(12).fill(0), uvs: new Array(8).fill(0), indices: [0, 1, 2, 0, 2, 3] });
@@ -360,8 +414,10 @@
                         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
                         gl.viewport(k * one, v * one, one, one);
                         gl.disable(gl.DEPTH_TEST);
-                        gl.useProgram(half); gl.bindTexture(gl.TEXTURE_2D, room[asShape]); gl.uniform1i(half.uniforms.uTex, 0);
-                        GLCore.drawMesh(gl, half, quad);
+                        const press = asShape ? fill : half;
+                        gl.useProgram(press); gl.bindTexture(gl.TEXTURE_2D, room[asShape]); gl.uniform1i(press.uniforms.uTex, 0);
+                        if (asShape) gl.uniform2f(press.uniforms.uTile, VIEWS, 1 / big);
+                        GLCore.drawMesh(gl, press, quad);
                     }
                     for (const p of ready) GLCore.deleteMeshBuffers(gl, p.buf);
                 }

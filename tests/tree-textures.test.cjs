@@ -22,7 +22,7 @@ test('leaves and needles are atlases of cut-out sprays, drawn from both faces; b
     assert.match(src, /worldFoliage: T\(TexGen\.leafAtlas\(theme,55\)\),/);
     assert.match(src, /worldNeedles: T\(TexGen\.needleAtlas\(theme,57\)\),/);
     assert.match(src, /this\.tex\.worldNeedles\._mat = 7\.25;/, 'needles vary over the world like the leaves');
-    assert.match(src, /for \(const k of \['worldFoliage', 'worldNeedles'\]\) if \(this\.tex\[k\]\) this\.tex\[k\]\._twoSided = true;/);
+    assert.match(src, /for \(const k of \['worldFoliage', 'worldNeedles', 'worldBoughs'\]\) if \(this\.tex\[k\]\) this\.tex\[k\]\._twoSided = true;/);
     // b1349: the palm's own bark, its trunk ringed with the stubs of old fronds.
     assert.match(src, /palmBark: T\(TexGen\.palmBark\(theme,46\)\),/);
     assert.ok(src.includes("style==='palm'?'palmBark':'worldBark'") || src.includes("style === 'palm' ? 'palmBark' : 'worldBark'"), 'palms take the palm bark');

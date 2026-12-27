@@ -1206,7 +1206,7 @@
     // A broadleaf's spray: some two hundred leaves every way in its middle and outward at its edge, those
     // high in the picture lit and those low in their own shade, drawn bottom first so the
     // lit ones lie over. Its outline is ragged; its middle dense, so it holds at a distance.
-    const broadleafSpray = (ctx, x0, y0, S, base, rand, dark) => {
+    const broadleafSpray = (ctx, x0, y0, S, base, rand, dark, many = 210, big = 1) => {
         const cx = x0 + S / 2, cy = y0 + S / 2, R = S * .47, leaves = [];
         ctx.lineCap = 'round';
         // A twig or two across it, not from its middle: a star of twigs made every card a rosette.
@@ -1216,13 +1216,13 @@
             ctx.beginPath(); ctx.moveTo(cx - Math.cos(a) * R * .55 - Math.sin(a) * o, cy - Math.sin(a) * R * .55 + Math.cos(a) * o);
             ctx.lineTo(cx + Math.cos(a) * R * .5 - Math.sin(a) * o, cy + Math.sin(a) * R * .5 + Math.cos(a) * o); ctx.stroke();
         }
-        for (let k = 0; k < 210; k++) {
-            const a = rand() * 6.283, d = R * (.04 + .7 * Math.pow(rand(), .65)), L = S * (.08 + rand() * .045);
+        for (let k = 0; k < many; k++) {
+            const a = rand() * 6.283, d = R * (.04 + .7 * Math.pow(rand(), .65)) * (big > 1 ? 1.1 : 1), L = S * (.08 + rand() * .045) * big;
             leaves.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, dir: (d < R * .45 ? rand() * 6.283 : a + (rand() - .5) * 2.2), L, W: L * (.46 + rand() * .14), n: rand() });
         }
         leaves.sort((p, q) => q.y - p.y);
         for (const l of leaves) {
-            const t = Math.max(0, Math.min(1, .62 - (l.y - cy) / R * .42 + (l.n - .5) * .4)) * (1 - dark * .45);
+            const t = Math.max(0, Math.min(1, .62 - (l.y - cy) / R * .42 + (l.n - .5) * (big > 1 ? .95 : .4))) * (1 - dark * .45);
             ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.dir);
             leaf(ctx, l.L, l.W, tone(base, t, dark), tone(base, t * .55, dark));
             ctx.restore();
@@ -1292,6 +1292,15 @@
         // The palm's fronds: green above, an old one yellowing below (EngineMesh.palmFrond's old).
         const palm = base.map((v, k) => v * [.6, .72, .5][k]), old = palm.map((v, k) => v * [1.7, 1.2, .75][k]);
         inCell(ctx, size, CELLS.extra, (x, y, w, h) => { palmFrond(ctx, x, y, w, h / 2, palm, TexGen.rng(seed + 3), false); palmFrond(ctx, x, y + h / 2, w, h / 2, old, TexGen.rng(seed + 4), true); });
+        fillCell(ctx, size, TexGen.leafCanopy(theme, seed, 256));
+        return c;
+    };
+    // The same for a tree seen whole (b1517): a spray is some sixty tufts, light and dark, with
+    // gaps between. At the size a tree has on the map finer leaves melt into one flat disc.
+    TexGen.boughAtlas = (theme, seed = 59, size = 512) => {
+        const c = canvas(size), ctx = c.getContext('2d'), base = (TREE_GREENS[theme] || TREE_GREENS.summer).map(v => v * 1.08);
+        inCell(ctx, size, CELLS.lit, (x, y, w) => broadleafSpray(ctx, x, y, w, base, TexGen.rng(seed + 1), 0, 62, 1.75));
+        inCell(ctx, size, CELLS.shade, (x, y, w) => broadleafSpray(ctx, x, y, w, base.map(v => v * .8), TexGen.rng(seed + 2), 1, 70, 1.75));
         fillCell(ctx, size, TexGen.leafCanopy(theme, seed, 256));
         return c;
     };
