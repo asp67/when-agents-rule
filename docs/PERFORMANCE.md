@@ -407,4 +407,5 @@ Of two million pixels fewer than fifty differ by more than two levels in 255, co
 search costs 1.3 to 1.5 ms and its smoothing cost 3 to 3.6; four reads placed between texels do the work of
 sixteen (6.4 to 3.6 ms in all), and 0.1 to 0.2 % of the pixels move by more than 8 levels. Fewer
 search samples (8 for 14) gained nothing on top. The three programs are started together with the long one
-and add 10 to 20 ms to the first start; one after another they added 0.8 s.
+and add 10 to 20 ms to the first start; one after another they added 0.8 s. (Those figures are from
+before the beach got its sand in the same build: 2.5 ms where it fills the picture, 0.1 to 0.5 in a town.)

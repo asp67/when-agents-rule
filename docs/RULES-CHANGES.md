@@ -6,12 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
-## Build 1520: what is hidden is no longer painted (27 December 2026)
+## Build 1520: what is hidden is no longer painted, and a beach of sand (27 December 2026)
 
-**No rule, prompt or model-facing text changed**, and the picture is the same.
+**No rule, prompt or model-facing text changed.** Away from the shore the picture is the same.
 
 - **The land and the sea are drawn after what stands on them**, and the land, the open sea and the grass have short programs of their own. The sea used to be painted under the whole island first and covered up again.
 - The shade in corners (High only) is smoothed with four reads instead of sixteen. At the edge of the fog a tuft of grass stands or is gone as a whole.
+- **The meadow gives out toward the shore tuft by tuft**, in tongues, with a few tufts on the sand; it was cut in a straight line ten units inside the map. The painted edge between grass and sand is ragged to match (`TexGen.beachOf`).
+- **The beach has a sheet of its own** (`TexGen.beachSand`): grains, ripples lit by the sun or moon there is, bits of shell, a frayed line of weed above the waves. The inland gravel no longer lies on it. On every quality level; 2.5 ms on the integrated chip when the beach fills the picture, nothing in a town.
+- Where a scout stands near the shore the mist is cleared past the map's square as well; it stopped there in a straight line.
 - Measured on an integrated graphics chip at 1920x1080, a town: Low 38 to 23 ms a frame, Balanced 54 to 33, High 61 to 43 ([PERFORMANCE.md](PERFORMANCE.md)).
 
 ## Build 1519: trees drawn from photographs of themselves (27 December 2026)

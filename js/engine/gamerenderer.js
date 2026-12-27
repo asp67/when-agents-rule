@@ -394,6 +394,7 @@
                 coast: T(TexGen.coastMask(Math.round(512 * texScale)), { clamp: true }),
                 terrain: T(TexGen.terrain(theme, TERRAIN_SEED, Math.round(1024 * texScale), TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND), { clamp: true }),
                 groundDetail: T(detail),
+                beachSand: T(TexGen.beachSand()),
                 paintedCover: T(TexGen.paintedCover(theme, detail)),
                 // The trees' own (b1347): furrowed bark; the leaves and needles as cut-out sprays
                 // on cards (b1348, EngineMesh.leafCrown).
@@ -5299,10 +5300,13 @@
             gl.uniform4fv(prog.uniforms.uGroundCover,this._groundCover || [0,0,0,0]);
             gl.uniform1f(prog.uniforms.uInstanceWorld, TexGen.TERRAIN_WORLD);
             };
+            // The beach's sand, in the land's short program alone; 8 is the corner shade's and the trees'.
+            gl.activeTexture(gl.TEXTURE9);
+            gl.bindTexture(gl.TEXTURE_2D, this.tex.beachSand || this.tex.white);
             const photos = this._dl.photos && this._dl.photos.length && this._photos && this._photos.sheet ? this._photos : null;
             if (photos) { gl.useProgram(photos.prog); tell(photos.prog); gl.useProgram(this.prog); }
             const plainProgs = this.plainGround === false ? null : this._plainProgs;
-            if (plainProgs) { for (const p of plainProgs) { gl.useProgram(p); tell(p); } gl.useProgram(this.prog); }
+            if (plainProgs) { for (const p of plainProgs) { gl.useProgram(p); tell(p); if (p.uniforms.uSand) gl.uniform1i(p.uniforms.uSand, 9); } gl.useProgram(this.prog); }
             tell(this.prog);
             gl.activeTexture(gl.TEXTURE0);
 

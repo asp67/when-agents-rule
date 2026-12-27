@@ -616,8 +616,7 @@
             }
             if (uVegetation > 0.5 && uClutterFog > 0.5) {
                 vec2 fogUv = vWorld.xz / uClutterMapSize + 0.5;
-                if (min(fogUv.x,fogUv.y) < 0.0 || max(fogUv.x,fogUv.y) > 1.0
-                    || texture2D(uClutterVisibility,fogUv).r < mix(0.06,0.90,waveHash(floor(vRoot*7.0)+3.0))) discard;   // unexplored: fewer blades toward the fog, not a cut edge
+                if (texture2D(uClutterVisibility,fogUv).r < mix(0.06,0.90,waveHash(floor(vRoot*7.0)+3.0))) discard;   // unexplored: fewer blades toward the fog, not a cut edge
             }
             // The top-down map of the ground (EngineOcclusion): what stands on it here and
             // how worn it is. Read by the ground and the grass; nothing under fog, which
@@ -825,6 +824,38 @@
                 float patch=clamp((.5+.28*sin(vWorld.x*.047+vWorld.z*.023)+.22*sin(vWorld.z*.061-vWorld.x*.019)-.3)/.4,0.0,1.0);
                 float gravel=texture2D(uGroundDetail,vWorld.xz/16.0).b;
                 float dry=1.0-smoothstep(.45,.9,cover);
+                // The beach is sand, not the bare earth inland: no gravel in it (build 1520).
+                float ashore=(1.0-coast.b)*48.0;       // from the waterline, in units (TexGen.SHORE_INLAND)
+                float sandy=(1.0-smoothstep(17.0,31.0,ashore))*(1.0-water);
+                gravel*=smoothstep(29.0,43.0,ashore+(waveField(vWorld.xz*0.16).x-0.5)*9.0);
+                #ifdef BEACH_SAND
+                if(sandy>0.0) {
+                    vec2 lay=vWorld.xz/12.0;                               // TexGen.SAND_TILE
+                    mat2 other=mat2(0.62,0.78,-0.78,0.62);
+                    vec3 drift=waveField(vWorld.xz*0.055+7.0);
+                    lay+=drift.yz*0.035;                                    // no two sheets lie alike
+                    vec3 s1=texture2D(uSand,lay).rgb, s2=texture2D(uSand,other*lay*0.61+0.37).rgb;
+                    // The ripples' slope toward the sun, from the height a hand's breadth on: they
+                    // are lit by the light there is, and lie flat where the waves reach.
+                    vec2 step_=normalize(uSunDir.xz+vec2(0.0001))*0.0075;
+                    float rise=mix(s2.r-texture2D(uSand,other*(lay+step_)*0.61+0.37).r, s1.r-texture2D(uSand,lay+step_).r, smoothstep(0.35,0.65,drift.x));
+                    float close=1.0-smoothstep(90.0,520.0,eyeDistance), dryBeach=smoothstep(4.0,9.0,ashore);
+                    base*=1.0+sandy*((s1.g+s2.g-1.004)*0.30*close + rise*0.95*close*mix(0.12,1.0,dryBeach) + (s1.r-0.502)*0.10*dryBeach);
+                    float bits=(s1.b-0.502+(s2.b-0.502))*2.3*close*sandy;
+                    base=mix(base,vec3(0.93,0.90,0.83),clamp(bits,0.0,1.0)*0.75);
+                    base=mix(base,base*vec3(0.42,0.41,0.42),clamp(-bits,0.0,1.0)*0.8);
+                    // What the last high waters left: a loose, frayed line of weed and crumbs, here
+                    // and there a second one. Crumbs close by, a faint thread from afar.
+                    vec2 bow=vec2(waveField(vWorld.xz*0.085).x,waveField(vWorld.xz*0.11+19.0).x)-0.5;
+                    vec2 off_=abs(vec2(ashore-6.2,ashore-8.4)+bow*vec2(4.6,5.4));
+                    float frays=waveField(vWorld.xz*vec2(5.3,6.1)).x*0.6+waveField(vWorld.xz*13.0+5.0).x*0.4;
+                    vec2 much=(1.0-smoothstep(0.0,1.05,off_))*vec2(smoothstep(0.34,0.72,waveField(vWorld.xz*0.17+3.0).x),0.7*smoothstep(0.62,0.86,waveField(vWorld.xz*0.14+41.0).x));
+                    float weed=max(much.x,much.y);
+                    weed*=mix(0.10,0.8*smoothstep(0.80-0.42*weed,0.94-0.30*weed,frays+0.12),close);
+                    base=mix(base,base*vec3(0.46,0.42,0.34),weed*sandy);
+                    grain*=1.0-0.8*sandy;
+                }
+                #endif
                 vec3 gravelColor=mix(base*.56,vec3(.45),uGrayGravel);
                 base=mix(base,gravelColor,gravel*dry*patch*(1.0-water)*uPebbleGround);
                 // Snow and sand in full sun left the tone curve near white and the bloom
@@ -898,9 +929,9 @@
             // last wave reached, and that line moves up and down the beach with the swash,
             // unevenly along it. A little of the sky lies on it.
             float wetSand = 0.0, swash = 0.5;
-            if (uMaterial > 0.5 && uMaterial < 1.5 && coast.b > 0.0 && water < 0.99) {
+            if (uMaterial > 0.5 && uMaterial < 1.5 && coast.b > 0.875 && water < 0.99) {
                 swash = 0.5 + 0.5*sin(uTime*0.6 + waveField(vWorld.xz*0.07).x*6.2832);
-                wetSand = smoothstep(0.34 - 0.24*swash, 0.80, coast.b)*(1.0-water);
+                wetSand = smoothstep(0.34 - 0.24*swash, 0.80, coast.b*8.0 - 7.0)*(1.0-water);
                 albedo *= 1.0 - 0.33*wetSand;
             }
             // Contact shading (uOcclMap: one over the map's span, then the strength). The
@@ -1130,8 +1161,7 @@
         bool gone(vec2 root) {
             if (uClutterFog > 0.5) {
                 vec2 at = root/uClutterMapSize + 0.5;
-                if (min(at.x,at.y) < 0.0 || max(at.x,at.y) > 1.0
-                    || texture2D(uClutterVisibility,at).r < mix(0.06,0.90,standHash(floor(root*7.0) + 3.0))) return true;
+                if (texture2D(uClutterVisibility,at).r < mix(0.06,0.90,standHash(floor(root*7.0) + 3.0))) return true;
             }
             if (uOcclMap.y <= 0.0 || vPebble > 0.5) return false;
             vec2 spot = root + 0.26*vec2(sin(root.y*1.31 + 1.4*sin(root.x*0.53)), sin(root.x*1.17 - 1.6*sin(root.y*0.47)))
@@ -1143,10 +1173,12 @@
         }
         void main() {`], ['gl_Position = uProj * vp;', 'gl_Position = uProj * vp;\n            if (gone(vRoot)) gl_Position = vec4(2.0,2.0,2.0,1.0);']);
         }
+        // The beach's sheet is a sampler of its own, and only the land's program has the room for it.
+        const beach = of === 'land' ? '#define BEACH_SAND\n' : '';
         const common = { uVegetation: grass ? 1 : 0 };
         return {
             vertex: fixed(grass ? { uSkin: 0, ...common } : { uSkin: 0, uInstanced: 0, ...common }) + settle(EngineAtmosphere.vertex, vertex),
-            fragment: fixed({ uMaterial: material, uMist: 0, uBuildHeight: 0, uBump: 0, uFigureFill: 0, uUnlit: 0, ...common }) + settle(EngineAtmosphere.fragment, fragment)
+            fragment: beach + fixed({ uMaterial: material, uMist: 0, uBuildHeight: 0, uBump: 0, uFigureFill: 0, uUnlit: 0, ...common }) + settle(EngineAtmosphere.fragment, beach ? [...fragment, ['uniform sampler2D uClutterVisibility;', 'uniform sampler2D uClutterVisibility, uSand;']] : fragment)
         };
     };
     // Reuse the posed, single-mesh shadow caster as the moving silhouette.

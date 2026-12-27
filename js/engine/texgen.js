@@ -932,7 +932,9 @@
     // A separate mask preserves full colour precision in the terrain canvas.
     // How far out the sea is "deep" to the shader, and how far up the beach the sand is wet.
     TexGen.SHORE_DEEP = 60;
+    // How far inland the mask tells the distance from the waterline (build 1520; it was the wet alone).
     TexGen.SHORE_WET = 6;
+    TexGen.SHORE_INLAND = 48;
     TexGen.coastMask = (size = 512) => {
         const c=canvas(size), ctx=c.getContext('2d'), img=ctx.createImageData(size,size);
         const coast=TexGen.coastSampler(TexGen.TERRAIN_SEED);
@@ -946,10 +948,10 @@
             const i=(y*size+x)*4;
             img.data[i]=value;
             // Green and blue (overhaul step A7), for the shader's shore: how far out a point
-            // lies, to TexGen.SHORE_DEEP units, and how wet the sand is above the waterline,
-            // from soaked at the water to dry TexGen.SHORE_WET units up the beach.
+            // lies, to TexGen.SHORE_DEEP units, and how far up the land: 1 at the waterline, 0
+            // at TexGen.SHORE_INLAND units. The shader takes the wet sand and the beach from it.
             img.data[i+1]=Math.round(255*Math.max(0,Math.min(1,off/TexGen.SHORE_DEEP)));
-            img.data[i+2]=Math.round(255*Math.max(0,Math.min(1,1+off/TexGen.SHORE_WET)));
+            img.data[i+2]=Math.round(255*Math.max(0,Math.min(1,1+off/TexGen.SHORE_INLAND)));
             img.data[i+3]=255;
         }
         ctx.putImageData(img,0,0); return c;
@@ -1001,6 +1003,40 @@
             pixels[(y*size+x)*4+2]=clamp255((r-distance)*cells*80);
         }
         ctx.putImageData(gravel,0,0);
+        return c;
+    };
+
+    // The beach's own sheet (build 1520), laid 12 units wide. Red: the height of the sand -- ripples
+    // the wind has made, their steep side to the land, forked and uneven, over soft hollows. Green:
+    // the grains. Blue: what lies on it, bits of shell pale and small stones dark, few of each.
+    // All three are 128 where there is nothing, so the far sheet averages to plain sand.
+    TexGen.SAND_TILE = 12;
+    TexGen.beachSand = (size = 512) => {
+        const rand=TexGen.rng(1520), slow=TexGen.noiseSampler(3,rand), bend=TexGen.noiseSampler(7,rand);
+        const soft=TexGen.noiseSampler(17,rand), speck=TexGen.noiseSampler(128,rand), c=canvas(size), ctx=c.getContext('2d');
+        const img=ctx.createImageData(size,size), d=img.data;
+        for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+            const u=x/size,v=y/size,i=(y*size+x)*4;
+            const turn=u*2+v*19+(slow(u,v)-.5)*3.4+(bend(u,v)-.5)*1.5, phase=turn-Math.floor(turn);
+            const crest=phase<.68?phase/.68:(1-phase)/.32, strong=smooth(.25,.7,bend(v,u)*.6+soft(u,v)*.4);
+            d[i]=clamp255(128+(crest*crest*(3-2*crest)-.5)*92*(.25+.75*strong)+(soft(u,v)-.5)*44);
+            d[i+1]=clamp255(128+(speck(u,v)-.5)*62+(rand()-.5)*78);
+            d[i+2]=128;d[i+3]=255;
+        }
+        const lay=(count,tone,small,large)=>{
+            for(let k=0;k<count;k++) {
+                const cx=rand()*size,cy=rand()*size,r=small+rand()*rand()*(large-small),a=rand()*3.1416,thin=.5+rand()*.4;
+                const ink=tone*(.6+rand()*.4),reach=Math.ceil(r)+1,ca=Math.cos(a),sa=Math.sin(a);
+                for(let y=-reach;y<=reach;y++) for(let x=-reach;x<=reach;x++) {
+                    const px=x*ca+y*sa,py=(y*ca-x*sa)/thin,edge=Math.max(0,Math.min(1,r-Math.sqrt(px*px+py*py)+.5));
+                    if(!edge) continue;
+                    const i=((((Math.floor(cy)+y)%size+size)%size)*size+((Math.floor(cx)+x)%size+size)%size)*4;
+                    d[i+2]=clamp255(d[i+2]+(128+ink-d[i+2])*edge);
+                }
+            }
+        };
+        lay(130,120,.7,2.6); lay(110,-105,.7,3.0);
+        ctx.putImageData(img,0,0);
         return c;
     };
 
@@ -1459,6 +1495,23 @@
             return smooth(.45,.9,cover);
         };
     };
+    // How much of a point is beach, 0 meadow to 1 sand: h is its distance beyond the land's line
+    // (inland below zero), the rest the land's own fields there. Tongues of sand and spits of green
+    // reach into each other (build 1520; it was one even blur). The painted ground and the grass
+    // on it read this one mapping, so tufts thin out where the ground turns to sand.
+    TexGen.beachOf = (h, p, m, f) => smooth(-31, -17, h + (p-.5)*8 + (m-.5)*15 + (f-.5)*9);
+    TexGen.beachSampler = (seed, worldSize = 1000, landHalf = 400) => {
+        const { nCoast, broad, patch, broken, grain } = TexGen.terrainFields(seed);
+        return (x,z) => {
+            const far=Math.max(Math.abs(x),Math.abs(z))-landHalf;
+            if(far < -80) return 0;       // no wobble reaches this far in
+            // 2: where the waves reach, and beyond.
+            const u=x/worldSize+.5,v=z/worldSize+.5,macro=broad(u,v);
+            const h=far+(nCoast(u,v)-.5)*TexGen.COAST_WOBBLE;
+            return h > -9 ? 2 : TexGen.beachOf(h,
+                patch(u+(macro-.5)*.07,v+(macro-.5)*.045), broken(u,v), grain(u,v));
+        };
+    };
     TexGen.terrain = (theme, seed, size = 2048, worldSize = 1000, landHalf = 400) => {
         const P=TexGen.TERRAIN_PALETTES[theme] || TexGen.TERRAIN_PALETTES.summer;
         const { nCoast, broad, patch, broken, grain } = TexGen.terrainFields(seed);
@@ -1486,7 +1539,7 @@
                     const wind=Math.sin((u*27+v*11+(macro-.5)*3+p*.4)*Math.PI*2); // math-exempt: paints a texture
                     variation+=wind*(theme==='desert'?3.5:2);
                 }
-                const beach=smooth(-34,-13,h+(p-.5)*6);
+                const beach=TexGen.beachOf(h,p,m,f);
                 const wet=smooth(-9,3,h),shallow=smooth(3,13,h),deep=smooth(13,42,h);
                 const kSea=smooth(10,42,h);
                 const color=[0,0,0];

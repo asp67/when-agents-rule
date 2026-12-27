@@ -18,7 +18,7 @@ test('the coast\'s map says how much of a point is water, how far out it lies an
     const { T, scope } = texgen(), size = 256;
     T.coastMask(size);
     const px = scope.lastImage.data, coast = T.coastSampler(T.TERRAIN_SEED);
-    assert.equal(T.SHORE_DEEP, 60); assert.equal(T.SHORE_WET, 6);
+    assert.equal(T.SHORE_DEEP, 60); assert.equal(T.SHORE_WET, 6); assert.equal(T.SHORE_INLAND, 48);
     const clamp = v => Math.max(0, Math.min(1, v));
     let wet = 0, shallow = 0, deep = 0, dry = 0;
     for (let y = 0; y < size; y += 3) for (let x = 0; x < size; x += 3) {
@@ -26,10 +26,10 @@ test('the coast\'s map says how much of a point is water, how far out it lies an
         const off = Math.max(Math.abs((u - .5) * T.TERRAIN_WORLD), Math.abs((v - .5) * T.TERRAIN_WORLD)) + coast(u, v) - T.TERRAIN_LAND - 3;
         assert.equal(px[i], Math.round(255 * clamp(off / 10)), 'red is the water\'s share, as it always was');
         assert.equal(px[i + 1], Math.round(255 * clamp(off / 60)), 'green: how far out, to sixty units');
-        assert.equal(px[i + 2], Math.round(255 * clamp(1 + off / 6)), 'blue: wet at the water, dry six units up the beach');
+        assert.equal(px[i + 2], Math.round(255 * clamp(1 + off / 48)), 'blue: 1 at the waterline, none 48 units inland');
         assert.equal(px[i + 3], 255);
-        if (off < -6) { dry++; assert.deepEqual([px[i], px[i + 1], px[i + 2]], [0, 0, 0]); }
-        else if (off < 0) { wet++; assert.equal(px[i], 0); assert.ok(px[i + 2] > 0); }
+        if (off < -48) { dry++; assert.deepEqual([px[i], px[i + 1], px[i + 2]], [0, 0, 0]); }
+        else if (off < 0) { wet++; assert.equal(px[i], 0); assert.ok(off < -47.8 || px[i + 2] > 0); }
         else if (off < 60) shallow++; else { deep++; assert.deepEqual([px[i], px[i + 1], px[i + 2]], [255, 255, 255]); }
     }
     assert.ok(dry > 1000 && wet > 20 && shallow > 200 && deep > 20, 'all four zones are on the map: ' + [dry, wet, shallow, deep]);
@@ -45,7 +45,7 @@ test('the shader reads the three channels once; the open sea beyond the ground i
 
 test('wet sand: darker above the waterline, to a line that moves with the swash; Simple lighting is untouched', () => {
     const s = shader();
-    assert.match(s, /if \(uMaterial > 0\.5 && uMaterial < 1\.5 && coast\.b > 0\.0 && water < 0\.99\) \{\s+swash = 0\.5 \+ 0\.5\*sin\(uTime\*0\.6 \+ waveField\(vWorld\.xz\*0\.07\)\.x\*6\.2832\);\s+wetSand = smoothstep\(0\.34 - 0\.24\*swash, 0\.80, coast\.b\)\*\(1\.0-water\);\s+albedo \*= 1\.0 - 0\.33\*wetSand;/);
+    assert.match(s, /if \(uMaterial > 0\.5 && uMaterial < 1\.5 && coast\.b > 0\.875 && water < 0\.99\) \{\s+swash = 0\.5 \+ 0\.5\*sin\(uTime\*0\.6 \+ waveField\(vWorld\.xz\*0\.07\)\.x\*6\.2832\);\s+wetSand = smoothstep\(0\.34 - 0\.24\*swash, 0\.80, coast\.b\*8\.0 - 7\.0\)\*\(1\.0-water\);\s+albedo \*= 1\.0 - 0\.33\*wetSand;/);
     assert.match(s, /vec3 col = albedo\*light \+ uSky\*uSky\*wetSand\*0\.07;/);
     // The sum for Simple lighting is taken from the plain colour, before any of this.
     assert.ok(s.indexOf('vec3 legacy = base*(uAmbient + uSunColor*sun);') < s.indexOf('float wetSand = 0.0, swash = 0.5;'));

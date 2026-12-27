@@ -132,6 +132,7 @@
     // FRINGE_IN inside the old edge, with round corners, and full cover is back FRINGE units
     // further out. Whether a root stands is read from its own place, so a tile sown again
     // has the same edge, and a fallen building gives back exactly the roots it had taken.
+    const SHORE = 24;      // how far beyond the map's square grass may still stand, where the coast bulges out
     const FRINGE = 4.5, FRINGE_IN = 1.4, REACH = FRINGE - FRINGE_IN + 0.6;
     function thinned(o, x, z) {
         const d = Math.hypot(Math.max(0, Math.abs(x-o.x) - o.ex - 0.6 + FRINGE_IN),
@@ -159,7 +160,7 @@
         const noise = TexGen.noiseSampler(128, TexGen.rng(777));
         return (x,z) => .72 * noise((.86*x + .5*z)/155, (.86*z - .5*x)/155) + .28 * noise(x/67, z/67);
     }
-    function instances(seed, tx, tz, theme, bounds, obstacles, cover = () => 1, layer = 0, pebbles = false, spread = null, clusters = null) {
+    function instances(seed, tx, tz, theme, bounds, obstacles, cover = () => 1, layer = 0, pebbles = false, spread = null, clusters = null, beach = null) {
         let state = seedOf(seed + ':' + tx + ':' + tz + ':' + layer);
         const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
         const tufts = [], stones = [];
@@ -202,6 +203,16 @@
                     }
                 }
             }
+            // Down to the shore the meadow gives out tuft by tuft, the last of them short and alone
+            // on the sand (build 1520; it was cut along the map's square). Read from the root's
+            // own place, after the draws are spent, like a clearing.
+            const sand = beach ? beach(px, pz) : 0;
+            if (sand > 1) continue;
+            if (sand > 0) {
+                const hash = Math.sin(px*73.19 + pz*131.71) * 31415.927, left = 1 - sand;
+                if (hash - Math.floor(hash) >= (stone ? left*left : left*left*.97 + (sand < 1 ? .03 : .006))) continue;
+                heightFactor *= 1 - .45*sand;
+            }
             if (obstacles.length && blocked(obstacles, Math.fround(px), Math.fround(pz))) continue;
             if (stone) {
                 const size = (.055 + first*.085) / STONE_RADIUS, turn = second*Math.PI*2;
@@ -242,6 +253,7 @@
                 const h = renderer._land.at(x,z);
                 return Math.min(1, cover(x,z) * (1 + Math.min(1,h) * (.12 - .041*h)));
             } : cover;
+            this.beach = TexGen.beachSampler(TexGen.TERRAIN_SEED, TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND);
             // Without instancing (a WebGL 1 driver that lacks even the extension) there is
             // no grass: the tile-by-tile meshes are gone.
             this.can = !!GLCore.instancingOf(renderer.gl);
@@ -301,7 +313,9 @@
             const tier = TIERS[r.graphicsQuality];
             if (!tier || !this.can || r._halfH >= 160 || !r.terrain) return [];
             if (!this.tuft) { this.tuft = GLCore.createMeshBuffers(r.gl, tuftMesh(r._theme, r.graphicsQuality)); this.stone = GLCore.createMeshBuffers(r.gl, stoneMesh()); }
-            const half = (r.terrain.size || 800) / 2 - 10;   // was capped at 390, the 800 map's value (b1057)
+            // To the beach, which ends the grass and not a line (b1520; was 10 units inside the map).
+            // Beyond the map's square the shore has no fog of its own: the square's rim speaks for it.
+            const square = (r.terrain.size || 800) / 2, half = square + SHORE, rim = v => Math.max(1 - square, Math.min(square - 1, v));
             const x = r.cameraTarget.x, z = r.cameraTarget.z;
             const fow=r._fow ? r._fow() : r.game?.fogOfWar;   // the model's view swaps the fog (gamerenderer._fow)
             if(this.fow!==fow || this.fogVersion!==fow?.visibilityVersion) {
@@ -333,7 +347,7 @@
                     const cx = (tx+0.5)*TILE, cz = (tz+0.5)*TILE, distance = Math.hypot(cx-x, cz-z);
                     if (distance >= RADIUS || Math.abs(cx) > half+TILE/2 || Math.abs(cz) > half+TILE/2 || r._cull(cx, cz, 32)) continue;
                     const key=tx+':'+tz;
-                    if(!this.visibility.has(key))this.visibility.set(key,visibleRect(fow,cx,cz,TILE/2+.8,TILE/2+.8));
+                    if(!this.visibility.has(key))this.visibility.set(key,visibleRect(fow,rim(cx),rim(cz),TILE/2+.8,TILE/2+.8));
                     if(!this.visibility.get(key))continue;
                     candidates.push({ tx, tz, cx, cz, distance });
                 }
@@ -363,7 +377,7 @@
             const addLayer = (c, tile, immediate) => {
                 const layer = tile.counts.length;
                 const data = instances(seed, c.tx, c.tz, r._theme, half, tile.blocked,
-                    this.cover, layer, tier.pebbles, tile.spread, this.clusters);
+                    this.cover, layer, tier.pebbles, tile.spread, this.clusters, this.beach);
                 if (!layer) {
                     tile.list = data.tufts;
                     tile.pebbles = data.stones.length ? data.stones : null;
@@ -479,7 +493,7 @@
                 warm: for (const dz of [0,-1,1]) for (const dx of [0,-1,1]) {
                     const cx = (tx+dx+.5)*TILE, cz = (tz+dz+.5)*TILE, key = (tx+dx)+':'+(tz+dz);
                     if (this.cache.has(key) || Math.abs(cx)>half+TILE/2 || Math.abs(cz)>half+TILE/2 ||
-                        !visibleRect(fow,cx,cz,TILE/2+.8,TILE/2+.8)) continue;
+                        !visibleRect(fow,rim(cx),rim(cz),TILE/2+.8,TILE/2+.8)) continue;
                     if (warmed >= 2 || !canBuild()) break warm;
                     const c = {key, cx, cz, tx:tx+dx, tz:tz+dz};
                     prepare(c, true);

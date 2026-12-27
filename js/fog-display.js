@@ -209,11 +209,17 @@
         }
         this._scratchCtx.putImageData(mask,0,0);
         const clear = (ctx,width) => {
-            const margin=this._marginCells*width/this._scratchCanvas.width;
+            const margin=this._marginCells*width/this._scratchCanvas.width, inner=width-2*margin, far=width-margin, src=this._scratchCanvas;
             ctx.save();
             ctx.globalCompositeOperation='destination-out';
             ctx.imageSmoothingEnabled=true;
-            ctx.drawImage(this._scratchCanvas,0,0,n,n,margin,margin,width-2*margin,width-2*margin);
+            ctx.drawImage(src,0,0,n,n,margin,margin,inner,inner);
+            // The beach past the map's square as its rim says, like the fog itself in _feather: the
+            // spill stayed there, and a straight line ran along the shore (build 1520).
+            ctx.drawImage(src,0,0,n,1,margin,0,inner,margin);
+            ctx.drawImage(src,0,n-1,n,1,margin,far,inner,margin);
+            ctx.drawImage(src,0,0,1,n,0,margin,margin,inner);
+            ctx.drawImage(src,n-1,0,1,n,far,margin,margin,inner);
             ctx.restore();
         };
         clear(this.fogDisplayCtx,this.fogDisplayCanvas.width);
