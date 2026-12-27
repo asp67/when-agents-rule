@@ -559,7 +559,8 @@ test('saved comparison HTML includes Scores & costs board (SVGs, styles, safe at
                 ],'http://www.w3.org/2000/svg'),
                 mk('div',{class:'bt-strip'},{},[
                     mk('i',{class:'is-loop',title:'Loop turn 12',onclick:'alert(1)'},{left:'25.0%',width:'4.0%'})
-                ])
+                ]),
+                mk('em',{},{},[mk('i',{class:'res-ink res-ink-civ_persian',role:'img',title:'Persians'}), mk('i',{class:'res-ink res-ink-gold','aria-hidden':'true'})])
             ])
         ])
     ]);
@@ -577,6 +578,7 @@ test('saved comparison HTML includes Scores & costs board (SVGs, styles, safe at
     assert.doesNotMatch(html,/unrelated-rule/);
     const mainHtml=html.match(/<main>[\s\S]*<\/main>/)[0];
     assert.match(mainHtml,/<div class="bb" style="--n:2">/);
+    assert.match(mainHtml,/<em>Persians<i class="res-ink res-ink-gold"/);   // a lone sign is written out: its picture stays behind
     assert.doesNotMatch(mainHtml,/data-wr-away/);
     assert.match(html,/style="--civ:#4ecdc4"/);
     assert.match(html,/class="team-dot" style="background-color:#4ecdc4"/);

@@ -55,6 +55,8 @@
         .wr-scope{font-weight:600;display:inline-block;padding:4px 12px;color:#b7e5cd;background:#263f35;border-radius:4px;margin:6px 0 12px}
         .wr-tooltip{position:fixed;max-width:min(355px,90vw);background:#101b19;color:#fff4db;padding:12px;z-index:10;pointer-events:none}
         main > .bb,main > .wr-metrics{margin-top:10px;font-size:13px;overflow-x:auto}
+        @media(max-width:900px){.bb-round-axis{flex-wrap:wrap;justify-content:flex-start;gap:0 8px}.bb-fig .bb-col{white-space:normal}}
+        @media screen and (max-width:700px){main > .bb > *{min-width:800px}}
         .bb-head span.team-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;flex:none}
         .bt-strip i,.wr-metrics .bm-cell{cursor:default}
         .wr-metrics .bm th[scope="row"]{width:150px}
@@ -115,6 +117,10 @@
         if (source.nodeType===3) return doc.createTextNode(source.data);
         if (source.nodeType!==1 || source.matches('.wr-save,.wr-levels,.wr-costs,select')) return null;
         if (source.matches('img.model-logo')) return logo(source,doc);
+        // A sign that stands alone, a people in the Civs row, carries its name. The pictures
+        // are not in the file, so the name is written out.
+        if (source.matches('.res-ink') && source.getAttribute('role')==='img' && source.getAttribute('title'))
+            return doc.createTextNode(source.getAttribute('title'));
         if (source.matches('button[data-turn]')) {
             const ref=doc.createElement('span');
             ref.className='wr-turn';
