@@ -526,7 +526,7 @@
                     if (p.visualOnly) continue;
                     // A palm canopy extends the lot and scaffold, but the hearth,
                     // pots and banner belong beside the walls on the ground.
-                    if (p.kind !== 'seasonalTree') {
+                    if (p.kind !== 'seasonalTree' || p.args[0] !== 'palm') {
                         yardX = Math.max(yardX, wx);
                         yardZ = Math.max(yardZ, wz);
                     } else if (p.args[2] === 'bark') {

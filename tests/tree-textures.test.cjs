@@ -123,7 +123,7 @@ test('the trees built into buildings are the woods\' trees: leaf cards and bark 
     assert.ok(house.some(p => p.kind === 'seasonalTree' && p.args[0] === 'palm' && p.args[2] === 'bark' && p.tex === 'palmBark'), 'the house palm: ringed palm bark');
     assert.ok(house.some(p => p.kind === 'seasonalTree' && p.args[0] === 'palm' && p.args[2] === 'foliage' && p.tex === 'worldFoliage'), 'the house palm: the woods\' fronds');
     const temple = B.parts('temple', { age: 'iron', civ: 'viking' });
-    assert.ok(has(temple, 'leafCrown', 'worldFoliage') && has(temple, 'cylinder', 'worldBark'), 'the Viking ash: an oak\'s leaf masses on furrowed bark');
+    assert.ok(has(temple, 'seasonalTree', 'worldBoughs') && has(temple, 'seasonalTree', 'worldBark'), 'the Viking ash: a crown of boughs on furrowed bark (b1519)');
     for (const type of ['academy', 'temple']) assert.ok(has(B.settlement(type, 'persian', { ex: 4, ez: 3.5 }).parts, 'cypressCrown', 'worldFoliage'), 'Persian ' + type + ': cypresses in the pots');
     // The cards keep their place in the atlas: a building batch remaps only the textures that
     // tile by the metre.

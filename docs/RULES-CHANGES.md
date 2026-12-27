@@ -6,16 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
-## Build 1518: trees drawn from photographs of themselves (27 December 2026)
+## Build 1519: trees drawn from photographs of themselves (27 December 2026)
 
 **No rule, prompt or model-facing text changed.** The same trees stand in the same places.
 
 - **Each kind of tree is photographed from 64 directions when a land is first drawn**, and a tree on the map is a hull of some 118 triangles that wears the photographs taken from nearest the camera. It was 1,500 to 3,000 triangles. Light, shadows, felling and the model's view work as before.
 - **Oak, olive, cypress and spruce are new**, after photographs of real ones: the oak one broad dome of boughs, the cypress a narrow flame, the spruce with its snow lying along the branches. The oak is no wider than before. Young trees are small grown ones, and a kind stands in two shapes instead of four.
-- **Trunks and limbs are each one piece** with roots at the foot, in place of cylinders whose joints gaped close up. Only crowns are photographed: trunks, bare trees and palms are drawn as they are at every distance.
+- **Trunks and limbs are each one piece** with roots at the foot, in place of cylinders whose joints gaped close up. The ash beside the Viking temple and the palm beside the Egyptian house are of the same make. Only crowns are photographed: trunks, bare trees and palms are drawn as they are at every distance.
 - Before a photograph would be stretched the trees themselves are drawn, by how far each patch of wood is from the camera; on Low a little later than on Balanced and High. Without WebGL 2, or with `?photos=0`, every tree is drawn as in build 1515.
 - Measured on an integrated graphics chip at 1920x1080 on Low, a frame: summer town 56 to 38 ms, whole map 70 to 52; winter town 43 to 36, whole map 55 to 48; desert about the same.
-- (Builds 1516 and 1517 were trials of this and never published.)
+- (Builds 1516 to 1518 were trials of this and never published.)
 
 ## Build 1515: the legionary carries his pilum (26 December 2026)
 

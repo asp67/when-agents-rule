@@ -22,22 +22,15 @@
     const shadow = (arr, r) => part(arr, 'disc', [r, 18], 'shadow', { y: 0.06, blend: true });
 
     // A tree beside a building, grown as the woods' are (b1352). A date palm is the woods' palm,
-    // scaled. A broadleaf is the woods' oak (gamerenderer): a trunk flaring into the ground, a
-    // limb from it into each of a few masses of leaf cards; its crown at height y, of radii r.
+    // scaled. The Viking temple's ash is of the same make as the woods' oak (b1519): a trunk and
+    // limbs each in one piece, a crown of boughs.
     const palmTree = (arr, x, z, variant, s) => {
         part(arr, 'seasonalTree', ['palm', variant, 'bark'], 'palmBark', { x, z, sx: s, sy: s, sz: s });
         part(arr, 'seasonalTree', ['palm', variant, 'foliage'], 'worldFoliage', { x, z, sx: s, sy: s, sz: s });
     };
-    const leafTree = (arr, x, z, variant, trunk, y, r) => {
-        const m3 = M(), foot = [x, y * .58, z];
-        part(arr, 'cylinder', [trunk * .6, trunk, y * .67, 7], 'worldBark', { x, y: y * .335, z });
-        part(arr, 'cylinder', [trunk, trunk * 1.55, .5, 8], 'worldBark', { x, y: .25, z });
-        for (const [mx, my, mz] of window.EngineMesh.oakMasses(variant)) {
-            const d = [x + r[0] * mx * .7, y + r[1] * my * .7, z + r[2] * mz * .7].map((v, k) => v - foot[k]), len = Math.hypot(...d), up = d.map(v => v / len);
-            const right = m3.normalize(m3.cross(Math.abs(up[1]) > .99 ? [1, 0, 0] : [0, 1, 0], up)), fwd = m3.cross(right, up), w = trunk * 2.5;
-            part(arr, 'cylinder', [.06, .16, 1, 6], 'worldBark', { m: [...right.map(v => v * w), 0, ...up.map(v => v * len), 0, ...fwd.map(v => v * w), 0, ...foot.map((v, k) => v + d[k] / 2), 1] });
-        }
-        part(arr, 'leafCrown', [variant], 'worldFoliage', { x, y, z, sx: r[0], sy: r[1], sz: r[2] });
+    const ashTree = (arr, x, z) => {
+        part(arr, 'seasonalTree', ['ash', 0, 'bark', false, true], 'worldBark', { x, z });
+        part(arr, 'seasonalTree', ['ash', 0, 'foliage', false, true], 'worldBoughs', { x, z, tint: [.82, .88, .74] });   // the woods' oak's green
     };
 
     // Four building eras following the classic scheme: STONE = hide teepees,
@@ -2476,7 +2469,7 @@
                 }
                 part(p, 'box', [1.1, 1.7, 0.2], 'bark', { x: -0.8, y: 1.25, z: 1.85 });
                 part(p, 'box', [3.4, 0.24, 0.24], 'cloth', { x: -0.8, y: 2.55, z: 1.9, team: true });
-                leafTree(p, 3.4, -0.6, 1, 0.42, 4.4, [1.6, 1.2, 1.45]);   // the ash
+                ashTree(p, 3.4, -0.6);
                 part(p, 'box', [1.2, 0.6, 0.8], 'rock', { x: 2.6, y: 0.3, z: 2.6 });            // the altar stone
             } else if (civ === 'maya') {
                 // A temple pyramid in the Tikal manner (b1063): steep and tall, where the

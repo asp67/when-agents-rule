@@ -92,3 +92,13 @@ test('a trunk is never photographed, and a tree near the camera is not either', 
     assert.ok(near.call(cam, wood(0, 60), .5) < 1);
     assert.equal(near.call(cam, wood(0, 400), .5), 0);
 });
+
+test('the Viking temple\'s ash is made as the woods\' trees are, and no bigger than it was', () => {
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/buildings.js'), 'utf8'), box);
+    const ash = window.EngineBuildings.parts('temple', { age: 'iron', civ: 'viking' }).filter(p => p.args[0] === 'ash');
+    assert.deepEqual(Array.from(ash, p => p.tex), ['worldBark', 'worldBoughs']);
+    const P = Mesh.seasonalTree(...ash[1].args).positions, lo = [99, 99, 99], hi = [-99, -99, -99];
+    for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); }
+    for (const style of ['oak', 'olive', 'ash']) assert.equal(Mesh.auditWinding(Mesh.seasonalTree(style, 0, 'foliage', false, true)), 0, style + ': its leaves face outward');
+    assert.ok(hi[0] - lo[0] <= 3.8 && hi[2] - lo[2] <= 3.6 && hi[1] <= 5.65, JSON.stringify([lo, hi]));
+});

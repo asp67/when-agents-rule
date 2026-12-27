@@ -979,7 +979,14 @@
             out.normals.push(...norm3(n.map((c, i) => c + off[i] / s * .35)));
             out.uvs.push(...cellUv(cell, ...[[0, 0], [1, 0], [1, 1], [0, 1], [.5, .5]][k]));
         }
-        for (let k = 0; k < 4; k++) out.indices.push(base + k, base + (k + 1) % 4, base + 4);
+        // Each triangle faces the way its corners are lit: a building half raised shows a back face
+        // as the inside of a wall.
+        const P = out.positions, N = out.normals, less = (a, b) => [0, 1, 2].map(i => P[a * 3 + i] - P[b * 3 + i]);
+        for (let k = 0; k < 4; k++) {
+            const a = base + k, b = base + (k + 1) % 4, c = base + 4, f = cross3(less(b, a), less(c, a));
+            const lit = [0, 1, 2].reduce((t, i) => t + f[i] * (N[a * 3 + i] + N[b * 3 + i] + N[c * 3 + i]), 0);
+            if (lit >= 0) out.indices.push(a, b, c); else out.indices.push(a, c, b);
+        }
     };
 
     // A crown of boughs: count of them over an ellipsoid (from its top down to `low`; flatter
@@ -1018,6 +1025,9 @@
             boughsInto(out, rand, [x, y, z], [r, r * .66, r * .95], { count: 16, low: -.9, inner: 14, turn: variant + j * 2, size: .5, sprays: 18, spray: .21, dark: -.05, deep: .72, uneven: .2 }));
         return out;
     };
+    // The ash beside the Viking temple: a higher, looser crown than the oak's.
+    EngineMesh.ashCrown = () => boughsInto({ positions: [], normals: [], uvs: [], indices: [] }, cardRng(83),
+        [-.25, 4.42, -.08], [1.54, .92, 1.42], { count: 22, low: -.8, inner: 12, turn: .7, size: .54, sprays: 12, spray: .3, dark: -.05, deep: .82, uneven: .34 });
     // A cypress: a flame, broadest at a third of its height and drawn to a point, of small
     // upright sprays packed in ridges.
     EngineMesh.cypressFlame = (variant = 0) => {
@@ -1291,7 +1301,7 @@
     // forks and one fine crown). Overhaul step A5: three kinds a land.
     // young (b1330): the young trees drawn round a tree, half its size or less, built lighter:
     // no twigs or a pine's side branches (under its boughs), coarse crowns, coarser boughs.
-    const POSING = new Set(['oak', 'olive', 'cypress', 'pine', 'tallpine']);   // the kinds with a crown of their own to stand for their photographs
+    const POSING = new Set(['oak', 'ash', 'olive', 'cypress', 'pine', 'tallpine']);   // the kinds with a crown of their own to stand for their photographs
     EngineMesh.seasonalTree = (style, variant = 0, material = 'bark', young = false, posing = false) => {
         const m=window.M3D,parts=[];
         const add=(kind,args,texture,position,scale=[1,1,1])=>{
@@ -1318,6 +1328,14 @@
                     limb([[x+bow*.5,h-.3,.04],[x+c*.2,h,s*.2],[c*.62,h+.5,s*.6],[c*out*.8+s*.12,h+.95,s*out*.75-c*.12],[c*out,h+1.5,s*out*.95]],[.2,.19,.13,.085,.03],6,2,0,1.3);
                 }
                 add('oakDome',[variant],'foliage',[0,0,0]);
+            } else if(style==='ash') {
+                // A straight high trunk, its limbs rising steeply.
+                limb([[0,-.12,0],[0,.08,0],[.01,.35,0],[-.03,1.3,.03],[.03,2.6,0],[-.05,3.7,-.03],[-.2,4.7,-.05]],[.34,.34,.31,.27,.23,.16,.05],8,2,.5,1.7,2);
+                for(let k=0;k<5;k++) {
+                    const a=k*1.257+.5,h=2.45+(k%3)*.22,c=Math.cos(a),s=Math.sin(a),out=1.0+(k%2)*.2;
+                    limb([[.02,h-.35,0],[c*.17,h,s*.17],[c*.5-.05,h+.65,s*.48],[c*out-.15,h+1.5,s*out*.95]],[.17,.16,.11,.03],5,2,0,1.3);
+                }
+                add('ashCrown',[],'foliage',[0,0,0]);
             } else if(style==='olive') {
                 const lean=(variant-1.5)*.12,twist=variant%2?1:-1;
                 limb([[0,-.12,0],[0,.08,0],[.05*twist,.32,.03],[.1*twist,.72,-.05],[lean,1.12,.05]],[.3,.3,.27,.23,.21],10,2,.8,1.4,2);
