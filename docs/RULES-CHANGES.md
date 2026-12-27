@@ -6,6 +6,10 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1524: no boxes round the best values (27 December 2026)
+
+**No rule, prompt or model-facing text changed.** Since build 1510 a frame meant for the WAR Score chart was drawn round every leading value: on the series board, the season page, the benchmark table and the live comparison. They are gold again, without a frame.
+
 ## Build 1523: the auto camera shows the sky (27 December 2026)
 
 **No rule, prompt or model-facing text changed.** Only where the auto camera stands.

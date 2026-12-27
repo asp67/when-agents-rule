@@ -98,6 +98,13 @@ test('all bars are equally wide, and the saved psych report draws them as the ga
     }
 });
 
+test('the frame of the leading chart stays on the charts: other boards mark their best value with is-lead too', () => {
+    const css = read('css/styles.css').replace(/\/\*[^]*?\*\//g, '');
+    assert.match(css, /\.cmp-chart\.is-lead\{outline:/);
+    const bare = [...css.matchAll(/([^{}]+)\{/g)].flatMap(m => m[1].split(',')).map(x => x.trim()).filter(x => /^\.is-[\w-]+$/.test(x));
+    assert.deepEqual(bare, []);
+});
+
 test('the Comparison table fills the results screen: it is a scroll box on narrow screens only', () => {
     const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'css/styles.css'), 'utf8').replace(/\r/g, '');
     const at = css.indexOf('#summaryProfile .bm {display:block'), before = css.slice(0, at);
