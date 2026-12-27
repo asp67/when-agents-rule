@@ -108,43 +108,51 @@
         if (buffers.instances > buffers.capacity) buffers.capacity = buffers.instances;
     };
 
-    GLCore.compileProgram = (gl, vsSource, fsSource) => {
+    GLCore.compileProgram = (gl, vsSource, fsSource) => GLCore.startProgram(gl, vsSource, fsSource)();
+
+    // Sets a program going and gives back what fetches it (build 1520). Asking how it went is what
+    // waits for the driver: several started first and fetched afterwards are made side by side.
+    GLCore.startProgram = (gl, vsSource, fsSource) => {
         const make = (type, src) => {
             const sh = gl.createShader(type);
             gl.shaderSource(sh, src);
             gl.compileShader(sh);
-            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-                throw new Error('Shader compile failed: ' + gl.getShaderInfoLog(sh) + '\n--- source ---\n' + src);
-            }
             return sh;
         };
-        const prog = gl.createProgram();
-        gl.attachShader(prog, make(gl.VERTEX_SHADER, vsSource));
-        gl.attachShader(prog, make(gl.FRAGMENT_SHADER, fsSource));
+        const check = (sh, src) => {
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
+                throw new Error('Shader compile failed: ' + gl.getShaderInfoLog(sh) + '\n--- source ---\n' + src);
+        };
+        const prog = gl.createProgram(), vs = make(gl.VERTEX_SHADER, vsSource), fs = make(gl.FRAGMENT_SHADER, fsSource);
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
         // The position is attribute 0, which is always an array. Left to the linker, an
         // attribute that is often a constant (a mesh's bone number, for a mesh without
         // bones) could land there, and a constant at 0 is slow on desktop drivers.
         gl.bindAttribLocation(prog, 0, 'aPosition');
         gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-            throw new Error('Program link failed: ' + gl.getProgramInfoLog(prog));
-        }
-        // Cache attribute/uniform locations by walking the actives — callers use
-        // program.attribs.name / program.uniforms.name instead of lookups.
-        prog.attribs = {};
-        prog.uniforms = {};
-        const nA = gl.getProgramParameter(prog, gl.ACTIVE_ATTRIBUTES);
-        for (let i = 0; i < nA; i++) {
-            const info = gl.getActiveAttrib(prog, i);
-            prog.attribs[info.name] = gl.getAttribLocation(prog, info.name);
-        }
-        const nU = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
-        for (let i = 0; i < nU; i++) {
-            const info = gl.getActiveUniform(prog, i);
-            const name = info.name.replace(/\[0\]$/, '');
-            prog.uniforms[name] = gl.getUniformLocation(prog, name);
-        }
-        return prog;
+        return () => {
+            check(vs, vsSource); check(fs, fsSource);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+                throw new Error('Program link failed: ' + gl.getProgramInfoLog(prog));
+            }
+            // Cache attribute/uniform locations by walking the actives — callers use
+            // program.attribs.name / program.uniforms.name instead of lookups.
+            prog.attribs = {};
+            prog.uniforms = {};
+            const nA = gl.getProgramParameter(prog, gl.ACTIVE_ATTRIBUTES);
+            for (let i = 0; i < nA; i++) {
+                const info = gl.getActiveAttrib(prog, i);
+                prog.attribs[info.name] = gl.getAttribLocation(prog, info.name);
+            }
+            const nU = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+            for (let i = 0; i < nU; i++) {
+                const info = gl.getActiveUniform(prog, i);
+                const name = info.name.replace(/\[0\]$/, '');
+                prog.uniforms[name] = gl.getUniformLocation(prog, name);
+            }
+            return prog;
+        };
     };
 
     // Upload an EngineMesh ({positions, normals, uvs, indices}) to GPU buffers.

@@ -131,12 +131,25 @@
             this._rolling = new URLSearchParams(window.location.search).get('relief') !== '0'
                 && this.gl.getParameter(this.gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0;
             const prefix = this._rolling ? '#define ROLLING_GROUND\n' : '';
+            // The land, the open sea and the grass have a short program each (EngineAtmosphere.plain,
+            // build 1520), started before the long one so that the driver makes them side by side.
+            let plain = null;
+            try {
+                plain = ['land', 'sea', 'grass'].map(m => {
+                    const src = EngineAtmosphere.plain(m);
+                    return GLCore.startProgram(this.gl, prefix + src.vertex, prefix + src.fragment);
+                });
+            } catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
             this.prog = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.vertex, prefix + EngineAtmosphere.fragment);
             this.shadowProg = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.shadowVertex, EngineAtmosphere.shadowFragment);
             // The woods from photographs of their trees (js/engine/treephotos.js); ?photos=0
             // draws every tree itself, to compare.
             this._photos = typeof EngineTreePhotos !== 'undefined' && !/[?&]photos=0(&|$)/.test(window.location.search || '')
                 ? EngineTreePhotos.create(this.gl, prefix) : null;
+            // Without the short programs everything is drawn with the long one; plainGround = false does so to compare.
+            this._plainProgs = null;
+            if (plain) try { this._plainProgs = plain.map(fetch => fetch()); }
+            catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
             this.sunDir = M().normalize([-0.65, 0.72, 0.36]);
             // The light travels through the day and the shadows with it (on since build 1193)
             // (EngineAtmosphere.sunDirection). false: it stands where it always has.
@@ -5288,6 +5301,8 @@
             };
             const photos = this._dl.photos && this._dl.photos.length && this._photos && this._photos.sheet ? this._photos : null;
             if (photos) { gl.useProgram(photos.prog); tell(photos.prog); gl.useProgram(this.prog); }
+            const plainProgs = this.plainGround === false ? null : this._plainProgs;
+            if (plainProgs) { for (const p of plainProgs) { gl.useProgram(p); tell(p); } gl.useProgram(this.prog); }
             tell(this.prog);
             gl.activeTexture(gl.TEXTURE0);
 
@@ -5396,7 +5411,36 @@
                 if (!ghosts) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }
                 gl.useProgram(this.prog);
             };
-            if (own && own.shade > 0) {
+            // The land after all that stands on it, and the sea after the land (build 1520): what is
+            // already covered costs nothing. From the first on, the sea was painted under the whole island.
+            const drawPlain = (which, list) => {
+                if (!list.length) return;
+                const prog = plainProgs[which], P = prog.uniforms;
+                gl.useProgram(prog);
+                gl.uniform3fv(P.uTint, this.WHITE);
+                gl.uniform1f(P.uAlpha, 1);
+                gl.uniform1f(P.uFoundation, -1);
+                if (which === 2) gl.disable(gl.CULL_FACE);       // a blade has two faces
+                let tex;
+                for (const o of list) {
+                    if (o.tex !== tex) { gl.bindTexture(gl.TEXTURE_2D, o.tex); tex = o.tex; }
+                    gl.uniformMatrix4fv(P.uModel, false, o.model);
+                    if (which === 2) gl.uniform1f(P.uInstanced, o.buf.instance ? 1 : 0);
+                    GLCore.drawMesh(gl, prog, o.buf);
+                }
+                gl.enable(gl.CULL_FACE);
+                gl.useProgram(this.prog);
+            };
+            if (plainProgs) {
+                const land = [], sea = [], grass = [], solid = [];
+                for (const o of this._dl.opaque) (o === this._sea ? sea : o.material === 1 && !o.vegetation ? land : o.grassBlades ? grass : solid).push(o);
+                draw(solid, 0);
+                drawPhotos(false);
+                drawPlain(0, land);
+                if (own && own.shade > 0 && this._postFx.occlude(cam, this._halfH, own.shade)) gl.useProgram(this.prog);
+                drawPlain(2, grass);
+                drawPlain(1, sea);
+            } else if (own && own.shade > 0) {
                 // The corner shade lies on what stands and on the ground. The grass comes after
                 // it: blades would only shade each other, and brown the meadow. So does the open
                 // sea: it lies a little lower than the island's own water, and that step was

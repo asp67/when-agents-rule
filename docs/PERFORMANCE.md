@@ -374,3 +374,37 @@ The frame meter counts an instanced draw as one draw and its triangles times its
 instances (`?perf=1`). The card's own timer was not usable for this comparison: it
 reported 8.6 ms for one view that the read-back timed at 8.5 ms for the whole frame,
 and 1.0 ms for the same view a run later.
+
+## What a town costs, and what was hidden (build 1520)
+
+Each thing in the benchmark's town was taken out of the frame one at a time, on an integrated
+graphics chip (AMD Radeon) at 1920x1080.
+
+| Taken out, build 1519 | Low | High |
+| --- | ---: | ---: |
+| the frame as it is | 35.5 ms | 57.4 ms |
+| land | 13.1 | 14.7 |
+| open sea | 10.4 | 7.3 to 8.9 |
+| trees | 6.7 | 7.9 |
+| sun shadows | none on Low | 7.2 to 7.6 |
+| corner shade | none on Low | 6.8 |
+| grass | none on Low | 6.4 |
+
+The sea was not even in the picture: it was drawn first, under the whole island. And because the
+one long program can throw a pixel away (leaves, fog, half-built walls), the card had to work out
+every pixel before it knew whether something stood in front of it. `EngineAtmosphere.plain` makes
+the same program with all that settled beforehand, and `_drawPicture` draws solid things, trees,
+land, corner shade, grass, sea, in that order. `game.renderer.plainGround = false` goes back to the
+one program, to compare.
+
+| Frame, 1519 to 1520 | Whole map | Town | Close-up |
+| --- | ---: | ---: | ---: |
+| Low | 51 to 33 ms | 38 to 23 | 31 to 17 |
+| Balanced | 62 to 42 | 54 to 33 | 47 to 28 |
+| High | 61 to 46 | 61 to 43 | 79 to 59 |
+
+Of two million pixels fewer than fifty differ by more than two levels in 255, corner shade aside. The shade in corners: its
+search costs 1.3 to 1.5 ms and its smoothing cost 3 to 3.6; four reads placed between texels do the work of
+sixteen (6.4 to 3.6 ms in all), and 0.1 to 0.2 % of the pixels move by more than 8 levels. Fewer
+search samples (8 for 14) gained nothing on top. The three programs are started together with the long one
+and add 10 to 20 ms to the first start; one after another they added 0.8 s.

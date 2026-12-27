@@ -1098,6 +1098,57 @@
             float alpha = uMaterial > 0.5 && uMaterial < 2.5 ? 1.0 : t.a;
             gl_FragColor = vec4(mix(col,uSkyOn > 0.5 ? skyColour(vec3(-eye.x,0.0,-eye.z))*(1.0-0.15*uAtmosphere) : uSky,haze),alpha*uAlpha*vInst.a);
         }`;
+    // The ground, the open sea and the grass by themselves (build 1520): the same two shaders with
+    // everything that is not theirs settled beforehand -- no leaves, fire, fog, bones or half-built
+    // walls. Nothing is left in them that throws a pixel away, so the card can drop what is hidden
+    // before it works it out. of: 'land', 'sea', 'grass'. A tuft that does not stand (worn ground,
+    // fog) is taken away as a whole where its corners are placed, not pixel by pixel.
+    EngineAtmosphere.plain = of => {
+        const settle = (src, list) => {
+            for (const [from, to] of list) {
+                const at = from instanceof RegExp ? src.search(from) : src.indexOf(from);
+                if (at < 0) throw new Error('short shader: the picture shader changed at "' + from + '"');
+                src = src.replace(from, to);
+            }
+            return src;
+        };
+        const fixed = o => Object.entries(o).map(([n, v]) => `#define ${n} ${v}.0\n`).join('');
+        const grass = of === 'grass', material = { land: 1, sea: 2, grass: 0 }[of];
+        const vertex = [['uniform float uSkin;', ''], ['uGrassTime, uVegetation, uGust;', 'uGrassTime, uGust;']];
+        const fragment = [
+            ['uUnlit, uAlpha, uTime, uNight, uMaterial, uAtmosphere,', 'uAlpha, uTime, uNight, uAtmosphere,'],
+            ['uniform mediump float uVegetation;', ''], ['uniform float uMist;', ''],
+            ['uniform float uBuildHeight;', ''], ['uniform float uBump;', ''], ['uniform float uFigureFill;', '']];
+        if (!grass) vertex.push(['uniform float uInstanced, uInstanceWorld;', 'uniform float uInstanceWorld;']);
+        else {
+            const wild = /if \(uVegetation > 0\.5 && uClutterFog > 0\.5\) \{[^]*?\n            \}/, worn = /if \(uVegetation > 0\.5 && vPebble < 0\.5\) \{\s*float hold[^]*?\n            \}/;
+            fragment.push([wild, ''], [worn, '']);
+            vertex.push(['void main() {', `uniform sampler2D uClutterVisibility, uOccl;
+        uniform float uClutterMapSize, uClutterFog;
+        uniform vec2 uOcclMap;
+        float standHash(vec2 p) { p = fract(p*vec2(0.1031,0.11369)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y)*p.x); }
+        bool gone(vec2 root) {
+            if (uClutterFog > 0.5) {
+                vec2 at = root/uClutterMapSize + 0.5;
+                if (min(at.x,at.y) < 0.0 || max(at.x,at.y) > 1.0
+                    || texture2D(uClutterVisibility,at).r < mix(0.06,0.90,standHash(floor(root*7.0) + 3.0))) return true;
+            }
+            if (uOcclMap.y <= 0.0 || vPebble > 0.5) return false;
+            vec2 spot = root + 0.26*vec2(sin(root.y*1.31 + 1.4*sin(root.x*0.53)), sin(root.x*1.17 - 1.6*sin(root.y*0.47)))
+                + 0.16*vec2(sin(root.y*3.7 + root.x*1.9), sin(root.x*4.1 - root.y*1.6));
+            vec4 trodden = texture2D(uOccl, spot*uOcclMap.x + 0.5);
+            float wear = max(trodden.a, trodden.g), hold = standHash(floor(root*1.6));
+            if (uClutterFog > 0.5) wear *= step(0.5, texture2D(uClutterVisibility, root/uClutterMapSize + 0.5).a);
+            return wear > 0.05 + 0.85*hold*sqrt(hold);
+        }
+        void main() {`], ['gl_Position = uProj * vp;', 'gl_Position = uProj * vp;\n            if (gone(vRoot)) gl_Position = vec4(2.0,2.0,2.0,1.0);']);
+        }
+        const common = { uVegetation: grass ? 1 : 0 };
+        return {
+            vertex: fixed(grass ? { uSkin: 0, ...common } : { uSkin: 0, uInstanced: 0, ...common }) + settle(EngineAtmosphere.vertex, vertex),
+            fragment: fixed({ uMaterial: material, uMist: 0, uBuildHeight: 0, uBump: 0, uFigureFill: 0, uUnlit: 0, ...common }) + settle(EngineAtmosphere.fragment, fragment)
+        };
+    };
     // Reuse the posed, single-mesh shadow caster as the moving silhouette.
     // Keep the colour pass's transform order for the depth equality test.
     EngineAtmosphere.motionVertex = `
