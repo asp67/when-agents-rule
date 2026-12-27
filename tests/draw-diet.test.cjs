@@ -67,7 +67,7 @@ test('a finished building: batches for the picture, a caster for the shadow, its
     // The batches say they cast nothing; the caster carries the building's own matrix.
     // (Between them, since b1329, the relief of a patterned material, entry.bump, and since b1479
     // what a window is made of, entry.material.)
-    assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true, foundation \};\s+\/\/[^\n]*\n\s+if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;\s+if \(g\.pane\) entry\.material = EngineRenderer\.PANES\[g\.pane\];[^\n]*\n\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, model: world, foundation \}\)\);/);
+    assert.match(s, /model: world, base: m3\.identity\(\), noShadow: true, foundation \};\s+\/\/[^\n]*\n\s+if \(EngineMesh\.TEX_METRES\[g\.texName\] && entry\.tex\) entry\.bump = entry\.tex\._texel;\s+if \(g\.pane\) entry\.material = EngineRenderer\.PANES\[g\.pane\];[^\n]*\n\s+\(g\.blend \? eb\.blended : eb\.opaque\)\.push\(entry\);\s+\}\s+eb\.casters = this\._buildingCaster\(modelKey, parts\)\.map\(buf => \(\{ buf, mesh: buf\.mesh, model: world, foundation \}\)\);/);
     // Temporary works share a caster. The clipped structure uses the final model's own caster.
     const site = s.slice(s.indexOf('const frame = EngineBuildings.siteFor'), s.indexOf('// a team-color banner post'));
     assert.match(site, /_buildingBatches\(siteKey,\s*frame\)/);
@@ -86,15 +86,15 @@ test('a finished building: batches for the picture, a caster for the shadow, its
     // and so has each layout of a yard (build 1201).
     assert.match(s, /const dressed=modelKey\?dressing\.parts\.map\(p=>p\.blend\?Object\.assign\(\{\},p,\{blend:false\}\):p\):null;\s+eb\.details=modelKey\s+\? this\._buildingBatches\(modelKey\+'\|dressing\|'\+!!building\.isWonder\+'\|'\+variant,dressed\)/);
     // Left out, with the worn patch before the door, from where units are their far models; the lights stay.
-    assert.match(s, /if\(this\._halfH<=EngineRenderer\.FAR_UNIT_HALF_H\)\{\s+for\(const p of eb\.details\)/);
+    assert.match(s, /if\(this\._halfH<=EngineRenderer\.FAR_UNIT_HALF_H\)\{\s+\/\/[^\n]*\n\s+if\(detailFade===1\)yard=true;[^\n]*\n\s+else for\(const p of eb\.details\)dl\.blended\.push/);
     assert.match(s, /if\(eb\.wear&&this\._halfH<=EngineRenderer\.FAR_UNIT_HALF_H\)dl\.blended\.push/);
-    const block = s.slice(s.indexOf('if(eb.details&&courtyards++<24){'), s.indexOf('for(const p of eb.details)'));
+    const block = s.slice(s.indexOf('if(eb.details&&courtyards++<24){'), s.indexOf('if(detailFade===1)yard=true;'));
     assert.match(block, /addLight\(x,y,z,strength\)/, 'the lamps are lit before the dressing is decided on');
     // The dressing casts as one shape as well (build 1185): its batches say they cast nothing, and its
     // caster goes with it only while it is drawn solid. Fading out it is see-through and casts nothing.
-    assert.match(s, /\.map\(g=>\(\{buf:g\.buf,tex:this\.tex\[g\.texName\],tint:g\.tint\|\|this\.WHITE,model:world,noShadow:true\}\)\)/);
-    assert.match(s, /eb\.detailCasters=modelKey\?this\._buildingCaster\(modelKey\+'\|dressing\|'\+!!building\.isWonder\+'\|'\+variant,dressed\)\.map\(buf=>\(\{buf,model:world\}\)\):null;/);
-    assert.match(s, /if\(detailFade===1&&eb\.detailCasters\)for\(const en of eb\.detailCasters\)dl\.casters\.push\(en\);/);
+    assert.match(s, /\.map\(g=>\(\{buf:g\.buf,mesh:g\.mesh,tex:this\.tex\[g\.texName\],tint:g\.tint\|\|this\.WHITE,model:world,noShadow:true\}\)\)/);
+    assert.match(s, /eb\.detailCasters=modelKey\?this\._buildingCaster\(modelKey\+'\|dressing\|'\+!!building\.isWonder\+'\|'\+variant,dressed\)\.map\(buf=>\(\{buf,mesh:buf\.mesh,model:world\}\)\):null;/);
+    assert.match(s, /if \(yard\) \{ for \(const p of eb\.details\) dl\.opaque\.push\(p\); for \(const en of eb\.detailCasters \|\| \[\]\) dl\.casters\.push\(en\); \}/);
 });
 
 test('the dressing of a building really is the same for every building of its model and layout', () => {

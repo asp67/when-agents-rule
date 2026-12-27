@@ -433,3 +433,40 @@ pixels had up to 816 triangles; the lighter one has a quarter to a half.
 
 Both builds ran in turns in one browser. With the full trunks one to three pixels of a picture differed
 from build 1520; the light trunks move 0.1 to 0.2 % of them by more than 8 levels in 255.
+
+## Finished buildings in shared buffers (build 1522)
+
+What buildings and units cost, measured by leaving them out (72 buildings, 157 units, 1920x1080, Low):
+
+| | Draw calls | Integrated chip | Fast card |
+| --- | ---: | ---: | ---: |
+| Whole map | 1,668 | 33.6 ms | 5.4 ms |
+| without buildings | 852 | 31.4 | 3.5 |
+| without units | 1,057 | 31.5 | 3.6 |
+| without either | 241 | 29.0 | 1.3 |
+
+On the fast card nearly the whole frame is the processor handing over draws; on the integrated chip it
+is a seventh. A finished building is now set down in the world once (`EngineMesh.placed`) in the
+pages of build 1521. Each corner carries the height of its building's plot in the slot a unit uses for
+its bone, because the plot's height was a value set per draw. A building changes to a draw of its own
+while it is going up, hit, burning, lit by lamps or fading.
+
+| Frame, 1521 to 1522 | Whole map | Town | Close-up |
+| --- | ---: | ---: | ---: |
+| Low, fast card, first run | 5.6 to 4.1 ms | 2.5 to 1.5 | 1.9 to 1.4 |
+| second run | 5.9 to 6.3 | 2.6 to 1.6 | 2.1 to 1.5 |
+| Balanced, fast card, first run | 5.6 to 3.9 | 3.1 to 2.0 | 2.3 to 1.9 |
+| second run | 5.7 to 4.1 | 2.9 to 1.9 | 2.4 to 1.9 |
+| High, fast card, first run | 5.7 to 4.3 | 3.1 to 3.5 | 3.5 to 3.3 |
+| second run | 5.5 to 4.2 | 3.7 to 2.9 | 4.1 to 3.1 |
+| Low, integrated chip | 35.9 to 35.1 | 20.3 to 19.2 | 15.4 to 15.1 |
+| Balanced, integrated chip | 42.2 to 42.3 | 31.6 to 30.0 | 26.0 to 25.4 |
+| High, integrated chip | 42.6 to 42.1 | 41.5 to 41.4 | 57.7 to 57.8 |
+| Draw calls, Low | 1,668 to 1,010 | 413 to 240 | 331 to 213 |
+
+Single values scatter on the fast card: in each run one of the nine rose, a different one each time. The
+same frames at 64x36 pixels, where only the processor counts, fell in all nine, in both runs.
+
+The price is graphics memory, some 40 MB for this town, and about a millisecond (at most six) once for
+each building, one building a frame. Of the 900,000 pixels of a picture
+at most sixty differ by more than 8 levels in 255, in summer, winter and desert, by day and by night.

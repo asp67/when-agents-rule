@@ -729,8 +729,8 @@ test('rolling ground shares its triangles with packed height samples and stops b
         for(let x=-70;x<=70;x+=10)for(let z=-70;z<=70;z+=10)patch.push(at(x,z));
         assert.ok(Math.max(...patch)-Math.min(...patch)>4);
     }
-    assert.match(s.EngineAtmosphere.vertex,/vAltitude = landLift\(world\.xyz\);\s+world\.y \+= vAltitude;/);
-    assert.match(s.EngineAtmosphere.shadowVertex,/world\.y \+= landLift\(world\.xyz\)/);
+    assert.match(s.EngineAtmosphere.vertex,/vAltitude = landLift\(world\.xyz, FOUNDATION\);\s+world\.y \+= vAltitude;/);
+    assert.match(s.EngineAtmosphere.shadowVertex,/world\.y \+= landLift\(world\.xyz, FOUNDATION\)/);
 });
 
 test('screen picking lands on the same triangle as projection on both map sizes',()=>{

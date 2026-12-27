@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1522: a town in a few draws (27 December 2026)
+
+**No rule, prompt or model-facing text changed.** The picture is the same.
+
+- **Finished buildings share their buffers**, as the woods do since build 1521: what is of one material and colour is one draw call for the whole town. The map takes 1,010 instead of 1,668 on Low, a town 240 instead of 413.
+- A building that is going up, burning, being hit, lit by its lamps or fading is drawn by itself, as before, and so is a trebuchet. A new one joins the others within a frame or two.
+- It helps where the processor is what limits: on a fast graphics card the whole map takes 4.1 instead of 5.6 ms a frame. On an integrated chip the gain is small, about 1 ms in a town on Low ([PERFORMANCE.md](PERFORMANCE.md)).
+
 ## Build 1521: woods in a few draws, and no lines on the ground (27 December 2026)
 
 **No rule, prompt or model-facing text changed.**

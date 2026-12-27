@@ -100,6 +100,7 @@ test('the 130 ms impact tint keeps the roof lights of an already burning tower',
 
 test('building health bars reserve all fire sites through damage, repair and the fire budget cap',()=>{
     const ctx=load(), bb=ctx.M3D.rotationX(.8);
+    ctx.EngineRenderer.SHARED_BUILDINGS=false;      // these have no corners to settle (build 1522)
     const building=type=>({x:0,z:0,type,health:99,maxHealth:100,_fireBox:{ex:1,ey:7,ez:1},
         _engine:{opaque:[{buf:{}}],blended:[],fireSpots:[{x:0,y:5,z:0,phase:1},
             {x:0,y:5,z:1,phase:2},{x:0,y:7,z:3,phase:3}]}});

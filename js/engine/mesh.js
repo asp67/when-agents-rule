@@ -773,6 +773,23 @@
         return {positions,normals,uvs,indices};
     };
 
+    // A finished mesh set down in the world for good (build 1522): its corners through m, and with
+    // each the height of the plot it stands on (`bones`: the slot a unit uses for its limbs).
+    EngineMesh.placed = (mesh, m, foundation) => {
+        const P=mesh.positions, N=mesh.normals, n=P.length/3;
+        const positions=new Float32Array(n*3), normals=N?new Float32Array(n*3):null;
+        const s=[0,4,8].map(c=>m[c]*m[c]+m[c+1]*m[c+1]+m[c+2]*m[c+2]||1);
+        for(let o=0;o<n*3;o+=3) {
+            const x=P[o], y=P[o+1], z=P[o+2];
+            for(let r=0;r<3;r++) positions[o+r]=m[r]*x+m[4+r]*y+m[8+r]*z+m[12+r];
+            if(!N) continue;
+            const a=N[o]/s[0], b=N[o+1]/s[1], c=N[o+2]/s[2];
+            const u=m[0]*a+m[4]*b+m[8]*c, v=m[1]*a+m[5]*b+m[9]*c, w=m[2]*a+m[6]*b+m[10]*c, l=Math.hypot(u,v,w)||1;
+            normals[o]=u/l; normals[o+1]=v/l; normals[o+2]=w/l;
+        }
+        return {positions,normals,uvs:mesh.uvs&&!ArrayBuffer.isView(mesh.uvs)?Float32Array.from(mesh.uvs):mesh.uvs,indices:mesh.indices,bones:new Float32Array(n).fill(foundation)};
+    };
+
     // Rounded uppers, broad planar sole; the resting sole overlaps ground by 0.02.
     EngineMesh.shoe = (width=.23,height=.20,length=.38,segments=10,rings=8) => {
         const out=EngineMesh.sphere(1,segments,rings);

@@ -38,6 +38,11 @@
     const CLOSE_MIN_HALF = 0.8;
     // Shared by worker lanterns and settlement lights (including their housings).
     // Twice the former 300-unit cutoff, with the same proportional fade curve.
+    // A mesh kept beside its buffers, to be set down again in a shared page (_settle).
+    const lean = mesh => {
+        const f = v => v && Float32Array.from(v);
+        return { positions: f(mesh.positions), normals: f(mesh.normals), uvs: f(mesh.uvs), indices: Uint16Array.from(mesh.indices) };
+    };
     const lightDetailFade = (distance, halfH) =>
         Math.max(0,Math.min(1,(600-distance)/180,(600-halfH)/210));
     // Scene ambient. Lives here rather than inline at the draw call because the
@@ -504,6 +509,13 @@
                 this._geo.set(key, GLCore.createMeshBuffers(this.gl, EngineMesh[kind](...args)));
             }
             return this._geo.get(key);
+        }
+
+        // The same mesh as numbers, for whoever sets it down in a page of its own (_settle).
+        _srcMesh(kind, args) {
+            const kept = this._srcMeshes || (this._srcMeshes = new Map()), key = kind + ':' + args.join(',');
+            if (!kept.has(key)) kept.set(key, EngineMesh[kind](...args));
+            return kept.get(key);
         }
 
         // True XZ half-extents of a composed building, measured from the geometry
@@ -1097,7 +1109,7 @@
             for (const b of this.buildings) if (b._engine) {
                 const h=land.at(b.x,b.z), eb=b._engine;
                 for (const group of [eb.opaque,eb.blended,eb.casters])
-                    for (const part of group || []) if (part.foundation!=null) part.foundation=h;
+                    for (const part of group || []) if (part.foundation!=null && part.foundation!==h) { part.foundation=h; this._unsettle(eb); }
             }
         }
 
@@ -2909,13 +2921,64 @@
                 if (!groups.has(key)) groups.set(key, { texName: p.tex, team: !!p.team, tint: p.tint || null, blend: !!p.blend, pane: p.pane, parts: [] });
                 groups.get(key).parts.push(p);
             }
-            const batches = [...groups.values()].map(g => ({
+            const batches = [...groups.values()].map(g => {
                 // Patterned materials at their size in the world (b1327, EngineMesh.TEX_METRES).
-                buf: GLCore.createMeshBuffers(this.gl, EngineMesh.mergeParts(g.parts, EngineMesh.TEX_METRES[g.texName])),
-                texName: g.texName, team: g.team, tint: g.tint, blend: g.blend, pane: g.pane, count: g.parts.length
-            }));
+                const mesh = lean(EngineMesh.mergeParts(g.parts, EngineMesh.TEX_METRES[g.texName]));
+                return { mesh, buf: GLCore.createMeshBuffers(this.gl, mesh),
+                texName: g.texName, team: g.team, tint: g.tint, blend: g.blend, pane: g.pane, count: g.parts.length };
+            });
             this._buildingModels.set(modelKey, batches);
             return batches;
+        }
+
+        // ---- finished buildings in shared buffers (build 1522) ---------------------
+        // A finished building does not move, so its corners are put into pages with those of the
+        // others (GLCore.toPage), and all of one material and colour are one draw: seventy
+        // buildings were eight hundred in a picture of the whole map. A building that is
+        // going up, burning, being hit, lit by its lamps or fading is drawn by itself, as each was;
+        // so is one not settled yet: one is settled a frame (about a millisecond).
+        // eb.still: what it has in the pages -- of itself, its flag, its yard (on High).
+        static get SETTLE_A_FRAME() { return 1; }
+
+        _settle(eb, yard = false) {
+            const pages = this._stillPages || (this._stillPages = { list: [], open: new Map(), dead: 0, live: 0 });
+            const ids = this._texIds || (this._texIds = new WeakMap()), one = this._identity || (this._identity = M().identity());
+            const id = t => { if (!ids.has(t)) ids.set(t, this._texIdNext = (this._texIdNext || 0) + 1); return ids.get(t); };
+            const flag = eb.flagParts ? eb.flagParts[0].entry : null, out = this._settledIn(eb) || { pages, corners: 0, self: [], flag: [], yard: null };
+            const put = (list, en, casts, blend) => {
+                const mesh = EngineMesh.placed(en.mesh, en === flag ? M().multiply(eb.flagAnchor, eb.flagParts[0].local) : en.model, en.foundation ?? -1);
+                const key = yard + (casts ? 'caster' : [id(en.tex), en.tint, en.bump, en.material, blend, !!en.noShadow].join('|'));
+                const g = GLCore.toPage(this.gl, pages, key, mesh, casts), n = mesh.positions.length / 3;
+                g.runs = [g.first, mesh.indices.length];
+                g.caster = casts; g.blend = blend;
+                g.entry = { buf: g.page.buf, model: one, foundation: -3 };
+                if (!casts) Object.assign(g.entry, { tex: en.tex, tint: en.tint, bump: en.bump, material: en.material, noShadow: en.noShadow });
+                list.push(g); out.corners += n; pages.live += n;
+            };
+            if (yard) {     // its dressing, drawn near by on High alone: wanted later, if ever
+                out.yard = [];
+                for (const en of eb.details) put(out.yard, en, false, false);
+                for (const en of eb.detailCasters || []) put(out.yard, en, true, false);
+                return out;
+            }
+            for (const en of eb.opaque) put(en === flag ? out.flag : out.self, en, false, false);
+            for (const en of eb.blended) put(out.self, en, false, true);
+            for (const en of eb.casters || []) put(out.self, en, true, false);
+            return eb.still = out;
+        }
+
+        // What a building has in the pages of now: those of before may have been given back.
+        _settledIn(eb) { return eb.still && eb.still.pages === this._stillPages ? eb.still : null; }
+
+        // A building that is gone or changed leaves its place in the pages empty. When a third
+        // of them is empty they are given back, and the buildings settle again.
+        _unsettle(eb) {
+            const still = eb && eb.still, pages = this._stillPages;
+            if (!still) return;
+            eb.still = null;
+            if (still.pages !== pages) return;
+            pages.dead += still.corners;
+            if (pages.dead > 60000 && pages.dead * 3 > pages.live) { this._freePages(pages); this._stillPages = null; }
         }
 
         // The shape a building casts its shadow with (overhaul step A4): every solid part
@@ -2932,7 +2995,8 @@
                 if (!group.length) return;
                 const shape = EngineMesh.mergeParts(group);
                 if (footprint && window.EngineFx?.sampleRoof) EngineFx.sampleRoof(shape, footprint);
-                out.push(GLCore.createShadowBuffers(this.gl, shape));
+                const mesh = lean({ positions: shape.positions, indices: shape.indices });
+                out.push(Object.assign(GLCore.createShadowBuffers(this.gl, shape), { mesh }));
                 group = []; count = 0;
             };
             for (const p of parts) {
@@ -2946,6 +3010,12 @@
             flush();
             this._buildingCasters.set(modelKey, out);
             return out;
+        }
+
+        // Whether a building stands as it was settled: whole, still, and lit by the sky alone.
+        _settles(b, eb, flash) {
+            return EngineRenderer.SHARED_BUILDINGS && !flash && !eb.structure && !b.underConstruction && !eb.opaque[0]?.localLights
+                && b.type !== 'trebuchet' && b.type !== 'trebuchet_advanced';
         }
 
         _setBuildHeight(b, eb) {
@@ -2987,14 +3057,14 @@
                 // noShadow: the batches are drawn for their materials; the shadow is the caster's.
                 const finish=g.tint || this.WHITE;
                 const color=g.team ? tint : type==='house' ? EngineBuildings.houseTint(g.texName,finish,variant) : finish;
-                const entry = { buf: g.buf, tex: this.tex[g.texName], tint: color,
+                const entry = { buf: g.buf, mesh: g.mesh, tex: this.tex[g.texName], tint: color,
                     model: world, base: m3.identity(), noShadow: true, foundation };
                 // Relief on the patterned materials, laid at their size in the world (b1329).
                 if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
                 if (g.pane) entry.material = EngineRenderer.PANES[g.pane];   // lit from inside by night
                 (g.blend ? eb.blended : eb.opaque).push(entry);
             }
-            eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, model: world, foundation }));
+            eb.casters = this._buildingCaster(modelKey, parts).map(buf => ({ buf, mesh: buf.mesh, model: world, foundation }));
             eb.roof = grassFoot.roof;
             if (building.underConstruction) {
                 // Both passes clip the same cached final geometry. No mesh
@@ -3047,12 +3117,12 @@
                 const dressed=modelKey?dressing.parts.map(p=>p.blend?Object.assign({},p,{blend:false}):p):null;
                 eb.details=modelKey
                     ? this._buildingBatches(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed)
-                        .map(g=>({buf:g.buf,tex:this.tex[g.texName],tint:g.tint||this.WHITE,model:world,noShadow:true}))
+                        .map(g=>({buf:g.buf,mesh:g.mesh,tex:this.tex[g.texName],tint:g.tint||this.WHITE,model:world,noShadow:true}))
                     : dressing.parts.map(p=>({buf:this._buf(p.kind,p.args),tex:this.tex[p.tex],
                         tint:p.tint||this.WHITE,model:m3.multiply(world,p.m)}));
                 // ...and it casts as one shape, like the building: its batches each have their own
                 // tint, so merging them saved little, and each was drawn again for its shadow.
-                eb.detailCasters=modelKey?this._buildingCaster(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed).map(buf=>({buf,model:world})):null;
+                eb.detailCasters=modelKey?this._buildingCaster(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed).map(buf=>({buf,mesh:buf.mesh,model:world})):null;
                 if(dressing.fire){
                     const [x,y,z]=dressing.fire;
                     eb.fire=[world[0]*x+world[8]*z+world[12],world[5]*y+world[13],world[2]*x+world[10]*z+world[14]];
@@ -3061,11 +3131,11 @@
                     tint:this._theme==='winter'?[.38,.36,.31]:[.27,.21,.135],alpha:.26,lit:true,
                     model:m3.multiply(world,m3.multiply(m3.translation(0,.025,fp.ez+.5),m3.scaling(1.45,1,2.3)))};
                 eb.opaque.push({
-                    buf: this._buf('cylinder', [0.07, 0.09, 2.6, 5]), tex: this.tex.bark, tint: this.WHITE,
+                    buf: this._buf('cylinder', [0.07, 0.09, 2.6, 5]), mesh: this._srcMesh('cylinder', [0.07, 0.09, 2.6, 5]), tex: this.tex.bark, tint: this.WHITE,
                     model: m3.multiply(world, m3.translation(offX, 1.3 + offY, offZ))
                 });
                 eb.opaque.push({
-                    buf: this._buf('flag', [0.85, 0.55, 12]), tex: this._flagTexture(building.seat,tint), tint:this.WHITE,
+                    buf: this._buf('flag', [0.85, 0.55, 12]), mesh: this._srcMesh('flag', [0.85, 0.55, 12]), tex: this._flagTexture(building.seat,tint), tint:this.WHITE,
                     model: m3.multiply(world, m3.translation(offX + 0.45, 2.25 + offY, offZ))
                 });
                 eb.flagAnchor=m3.multiply(world,m3.translation(offX+.025,2.25+offY,offZ));
@@ -3080,11 +3150,12 @@
                     const entryX = type === 'temple' && building.civilization === 'viking' ? -.8 : 0;
                     eb.opaque.push({
                         // Small facets follow the transition from the pad to the hillside.
-                        buf: this._buf('gridPlane', [1, 8, 1]), tex: this.tex.runner, tint, noShadow: true,
+                        buf: this._buf('gridPlane', [1, 8, 1]), mesh: this._srcMesh('gridPlane', [1, 8, 1]), tex: this.tex.runner, tint, noShadow: true,
                         model: m3.multiply(world, m3.multiply(m3.translation(entryX,.085,rz),m3.scaling(rw,1,3.8)))
                     });
                 }
             }
+            this._unsettle(building._engine);
             building._engine = eb;
             building.mesh = building.mesh && building.mesh.visible !== undefined
                 ? building.mesh : { visible: true, children: [] };
@@ -3094,6 +3165,7 @@
         removeBuilding(building) {
             const idx = this.buildings.indexOf(building);
             if (idx > -1) this.buildings.splice(idx, 1);
+            this._unsettle(building._engine);
             building._engine = null;
             building.mesh = null;
         }
@@ -3517,6 +3589,7 @@
             this.resetEffects();
             this.units.forEach(u => { u._engine = null; u.mesh = null; });
             this.buildings.forEach(b => { b._engine = null; b.mesh = null; });
+            this._freePages(this._stillPages); this._stillPages = null;
             this.units = [];
             this.buildings = [];
             this.deselectAll();
@@ -4185,6 +4258,8 @@
                 }
             }
             // buildings
+            const settled = new Map(), farOff = this._halfH > EngineRenderer.FAR_UNIT_HALF_H;
+            let settle = EngineRenderer.SETTLE_A_FRAME;
             for (const b of this.buildings) {
                 const eb = b._engine;
                 if (!eb || (b.mesh && b.mesh.visible === false) || (this.entityHidden && this.entityHidden(b, 'building')) || this._cull(b.x, b.z, 18)) continue;
@@ -4203,6 +4278,9 @@
                 // Fire uses absolute elevations. Local lighting and the
                 // health bar still use coordinates relative to the plot.
                 fireContext.baseHeight=Math.max(0,eb.opaque[0]?.foundation ?? 0);
+                // Its flag swings on High, where that can be seen.
+                const swings = this.graphicsQuality === 'cinematic' && !farOff;
+                let yard = false;
                 const bFade = b._fade != null ? b._fade : (this.entityFade ? this.entityFade(b, 'building') : null);
                 if(this.graphicsQuality==='cinematic'&&detailFade>0&&!(bFade!=null&&bFade<1)) {
                     if(eb.wear&&this._halfH<=EngineRenderer.FAR_UNIT_HALF_H)dl.blended.push({...eb.wear,alpha:eb.wear.alpha*detailFade});
@@ -4227,9 +4305,9 @@
                         // height where units become their far models the dressing is smaller than a
                         // pixel and is left out; its lamps and hearth above still light the night.
                         if(this._halfH<=EngineRenderer.FAR_UNIT_HALF_H){
-                            for(const p of eb.details) (detailFade===1?dl.opaque:dl.blended).push(detailFade===1?p:{...p,alpha:detailFade});
                             // Drawn solid it casts; fading out it is see-through and casts nothing, as before.
-                            if(detailFade===1&&eb.detailCasters)for(const en of eb.detailCasters)dl.casters.push(en);
+                            if(detailFade===1)yard=true;       // pushed with the building, below
+                            else for(const p of eb.details)dl.blended.push({...p,alpha:detailFade});
                         }
                         const visible=eb.fire&&(!this._fow()||this._fow().isPositionVisible(eb.fire[0],eb.fire[2]));
                         if(eb.fire&&visible&&window.EngineFx?.hearth&&hearths++<8){
@@ -4239,6 +4317,7 @@
                                 model:fm.multiply(fm.translation(x,.04,z),fm.scaling(2.4,1,2.4))});
                             EngineFx.hearth(fireContext,x,y,z,ambientTime,detailFade,this._reducedMotion);
                         }
+                        if(!lightIndex){for(const en of eb.opaque)en.localLights=null;for(const en of eb.details)en.localLights=null;}   // by day
                     }
                 }
                 if (eb.structure) this._setBuildHeight(b, eb);
@@ -4267,7 +4346,17 @@
                 if (bFade != null && bFade < 1) {
                     for (const en of eb.opaque) dl.blended.push({ ...en, alpha: bFade });
                     for (const en of eb.blended) dl.blended.push({ ...en, alpha: bFade });
+                } else if (this._settles(b, eb, flash) && (this._settledIn(eb) || (settle > 0 && settle-- && this._settle(eb)))) {
+                    // By night its shadow on the ground lies over its own pool of light and under
+                    // the next house's: drawn in its turn, as each was.
+                    const inTurn = villageLight > 0;
+                    if (inTurn) for (const en of eb.blended) dl.blended.push(en);
+                    const put = list => { for (const g of list) if (!(g.blend && inTurn)) this._drawGroup(settled, g, g.caster ? dl.casters : g.blend ? dl.blended : dl.opaque); };
+                    put(eb.still.self);
+                    if (yard) put((eb.still.yard ? eb.still : this._settle(eb, true)).yard);
+                    if (swings && eb.flagParts) dl.opaque.push(eb.flagParts[0].entry); else put(eb.still.flag);
                 } else {
+                    if (yard) { for (const p of eb.details) dl.opaque.push(p); for (const en of eb.detailCasters || []) dl.casters.push(en); }
                     // The amber flash uses copies. Make them after attaching
                     // the roof lights so the walls stay lit throughout a hit.
                     for (const en of eb.opaque) dl.opaque.push(flash ? { ...en, tint: FLASH } : en);
@@ -4305,6 +4394,7 @@
                 });
             }
 
+            this._pushPages(settled);
             if(fireContext.batch)fireContext.batch.flush(this.gl,fireContext);
 
             // units
@@ -5701,6 +5791,7 @@
     // of it, and late in a match nearly every node a seat knows is one.
     EngineRenderer.NODE_GHOST = 0.8;
     // About how much of the world a photograph of a tree shows (_treesNear).
+    EngineRenderer.SHARED_BUILDINGS = true;     // false: every building by itself, to compare (build 1522)
     EngineRenderer.PHOTO_TREE = 8;
     // Focus on a close-up (tiltShift): full from a camera half-height of near down, none
     // from far up; the sharp band lies around line of the picture (0.5 = its middle,

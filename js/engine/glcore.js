@@ -232,6 +232,7 @@
             // 65535 corners at most: the reach of a 16-bit index, less the one WebGL 2 keeps for itself.
             const corners = Math.min(65535, Math.max(nv, page ? 65535 : 12288)), indices = Math.max(ni, Math.ceil(corners * Math.min(6, ni / nv * 1.2)));
             const blank = { positions: new Float32Array(corners * 3), indices: new Uint16Array(indices) };
+            if (mesh.bones) blank.bones = new Float32Array(corners);
             if (!shadow) { blank.normals = new Float32Array(corners * 3); blank.uvs = new Float32Array(corners * 2); }
             page = { buf: shadow ? GLCore.createShadowBuffers(gl, blank) : GLCore.createMeshBuffers(gl, blank), corners, indices, nv: 0, ni: 0 };
             pages.open.set(key, page); pages.list.push(page);
@@ -247,6 +248,7 @@
         put(gl.ARRAY_BUFFER, buf.position, base * 12, mesh.positions);
         if (buf.normal) put(gl.ARRAY_BUFFER, buf.normal, base * 12, mesh.normals);
         if (buf.uv) put(gl.ARRAY_BUFFER, buf.uv, base * 8, mesh.uvs);
+        if (buf.bone) put(gl.ARRAY_BUFFER, buf.bone, base * 4, mesh.bones);
         put(gl.ELEMENT_ARRAY_BUFFER, buf.index, first * 2, Uint16Array.from(mesh.indices, i => i + base));
     };
 

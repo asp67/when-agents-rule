@@ -195,12 +195,16 @@
                 : dot(h.abg,vec3(f.x+f.y-1.0,1.0-f.x,1.0-f.y));
         }
         // Level upper floors of finished buildings. Only the base follows the slope.
-        float landLift(vec3 p) {
+        float landLift(vec3 p, float base) {
             // Intent routes already carry absolute world heights.
-            if (uFoundation < -1.5) return 0.0;
+            if (base < -1.5) return 0.0;
             float h = elevation(p.xz);
-            return uFoundation < 0.0 ? h : mix(h, uFoundation, smoothstep(0.0,1.5,p.y));
+            return base < 0.0 ? h : mix(h, base, smoothstep(0.0,1.5,p.y));
         }
+        float landLift(vec3 p) { return landLift(p, uFoundation); }
+        // -3: buildings that share buffers (build 1522). Each corner brings the height of its own
+        // plot, where a unit's says which bone it hangs on.
+        #define FOUNDATION (uFoundation < -2.5 ? aBone : uFoundation)
         #endif`;
     // Cloth (build 1482). The fraction of a corner's bone number says how far down a cape it
     // lies; bent like that, one sheet hangs, streams and swings. k is how this unit's cape
@@ -372,7 +376,7 @@
             if (sown) vUv = stone ? vec2(-1.0, stoneShade) : local.xz / uInstanceWorld + 0.5;
             // Keep vWorld local to the ground for contact shading and lamps.
             #ifdef ROLLING_GROUND
-            vAltitude = landLift(world.xyz);
+            vAltitude = landLift(world.xyz, FOUNDATION);
             world.y += vAltitude;
             #endif
             vec4 vp = uView * world;
@@ -1145,7 +1149,7 @@
         };
         const fixed = o => Object.entries(o).map(([n, v]) => `#define ${n} ${v}.0\n`).join('');
         const grass = of === 'grass', material = { land: 1, sea: 2, grass: 0 }[of];
-        const vertex = [['uniform float uSkin;', ''], ['uGrassTime, uVegetation, uGust;', 'uGrassTime, uGust;']];
+        const vertex = [['uniform float uSkin;', ''], ['uGrassTime, uVegetation, uGust;', 'uGrassTime, uGust;'], ['landLift(world.xyz, FOUNDATION)', 'landLift(world.xyz)']];
         const fragment = [
             ['uUnlit, uAlpha, uTime, uNight, uMaterial, uAtmosphere,', 'uAlpha, uTime, uNight, uAtmosphere,'],
             ['uniform mediump float uVegetation;', ''], ['uniform float uMist;', ''],
@@ -1220,7 +1224,7 @@
             vec4 world = uModel * local;
             vBuildY = world.y;
             #ifdef ROLLING_GROUND
-            world.y += landLift(world.xyz);
+            world.y += landLift(world.xyz, FOUNDATION);
             #endif
             gl_Position = uLightMatrix * world;
             // The depth the map stores. gl_FragCoord is mediump by the language, whatever the
