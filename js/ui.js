@@ -889,11 +889,13 @@ class UIManager {
         } else {
             const norm = (choice === 'maps3' || choice === '2x2em' || choice === '2x2mh') ? '2x2' : choice;
             if (norm !== '2x2' && norm !== 'full') return;
-            const keys = ['seriesMode','seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','lockstepSliceMs','maxRounds','seed'];
+            const keys = ['seriesMode','seriesFull','seriesMaps','seriesCount','turnBased','roundTimeoutSec','maxRounds'];
             if (!cfg.beforePreset) cfg.beforePreset = Object.fromEntries(keys.map(k => [k, cfg[k] === undefined ? null : cfg[k]]));
-            // A benchmark match is played out, so no round limit either.
-            Object.assign(cfg, { turnBased: true, roundTimeoutSec: 180, lockstepSliceMs: 5000, maxRounds: null,
-                seed: this.setupSeed() || 'war-01' });
+            // A benchmark match is played out, so no round limit either. The map seed and
+            // lockstep are the player's to set, never the preset's (b1526): it filled an empty
+            // seed with 'war-01' and switched lockstep on, and series after series was played
+            // on the same maps without anybody having chosen them.
+            Object.assign(cfg, { turnBased: true, roundTimeoutSec: 180, maxRounds: null });
             this.setSeriesChoice(norm);
         }
         this.saveSetup();
@@ -944,7 +946,7 @@ class UIManager {
         this.setSeriesChoice(v);
         // Out of the benchmark formats: what the preset switched on with them goes too.
         if (this._arenaConfig.beforePreset && !this.isStratifiedSeries()) {
-            this.restoreBeforePreset(['turnBased', 'roundTimeoutSec', 'lockstepSliceMs', 'maxRounds', 'seed']);
+            this.restoreBeforePreset(['turnBased', 'roundTimeoutSec', 'maxRounds']);
             this.renderSetupOptions();
         }
         this.saveSetup();
@@ -1503,9 +1505,17 @@ class UIManager {
         }
         // Number of participants actually in play (2–4; the pool is always 4 slots).
         cfg.count = Math.min(4, Math.max(2, parseInt(cfg.count, 10) || 4));
-        // Optional map seed (persisted with the config).
-        cfg.seed = typeof cfg.seed === 'string' ? cfg.seed : '';
+        // A map seed lasts until the page is loaded again (b1526). Kept with the config, one
+        // that was typed in once decided the map of 156 matches over three weeks unnoticed.
+        cfg.seed = '';
         if (!cfg.beforePreset || typeof cfg.beforePreset !== 'object' || Array.isArray(cfg.beforePreset)) delete cfg.beforePreset;
+        else {
+            // The lockstep a preset of an older build switched on goes back to what it was; one
+            // picked by hand is not in beforePreset (presetKeeps) and stays.
+            if (Object.hasOwn(cfg.beforePreset, 'lockstepSliceMs')) cfg.lockstepSliceMs = cfg.beforePreset.lockstepSliceMs;
+            delete cfg.beforePreset.lockstepSliceMs;
+            delete cfg.beforePreset.seed;
+        }
         return cfg;
     }
 
@@ -1593,7 +1603,7 @@ class UIManager {
         });
         cc.playerCiv = cc.playerCiv || 'egyptian';
         cc.count = Math.min(5, Math.max(1, parseInt(cc.count, 10) || 3));
-        cc.seed = typeof cc.seed === 'string' ? cc.seed : '';
+        cc.seed = '';   // until the page is loaded again, as in the arena
         // The model each opponent was saved with, in the (shared) library as it is now.
         const lib = this._arenaConfig ? this._arenaConfig.models : [];
         cc.slots.forEach(s => {

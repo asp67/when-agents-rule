@@ -156,6 +156,41 @@ test('first-run Arena config defaults to Single match, Turn-based ON, 120 s answ
     assert.equal(reloaded.seriesMode, 'swap');
 });
 
+// Build 1526: a seed kept with the setup decided the map of 156 matches unnoticed.
+test('a map seed lasts until the page is loaded again, and a preset of an older build leaves no lockstep behind', async () => {
+    const saved = async arena => {
+        const first = studioHarness();
+        const cfg = Object.assign(JSON.parse(JSON.stringify(await first.ui.loadArenaConfig())), arena);
+        const h = studioHarness({ arenaConfigV2: JSON.stringify(cfg) });
+        h.ui._arenaConfig = await h.ui.loadArenaConfig();
+        return h;
+    };
+    let h = await saved({ seed: 'war-01', lockstepSliceMs: 5000 });
+    assert.equal(h.ui.setupSeed(), null, 'a saved seed does not come back');
+    assert.equal(h.ui.lockstepSliceMs(), 5000, 'lockstep set by hand does');
+    h.ui.setSetupSeed(' garden ');
+    assert.equal(h.ui.setupSeed(), 'garden', 'a seed typed in now applies');
+    const again = studioHarness(h.store);
+    again.ui._arenaConfig = await again.ui.loadArenaConfig();
+    assert.equal(again.ui.setupSeed(), null, '...until the next load');
+
+    h = await saved({ seed: 'war-01', lockstepSliceMs: 5000, seriesMode: '2x2', turnBased: true, roundTimeoutSec: 180,
+        beforePreset: { seriesMode: '1', turnBased: false, roundTimeoutSec: 120, lockstepSliceMs: null, seed: 'old' } });
+    assert.equal(h.ui.lockstepSliceMs(), null, 'the preset of an older build had switched it on');
+    assert.equal(h.ui.setupSeed(), null);
+    h.ui.applyArenaPreset('undo');
+    assert.equal(h.ui.setupSeed(), null, 'undo brings no old seed back');
+    assert.equal(h.ui.roundTimeoutSeconds(), 120);
+    assert.equal(h.ui.turnBasedEnabled(), false);
+
+    // The campaign keeps its own seed, and lets go of it in the same way.
+    const campaign = h.ui.loadCampaignConfig();
+    campaign.seed = 'oak';
+    h = studioHarness({ campaignConfigV1: JSON.stringify(campaign) });
+    h.ui._arenaConfig = await h.ui.loadArenaConfig();
+    assert.equal(h.ui.loadCampaignConfig().seed, '');
+});
+
 test('orderedModels syncs company, name, added, and ready sort modes identically', async () => {
     const h = studioHarness();
     h.ui._arenaConfig = await h.ui.loadArenaConfig();

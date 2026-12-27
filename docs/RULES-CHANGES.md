@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1526: no map seed and no lockstep that nobody set (28 December 2026)
+
+**No rule, prompt or model-facing text changed.** The arena and campaign setup only.
+
+- The buttons **2×2** and **Full 2×2×2** filled an empty seed field with `war-01` and switched on 5 s
+  lockstep. They leave both alone now. With an empty field, every series draws new maps; the matches of
+  one block still share theirs.
+- **A map seed that was typed in lasts until the page is reloaded**, then the field is empty again. It was
+  kept with the setup before, and one seed decided the map of 156 recorded matches over three weeks.
+- Lockstep that one of the two buttons switched on in an older build is off again after the first load.
+  Lockstep set by hand stays.
+- **Series played with these buttons from build 1380 to 1525 ran in lockstep unless it was switched off
+  by hand.** Those are not comparable with series from this build on; the board shows which is which.
+
 ## Build 1525: the saved comparison names the civilizations (27 December 2026)
 
 **No rule, prompt or model-facing text changed.** A saved comparison left the pictures of the civilizations out, so its Civs row and its list of rounds did not say who played what. The names stand there now. Files saved before stay as they are.

@@ -1922,7 +1922,7 @@ I18N['pt-BR'] = {
     "ms.help.mapSize.t": "Tamanho do mapa (7×7 ou 11×11 quadrados)",
     "ms.help.mapSize.b": "Grande (1200 · 11×11): mapa pré-selecionado; mais quadrados com a mesma densidade de recursos, posições iniciais mais distantes, marchas mais longas e mais tempo para desenvolver a economia.\n\nPadrão (800 · 7×7): mapa clássico compacto, com exploração mais rápida e contato mais cedo.",
     "ms.help.seed.t": "Semente do mapa",
-    "ms.help.seed.b": "Deixe em branco para um novo mapa aleatório ao iniciar. Informar uma semente gera exatamente o mesmo terreno e a mesma distribuição de recursos, para comparações A/B justas.\n\nEm séries com vários mapas (2×2 ou 2×2×2 completo), o WAR acrescenta automaticamente -map2 e -map3 para cada bloco de dificuldade.",
+    "ms.help.seed.b": "Deixe em branco para um novo mapa aleatório ao iniciar. Informar uma semente gera exatamente o mesmo terreno e a mesma distribuição de recursos, para comparações A/B justas.\n\nEm séries com vários mapas (2×2 ou 2×2×2 completo), o WAR acrescenta automaticamente -map2 e -map3 para cada bloco de dificuldade.\n\nA semente vale até você recarregar a página. Depois disso, o campo volta a ficar vazio.",
     "ms.help.turnBased.t": "Rodadas por turnos (padrão)",
     "ms.help.turnBased.b": "Todos os jogadores veem exatamente a mesma situação do tabuleiro, no mesmo momento, e todas as ordens são executadas juntas quando as respostas chegam. Modelos rápidos não ganham mais turnos do que modelos de raciocínio lentos: o que se compara é o julgamento estratégico, não os tokens/s.\n\nO padrão é Por turnos · 120 s · Lockstep desligado.",
     "ms.help.timeout.t": "Tempo de resposta por rodada (segundos)",

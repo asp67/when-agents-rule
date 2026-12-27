@@ -414,7 +414,7 @@ Seats and civilizations are never quite equal, so the fair comparison lets every
 - **2×2 (2 levels)** — the starting difficulty and the one above it, each on a fresh map seed, every model in every seat on both. Two models play 4 matches, four play 8.
 - **Full 2×2×2** — summer, winter and desert, each on a fresh map seed. Two models play 6 matches, three play 9, four play 12.
 
-The two level presets also set 180 s of answer time and let the world move at most 5 s per turn, so a reply within three minutes never costs a model more than five seconds of game. **Undo preset** puts your own settings back.
+The two level presets also switch on turn-based rounds with 180 s of answer time. They leave the map seed and lockstep alone: with the seed field empty, every series is played on new maps, and lockstep is on only if you switch it on. A seed you type in applies until you reload the page. **Undo preset** puts your own settings back.
 
 <div align="center">
 

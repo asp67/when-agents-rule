@@ -447,7 +447,8 @@ test('random civilization slots stay Random across all preview blocks and draw 6
     assert.equal(new Set(allSix).size, 6, 'all 3 random blocks draw 6 completely distinct civilizations');
 });
 
-test('benchmark presets keep the roster, preserve a custom seed and restore the original settings', () => {
+// Build 1526: the presets filled in 'war-01' and 5 s lockstep, and nobody noticed the seed.
+test('benchmark presets keep the roster, set no seed and no lockstep and restore the original settings', () => {
     const ui = Object.create(UIManager.prototype);
     const slots = [{control:'m1'}, {control:'m2'}];
     const cfg = ui._arenaConfig = {slots, count:2, mapSize:1200, seriesCount:4, roundTimeoutSec:300};
@@ -456,10 +457,10 @@ test('benchmark presets keep the roster, preserve a custom seed and restore the 
     ui.applyArenaPreset('2x2');
     assert.equal(ui.seriesChoice(), '2x2');
     assert.equal(ui.setupSeriesCount(), 4);
-    assert.equal(ui.setupSeed(),'war-01');
+    assert.equal(ui.setupSeed(),null,'an empty seed stays empty: new maps every series');
     assert.equal(cfg.turnBased,true);
     assert.equal(cfg.roundTimeoutSec,180);
-    assert.equal(cfg.lockstepSliceMs,5000);
+    assert.equal(ui.lockstepSliceMs(),null);
     assert.equal(cfg.mapSize,1200);
     assert.equal(cfg.slots,slots);
     ui.applyArenaPreset('full');
@@ -471,13 +472,16 @@ test('benchmark presets keep the roster, preserve a custom seed and restore the 
     cfg.seed='garden';
     ui.applyArenaPreset('2x2');
     assert.equal(ui.setupSeed(),'garden');
+    ui.setLockstep('10000'); ui.applyArenaPreset('full');
+    assert.equal(ui.lockstepSliceMs(),10000,'lockstep set by hand stays');
+    ui.applyArenaPreset('2x2');
     ui._setupMode='campaign';
     ui.applyArenaPreset('full');
     assert.equal(cfg.seriesMaps, 2);
 });
 
-// Build 1508: lockstep is off unless somebody set it. The benchmark formats switch it on for
-// themselves; going back to a single match left it on, and a reload took the undo away.
+// Build 1508: what a benchmark format switches on for itself goes with it, after a reload too.
+// Since build 1526 the seed and lockstep are not among it.
 test('leaving a benchmark format gives back the settings from before it, after a reload too', () => {
     let ui, cfg;
     const start = (extra, mode) => {
@@ -490,14 +494,14 @@ test('leaving a benchmark format gives back the settings from before it, after a
     const now = () => [cfg.turnBased, cfg.roundTimeoutSec, ui.lockstepSliceMs(), cfg.seed];
     for (const to of ['1', 'swap']) for (const again of [false, true]) {
         start({}); if (again) reload();
-        assert.deepEqual(now(), [true, 180, 5000, 'war-01'], 'inside the format it is on');
+        assert.deepEqual(now(), [true, 180, null, ''], 'inside the format');
         ui.setSetupSeriesCount(to);
         assert.deepEqual(now(), [false, 120, null, ''], to + (again ? ' after a reload' : ''));
         assert.equal(ui.seriesMode(), to); assert.equal('beforePreset' in cfg, false);
     }
     // From one format into the other is not leaving.
     start({}); ui.applyArenaPreset('full'); ui.setSetupSeriesCount('2x2');
-    assert.deepEqual(now(), [true, 180, 5000, 'war-01']);
+    assert.deepEqual(now(), [true, 180, null, '']);
     ui.setSetupSeriesCount('1'); assert.deepEqual(now(), [false, 120, null, '']);
     // What was set before comes back; what is picked by hand inside the format stays.
     start({lockstepSliceMs:10000, seed:'garden'}); ui.setSetupSeriesCount('1');
@@ -506,7 +510,7 @@ test('leaving a benchmark format gives back the settings from before it, after a
     ui.setSetupSeriesCount('1');
     assert.deepEqual(now(), [true, 240, 5000, 'mine']);
     // A setup that never had the field, and undo after a reload.
-    start({}); delete cfg.beforePreset; ui.setSetupSeriesCount('1'); assert.equal(ui.lockstepSliceMs(), 5000, 'without a way back nothing is guessed');
+    start({}); delete cfg.beforePreset; ui.setSetupSeriesCount('1'); assert.equal(cfg.roundTimeoutSec, 180, 'without a way back nothing is guessed');
     start({lockstepSliceMs:undefined, seriesMode:'swap'}, 'full'); reload(); ui.applyArenaPreset('undo');
     assert.equal(ui.lockstepSliceMs(), null); assert.equal(ui.seriesMode(), 'swap');
 });
