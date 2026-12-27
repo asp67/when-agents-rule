@@ -140,6 +140,42 @@ const DIR_SHOTS = {
     clash:     { dur: [2200, 2900],   pitch: 0.17, track: true,  push: 0.03, settle: 0, drift: 0.05, focus: 1 }
 };
 
+// The sky (build 1523). The lens is 20 degrees tall, so the horizon is in the picture only
+// where the camera looks down by less than 10: every shot above was made before there was a
+// sky worth showing, and in 16 hours of recorded matches none but the close-ups had any.
+// A calm shot named here looks down by `tilt` degrees instead, with its subject in the lower
+// third (`drop`, as a share of the half height), at the size it always had.
+//
+//   turns   every second time only: what a town is doing is read better from above
+//   turn    how far, in degrees, it may turn from its compass angle to have a low sun or
+//           moon in the picture. A shot that looks along a march keeps looking that way.
+//
+// Fights stay as they are: from 25 degrees up a fighter hides 4 units of ground behind him,
+// from 10 he hides 10. So do the compare sweep and the overview, which are read like a map.
+// Openings of the picture, never a reason to cut: no shot scores a point more for its sky.
+const DIR_SKY = {
+    scout:     { tilt: 6,   drop: 0.45, turn: 50 },
+    contact:   { tilt: 6,   drop: 0.45, turn: 0 },
+    follow:    { tilt: 6,   drop: 0.45, turn: 50 },
+    walk:      { tilt: 6,   drop: 0.45, turn: 50 },
+    wonder:    { tilt: 6,   drop: 0.45, turn: 180 },
+    site:      { tilt: 6.5, drop: 0.48, turn: 180, turns: true },
+    economy:   { tilt: 7,   drop: 0.50, turn: 180, turns: true },
+    establish: { tilt: 7,   drop: 0.50, turn: 180, turns: true },
+    closeup:   { tilt: 5.5, turns: true },
+    clash:     { tilt: 5.5, turns: true }
+};
+// With the sun or the moon in the picture it looks a little higher still, and has the disc
+// this far beside its middle. DIR_BODY: from where to where the disc stands, in degrees,
+// half way through the shot, and how fast it climbs or sinks near the horizon (a second).
+const DIR_BODY = { tilt: 5, aside: 7, low: -0.2, high: 4.2, pace: 0.2 };
+// How much of the subject has to be in plain view from down there, and how far before it a
+// tree, a house or a hill can stand in the way.
+// A tree with the young ones round it: as wide as an oak's crown and a half; for a close-up,
+// which stands beside it, its own crown.
+const DIR_CLEAR_SHARE = 0.6, DIR_CLEAR_LONE = 0.75, DIR_CLEAR_REACH = 60, DIR_TREE = { r: 3.6, near: 2.6, h: 7 };
+const DIR_LENS = Math.tan(10 * Math.PI / 180);      // the renderer's field of view, halved
+
 class Director {
     static get SHOTS() { return DIR_SHOTS; }   // for the recorded camera (js/camera-replay.js)
     constructor(game) {
@@ -174,6 +210,7 @@ class Director {
         this._encounterSeq = 0;
         this.coverage = [];
         this.staleCombatCuts = 0;
+        this._skyDue = new Set();    // 'type:seat' whose next shot is a low one
     }
 
     reset() {
@@ -181,6 +218,7 @@ class Director {
         this.recent = [];
         this.compareQueue = [];
         this._shotNo = {};
+        this._skyDue = new Set();
         this.encounters = [];
         this.coverage = [];
         this._nextEval = 0;
@@ -843,15 +881,15 @@ class Director {
         const facing = r && r.unitFacing ? r.unitFacing(u) : 0;
         const rider = u.unitType === 'cavalry';
         const halfH = rider ? 5.1 : 3.6;
-        const yaw = this.clearCloseupYaw(u, facing, halfH);
-        if (yaw == null) return null;
-        return { x: u.x, z: u.z, yaw, halfH, lookY: rider ? 1.9 : 1.0,
+        const yaws = this.clearCloseupYaws(u, facing, halfH);
+        if (!yaws.length) return null;
+        return { x: u.x, z: u.z, yaw: yaws[0], yaws, halfH, lookY: rider ? 1.9 : 1.0,
                  closeup: true, subject: { kind: 'units', units: [u] } };
     }
     // Where the camera of a close-up pose stands: the eye M3D.dimetricView would place
     // for it, with the renderer's 20-degree field of view.
     closeupEye(pose) {
-        const pitch = DIR_SHOTS.closeup.pitch, dist = pose.halfH / Math.tan(10 * Math.PI / 180);
+        const pitch = pose.tilt != null ? pose.tilt : DIR_SHOTS.closeup.pitch, dist = pose.halfH / DIR_LENS;
         return [pose.x + Math.cos(pitch) * Math.sin(pose.yaw) * dist,
                 (pose.lookY || 0) + Math.sin(pitch) * dist,
                 pose.z + Math.cos(pitch) * Math.cos(pose.yaw) * dist];
@@ -859,10 +897,10 @@ class Director {
     // A close-up needs a clear line to its subject: a woodcutter faces its tree, so the
     // camera "in front" of it filmed bark. The strip from the unit to the camera is
     // checked against trees, resource nodes and buildings, for the front three-quarter
-    // view to either side first and then a profile; null when every side is blocked.
-    clearCloseupYaw(u, facing, halfH) {
+    // view to either side first and then a profile. Every clear one, the best first.
+    clearCloseupYaws(u, facing, halfH) {
         const g = this.game;
-        const reach = halfH / Math.tan(10 * Math.PI / 180) + 1;   // where the eye stands, horizontally
+        const reach = halfH / DIR_LENS + 1;   // where the eye stands, horizontally
         const near = [];
         for (const n of ((g.terrain && g.terrain.resources) || [])) {
             if (!(n.amount > 0)) continue;
@@ -874,6 +912,7 @@ class Director {
             const fp = b._grassFootprint, r = fp ? Math.max(fp.ex, fp.ez) : (b.isWonder ? 12 : 4.5);
             if (Math.hypot(b.x - u.x, b.z - u.z) < reach + r) near.push({ x: b.x, z: b.z, r });
         }
+        const clear = [];
         for (const off of [0.6, -0.6, 1.2, -1.2]) {
             const yaw = facing + off, dx = Math.sin(yaw), dz = Math.cos(yaw);
             const blocked = near.some(o => {
@@ -881,9 +920,9 @@ class Director {
                 if (t < 0.4 || t > reach) return false;          // behind the unit, or past the eye
                 return Math.abs(ox * dz - oz * dx) < o.r + 0.6;  // within the strip
             });
-            if (!blocked) return yaw;
+            if (!blocked) clear.push(yaw);
         }
-        return null;
+        return clear;
     }
     // Who to show close in a calm phase: the seat's lone scout, the unit at the head of
     // its marching army, or a worker at work -- in that order of interest.
@@ -904,6 +943,108 @@ class Director {
             if (w.health > 0 && w.type === 'worker' && (w.isHarvesting || w.isBuilding) && !w.isMoving) { out.push({ u: w, kind: 'work' }); n++; }
         }
         return out;
+    }
+
+    // ---- the sky (build 1523) ------------------------------------------------
+    // Lets the sky into a calm shot that is about to begin, where there is one: DIR_SKY. It
+    // changes the shot's angle and nothing else, and leaves it alone when the subject would
+    // not be seen from down there, or no sky is drawn (Low, and Simple lighting).
+    openToSky(type, key, pose) {
+        const want = Object.hasOwn(DIR_SKY, type) ? DIR_SKY[type] : null, r = this.game.renderer;
+        if (!want || !r || typeof r._skyOn !== 'function' || !r._skyOn()) return pose;
+        // A contact goes on from the scout's shot a second earlier: at the same height.
+        if (type === 'contact' && this.shot && this.shot.type === 'scout' && this.shot.pose.tilt == null) return pose;
+        const RAD = Math.PI / 180, close = !!pose.closeup;
+        const name = type + ':' + (close ? '' : key.split(':')[1]), due = !want.turns || this._skyDue.has(name);
+        const body = this.lowBody(r), tries = [];
+        if (body) {
+            const at = this.yawAlong(body.x, body.z), aside = DIR_BODY.aside * RAD;
+            if (close) {
+                // A face is filmed from one of its clear sides: one that has the disc behind it.
+                const half = Math.atan(DIR_LENS * (this.aspect() || 16 / 9)) * 0.85;
+                for (const yaw of pose.yaws || []) if (Math.abs(this.angleGap(yaw, at)) < half) tries.push({ yaw, body: body.name });
+            } else {
+                // Now left of the middle, now right of it: two towns in a row under the same moon
+                // would otherwise be one picture.
+                const side = -(this._bodySide || -1);
+                for (const by of [side, -side]) if (Math.abs(this.angleGap(at + by * aside, pose.yaw)) <= want.turn * RAD) tries.push({ yaw: at + by * aside, body: body.name, side: by });
+            }
+        }
+        if (due) for (const turn of close || !want.turn ? [0] : [0, DIR_YAW_STEP, -DIR_YAW_STEP]) tries.push({ yaw: pose.yaw + turn });
+        for (const t of tries) {
+            const tilt = (t.body ? DIR_BODY.tilt : want.tilt) * RAD, drop = want.drop || 0;
+            if (!this.clearView(pose, t.yaw, tilt, drop)) continue;
+            pose.yaw = t.yaw; pose.tilt = tilt;
+            if (drop) pose.drop = drop;
+            if (t.body) pose.body = t.body;
+            if (t.side) this._bodySide = t.side;
+            if (pose.eye) pose.eye = this.closeupEye(pose);
+            this._skyDue.delete(name);
+            return pose;
+        }
+        if (want.turns) this._skyDue.add(name);
+        return pose;
+    }
+    aspect() {
+        const c = this.game.renderer && this.game.renderer.canvas;
+        return c && c.clientHeight > 0 ? c.clientWidth / c.clientHeight : 0;
+    }
+    // The sun or the moon, if it will stand low over the sea half way through a calm shot:
+    // which one, and which way it lies. The day goes by real seconds, whatever the match's speed.
+    lowBody(r) {
+        const H = r._heavens;
+        if (!H) return null;
+        const on = DIR_BODY.pace * 4 * Math.min(3, this.lapse);
+        // `dawn`: from the middle of the night to noon. The sun climbs then and the moon sinks.
+        for (const [name, b, climbs] of [['sun', H.sun, H.dawn], ['moon', H.moon, !H.dawn]]) {
+            const el = b.el + (climbs ? on : -on);
+            if (el >= DIR_BODY.low && el <= DIR_BODY.high && b.el <= DIR_BODY.high) return { name, x: b.dir[0], z: b.dir[2] };
+        }
+        return null;
+    }
+    // Whether the subject would be seen from there: the line from the eye to each part of it
+    // against the trees, the buildings and the lie of the land before it. Units on their way
+    // are asked for where they will be a little later, too: the camera goes with them.
+    clearView(pose, yaw, tilt, drop) {
+        const g = this.game, land = (g.renderer && g.renderer._land) || null, up = (x, z) => land ? land.at(x, z) : 0;
+        const dist = pose.halfH / DIR_LENS, dx = Math.sin(yaw), dz = Math.cos(yaw);
+        const eye = { x: pose.x + Math.cos(tilt) * dx * dist, z: pose.z + Math.cos(tilt) * dz * dist,
+            y: up(pose.x, pose.z) + (pose.lookY || 0) + drop * pose.halfH + Math.sin(tilt) * dist };
+        const s = pose.subject || {}, points = [], own = new Set(), units = (s.units || []).filter(u => u.health > 0);
+        const built = this.livePlayers().flatMap(p => p.buildings);   // the seats' own: over a replay the game has none
+        const tall = b => (b._engine && b._engine.height) || (b.isWonder ? 16 : 5);
+        const wide = b => b._grassFootprint ? Math.max(b._grassFootprint.ex, b._grassFootprint.ez) : (b.isWonder ? 12 : 4.5);
+        const unit = u => {
+            points.push({ x: u.x, z: u.z, h: 1.2 });
+            const tx = (u.targetX != null ? u.targetX : u.x) - u.x, tz = (u.targetZ != null ? u.targetZ : u.z) - u.z, far = Math.hypot(tx, tz);
+            if (u.isMoving) for (const on of [12, 24, 36]) if (far > on) points.push({ x: u.x + tx / far * on, z: u.z + tz / far * on, h: 1.2, mx: tx / far * on, mz: tz / far * on });
+        };
+        for (let i = 0, step = Math.max(1, units.length / 12); i < units.length; i += step) unit(units[Math.floor(i)]);
+        for (const e of [s.kind === 'ent' ? s.ent : null, pose.second]) {
+            if (!e) continue;
+            if (!built.includes(e)) { unit(e); continue; }
+            own.add(e);
+            const h = tall(e) * 0.5, w = wide(e) * 0.6;
+            for (const k of [-1, 0, 1]) points.push({ x: e.x + dz * w * k, z: e.z - dx * w * k, h });
+        }
+        if (!points.length) return true;
+        const near = o => points.some(p => Math.hypot(o.x - p.x, o.z - p.z) < DIR_CLEAR_REACH), before = [];
+        for (const n of ((g.terrain && g.terrain.resources) || []))
+            if (n.type === 'wood' && n.amount > 0 && near(n)) before.push({ x: n.x, z: n.z, r: pose.closeup ? DIR_TREE.near : DIR_TREE.r, top: up(n.x, n.z) + DIR_TREE.h });
+        for (const b of built)
+            if (b.health > 0 && !own.has(b) && near(b)) before.push({ x: b.x, z: b.z, r: wide(b) * 0.9, top: up(b.x, b.z) + tall(b) * 0.85 });
+        let seen = 0;
+        for (const p of points) {
+            const y = up(p.x, p.z) + p.h, ex = eye.x + (p.mx || 0) - p.x, ez = eye.z + (p.mz || 0) - p.z, D = Math.hypot(ex, ez) || 1, ux = ex / D, uz = ez / D, rise = (eye.y - y) / D;
+            const reach = Math.min(DIR_CLEAR_REACH, D);
+            let hidden = before.some(o => {
+                const ox = o.x - p.x, oz = o.z - p.z, t = ox * ux + oz * uz;
+                return t > 0.5 && t < reach && Math.abs(ox * uz - oz * ux) < o.r && y + rise * t < o.top;
+            });
+            for (let t = 6; land && !hidden && t < reach; t += 6) hidden = up(p.x + ux * t, p.z + uz * t) > y + rise * t;
+            if (!hidden) seen++;
+        }
+        return seen >= points.length * (units.length === 1 ? DIR_CLEAR_LONE : DIR_CLEAR_SHARE);
     }
 
     // ---- scoring -----------------------------------------------------------
@@ -1003,6 +1144,7 @@ class Director {
                 if (better && (!this.shot || this.shot.type !== 'selected' || !g._camFollow)) {
                     const pose = top.make();
                     if (pose) {
+                        this.openToSky(top.type, top.key, pose);
                         // Why the camera went, and what it passed over: for the camera's
                         // record in the transcript (js/camera-log.js), read by nothing here.
                         const why = !this.shot ? 'start' : urgent ? 'urgent' : ended ? 'ended' : expired ? 'next' : 'better';
@@ -1066,16 +1208,18 @@ class Director {
         // alive, not enough to notice as movement.
         const k = spec.push ? (1 - spec.push * Math.min(1, held / (this.shot.until - this.shot.born))) : 1;
 
+        // Down where the sky is, the camera looks past its subject, not at it.
+        const drop = this.shot.pose.drop, tilt = this.shot.pose.tilt;
         const cut = !this.shot.cutDone;
         this.shot.cutDone = true;
         if (cut && this.shot.type === 'brawl') this._checkCombatCut = true;
         return {
             x: this.shot.pose.x, z: this.shot.pose.z,
-            yaw: this.shot.pose.yaw, pitch: spec.pitch,
+            yaw: this.shot.pose.yaw, pitch: tilt != null ? tilt : spec.pitch,
             halfH: this.shot.pose.halfH * k,
-            lookY: this.shot.pose.lookY || 0, closeup: !!this.shot.pose.closeup,
+            lookY: drop ? drop * this.shot.pose.halfH * k : this.shot.pose.lookY || 0, closeup: !!this.shot.pose.closeup,
             eye: this.shot.pose.eye || null,
-            focus: spec.focus ? this.focusOf(spec, held) : null,
+            focus: spec.focus || drop ? this.focusOf(spec, held) : null,
             follows,        // the subject the frame moves with, for the renderer to aim at
             cut
         };
@@ -1083,7 +1227,7 @@ class Director {
 
     // What should be sharp in the picture now (step B5): a place in the world and how much
     // of the focus effect the shot asks for. The subject, at the height the shot looks at;
-    // in a shot with a second subject the place travels to it while the pull runs, and
+    // (at the ground where it looks past it); in a shot with a second subject the place travels to it while the pull runs, and
     // stays on the first if the second has fallen. Null when the subject is gone.
     focusOf(spec, held) {
         const shot = this.shot, g = this.game;
@@ -1097,7 +1241,7 @@ class Director {
             const s = t * t * (3 - 2 * t);
             x += (to.x - x) * s; z += (to.z - z) * s;
         }
-        return { x, y, z, amount: spec.focus };
+        return { x, y, z, amount: spec.focus || 0 };
     }
 
     // Is a decision bubble being read? The intent overlay says whether any bubble's point
@@ -1166,11 +1310,11 @@ class Director {
         // the same place as the one before it is not a new scene at all: it carries the
         // drift forward from where it got to, and does not cut.
         const prev = this.shot;
-        const same = prev && prev.key === key
+        const same = prev && prev.key === key && !pose.body === !prev.pose.body
             && Math.abs(this.angleGap(pose.yaw, prev.pose.yaw0)) < 0.02
             && Math.hypot(pose.x - prev.pose.x, pose.z - prev.pose.z) < 30;
         pose.yaw0 = same ? prev.pose.yaw : pose.yaw;   // no snap-back on a continuation
-        if (same) pose.yaw = prev.pose.yaw;
+        if (same) { pose.yaw = prev.pose.yaw; pose.tilt = prev.pose.tilt; pose.drop = prev.pose.drop; }   // nor a change of height
         return { type, key, score, pose, subject: pose.subject, seat, born: now,
                  until: now + dur, planned: now + dur, cutDone: !!same, joined: !!same,
                  panDir: prev ? (same ? prev.panDir : -prev.panDir) : 1 };
@@ -1195,7 +1339,7 @@ class Director {
             + (this.lapse > 1 ? '   [lapse ' + this.lapse + 'x -> ' + (Math.round(left / this.lapse * 10) / 10)
                                 + 's on screen]' : '') + '\n'
             + (s ? 'pose  yaw ' + Math.round((s.pose.yaw * 180 / Math.PI)) + '°  halfH '
-                 + Math.round(s.pose.halfH) + '\n' : '')
+                 + Math.round(s.pose.halfH) + (s.pose.tilt != null ? '  sky' + (s.pose.body ? ' with the ' + s.pose.body : '') : '') + '\n' : '')
             + 'coverage  ' + this.coverage.length + ' finished, '
                 + this.coverage.filter(e => e.firstCovered == null).length + ' missed, '
                 + this.staleCombatCuts + ' empty combat cuts\n'

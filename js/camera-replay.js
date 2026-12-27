@@ -181,7 +181,7 @@
             // What the recorded picture showed from side to side stays in a narrower one.
             const wide = shot.aspect && aspect > 0 ? Math.max(1, Math.min(WIDEN, shot.aspect / aspect)) : 1;
             const pose = { x: v[0], z: v[1], halfH: v[2] * wide, yaw: v[3] * RAD, pitch: Math.max(0.02, Math.min(1.5, v[4] * RAD)),
-                lookY: Math.max(0, Math.min(20, v[5])), closeup: true, exact: true, eye: null, follows: null, focus: null, cut };
+                lookY: Math.max(0, Math.min(60, v[5])), closeup: true, exact: true, eye: null, follows: null, focus: null, cut };
             pose.focus = this.focus(shot, pose);
             return pose;
         }
@@ -192,7 +192,10 @@
             let k = 0;
             while (k + 1 < shot.parts.length && shot.parts[k + 1].from <= this.step) k++;
             const p = shot.parts[k], spec = typeof Director === 'function' && Director.SHOTS && Object.hasOwn(Director.SHOTS, p.type) ? Director.SHOTS[p.type] : null;
-            if (!spec || !spec.focus) return null;
+            // Looking past its subject at the sky (director.js, DIR_SKY): the subject stands on the
+            // ground below. A close-up never looks higher than a rider's chest.
+            const past = pose.lookY > 3;
+            if (!spec || !(spec.focus || past)) return null;
             const from = !spec.track && p.subject && num(p.subject.x) && num(p.subject.z) ? p.subject : pose, to = p.second;
             let x = from.x, z = from.z;
             if (spec.pull && to && num(to.x) && num(to.z)) {
@@ -201,7 +204,7 @@
                 const s = t * t * (3 - 2 * t);
                 x += (to.x - x) * s; z += (to.z - z) * s;
             }
-            return { x, y: pose.lookY || 1, z, amount: spec.focus };
+            return { x, y: past ? 1 : pose.lookY || 1, z, amount: spec.focus || 0 };
         }
     }
 

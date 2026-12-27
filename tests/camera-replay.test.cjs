@@ -124,7 +124,20 @@ test('a file with nonsense in it neither breaks the camera nor moves it out of t
         line(3, 100, 180, [at(0, 7), [1000, 9, 0, 40, 0, 9999, 9999]], { shot: 'constructor', subject: { x: 'a' }, second: 5, speed: -3, aspect: 'wide' })]);
     assert.equal(cam.shots.length, 1);
     const p = cam.pose(179, 0, { aspect: 1 });
-    assert.ok(Object.values(p).every(v => typeof v !== 'number' || Number.isFinite(v))); assert.ok(p.pitch <= 1.5 && p.lookY <= 20);
+    assert.ok(Object.values(p).every(v => typeof v !== 'number' || Number.isFinite(v))); assert.ok(p.pitch <= 1.5 && p.lookY <= 60);
+});
+
+test('a shot that looked past its subject at the sky is sharp on the ground below, and no close-up is taken for one', () => {
+    const low = (ms, y, half) => [ms, 0, 0, half, 0, 6, y];
+    const Director = { SHOTS: { economy: {}, contact: { track: true, focus: 0.8 }, closeup: { track: true, focus: 1 } } };
+    globalThis.Director = class { static get SHOTS() { return Director.SHOTS; } };
+    try {
+        const cam = new Cam([line(1, 0, 80, [low(0, 22.5, 45)]), line(2, 80, 160, [low(0, 13.5, 30)], { shot: 'contact' }), line(3, 160, 240, [low(0, 1.9, 5)], { shot: 'closeup' }), line(4, 240, 320, [at(0, 0)])]);
+        const p = cam.pose(1, 0); near(p.lookY, 22.5); assert.deepEqual([p.focus.y, p.focus.amount], [1, 0]);
+        const q = cam.pose(90, 3000); assert.deepEqual([q.focus.y, q.focus.amount], [1, 0.8]);
+        const c = cam.pose(170, 6000); assert.deepEqual([c.focus.y, c.focus.amount], [1.9, 1]);
+        assert.equal(cam.pose(250, 9000).focus, null, 'from above, as before');
+    } finally { delete globalThis.Director; }
 });
 
 test('it is wired in: the pose goes on without easing, the pick on stage goes first, the page loads it', () => {

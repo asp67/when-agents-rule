@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1523: the auto camera shows the sky (27 December 2026)
+
+**No rule, prompt or model-facing text changed.** Only where the auto camera stands.
+
+- **The sky is in the calm shots.** The lens shows the horizon only where the camera looks down by less than 10 degrees, and every shot but the close-ups looked down by 14 to 33: in 16 hours of recorded matches none of them had any sky. Scouts, armies on the march, two seats meeting and Wonders are now filmed from 6 degrees, with the subject in the lower third and as large as before. Towns, workers and building sites take turns: from above, then from low down. So do the close-ups.
+- **A low sun or moon is looked at**: a calm shot may turn from its compass angle to have it in the picture, on one side of the middle and then on the other. An army or a scout is still filmed along its way.
+- **Fights, a building under attack, the comparison of the towns and the overview are as they were.** So is any shot whose subject a tree, a building or a hill would hide from low down, and all of them on Low and in Simple lighting, where no sky is drawn.
+- No shot is chosen for its sky: what is shown, when and for how long goes by the same rules as before ([ACTION_CAMERA.md](ACTION_CAMERA.md)).
+
 ## Build 1522: a town in a few draws (27 December 2026)
 
 **No rule, prompt or model-facing text changed.** The picture is the same.

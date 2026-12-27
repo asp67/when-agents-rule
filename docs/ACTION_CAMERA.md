@@ -43,6 +43,23 @@ Half the height of the picture at the point looked at, in world units (since bui
 
 A picture narrower than 16:9 steps back, up to one and a half times, for all but the last two rows, the scout and the walk.
 
+## The sky
+
+The lens is 20 degrees tall: the horizon is in the picture only where the camera looks down by less than 10. Since build 1523 the calm shots do (`DIR_SKY` in `js/director.js`):
+
+| Shot | Looks down by | When |
+| --- | --- | --- |
+| A scout, a march, two seats meeting, a Wonder | 6 degrees | always |
+| A building site, workers, a town | 6.5 to 7 | every second time, each seat for itself |
+| A close-up | 5.5 | every second time |
+| Any of them with a low sun or moon | 5 | when it stands -0.2 to 4.2 degrees high half way through the shot |
+
+- The subject stands in the lower third, as large as before: the camera looks past it, at a point above it (`lookY`). The sharp line of the picture stays on the subject.
+- With a low sun or moon the shot may leave the eight compass angles, a scout or a march by at most 50 degrees, a meeting not at all. The disc stands 7 degrees beside the middle, on alternate sides.
+- `clearView` first asks whether the subject would be seen: at least 60 of 100 of its parts (75 for a lone unit, with where it will be a little later) past trees, buildings and hills. If not, an eighth of a turn to either side is tried, and then the old angle from above.
+- Fights, a building under attack, the comparison sweep and the overview never change: from 25 degrees up a fighter hides 4 units of ground behind it, from 10 it hides 10.
+- Nothing changes on Low or in Simple lighting, where no sky is drawn, and no shot scores higher for its sky.
+
 ## Diagnostics
 
 Open the arena with `?dir=1` (or append `&dir=1`) to see shot candidates and
