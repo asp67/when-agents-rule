@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1521: woods in a few draws, and no lines on the ground (27 December 2026)
+
+**No rule, prompt or model-facing text changed.**
+
+- **What is drawn alike shares its buffers**: the trunks, bushes, rocks and berries of all blocks of the map are a few draw calls, not one for every material of every block. A town takes 413 instead of 717 on Low.
+- **What is not there is not sent to the graphics card**: the logs and stumps of trees nobody has felled, picked berries, rubble. The picture is the same.
+- **A trunk is a lighter one from far**, below 12 pixels to a unit of the world: the same course and thickness, a quarter to a half of the triangles. Close up it is drawn in full as before.
+- **High: the faint dark lines across level ground are gone.** The shade in corners read the depth exactly between two rows of pixels, and took the ground for a slope wherever the rounding turned over.
+- Measured on an integrated graphics chip at 1920x1080, a town: Low 25.0 to 20.9 ms a frame, Balanced 35.7 to 31.8, High 45.0 to 42.4 ([PERFORMANCE.md](PERFORMANCE.md)).
+
 ## Build 1520: what is hidden is no longer painted, and a beach of sand (27 December 2026)
 
 **No rule, prompt or model-facing text changed.** Away from the shore the picture is the same.

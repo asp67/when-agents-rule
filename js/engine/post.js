@@ -126,19 +126,23 @@
         vec3 at(vec2 uv) { float z = away(uv); return vec3((uv*2.0 - 1.0)*uLens.zw*z, z); }
         float hash(vec2 p) { p = fract(p*vec2(0.1031,0.11369)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y)*p.x); }
         void main() {
-            vec3 p = at(vUv);
+            // A texel of the half-size shade has its middle where four of the scene's meet; read
+            // there, rounding chose the row, and where the choice turned over level ground was
+            // taken for a slope: dark lines across the picture (build 1521). So in the middle of one.
+            vec2 here = vUv - uTexel*0.25;
+            vec3 p = at(here);
             if (p.z > uLens.y*0.9) { gl_FragColor = vec4(1.0); return; }
             // The surface's own direction, from the nearer neighbour on each axis: the
             // farther one may lie on the wall behind.
             vec2 ax = vec2(uTexel.x, 0.0), ay = vec2(0.0, uTexel.y);
-            vec3 l = p - at(vUv - ax), r = at(vUv + ax) - p, d = p - at(vUv - ay), u = at(vUv + ay) - p;
+            vec3 l = p - at(here - ax), r = at(here + ax) - p, d = p - at(here - ay), u = at(here + ay) - p;
             vec3 n = normalize(cross(abs(d.z) < abs(u.z) ? d : u, abs(l.z) < abs(r.z) ? l : r));
             if (n.z > 0.0) n = -n;
             float turn = hash(floor(vUv/uTexel))*6.2832, taken = 0.0;
             vec2 reach = uReach/(p.z*uLens.zw)*0.5;
             for (int i = 0; i < 14; i++) {
                 float f = (float(i) + 0.5)/14.0, a = turn + float(i)*2.39996;
-                vec3 v = at(vUv + vec2(cos(a), sin(a))*reach*(0.12 + 0.88*f*f)) - p;
+                vec3 v = at(here + vec2(cos(a), sin(a))*reach*(0.12 + 0.88*f*f)) - p;
                 float far = length(v);
                 taken += max(0.0, dot(n, v)/(far + 0.02) - 0.12)*(1.0 - smoothstep(uReach*0.55, uReach*1.25, far));
             }

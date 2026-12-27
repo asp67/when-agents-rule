@@ -218,16 +218,49 @@
         return { position, normal: buffers.normal, uv: buffers.uv, bone: null, index: buffers.index, count: buffers.count, twin: true };
     };
 
-    // Draws a mesh. With vertex array objects the mesh is pointed at once per program
+    // Pages (build 1521): meshes that are drawn alike lie one after the other in shared buffers,
+    // so that many of them are one draw. A forest was a draw for every block of the map and
+    // every material in it: some six hundred in a picture of the whole map.
+    // `pages` is whoever's list this is ({ list, open }); a mesh goes to the page last opened
+    // under its key while it fits there, else to a new one: a small one first, so that a
+    // material with little to it does not hold a large one. Answers the page, the mesh's
+    // first corner in it and its first index.
+    GLCore.toPage = (gl, pages, key, mesh, shadow = false) => {
+        const nv = mesh.positions.length / 3, ni = mesh.indices.length;
+        let page = pages.open.get(key);
+        if (!page || page.nv + nv > page.corners || page.ni + ni > page.indices) {
+            // 65535 corners at most: the reach of a 16-bit index, less the one WebGL 2 keeps for itself.
+            const corners = Math.min(65535, Math.max(nv, page ? 65535 : 12288)), indices = Math.max(ni, Math.ceil(corners * Math.min(6, ni / nv * 1.2)));
+            const blank = { positions: new Float32Array(corners * 3), indices: new Uint16Array(indices) };
+            if (!shadow) { blank.normals = new Float32Array(corners * 3); blank.uvs = new Float32Array(corners * 2); }
+            page = { buf: shadow ? GLCore.createShadowBuffers(gl, blank) : GLCore.createMeshBuffers(gl, blank), corners, indices, nv: 0, ni: 0 };
+            pages.open.set(key, page); pages.list.push(page);
+        }
+        const at = { page, base: page.nv, first: page.ni };
+        GLCore.fillPage(gl, page.buf, mesh, at.base, at.first);
+        page.nv += nv; page.ni += ni;
+        return at;
+    };
+
+    GLCore.fillPage = (gl, buf, mesh, base, first) => {
+        const put = (target, b, at, data) => { gl.bindBuffer(target, b); gl.bufferSubData(target, at, data); };
+        put(gl.ARRAY_BUFFER, buf.position, base * 12, mesh.positions);
+        if (buf.normal) put(gl.ARRAY_BUFFER, buf.normal, base * 12, mesh.normals);
+        if (buf.uv) put(gl.ARRAY_BUFFER, buf.uv, base * 8, mesh.uvs);
+        put(gl.ELEMENT_ARRAY_BUFFER, buf.index, first * 2, Uint16Array.from(mesh.indices, i => i + base));
+    };
+
+    // Draws a mesh, or of one that shares its buffers only `runs`: [first index, count, ...].
+    // With vertex array objects the mesh is pointed at once per program
     // and remembered: a draw is then three calls instead of some ten, which is most of what
     // a draw call costs the page. The array is let go again after every draw, so nothing
     // drawn by hand afterwards (the bloom's quad) can write into a mesh's array.
-    GLCore.drawMesh = (gl, program, buffers) => {
+    GLCore.drawMesh = (gl, program, buffers, runs = null) => {
         const vao = GLCore.vaoOf(gl);
         // An instanced mesh is drawn once for each of the first `instances` entries of its list.
         const inst = buffers.instance ? GLCore.instancingOf(gl) : null;
         if (buffers.instance && (!inst || !(buffers.instances > 0))) return;
-        const go = () => { if (inst) inst.draw(buffers.count, Math.min(buffers.instances, buffers.capacity)); else gl.drawElements(gl.TRIANGLES, buffers.count, gl.UNSIGNED_SHORT, 0); };
+        const go = () => { if (runs) for (let k = 0; k < runs.length; k += 2) gl.drawElements(gl.TRIANGLES, runs[k + 1], gl.UNSIGNED_SHORT, runs[k] * 2); else if (inst) inst.draw(buffers.count, Math.min(buffers.instances, buffers.capacity)); else gl.drawElements(gl.TRIANGLES, buffers.count, gl.UNSIGNED_SHORT, 0); };
         if (!vao) { GLCore.pointMesh(gl, program, buffers); go(); return; }
         let array = buffers.arrays && buffers.arrays.get(program);
         if (array) vao.bind(array);

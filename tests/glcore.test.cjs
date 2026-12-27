@@ -114,7 +114,10 @@ test('without vertex arrays a mesh is pointed at for every draw, as it always wa
 
 test('buffers that are freed are freed through the helper, so their arrays go too', () => {
     // (A chunk's batch may have a second set of corners, for ghost nodes: build 1311. It goes the same way.)
-    assert.match(read('js/engine/gamerenderer.js'), /for \(const c of this\._resChunks\.list\) for \(const g of c\.groups \|\| \[\]\) \{\r?\n\s+if \(g\.ghostBuf\) GLCore\.deleteMeshBuffers\(gl, g\.ghostBuf\);\r?\n\s+GLCore\.deleteMeshBuffers\(gl, g\.buf\);/);
+    // The chunks' batches lie in shared pages since build 1521, freed with their ghosts' corners.
+    assert.match(read('js/engine/gamerenderer.js'), /if \(p\.twin\) GLCore\.deleteMeshBuffers\(this\.gl, p\.twin\);\r?\n\s+GLCore\.deleteMeshBuffers\(this\.gl, p\.buf\);/);
+    assert.match(read('js/engine/gamerenderer.js'), /this\._freePages\(this\._resChunks\.pages\);/);
+    assert.match(read('js/engine/gamerenderer.js'), /this\._freePages\(this\._propPages\);/);
     // A twin gives back its own positions and nothing of the mesh it was made beside.
     assert.match(read('js/engine/glcore.js'), /buffers\.shared \? \['instance'\] : buffers\.twin \? \['position'\] : \['position', 'normal', 'uv', 'bone', 'index'\]/);
     // A grass tile is a list of instances since build 1202 (and one of pebbles where it has any).

@@ -10,6 +10,7 @@ function load() {
     vm.runInContext(read('js/simulation/island.js'), scope);
     for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere']) vm.runInContext(read('js/engine/' + f + '.js'), scope);
     scope.window.GLCore = { createMeshBuffers: (gl, mesh) => ({ mesh }), createShadowBuffers: (gl, mesh) => ({ mesh }), drawMesh() {} };
+    require('./lib/own-pages.cjs')(scope.window.GLCore);
     vm.runInContext('Object.assign(globalThis, window);' + read('js/engine/gamerenderer.js'), scope);
     return { W: scope.window, R: vm.runInContext('window.EngineRenderer', scope) };
 }
@@ -214,11 +215,12 @@ test('cut faces (b1363) are end grain in the bark batch: their V below -1, the f
     r.terrain = { resources: rs };
     const dl = { opaque: [], blended: [], casters: [] }; r._pushResourceChunks(dl);
     const bark = dl.opaque.filter(e => e.tex === r.tex.worldBark);
-    assert.equal(bark.length, 1, 'one bark batch');
-    assert.equal(bark[0].material, R.FOREST_BARK);
+    // (What stands and what lies felled, apart since b1521.)
+    assert.equal(bark.length, 2, 'two bark batches');
+    assert.ok(bark.every(e => e.material === R.FOREST_BARK));
     assert.ok(dl.opaque.filter(e => e.tex !== r.tex.worldBark && e.tex !== r.tex.palmBark).every(e => e.material == null), 'only the bark is marked');
     // Its corners: the bark's own V in 0..1, the cut faces' in -3..-2, nothing between.
-    const v = bark[0].buf.mesh.uvs.filter((x, k) => k % 2);
+    const v = bark.flatMap(e => Array.from(e.buf.mesh.uvs)).filter((x, k) => k % 2);
     assert.ok(v.some(x => x < -1) && v.every(x => (x >= -1e-6 && x <= 1 + 1e-6) || (x >= -3 - 1e-6 && x <= -2 + 1e-6)), 'bark and end grain, told apart');
     // The shader paints it: the wood class's mark, and V below -1.
     const fs = W.EngineAtmosphere.fragment;

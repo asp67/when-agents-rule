@@ -329,7 +329,7 @@
                 // A leaf card casts whichever face the sun sees (b1348).
                 const two = !!(obj.tex && obj.tex._twoSided);
                 if (two) gl.disable(gl.CULL_FACE);
-                GLCore.drawMesh(gl,this.shadowProg,obj.buf);
+                GLCore.drawMesh(gl,this.shadowProg,obj.buf,obj.runs);
                 if (two) gl.enable(gl.CULL_FACE);
             }
             // The photographed trees cast what the sun sees of them.
@@ -363,7 +363,7 @@
                 if (obj.bones) gl.uniform4fv(S.uBones, obj.bones);
                 if (!!obj.bones !== skinned) { skinned = !!obj.bones; gl.uniform1f(S.uSkin, skinned ? 1 : 0); }
                 gl.uniformMatrix4fv(S.uModel,false,obj.model);
-                GLCore.drawMesh(gl,this.shadowProg,obj.buf);
+                GLCore.drawMesh(gl,this.shadowProg,obj.buf,obj.runs);
             }
             if (buildHeight > 0) gl.enable(gl.CULL_FACE);
             gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -1488,11 +1488,11 @@
         _coastChunks() { return this._coastChunkList || (this._coastChunkList = this._chunkProps(this._coast || [], EngineRenderer.COAST_CHUNK)); }
 
         _chunkProps(props, CH) {
-            const byKey = new Map(), list = [];
+            const byKey = new Map(), list = [], pages = this._propPages || (this._propPages = { list: [], open: new Map() });
             for (const p of props) {
                 const cx = Math.floor(p.x / CH), cz = Math.floor(p.z / CH), key = cx + ',' + cz;
                 let c = byKey.get(key);
-                if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, members: [], groups: null }; byKey.set(key, c); list.push(c); }
+                if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, members: [], groups: null, pages }; byKey.set(key, c); list.push(c); }
                 // A prop is one part, or (since build 1204: a patch of flowers, a log) a list of them.
                 const opaque = (p.parts || [p]).map(q => {
                     // On the white texture the tint is the whole colour: read it from the strip.
@@ -1510,7 +1510,8 @@
 
         _freePropChunks() {
             const gl = this.gl;
-            for (const list of [this._propChunkList, this._coastChunkList]) for (const c of list || []) for (const g of c.groups || []) GLCore.deleteMeshBuffers(gl, g.buf);
+            this._freePages(this._propPages);
+            this._propPages = null;
             this._propChunkList = null;
             this._coastChunkList = null;
             if (this._propTints) { if (this._propTints.tex) gl.deleteTexture(this._propTints.tex); this._propTints = null; }
@@ -1533,6 +1534,7 @@
             // stick out of the wall). Looked at when the town changes, not every frame.
             let stamp = 17;
             for (const b of this.buildings || []) if (b.health > 0) stamp = (stamp * 31 + b.x * 7 + b.z * 13 + (b._grassFootprint ? b._grassFootprint.ex + b._grassFootprint.ez * 3 : 1)) % 2147483647;
+            const out = new Map();
             for (const c of chunks) {
                 if (this._cull(c.x, c.z, margin)) continue;
                 if (c.town !== stamp) {
@@ -1551,8 +1553,9 @@
                     if (mb.shown) shown++;
                 }
                 if (!shown) continue;
-                for (const g of c.groups) (g.caster ? (dl.casters || (dl.casters = [])) : dl.opaque).push(g.entry);
+                for (const g of c.groups) this._drawGroup(out, g, g.caster ? (dl.casters || (dl.casters = [])) : dl.opaque);
             }
+            this._pushPages(out);
         }
 
         _resourceEntries(res, i) {
@@ -1958,6 +1961,8 @@
         // collapsed to a point in place (and restored when it shows again), so a woodcutter
         // felling a tree costs one small buffer write.
         static get RES_CHUNK() { return 64; }
+        static get TRUNK_NEAR() { return 12; }     // pixels to a unit from which a trunk is drawn in full
+        static get RUN_GAP() { return 1500; }      // indices: five hundred triangles (_groupRuns)
 
         _resourceChunks() {
             const rs = this.terrain.resources;
@@ -1965,7 +1970,7 @@
             if (cur && cur.rs === rs && cur.n === rs.length && cur.gen === this._resEntries) return cur;
             if (cur) this._freeResourceChunks();
             const CH = EngineRenderer.RES_CHUNK, byKey = new Map(), list = [];
-            const young = this._youngTrees(rs);
+            const young = this._youngTrees(rs), pages = { list: [], open: new Map() };
             for (let i = 0; i < rs.length; i++) {
                 const res = rs[i];
                 // An emptied node is kept (build 1311). It was left out, since it never returns;
@@ -1974,27 +1979,73 @@
                 // that has run from its start holds every felled tree in its chunks anyway.
                 const cx = Math.floor(res.x / CH), cz = Math.floor(res.z / CH), key = cx + ',' + cz;
                 let c = byKey.get(key);
-                if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, members: [], groups: null, shown: 0 }; byKey.set(key, c); list.push(c); }
+                if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, members: [], groups: null, shown: 0, pages }; byKey.set(key, c); list.push(c); }
                 const mb = { i, x: res.x, z: res.z, shown: false, stage: 0, ranges: [] };
                 c.members.push(mb);
                 // Its young trees right after it: they are shown when it is (see _pushResourceChunks).
                 for (const y of young.get(i) || []) { c.members.push({ i, x: y.x, z: y.z, shown: false, stage: 0, ranges: [], of: mb, young: y }); c.young = true; }
             }
-            this._resChunks = { rs, n: rs.length, gen: this._resEntries, list, byKey };
+            this._resChunks = { rs, n: rs.length, gen: this._resEntries, list, byKey, pages };
             return this._resChunks;
         }
 
         _freeResourceChunks() {
             const gl = this.gl;
-            for (const c of this._resChunks.list) for (const g of c.groups || []) {
-                if (g.ghostBuf) GLCore.deleteMeshBuffers(gl, g.ghostBuf);
-                GLCore.deleteMeshBuffers(gl, g.buf);
-            }
-            for (const c of this._resChunks.list) for (const g of (c.near || []).concat(c.photos || [])) if (g) {
-                if (g.ghostBuf) GLCore.deleteMeshBuffers(gl, g.ghostBuf);
-                GLCore.deleteMeshBuffers(gl, g.buf);
-            }
+            this._freePages(this._resChunks.pages);
+            for (const c of this._resChunks.list) for (const p of c.photos || []) if (p) GLCore.deleteMeshBuffers(gl, p.buf);
             this._resChunks = null;
+        }
+
+        // The pages the chunks' batches lie in (GLCore.toPage), with their ghosts' second corners.
+        _freePages(pages) {
+            for (const p of pages ? pages.list : []) {
+                if (p.twin) GLCore.deleteMeshBuffers(this.gl, p.twin);
+                GLCore.deleteMeshBuffers(this.gl, p.buf);
+            }
+        }
+
+        // What is there of a chunk's batch, as runs of its page's index buffer: a part that is
+        // felled, picked, hidden or not there yet is collapsed to a point, but the card went
+        // through all its corners every frame (build 1521: a quarter of a wood was logs and
+        // stumps of trees nobody had cut). A short gap is drawn through: a draw costs more.
+        _groupRuns(g, ghost = false) {
+            const kept = ghost ? 'ghostRuns' : 'runs';
+            if (g[kept]) return g[kept];
+            const runs = [], GAP = EngineRenderer.RUN_GAP, end = g.first + g.ni;
+            for (const r of g.parts) {
+                if (!(ghost ? r.asGhost : r.solid)) continue;
+                const from = g.first + r.index, to = from + r.indices, last = runs.length - 1;
+                if (last > 0 && from - runs[last - 1] - runs[last] <= GAP) runs[last] = to - runs[last - 1];
+                else runs.push(from, r.indices);
+            }
+            // To the batch's own ends where only a little is missing, so that it joins its neighbours'.
+            if (runs.length) {
+                if (runs[0] - g.first <= GAP) { runs[1] += runs[0] - g.first; runs[0] = g.first; }
+                const last = runs.length - 1;
+                if (end - runs[last - 1] - runs[last] <= GAP) runs[last] = end - runs[last - 1];
+            }
+            return g[kept] = runs;
+        }
+
+        // Batches of one page that go to the same list are one entry of it (_pushPages).
+        _drawGroup(out, g, list, ghost = false) {
+            const runs = this._groupRuns(g, ghost);
+            if (!runs.length) return;
+            const key = ghost ? g.page.ghost || (g.page.ghost = {}) : g.page;
+            let o = out.get(key);
+            if (!o) out.set(key, o = { entry: ghost ? g.ghost : g.entry, list, runs: [] });
+            for (let k = 0; k < runs.length; k += 2) o.runs.push([runs[k], runs[k + 1]]);
+        }
+
+        _pushPages(out) {
+            for (const { entry, list, runs } of out.values()) {
+                const all = [];
+                for (const [first, count] of runs.sort((a, b) => a[0] - b[0])) {
+                    const last = all.length - 1;
+                    if (last > 0 && all[last - 1] + all[last] === first) all[last] += count; else all.push(first, count);
+                }
+                list.push(Object.assign({}, entry, { runs: all }));
+            }
         }
 
         // Built the first time the chunk has something to show, so the forests under fog
@@ -2031,15 +2082,20 @@
             // shadow has no material. A felled or fogged node is collapsed in both, since both
             // are in its ranges.
             const place = (key, make, mb, m, model, stages) => {
-                const nv = m.positions.length / 3;
+                const nv = m.positions.length / 3, ni = m.indices.length;
+                // What is there only once the node is partly used up lies by itself: a wood nobody
+                // has cut in then sends none of it.
+                if (stages && stages[0] > 0) key += '|later';
                 let g = open.get(key);
                 if (!g || g.nv + nv > 65535) {   // a WebGL 1 index range per batch
-                    g = Object.assign(make(), { items: [], nv: 0 });
+                    g = Object.assign(make(), { key, items: [], nv: 0, ni: 0, parts: [] });
                     open.set(key, g); groups.push(g);
                 }
-                mb.ranges.push(stages ? { g, start: g.nv, count: nv, from: stages[0], to: stages[1] } : { g, start: g.nv, count: nv });
+                const part = { g, start: g.nv, count: nv, index: g.ni, indices: ni, solid: !(stages && stages[0] > 0) };
+                if (stages) { part.from = stages[0]; part.to = stages[1]; }
+                mb.ranges.push(part); g.parts.push(part);
                 g.items.push({ mesh: m, m: model });
-                g.nv += nv;
+                g.nv += nv; g.ni += ni;
             };
             for (const mb of c.members) {
                 const had = near ? mb.ranges.length : 0;
@@ -2048,10 +2104,15 @@
                 for (const [en, blend] of [...e.opaque.map(x => [x, false]), ...e.blended.map(x => [x, true])]) {
                     if (split && !!en.standing !== near) continue;
                     const m = mesh(en.kind, en.args, en.flat, en.grain);
-                    place(en.texName + '|' + (en.tint ? en.tint.join(',') : '') + '|' + blend,
-                        () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend }), mb, m, en.model, en.stages);
+                    // The wood of a standing tree is there twice (b1521), as it is and lighter
+                    // for the far view (TRUNK_NEAR). Its shadow is the light one's.
+                    const wood = split && en.kind === 'seasonalTree' && en.args[2] === 'bark';
+                    const light = wood ? mesh(en.kind, [...en.args.slice(0, 3), !!en.args[3], !!en.args[4], true]) : m;
+                    for (const [form, trunk] of wood ? [[m, 'near'], [light, 'far']] : [[m, '']])
+                        place(en.texName + '|' + (en.tint ? en.tint.join(',') : '') + '|' + blend + trunk,
+                            () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend, trunk }), mb, form, en.model, en.stages);
                     // (A part may say it casts nothing: a petal, a pebble.)
-                    if (!blend && !en.noCast) place('caster', () => ({ caster: true }), mb, m, en.model, en.stages);
+                    if (!blend && !en.noCast) place('caster', () => ({ caster: true }), mb, light, en.model, en.stages);
                 }
                 if (split && !near && e.photo) mb.photo = e.photo;
                 if (near) mb.nearFrom = had;
@@ -2064,7 +2125,8 @@
                 const merged = EngineMesh.mergeMeshes(g.items);
                 g.pos = merged.positions.slice();           // the shown copy, to restore from
                 for (const r of later.get(g) || []) merged.positions.fill(0, r.start * 3, (r.start + r.count) * 3);
-                g.buf = g.caster ? GLCore.createShadowBuffers(gl, merged) : GLCore.createMeshBuffers(gl, merged);
+                Object.assign(g, GLCore.toPage(gl, c.pages, g.key, merged, !!g.caster));   // page, base, first
+                g.buf = g.page.buf;
                 g.entry = g.caster ? { buf: g.buf, model: one }
                     : { buf: g.buf, tex: g.tex, tint: g.tint || undefined, model: one, noShadow: !g.blend };
                 // A forest's bark: its cut faces are end grain (_cutFace, b1362).
@@ -2099,7 +2161,7 @@
             const one = this._identity || (this._identity = M().identity());
             for (const g of groups) {
                 if (g.caster) continue;
-                g.ghostBuf = GLCore.createTwinBuffers(this.gl, g.buf, g.pos.length / 3);
+                g.ghostBuf = g.page.twin || (g.page.twin = GLCore.createTwinBuffers(this.gl, g.buf, g.page.corners));
                 g.ghost = { buf: g.ghostBuf, tex: g.tex, tint: g.tint || undefined, model: one, alpha: EngineRenderer.NODE_GHOST };
             }
             c.ghosts = true;
@@ -2115,17 +2177,19 @@
             const wasSolid = mb.shown && !mb.ghost, wasGhost = mb.shown && !!mb.ghost;
             const solid = show && !ghost, asGhost = show && ghost;
             for (const r of mb.ranges) {
-                const g = r.g, n = r.count * 3, on = r.from == null || (stage >= r.from && stage < r.to);
+                const g = r.g, n = r.count * 3, at = (g.base + r.start) * 12, on = r.from == null || (stage >= r.from && stage < r.to);
                 const data = g.pos.subarray(r.start * 3, r.start * 3 + n);
                 if (!this._resZeros || this._resZeros.length < n) this._resZeros = new Float32Array(n * 2);
                 const zeros = this._resZeros.subarray(0, n);
+                if (r.solid !== (solid && on)) { r.solid = solid && on; g.runs = null; }
+                if (!!r.asGhost !== (asGhost && on)) { r.asGhost = asGhost && on; g.ghostRuns = null; }
                 if (wasSolid || solid) {
                     gl.bindBuffer(gl.ARRAY_BUFFER, g.buf.position);
-                    gl.bufferSubData(gl.ARRAY_BUFFER, r.start * 12, solid && on ? data : zeros);
+                    gl.bufferSubData(gl.ARRAY_BUFFER, at, solid && on ? data : zeros);
                 }
                 if (g.ghostBuf && (wasGhost || asGhost)) {
                     gl.bindBuffer(gl.ARRAY_BUFFER, g.ghostBuf.position);
-                    gl.bufferSubData(gl.ARRAY_BUFFER, r.start * 12, asGhost && on ? data : zeros);
+                    gl.bufferSubData(gl.ARRAY_BUFFER, at, asGhost && on ? data : zeros);
                 }
             }
             mb.shown = show;
@@ -2192,6 +2256,7 @@
             // Close up, or nearly, the trees themselves are built, a chunk of the wood a frame;
             // until its own are ready a chunk keeps its photographs.
             const zoom = this._photos ? this._treesNear() : 0;
+            const trunks = this._photos ? (this.PH || this.H || 900) / (2 * this._halfH) / EngineRenderer.TRUNK_NEAR : 0;
             let build = 1;
             const margin = EngineRenderer.RES_CHUNK * 0.71 + 14;
             // The model's view (js/seat-view.js), when it is on. Then the seat's memory decides
@@ -2207,6 +2272,7 @@
             // the rules: a house may be raised beside its tree). Looked at when the town changes.
             let town = 17;
             for (const b of this.buildings || []) if (b.health > 0) town = (town * 31 + b.x * 7 + b.z * 13 + (b._grassFootprint ? b._grassFootprint.ex + b._grassFootprint.ez * 3 : 1)) % 2147483647;
+            const out = new Map();
             for (const c of list) {
                 let want = 0, wantGhosts = 0;
                 if (c.young && c.town !== town) {
@@ -2257,12 +2323,15 @@
                         for (const p of c.photos) if (p && p.buf.instances) (dl.photos || (dl.photos = [])).push(p);
                     }
                 }
+                const trunk = trunks && this._woodNear(c, trunks) < 1 ? 'near' : 'far';   // the one left out
                 for (const g of near && c.near ? c.groups.concat(c.near) : c.groups) {
-                    if (g.caster) { if (solid) (dl.casters || (dl.casters = [])).push(g.entry); continue; }
-                    if (solid) (g.blend ? dl.blended : dl.opaque).push(g.entry);
-                    if (ghosts) dl.blended.push(g.ghost);
+                    if (g.trunk === trunk) continue;
+                    if (g.caster) { if (solid) this._drawGroup(out, g, dl.casters || (dl.casters = [])); continue; }
+                    if (solid) this._drawGroup(out, g, g.blend ? dl.blended : dl.opaque);
+                    if (ghosts) this._drawGroup(out, g, dl.blended, true);
                 }
             }
+            this._pushPages(out);
         }
 
         // ---- contact shading (overhaul step A2) ----------------------------------
@@ -5383,7 +5452,7 @@
                     if (l !== lights) { gl.uniform4fv(U.uLocalLights, l); lights = l; }
                     gl.uniformMatrix4fv(U.uModel, false, obj.model);
                     if(obj.additive)gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
-                    GLCore.drawMesh(gl, this.prog, obj.buf);
+                    GLCore.drawMesh(gl, this.prog, obj.buf, obj.runs);
                     if (!unlit && buildHeight > 0 && !two) {
                         // Only the open shell needs reverse faces. Bias them
                         // behind the finished surfaces, including other batches

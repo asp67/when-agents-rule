@@ -409,3 +409,27 @@ sixteen (6.4 to 3.6 ms in all), and 0.1 to 0.2 % of the pixels move by more than
 search samples (8 for 14) gained nothing on top. The three programs are started together with the long one
 and add 10 to 20 ms to the first start; one after another they added 0.8 s. (Those figures are from
 before the beach got its sand in the same build: 2.5 ms where it fills the picture, 0.1 to 0.5 in a town.)
+
+## Draw calls or triangles (build 1521)
+
+On two real devices build 1520 gained about half of what the test chip had promised: a town on Low
+went from 56 to 42 ms on a laptop (Intel Iris Xe) and from 59 to 45 on a tablet (Adreno 740). The
+suspicion was the number of draw calls. It was half right. On the integrated chip, 760 draws fewer
+for the same triangles saved 0.2 ms, while leaving the resources out saved 7. On a fast card, where
+the processor is what limits, the same 760 draws were 2 ms of 7.5.
+
+Both were cut. The batches of the map's blocks lie in shared buffers (`GLCore.toPage`), and one
+entry of a draw list draws several ranges of them (`runs`). Ranges with nothing standing in them are
+left out: a felled tree's log was sent for every tree, collapsed to a point. And a trunk of a few
+pixels had up to 816 triangles; the lighter one has a quarter to a half.
+
+| Frame, 1520 to 1521, integrated chip | Whole map | Town | Close-up |
+| --- | ---: | ---: | ---: |
+| Low | 39.9 to 35.2 ms | 25.0 to 20.9 | 17.2 to 15.9 |
+| Balanced | 46.9 to 43.5 | 35.7 to 31.8 | 30.1 to 28.6 |
+| High | 46.5 to 43.8 | 45.0 to 42.4 | 59.5 to 58.6 |
+| Draw calls, Low | 2,382 to 1,668 | 717 to 413 | 423 to 331 |
+| Triangles, Low | 2.39 to 1.57 million | 1.15 to 0.69 | 0.61 to 0.40 |
+
+Both builds ran in turns in one browser. With the full trunks one to three pixels of a picture differed
+from build 1520; the light trunks move 0.1 to 0.2 % of them by more than 8 levels in 255.

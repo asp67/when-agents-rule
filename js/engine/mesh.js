@@ -1302,7 +1302,7 @@
     // young (b1330): the young trees drawn round a tree, half its size or less, built lighter:
     // no twigs or a pine's side branches (under its boughs), coarse crowns, coarser boughs.
     const POSING = new Set(['oak', 'ash', 'olive', 'cypress', 'pine', 'tallpine']);   // the kinds with a crown of their own to stand for their photographs
-    EngineMesh.seasonalTree = (style, variant = 0, material = 'bark', young = false, posing = false) => {
+    EngineMesh.seasonalTree = (style, variant = 0, material = 'bark', young = false, posing = false, far = false) => {
         const m=window.M3D,parts=[];
         const add=(kind,args,texture,position,scale=[1,1,1])=>{
             if(texture===material)parts.push({kind,args,m:m.multiply(m.translation(...position),m.scaling(...scale))});
@@ -1317,7 +1317,12 @@
             parts.push({kind:'cylinder',args:[r1,r0,length,6],m:[...right,0,...up,0,...forward,0,...mid,1]});
         };
         // A trunk or a limb in one piece (EngineMesh.limb).
-        const limb=(points,radii,...how)=>add('limb',[points,radii,...how],'bark',[0,0,0]);
+        // far (b1521): the same wood for where a trunk is a few pixels wide: the same course and
+        // thickness, a quarter of the triangles.
+        const limb=(points,radii,sides,per,...how)=>{
+            if(far&&sides<8&&points.length>4){points=points.filter((p,k)=>k!==1);radii=radii.filter((p,k)=>k!==1);}
+            add('limb',[points,radii,far?(sides<8?4:6):sides,far?1:per,...how],'bark',[0,0,0]);
+        };
         if(posing&&POSING.has(style)) {
             // The trunk alone, or the crown alone (see the crowns that stand for their photographs).
             if(style==='oak') {

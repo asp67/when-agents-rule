@@ -12,6 +12,7 @@ function load() {
     for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'glcore']) vm.runInContext(read('js/engine/' + f + '.js'), scope);
     scope.window.GLCore.createMeshBuffers = (gl, mesh) => ({ mesh, position: { data: Float32Array.from(mesh.positions) } });
     scope.window.GLCore.createShadowBuffers = (gl, mesh) => ({ mesh, shadowOnly: true, position: { data: Float32Array.from(mesh.positions) } });
+    require('./lib/own-pages.cjs')(scope.window.GLCore);
     vm.runInContext('Object.assign(globalThis, window);' + read('js/engine/gamerenderer.js'), scope);
     return { W: scope.window, R: vm.runInContext('window.EngineRenderer', scope) };
 }

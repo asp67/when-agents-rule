@@ -11,6 +11,7 @@ function load() {
     for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere']) vm.runInContext(read('js/engine/' + f + '.js'), scope);
     scope.window.GLCore = { createMeshBuffers: (gl, mesh) => ({ mesh, position: { data: Float32Array.from(mesh.positions) } }),
         createShadowBuffers: (gl, mesh) => ({ mesh, shadowOnly: true, position: { data: Float32Array.from(mesh.positions) } }), deleteMeshBuffers() {}, drawMesh() {} };
+    require('./lib/own-pages.cjs')(scope.window.GLCore);
     vm.runInContext('Object.assign(globalThis, window);' + read('js/engine/gamerenderer.js'), scope);
     return { W: scope.window, R: vm.runInContext('window.EngineRenderer', scope), I: vm.runInContext('WarIsland', scope), T: scope.window.TexGen, scope };
 }

@@ -12,6 +12,7 @@ function load() {
     let made = 0;
     scope.window.GLCore = { createMeshBuffers: (gl, mesh) => { made++; return { mesh, n: mesh.positions.length / 3 }; },
         createShadowBuffers: (gl, mesh) => { made++; return { mesh, n: mesh.positions.length / 3, shadowOnly: true }; }, drawMesh: (gl, prog, buf) => gl.drawn.push(buf) };
+    require('./lib/own-pages.cjs')(scope.window.GLCore);
     vm.runInContext('Object.assign(globalThis, window);' + src('gamerenderer'), scope);
     return { W: scope.window, R: vm.runInContext('window.EngineRenderer', scope), made: () => made, scope };
 }
@@ -129,7 +130,7 @@ test('a caster is where the corners are and nothing else', () => {
     // same lean buffer layout. A compact caster replaces the full one.
     const s = src('gamerenderer');
     const inputs = Array.from(s.matchAll(/GLCore\.createShadowBuffers\([^,]+,\s*([.\w]+)\)/g), m=>m[1]);
-    assert.deepEqual(inputs.sort(), ['built.caster','compact.caster','merged','shape']);
+    assert.deepEqual(inputs.sort(), ['built.caster','compact.caster','shape']);
 });
 
 test('a forest chunk casts as one shape, and a felled tree leaves it too', () => {
@@ -158,8 +159,9 @@ test('a forest chunk casts as one shape, and a felled tree leaves it too', () =>
     assert.ok(dl.blended.length >= 1 && dl.blended.every(e => !e.noShadow));
     // A woodcutter fells one: its corners are collapsed in its materials' batches and in the caster.
     const chunk = r._resChunks.list[0], caster = chunk.groups.find(g => g.caster), mb = chunk.members.find(m => m.i === 3);
-    const inCaster = mb.ranges.filter(x => x.g === caster);
-    assert.ok(inCaster.length >= 2 && inCaster.length === mb.ranges.filter(x => !x.g.caster && !x.g.blend).length, 'once in the caster for every solid part it has');
+    // (What comes only once it is felled lies in a caster of its own since b1521.)
+    const inCaster = mb.ranges.filter(x => x.g.caster);
+    assert.ok(inCaster.some(x => x.g === caster) && inCaster.length >= 2 && inCaster.length === mb.ranges.filter(x => !x.g.caster && !x.g.blend).length, 'once in the caster for every solid part it has');
     log.length = 0;
     rs[3].amount = 0; rs[3].mesh = null;
     frame();
@@ -167,7 +169,7 @@ test('a forest chunk casts as one shape, and a felled tree leaves it too', () =>
     const kin = chunk.members.filter(m => m === mb || m.of === mb);
     assert.equal(log.length, kin.reduce((n, m) => n + m.ranges.length, 0));
     assert.ok(kin.every(m => !m.shown));
-    for (const x of inCaster) assert.ok(caster.buf.position.data.subarray(x.start * 3, (x.start + x.count) * 3).every(v => v === 0), 'gone from the shadow');
+    for (const x of inCaster) assert.ok(x.g.buf.position.data.subarray(x.start * 3, (x.start + x.count) * 3).every(v => v === 0), 'gone from the shadow');
     const other = chunk.members.find(m => m.i === 4).ranges.find(x => x.g === caster);
     assert.ok(caster.buf.position.data.subarray(other.start * 3, (other.start + other.count) * 3).some(v => v !== 0), 'its neighbour still casts');
     // A list made before there were casters (a test's stand-in) still takes them.
