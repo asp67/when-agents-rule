@@ -1138,6 +1138,7 @@ I18N['pt-BR'] = {
     "ar.skipClosing": "Pular declarações finais",
     "ar.maxRoundsNote": "Até cerca de {n} requisições a modelos da biblioteca por partida.",
     "ar.maxRoundsShort": "máx. {n} rodadas",
+    "ar.limitEndFailed": "O limite de rodadas foi atingido, mas a partida não pôde ser encerrada. Nenhum pedido novo será enviado. Salve o registro e saia da partida.",
 
     "spec.round": "Rodada {n}",
 
