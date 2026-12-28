@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1536: bigger horses on slimmer legs, and a clean shield rim (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the
+Romans and the Egyptians:
+
+- **All five horses are 10 % bigger**, the chariot's too, and their legs are a quarter thinner. Riders keep their size.
+- **The Egyptian round shield has one even rim.** It had two: the card's own, painted flat on the disc, and a modelled
+  one over it that was twisted on its way round.
+- The coats of the heavy cavalry's, the Egyptian scout's and the chariot's horse are clean. The painter had taken part
+  of them from the fringe of a saddlecloth and from the gap between two legs.
+
 ## Build 1535: all Romans and all Egyptians after their cards (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only. Every unit

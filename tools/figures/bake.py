@@ -236,7 +236,7 @@ def skin(pos,g,q,p):
     c=f*(1-m)+l*(np.median(f,(0,1))/np.median(l,(0,1)))*m; return c*(1-.38*step(-pos[...,1],-175,-164))[...,None]
 OWN['skin']=skin
 # the pony and the rider's scales. Positions come in the figure's pixels; the card draws them 1.12 times smaller.
-H_S=1.12
+H_S=J0['H']
 def fillin(c,ok): ok=ok.astype(np.float32); f,_=pull(c*ok[...,None],ok); return f
 def coat(pos,g,q,p):
     x,y,z=-pos[...,2]/H_S,pos[...,1]/H_S,pos[...,2]/H_S
@@ -411,15 +411,15 @@ def faceof(view,lo): # an old man's: the same face, its brows gone white
         x,y=pos[...,0],pos[...,1]; c=take(view,x,y); v=c.max(-1); m=step(-v,-.56,-.40)*step(y,lo,lo+2.5)*step(-np.abs(x),-45,-42); m=np.asarray(Image.fromarray((np.clip(m,0,1)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)),np.float32)/255; return mixof(m,c,np.stack([.88*np.ones_like(v),.87*np.ones_like(v),.87*np.ones_like(v)],-1)*(.78+.55*np.clip(v,0,.45))[...,None])
     return f_
 # ---- ponies in other coats
-def coatof(card_,spot,ref=1.):
+def coatof(card_,spot,calm):      # calm: how much of the coat's grain is smoothed away
     def f_(pos,g,q,p):
-        x,y,z=-pos[...,2]/H_S,pos[...,1]/H_S,pos[...,2]/H_S; x0,x1,y0,y1=spot; c=take(card_,x0+(x1-x0)*fold(x/(x1-x0)),y0+(y1-y0)*fold(y/(y1-y0))); m=np.median(c,(0,1)); c=c*.6+m*.4; tr=g['name']=='trunk'
+        x,y,z=-pos[...,2]/H_S,pos[...,1]/H_S,pos[...,2]/H_S; x0,x1,y0,y1=spot; c=take(card_,x0+(x1-x0)*fold(x/(x1-x0)),y0+(y1-y0)*fold(y/(y1-y0))); m=np.median(c,(0,1)); c=c*(1-calm)+m*calm; tr=g['name']=='trunk'
         return c*(1-.30*step(-y,-92,-70)*tr+.05*step(y,130,165)*tr)[...,None]
     return f_
 def hoofsof(card_,front,rows,high,zc):
     base=hoofs(zc,rows,high)
     def f_(pos,g,q,p):
-        y=ip(pos[...,1]/H_S,rows,high); a=(q*2-1)*np.pi; hz=ip(y,[0,18,20,24,36,45,60,80,100],[20,18,19,18,16,14.5,15,17,19]); hw=ip(y,[0,18,20,24,36,45,60,80,100],[18,16,17,16,14.5,13.5,14,15,15]); y=np.clip(y,1.5,84)
+        y=ip(pos[...,1]/H_S,rows,high); a=(q*2-1)*np.pi; hz=ip(y,[0,18,20,24,36,45,60,80,100],[20,18,19,18,16,14.5,15,17,19]); hw=ip(y,[0,18,20,24,36,45,60,80,100],[18,16,17,16,14.5,13.5,14,15,15]); y=np.clip(y,1.5,68 if card_ in('heavy_cavalry','e.scout_cavalry') else 84)      # above that hangs their saddlecloth's fringe
         side=take(card_+front+':L',-zc-np.cos(a)*hz,y); e=card_+('.eq' if front!='.front' and front!='.hind' else front); f=take(e+':F',29+np.sin(a)*hw,np.clip(y,1.5,70)); r=take(e+':B',30-np.sin(a)*hw,np.clip(y,1.5,70)); m=step(np.abs(np.cos(a)),.45,.80)[...,None]
         return side*(1-m)+np.where((np.cos(a)>0)[...,None],f,r)*m
     return f_
@@ -449,8 +449,8 @@ OWN2={'cab':cab,'dome.gilt':domegilt,'mop':mop,'headband':headband,'headcloth':h
  'vest.stud':wrapof('e.militia',22,42,48,(113,163),(112,152)),'hem.stud':hemof('e.militia',-66,70,43,86),'scale.gold':gscale,'tunic.sash':tunicS,'hem.slinger':hemof('e.slinger',-16,58,41,74),'vest.quilt':quilt,'hem.quilt':hemof('e.crossbowman',-68,66,42,92),'apron':apron,'hem.apron':hemapron,'apron.egypt':aprone,
  'robe.toga':robeT,'robe.lotus':robeL,'scarf.toga':rolls,'scarf.linen':mantle,'scarf.fur':furcollar,**{'arm.'+k:sleeve2(k) for k in('linen','nile','cuff','gilt','scout','band','bare','robe','toga')},'calm.old':faceof('H',231),'calm2.old':faceof('A',231),'calm3.old':faceof('B2',231),'fight.old':faceof('W',231),
  'saddle.scout':saddleof('scout_cavalry.eq',[12,75],[91,117],[120,172]),'saddle.heavy':saddleof('heavy_cavalry.eq',[27,88],[74,92],[94,148]),'saddle.sun':saddleof('e.scout_cavalry.eq',[17,91],[72,89],[90,180]),'strap.inlay':strapof('e.scout_cavalry',(-72,80),(-26,107),8.5),'bardneck':lames,'bardface':chamfron,'bardbreast':breastplate}
-for n_,c_,spot,light in (('palomino','scout_cavalry',(76,90,112,160),True),('night','heavy_cavalry',(72,86,60,92),False),('sand','e.scout_cavalry',(-104,-86,64,92),True),('white','e.horse_carriage',(-95,-73,50,72),True)):
-    w_=n_=='white'; OWN2.update({'trunk.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot),'neck.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot),'mane.'+n_:hairsof(c_,light),'tail.'+n_:hairsof(c_,light),'legF.'+n_:hoofsof(c_,'.front' if w_ else '.eq',[0,21,36,128],[0,20,35,96],70),'legB.'+n_:hoofsof(c_,'.hind' if w_ else '.eq',[0,21,35,140],[0,20,35,96],-71)})
+for n_,c_,spot,light in (('palomino','scout_cavalry',(76,90,112,160),True),('night','heavy_cavalry',(-82,-54,46,72),False),('sand','e.scout_cavalry',(-78,-54,50,90),True),('white','e.horse_carriage',(-85,-68,28,60),True)):
+    w_=n_=='white'; OWN2.update({'trunk.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot,.5),'neck.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot,.5),'mane.'+n_:hairsof(c_,light),'tail.'+n_:hairsof(c_,light),'legF.'+n_:hoofsof(c_,'.front' if w_ else '.eq',[0,21,36,128],[0,20,35,96],70),'legB.'+n_:hoofsof(c_,'.hind' if w_ else '.eq',[0,21,35,140],[0,20,35,96],-71)})
 NEW={g['chart']:1. for u in J0['units'] for g in u['parts'] if g['chart'] not in OWN and g['chart'] not in('calm','calm2','calm3','fight','nose','inside','crestend','ear','curl','feather','wood','steel','planks','boss','gold') and u['card'] not in LEGION}
 NEW.update({k:1. for k in OWN2}); OWN.update(OWN2)
 # ---- where two parts meet the painter drew a dark line: every point asks what stands close above it

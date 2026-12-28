@@ -205,8 +205,9 @@
     // ---------- the pony ----------
     // Measured on the horseman's card, which is drawn smaller: H makes his rider as big as the men
     // on foot. y up, z towards his nose; both sides are the same, so half of him is painted.
-    const H = 1.12, LIFT = 22, SEAT = [133 + LIFT * H, -18], CART = { SEAT: [190, -215], AXLE: -230, R: 84 };   // how high the rider sits, and how far back; where the driver of a chariot stands, its axle behind the pony and the radius of its wheels
+    const H = 1.232, THIN = .75, LIFT = 22, SEAT = [140.75 * H, -16 * H], WIDER = 52 * (H - 1.12), CART = { SEAT: [170 * H, -192 * H], AXLE: -230, R: 84 };   // how high the rider sits, and how far back; where the driver of a chariot stands, its axle behind the pony and the radius of its wheels
     // LIFT: his legs are that much longer than on the card, or there would be no room for a knee.
+    // THIN: and thinner than on the card (asp67, 28 December 2026), least of all at the hoof and where they join the body.
     const TRUNK = [[109, 118, .5, .5], [107, 118, 14, 15], [102, 119, 30, 32], [93, 120, 42, 44], [76, 122, 50, 52], [45, 121, 50.5, 54], [5, 121, 49, 55], [-35, 123, 49.5, 55], [-66, 126, 47.5, 54.5], [-86, 128, 41, 47], [-97, 129, 28, 34], [-101, 129, 13, 16], [-103, 129, .5, .5]];
     const NECK = [[250, 108, 16, 18], [240, 106, 24, 26], [225, 101, 28, 30], [205, 90, 29, 33], [180, 83, 32, 37], [155, 77, 37, 42], [128, 70, 35, 43]];
     const HEAD = [[-.22, .5, .5], [-.18, 14, 13], [-.08, 27, 25], [.08, 35, 33], [.25, 37.5, 36], [.42, 36, 34.5], [.58, 31, 29.5], [.72, 27.5, 27], [.88, 27.5, 28], [1.02, 24.5, 25.5], [1.12, 16, 17], [1.165, 7, 8], [1.18, .5, .5]];
@@ -215,6 +216,7 @@
     const LEGS = { HIP: 122, FETLOCK: 22, up: y => (y + LIFT) * H,
         F: { root: 70, knee: [60, 71.5], fetlock: 69, toe: 92, R: [[128, 70, 18, 9, 'leg', 106], [117, 70, 23, 16, 'leg', 98], [104, 70, 23.5, 19, 'leg', 87], [90, 70, 21, 18.4, 'leg', 75], [77, 70.5, 18, 16.6, 'leg', 64], [67, 71.5, 17, 16, 'leg', 57], [54, 71, 15.6, 15.2, 'shin', 48], [44, 70, 15.4, 14.8, 'shin', 41], [36, 70, 19.5, 18, 'shin', 35], [21, 70, 24, 21.5, 'foot', 20], [19.5, 70.5, 21.5, 19.5, 'foot', 18.5], [11, 71.5, 23, 21, 'foot', 11], [1.5, 72, 24.5, 22.5, 'foot', 1.5], [0, 72, 22.5, 20.5, 'foot', 0]] },
         B: { root: -64, knee: [57, -83], fetlock: -76.5, toe: -52, R: [[140, -66, 18, 8, 'leg', 118], [128, -67, 28, 15.5, 'leg', 107], [112, -69, 30, 20.5, 'leg', 93], [95, -72.5, 25.5, 20, 'leg', 79], [79, -77.5, 20.5, 17.8, 'leg', 66], [66, -82, 17.6, 16.4, 'leg', 56], [50, -82, 15.8, 15.2, 'shin', 45], [42, -79.5, 15.6, 14.9, 'shin', 40], [35, -77.5, 19.5, 18, 'shin', 35], [21, -76.5, 24, 21.5, 'foot', 20], [19.5, -76, 21.5, 19.5, 'foot', 18.5], [11, -75, 23, 21, 'foot', 11], [1.5, -74.5, 24.5, 22.5, 'foot', 1.5], [0, -74.5, 22.5, 20.5, 'foot', 0]] } };
+    for (const J of [LEGS.F, LEGS.B]) for (const r of J.R) { const k = key([[0, (1 + THIN) / 2], [21, (1 + THIN) / 2], [36, THIN], [90, THIN], [128, 1]], r[0])[0]; r[2] *= k; r[3] *= k; }
     // how wide he is at a height and a place along him, trunk or neck
     const flank = (y, z) => { const [cy, hy, hx] = key([...TRUNK].reverse(), z), n = NECK[0][0] > y ? key([...NECK].reverse(), y) : null, e = (c, r, w, v) => w * Math.sqrt(Math.max(0, 1 - ((v - c) / r) ** 2)); return Math.max(e(cy, hy, hx, y), n ? e(n[0], n[1], n[2], z) : 0); };
     // Other coats are other cards, drawn alike; only the head sits elsewhere (card.head, bake.py).
@@ -236,7 +238,7 @@
         const T = [[-90, 158], [-103, 167], [-120, 162], [-133, 144], [-136, 118], [-129, 91], [-124, 70], [-130, 54], [-141, 49]];
         sweep('tail', T.map(([z, y]) => [0, y * H, z * H]), [[8, 7], [15, 11], [21, 14.5], [25, 15], [26, 15], [24, 15], [19, 13], [12, 10], [2, 2]].map(big), { chart: hue('tail'), w: 90, h: 170, c: 8, c2: 6, keep: true, bone: 'tail', src: () => ['equites:L', 120, 120] });
         // four legs, white at the fetlock, and in each knee a ball that shows when it bends
-        for (const k of ['F', 'B']) { const { R, knee } = LEGS[k], v = vs(R.map(r => [r[0], r[1]])), kv = lerp(v[5], v[6], .5), r = k === 'F' ? 15.6 : 15.9;
+        for (const k of ['F', 'B']) { const { R, knee } = LEGS[k], v = vs(R.map(r => [r[0], r[1]])), kv = lerp(v[5], v[6], .5), r = (k === 'F' ? 15.6 : 15.9) * THIN;
             grid({ name: 'leg' + k, chart: hue('leg' + k), long: true, w: 150, h: 134, k: .9, cols: N(10, 6), v, closed: true, mirror: true, bone: 'leg' + k + 'L', bones: (u, j) => R[j][4] + k + 'L', gate: 'card', seat: 'own', at: (u, j) => { const a = (u * 2 - 1) * PI, [y, z, d, w] = R[j]; return big([30 - 5 * smooth((y - 80) / 45) + w * Math.sin(a), y, z + d * Math.cos(a)]); } });
             if (!far) grid({ name: 'joint' + k, chart: hue('leg' + k), borrow: true, long: true, w: 10, h: 10, cols: N(8, 6), v: lin(4), keep: true, closed: true, mirror: true, bone: 'leg' + k + 'L', gate: 'card', seat: 'own', noocc: true, at: (u, j) => { const a = (u * 2 - 1) * PI, e = j / 4 * PI; return big([30 + r * .96 * Math.sin(e) * Math.sin(a), knee[0] + r * Math.cos(e), knee[1] + r * Math.sin(e) * Math.cos(a)]); }, uv: u => [u, kv], src: () => ['equites:L', -80, 95] }); }
         // the saddlecloth with its fringe, the breast strap with a gilt boss, the reins
@@ -246,17 +248,18 @@
         if (wear.strap !== false) half({ name: 'strap', chart: wear.strap || 'strap', w: 84, h: 22, k: 1.2, cols: N(7, 4), v: [0, .1, .5, .9, 1], keep: true, noocc: true, bone: 'horse', shine: .8, seat: wear.strap ? 'auto' : 'own', at: (u, j) => { const a = u * PI / 2, z = 48 + 60.5 * Math.cos(a), y = lerp(110, 148, u) - band[j][0], x = u === 0 ? 0 : flank(y, Math.min(z, 105)); return [x + band[j][1] * Math.sin(a), y, z + band[j][1] * Math.cos(a) * .8]; } });
         if (wear.bard) root.CardWear.bard(kit, { half, big, flank, NECK, HEAD, along, N });
         if (wear.strap !== false) ball('phalera', big([0, 109, 108]), [0, -.05, 1], 14 * H, { bone: 'horse', deep: .5, big: true, noocc: true });
-        for (const s of [-1, 1]) sweep('rein' + s, [[27 * s, 172, 142], [37 * s, 160, 118], [40 * s, 158, 92], ...(wear.cart ? [[43 * s, 178, 30], [32 * s + 8, 214, -70], [34, 246, -146]] : [[37 * s, 172, 64], [30 * s + 6, 192, 46], [30, 211, 34]])].map(big), Array(6).fill(2.6 * H), { chart: 'rein', w: 18, h: 90, c: 5, c2: 3, keep: near, bone: 'horse', bones: (u, j) => ['poll', 'poll', 'poll', 'horse', 'body', 'body'][j], src: (q, t) => ['equites:L', lerp(-116, -76, t) , lerp(154, 157, t) + q * 2.4] });
+        const seat = seatOf(wear);
+        for (const s of [-1, 1]) sweep('rein' + s, [[27 * s, 172, 142], [37 * s, 160, 118], [40 * s, 158, 92], ...(wear.cart ? [[43 * s, 178, 30], [32 * s + 8, 214, -70], [38 / H, (seat[0] + 110) / H - LIFT, (seat[1] + 51.5) / H]] : [[37 * s, 172, 64], [30 * s + 6, (seat[0] + 82) / H - LIFT, (seat[1] + 69.5) / H], [33.6 / H, (seat[0] + 103.4) / H - LIFT, (seat[1] + 56) / H]])].map(big), Array(6).fill(2.6 * H), { chart: 'rein', w: 18, h: 90, c: 5, c2: 3, keep: near, bone: 'horse', bones: (u, j) => ['poll', 'poll', 'poll', 'horse', 'body', 'body'][j], src: (q, t) => ['equites:L', lerp(-116, -76, t) , lerp(154, 157, t) + q * 2.4] });
         // the rider's bare knees, between his skirt and his boots
         if (wear.cart) root.CardWear.cart(kit, { half, big, sweep, CART, TRUNK, LIFT, H });
-        else for (const s of [1]) sweep('knee', [[44, 58, 0], [59, 51, 6], [71, 40, 12], [77, 26, 14]].map(p => [p[0], p[1] + SEAT[0] - LIFT * H, p[2] + SEAT[1] + 18]), [15, 16.5, 16.8, 16], { chart: 'knee', w: 60, h: 40, c: 7, c2: 5, A: [0, 0, 1], keep: true, bone: 'horse', mirror: true, src: () => ['archer:L', -30, 192] });
+        else for (const s of [1]) sweep('knee', [[44, 33.4, 0], [59, 26.4, 6], [71, 15.4, 12], [77, 1.4, 14]].map((p, i) => [p[0] + WIDER * [.4, .8, 1, 1][i], p[1] + SEAT[0], p[2] + SEAT[1] + 18]), [15, 16.5, 16.8, 16], { chart: 'knee', w: 60, h: 40, c: 7, c2: 5, A: [0, 0, 1], keep: true, bone: 'horse', mirror: true, src: () => ['archer:L', -30, 192] });
     }
     // The rider is a man on foot, lifted into the saddle, his boots at the pony's sides.
     const seatOf = wear => !wear.mount ? [0, 0] : wear.cart ? CART.SEAT : SEAT;
     function mount(list, wear) {
         const SEAT = seatOf(wear);
         for (const g of list) {
-            if (/^foot/.test(g.bone)) { const s = g.bone === 'footR' ? -1 : 1; g.P = g.P.map(p => [77 * s + (p[0] - 41 * s) * .66 + p[2] * .17 * s, (p[1] < 41 ? p[1] : 41 + (p[1] - 41) * .12) * 1.26 + 109 + LIFT * H, p[2] * .71 + 14]); g.bone = 'horse'; }
+            if (/^foot/.test(g.bone)) { const s = g.bone === 'footR' ? -1 : 1; g.P = g.P.map(p => [(77 + WIDER) * s + (p[0] - 41 * s) * .66 + p[2] * .17 * s, (p[1] < 41 ? p[1] : 41 + (p[1] - 41) * .12) * 1.26 + SEAT[0] - 24, p[2] * .71 + 32 + SEAT[1]]); g.bone = 'horse'; }
             else { g.P = g.P.map(p => [p[0], p[1] + SEAT[0], p[2] + SEAT[1]]); g.down = (g.down || 0) - SEAT[0]; g.back = -SEAT[1]; }
         }
     }

@@ -320,7 +320,7 @@
             return { at: [x / A.W, y / A.H, (x + w) / A.W, (y + h) / A.H], to: [...to(['calm', 'calm2', 'calm3'][mine]), ...to('fight')] };
         });
     };
-    E.barY = key => WHO[key].cart ? 3.2 : WHO[key].mount ? 2.95 : 2.25;
+    E.barY = key => WHO[key].cart ? 2.1 + F.CART.SEAT[0] * S : WHO[key].mount ? 2.04 + F.SEAT[0] * S : 2.25;
 
     // ---- the painting ---------------------------------------------------------------------------
     // One picture a people, fetched when the first of them is put on the map. Until it is there, a
@@ -348,5 +348,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1535;
+    E.VERSION = 1536;
 })();
