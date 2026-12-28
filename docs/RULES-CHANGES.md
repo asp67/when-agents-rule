@@ -6,6 +6,11 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1534: arms and boots to match the slimmer trunk (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only: arms and
+boots of the seven Roman foot soldiers are a quarter thinner than on their cards, as the trunk is a fifth.
+
 ## Build 1533: slimmer Romans who do not waddle (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the

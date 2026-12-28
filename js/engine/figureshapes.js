@@ -236,14 +236,16 @@
     // The men on foot are slimmer than on their cards: trunk and skirt by a fifth all round, till the
     // trunk is hardly wider than the head, as on the channel's thumbnails (asp67, 28 December 2026).
     // A man in a cap has the smaller head and the narrower waist. What is round stays round and only
-    // comes along; arms and boots are thinner by an eighth and move in, the shield with them.
-    const SLIM = [[40, .80], [90, .79], [125, .81], [148, .85], [175, .88]], MAN = { shoulder: [48, 149, 4], hand: [72.3, 105.3, 6.5], neck: 168, foot: 33, shield: [-12, 0, -12], cape: 12, wide: .84 };
+    // comes along. Arms and boots are as much thinner, the hand a little less, or he could hold nothing,
+    // and move in till they meet the trunk; the shield moves with them.
+    const SLIM = [[40, .80], [90, .79], [125, .81], [148, .85], [175, .88]], MAN = { shoulder: [46, 149, 4], hand: [70.3, 105.3, 6.5], neck: 168, foot: 29.5, shield: [-12, 0, -12], cape: 12, wide: .84 };
+    const LIMB = [[-3, .80], [20, .76], [36, .74], [48, .82], [75, .86]];       // along the arm: sleeve, wrist, hand
     const slim = (wear, y) => key(SLIM, y)[0] * (wear.cap ? .95 : 1);
     MAN.shift = (at, wear) => { const k = slim(wear, at[1]) - 1; return [at[0] * k, 0, at[2] * k]; };
     MAN.trim = (g, wear) => {
         const by = d => ({ P: g.P.map(p => [p[0] + d[0], p[1] + d[1], p[2] + d[2]]), NN: g.NN }), side = /L$/.test(g.bone) ? 1 : -1;
-        if (/^arm[LR]$/.test(g.bone)) return { NN: g.NN, P: g.P.map(p => { const r = [p[0] * side - ARM.s[0], p[1] - ARM.s[1], p[2] - ARM.s[2]], t = dot(r, ARM.d), q = r.map((v, i) => MAN.shoulder[i] + ARM.d[i] * t + (v - ARM.d[i] * t) * .87); return [q[0] * side, q[1], q[2]]; }) };
-        if (/^foot[LR]$/.test(g.bone)) return { NN: g.NN, P: g.P.map(p => [MAN.foot * side + (p[0] - 41 * side) * .87, p[1], p[2] * .9]) };
+        if (/^arm[LR]$/.test(g.bone)) return { NN: g.NN, P: g.P.map(p => { const r = [p[0] * side - ARM.s[0], p[1] - ARM.s[1], p[2] - ARM.s[2]], t = dot(r, ARM.d), q = r.map((v, i) => MAN.shoulder[i] + ARM.d[i] * t + (v - ARM.d[i] * t) * key(LIMB, t)[0]); return [q[0] * side, q[1], q[2]]; }) };
+        if (/^foot[LR]$/.test(g.bone)) return { NN: g.NN, P: g.P.map(p => [MAN.foot * side + (p[0] - 41 * side) * .76, p[1], p[2] * .81]) };
         if (g.bone === 'shield') return by(MAN.shield);
         if (g.bone !== 'body') return g;
         if (g.name === 'medal') return by(MAN.shift([0, wear.scarf ? CHEST : VEST, badgeZ(wear, 0)], wear));
