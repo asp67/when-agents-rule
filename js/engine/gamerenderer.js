@@ -4161,6 +4161,9 @@
             if (inset) dt = 0;
             const now = performance.now();
             const UNIT_FLASH = [1, 0.28, 0.22];
+            // Of a figure only the seat's cloth takes a tint, and a blue man in red cloth has changed
+            // sides. A blow lights up his own colour instead.
+            const HIT = e => e.hit || (e.hit = e.tint.map(c => Math.min(1, c * 0.82 + 0.15)));
             const FLASH = [1.18, 0.80, 0.59];
             const quad = this._buf('quad', [1, 1]);
             const ringBuf = this._buf('disc', [1, 22]);
@@ -4531,7 +4534,7 @@
                 const spin = pose.pitch ? fm.multiply(fm.rotationY(dir), fm.rotateAround(fm.rotationX(pose.pitch), 0, EngineUnits.ROCK_Y, 0)) : fm.rotationY(dir);
                 const world = m3.multiplyInto(ue.mWorld || (ue.mWorld = new Float32Array(16)), fm.translation(u.x, pose.bob, u.z), spin);
                 const flat = m3.multiplyInto(ue.mFlat || (ue.mFlat = new Float32Array(16)), fm.translation(u.x, 0, u.z), spin);
-                const flash = u._flashUntil && now < u._flashUntil;
+                const flash = u._flashUntil && now < u._flashUntil, red = flash && !ue.figure;
                 // What the unit raises (overhaul step A9): dust under its feet, chips where a
                 // worker strikes. Once a frame (the main picture), for a unit that is seen
                 // whole and is not a held moment of a replay.
@@ -4583,7 +4586,7 @@
                     }
                 }
                 const parts = this._halfH > EngineRenderer.FAR_UNIT_HALF_H ? (ue.farEntries || (ue.farEntries = ue.far()))
-                    : (this.unitPalette && ue.mid && this._halfH > EngineRenderer.MID_UNIT_HALF_H) ? (ue.midEntries || (ue.midEntries = ue.mid()))
+                    : (this.unitPalette && ue.mid && this._halfH > (ue.figure ? EngineFigures.midFrom(this.graphicsQuality) : EngineRenderer.MID_UNIT_HALF_H)) ? (ue.midEntries || (ue.midEntries = ue.mid()))
                     : ue.entries;
                 ue.drawn = parts;
                 // The pose, as the matrices the shader moves the limbs by (overhaul step A4):
@@ -4615,7 +4618,7 @@
                         dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, alpha: u._fade, bones: rigged });
                     } else if (e.blend) dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, bones: rigged });
                     // noShadow: a rigged unit casts as one shape (its caster, above), not batch by batch.
-                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: flash ? UNIT_FLASH : e.tint, model, figure: !flash, fight: flash ? 0 : ue.fightLight, localLights:workerLights, bones: rigged, noShadow: !!rigged });
+                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: red ? UNIT_FLASH : flash ? HIT(e) : e.tint, model, figure: !red, fight: red ? 0 : ue.fightLight, localLights:workerLights, bones: rigged, noShadow: !!rigged });
                 }
                 if (u.selected) {
                     // Deliberately the same shape as the building ring above: same texture,
@@ -4670,7 +4673,7 @@
                         const pose = ge.static ? { mats: this._siegePose(ent, ge), bob: 0 } : EngineUnits.pose(ge.type, 'idle', 0, ge.phase || 0, { figure: ge.figure, strike: null, stride: 0, m3: fm });
                         const world = fm.translation(ent.x, pose.bob, ent.z);
                         const parts = this._halfH > EngineRenderer.FAR_UNIT_HALF_H ? (ge.farEntries || (ge.farEntries = ge.far()))
-                            : (this.unitPalette && ge.mid && this._halfH > EngineRenderer.MID_UNIT_HALF_H) ? (ge.midEntries || (ge.midEntries = ge.mid()))
+                            : (this.unitPalette && ge.mid && this._halfH > (ge.figure ? EngineFigures.midFrom(this.graphicsQuality) : EngineRenderer.MID_UNIT_HALF_H)) ? (ge.midEntries || (ge.midEntries = ge.mid()))
                             : ge.entries;
                         const bones = ge.boneMats, names = ge.boneNames;
                         if (bones) EngineUnits.packBones(bones, names, pose.mats);
@@ -5554,7 +5557,16 @@
                     if (l !== lights) { gl.uniform4fv(U.uLocalLights, l); lights = l; }
                     gl.uniformMatrix4fv(U.uModel, false, obj.model);
                     if(obj.additive)gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+                    // A see-through figure is still one thing: its nearest side is laid down first and
+                    // only that one painted, or the fallen would be glass with their insides showing.
+                    const hull = unlit && m > 9.1 && m < 9.3;
+                    if (hull) {
+                        gl.colorMask(false, false, false, false); gl.depthMask(true);
+                        GLCore.drawMesh(gl, this.prog, obj.buf, obj.runs);
+                        gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+                    }
                     GLCore.drawMesh(gl, this.prog, obj.buf, obj.runs);
+                    if (hull) gl.depthFunc(gl.LESS);
                     if (!unlit && buildHeight > 0 && !two) {
                         // Only the open shell needs reverse faces. Bias them
                         // behind the finished surfaces, including other batches

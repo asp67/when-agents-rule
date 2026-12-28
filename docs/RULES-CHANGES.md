@@ -6,6 +6,21 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1530: Roman soldiers after their character cards (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, and so far
+for eight Roman units: militia, warrior, legionary, champion, archer, crossbowman, elite archer and equites. The
+other Roman units and the other peoples keep their models; the trebuchets keep theirs for good.
+
+- **They look like the cards**: a pear on two short boots, no neck, a painted face. It is a friendly one, and a
+  grim one only in a charge and in a fight. The badge is larger, and on the cape it sits high.
+- **They walk with their feet alone.** At 2x they take under four steps a second where the old legs took seven,
+  and the head stays almost level. The equites ride a pony that canters twice a second.
+- **A blow lights up a figure's own colour** instead of turning it red: only its cloth takes a tint, and a blue man
+  in red cloth would have changed sides. The other models still flash red as a whole.
+- All eight share one painting (`units/roman.webp`), made from the cards by `tools/figures/`. The cards are not
+  in the repository.
+
 ## Build 1529: no archer ship, and a new fingerprint without a new rule (28 December 2026)
 
 **No rule, prompt or model-facing text changed, but the rules fingerprint did**: it is taken from the text of the

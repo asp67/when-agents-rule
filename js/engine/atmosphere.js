@@ -723,18 +723,16 @@
                 } else t.rgb *= (0.86 + 0.30*bank)*mix(vec3(1.0), vec3(0.33,0.35,0.39), uNight);
                 t.a = min(1.0, t.a*(1.0 + 0.16*bank));
             }
+            vec3 base = t.rgb * uTint * vInst.rgb;
             // A painted figure (js/engine/figures.js). Its sheet's alpha says whose colour a place is:
             // a third the seat's, two thirds its own, all of it its own and polished. Light and shade
             // are in the painting already, so the sun only leans on it and blackens no side.
             float shine = uMaterial > 2.5 && uMaterial < 3.5 ? 1.0 : 0.0;
-            vec3 seatTint = uTint;
             bool painted = uMaterial > 9.1 && uMaterial < 9.3;
             if (painted) {
-                seatTint = mix(uTint*1.55 + 0.03, vec3(1.16), clamp(t.a*3.0 - 1.0, 0.0, 1.0));
+                base = t.rgb * mix(uTint*1.55 + 0.03, vec3(1.16), clamp(t.a*3.0 - 1.0, 0.0, 1.0)) * vInst.rgb;
                 shine = clamp(t.a*3.0 - 2.0, 0.0, 1.0)*0.55;
-                t.a = 1.0;
             }
-            vec3 base = t.rgb * seatTint * vInst.rgb;
             // A felled tree's cut faces (b1363, EngineRenderer._cutFace): discs in the bark's own
             // batch, so a chunk of forest draws no more, told apart by a V below -1. Pale wood
             // with growth rings a little off round, the bark's grain in it, a rim of bark.
@@ -1145,6 +1143,7 @@
             col = mix(col, uAir.rgb, uAir.a*(1.0-exp(-beyond*uAirDist.y))*(1.0-uUnlit)*uAtmosphere);
             float haze = clamp((vDepth-uHaze.x)/max(1.0,uHaze.y-uHaze.x),0.0,1.0);
             float alpha = uMaterial > 0.5 && uMaterial < 2.5 ? 1.0 : t.a;
+            if (painted) alpha = 1.0;
             gl_FragColor = vec4(mix(col,uSkyOn > 0.5 ? skyColour(vec3(-eye.x,0.0,-eye.z))*(1.0-0.15*uAtmosphere) : uSky,haze),alpha*uAlpha*vInst.a);
         }`;
     // The ground, the open sea and the grass by themselves (build 1520): the same two shaders with

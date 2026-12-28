@@ -144,7 +144,9 @@ fold=lambda x:np.where((x%2)>1,2-(x%2),x%2)
 def vest(pos,g,q,p):
     f,s,x=way(pos); y=ip(pos[...,1],[91,168],[103,160]); return both(f,take('militia:F',s*x*50+1,ip(pos[...,1],[91,120,158],[103,122,143])),take('militia:B',-s*x*52,y))
 def vestA(pos,g,q,p):
-    f,s,x=way(pos); return both(f,take('archer:F',s*x*43,ip(pos[...,1],[91,158],[107,147])),take('archer:B',-(14+x*36),ip(pos[...,1],[91,168],[104,160])))
+    f,s,x=way(pos); u=x*43; e=29+7*fold((u-29)/14); y=ip(pos[...,1],[91,158],[113,147]); m=step(s*u,16,27)[...,None]
+    front=take('archer:F',np.where(u>29,s*e,s*u),y)*(1-m)+take('archer:F',-np.maximum(e*(u>29),np.clip(u,24,29)),np.minimum(y,132))*m
+    return both(f,front,take('archer:B',-(14+x*36),ip(pos[...,1],[91,168],[104,160])))
 def vestX(pos,g,q,p):
     f,s,x=way(pos); return take('crossbowman:B',-x*40-2,ip(pos[...,1],[91,168],[111,162]))
 def belt(pos,g,q,p):

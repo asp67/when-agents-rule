@@ -74,6 +74,9 @@
         return [blob, part('cardFigure', [1], { vertexBones: figure(key, 1).names, bone: null }), ...(wear.cape ? [part('cardCape', [1], hangs)] : []),
             badge('chest', 0, wear.scarf ? F.CHEST : F.VEST, F.BADGE_R), wear.cape ? badge('cape', 0, F.CAPEBADGE, F.CAPE_R, hangs) : badge('back', back.x, back.y, back.r)];
     };
+    // The painting carries the detail, not the shape: from this view height on, half the triangles
+    // look the same (compared at 9 and 14 on a screen 1440 pixels tall). On Low, sooner still.
+    E.midFrom = quality => quality === 'low' ? 7 : 12;
     E.coarser = (p, far) => {
         const q = far ? .34 : .5, key = p.args[0];
         return p.kind === 'cardFigure' ? { ...p, args: [key, q], vertexBones: figure(key, q).names, key: p.key + q } : p.kind === 'cardCape' ? { ...p, args: [key, q], key: p.key + q } : p;
@@ -185,12 +188,12 @@
     const BEATS = { walk: { BL: 0, FL: .25, BR: .50, FR: .75 }, run: { BL: 0, BR: .11, FL: .46, FR: .57 } }, HIP = 96;
     const onHorse = (key, m3, t, ph, o, cape) => {
         const H = F.H, [up, back] = F.SEAT, w = o.stepWeight ?? 0, run = sm(.4, 2, o.gait ?? 0), full = sm(2, 3, o.gait ?? 0), at = o.horsePhase ?? ph / (2 * PI), b = 2 * PI * at;
-        const rise = w * (mix(.7 * (1 + Math.cos(2 * b)), mix(3.2, 4.2, full) * (1 - Math.cos(b - .9)), run)), bob = rise * S;
+        const rise = w * (mix(.7 * (1 + Math.cos(2 * b)), mix(3.0, 3.5, full) * (1 - Math.cos(b - .9)), run)), bob = rise * S;
         const put = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, y, z) => m3.rotateAround(R, 0, y * S, z * S), X = m3.multiply;
         if (cape) { cape[4] = .50 + cape[4] * .5; cape[5] = .34 + cape[5] * .4; }
         const hang = () => { if (cape) { cape[0] = (F.CAPE.y + up) * S; cape[1] = (F.CAPE.z + back) * S; cape[2] = F.CAPE.L * S; } };
         if (o.far) { hang(); return { mats: cape ? { cape } : {}, bob, pitch: 0 }; }
-        const pitch = w * run * mix(.032, .042, full) * Math.sin(b - 2.2), c = cl(o.charge || 0), still = 1 - w, m = {};
+        const pitch = w * run * mix(.032, .038, full) * Math.sin(b - 2.2), c = cl(o.charge || 0), still = 1 - w, m = {};
         const horse = m.horse = about(m3.rotationX(pitch), 110 * H, 0);
         m.poll = X(horse, about(X(m3.rotationY(.05 * Math.sin(t * .6 + ph * 2) * still), m3.rotationX(-pitch * .75 + w * mix(.022 * Math.cos(2 * b - .7), .030 * Math.sin(b - 3), run) + .10 * c + .018 * Math.sin(t * 1.1 + ph) * still)), 135 * H, 62 * H));
         m.tail = X(horse, about(X(m3.rotationZ(.05 * Math.sin(t * 1.3 + ph) * still + .05 * w * Math.sin(b)), m3.rotationX(w * mix(.05, .34, run) + .05 * w * Math.sin(b - 1))), 162 * H, -94 * H));
