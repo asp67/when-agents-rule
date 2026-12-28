@@ -48,11 +48,24 @@ def face(src,cx,shift,scale,cheeks,hide):
     return np.clip((f2*e+(b+grain*1.1)*(1-e))*(1-.38*step(-Y,-175,-164))[...,None],0,1)
 H_=face('Egyptians/EGY-12_priest',243.6,-33,1.0,[(-41,247),(-20,252),(20,252),(41,247),(42,215),(40,196),(33,184),(20,178),(-20,178),(-33,184),(-41,196),(-43,215)],[(-22,185),(20,185),(24,176),(24,160),(-24,160)])
 W_=face('Egyptians/EGY-04_champion',242,-27,.97,[(-41,242),(-26,247),(-8,246.5),(-7,244),(7,244),(8,246.5),(26,247),(41,242),(43,215),(42,198),(36,184),(28,174),(12,173.5),(-14,173.5),(-28,174),(-36,184),(-43,198),(-43,215)],[(-22,175.5),(22,175.5),(22,160),(-22,160)])
+def sister(a,look,brow,flat,wide):                               # the same face in another mood: where the pupils are, inner brows up, a flatter and a narrower smile
+    yy,xx=np.mgrid[0:a.shape[0],0:a.shape[1]].astype(np.float32); X=xx/U-210; Y=330-yy/U
+    def at(b,x,y):
+        fx=np.clip((x+210)*U,0,b.shape[1]-2); fy=np.clip((330-y)*U,0,b.shape[0]-2); x0=fx.astype(int); y0=fy.astype(int); u=(fx-x0)[...,None]; w=(fy-y0)[...,None]
+        return (b[y0,x0]*(1-u)+b[y0,x0+1]*u)*(1-w)+(b[y0+1,x0]*(1-u)+b[y0+1,x0+1]*u)*w
+    o=a
+    for m,px,s,d in ((-19.4,-11.6,1,look[0]),(21.4,13.4,-1,look[1])):          # the outer half of an eye mirrored is an eye without its pupil; then the pupil, elsewhere
+        k=step(-((X-m)**2/14.6**2+(Y-220.7)**2/13.4**2),-1.10,-.96)*step((X-m)*s,-.6,.6)*step(-Y,-233.5,-232.5); o=o*(1-k[...,None])+at(a,2*m-X,Y)*k[...,None]
+        k=step(-((X-px-d)**2/5.9**2+(Y-220.4)**2/8.9**2),-1.10,-.88)[...,None]; o=o*(1-k)+at(a,X-d,Y)*k
+    r=np.abs(X-1); lift=brow*(1-step(r,8,34))*step(Y,231,237)*step(-Y,-253,-247); o=at(o,X,Y-lift)
+    q=step(Y,179,187)*step(-Y,-np.where(r<13,199,204),-np.where(r<13,195,199))*step(-r,-52,-27); return at(o,X+(X-1)*(1/wide-1)*q,Y+(8*((X-1)/26)**2*flat-3*flat)*q)
+# Two more calm faces, so that an army on the march does not have one stare and one smile between them.
+A_=sister(H_,(-4.5,4.5),3.2,.35,.88); B_=sister(H_,(-6,2.5),2.4,.75,.78)
 # each card: how many of its pixels make one of the figure's, its ground, and the middle of its four views
 CARDS={'legionary':(1.0,490.5,(259.7,543.3,834.,1132.)),'militia':(.99,477,(248,537,843,1144)),'warrior':(1.075,483,(244,535,827,1132)),'champion':(1.03,490,(243,533,821,1132)),
  'archer':(.985,485.5,(244,533,834,1144)),'crossbowman':(.945,478,(241,533,834,1144)),'elite_archer':(1.05,496,(239,538,821,1138)),'engineer':(.91,476,(257,554,828,1130)),'equites':(.66,462,(242.5,543,839,1143))}
 FILES={'legionary':'ROM-05_legionary','militia':'ROM-02_militia','warrior':'ROM-03_warrior','champion':'ROM-04_champion','archer':'ROM-06_archer','crossbowman':'ROM-07_crossbowman','elite_archer':'ROM-08_elite_archer','engineer':'ROM-12_engineer','equites':'ROM-11_equites'}
-V={'legionary:G':(fine(hop),259.7,GY,1.),'H':(H_,210.,330.,1.),'W':(W_,210.,330.,1.)}; CUR='legionary'; _f={}
+V={'legionary:G':(fine(hop),259.7,GY,1.),'H':(H_,210.,330.,1.),'A':(A_,210.,330.,1.),'B2':(B_,210.,330.,1.),'W':(W_,210.,330.,1.)}; CUR='legionary'; _f={}
 def view_(v):
     if v in V: return V[v]
     c,w=v.split(':') if ':' in v else (CUR,v)
@@ -224,9 +237,9 @@ def coat(pos,g,q,p):
     if g['name']=='trunk':
         s=x+10+(95-y)*.42; k=(step(s,-9.5,-8)*step(-s,-9.5,-8)*step(-y,-104,-98))[...,None]; yy=np.clip(y,75,95); c=c*(1-k)+take('equites:L',s-10-(95-yy)*.42,yy)*k
     return c*(1-.30*step(-y,-92,-70)*(g['name']=='trunk'))[...,None]
-def hoofs(zc,back):
+def hoofs(zc,rows,high):      # the legs are longer than the card's and bent; rows: heights here and on the card
     def f_(pos,g,q,p):
-        y=pos[...,1]/H_S; a=np.arctan2(pos[...,0]/H_S-30,pos[...,2]/H_S-zc); hz=ip(y,[0,18,20,24,36,45,60,80,100],[21,19,21,20,17,15.5,16,18,20]); hw=ip(y,[0,18,20,24,36,45,60,80,100],[19,17,19,18,15.5,14.5,15,16,16]); y=np.clip(y,1.5,92)
+        y=ip(pos[...,1]/H_S,rows,high); a=(q*2-1)*np.pi; hz=ip(y,[0,18,20,24,36,45,60,80,100],[21,19,21,20,17,15.5,16,18,20]); hw=ip(y,[0,18,20,24,36,45,60,80,100],[19,17,19,18,15.5,14.5,15,16,16]); y=np.clip(y,1.5,92)
         side=take('equites:L',-zc-np.cos(a)*hz,y); f=take('equites:F',30+np.sin(a)*hw,np.clip(y,1.5,78)); r=take('equites:B',31-np.sin(a)*hw,np.clip(y,1.5,78)); m=step(np.abs(np.cos(a)),.45,.80)[...,None]
         return side*(1-m)+np.where((np.cos(a)>0)[...,None],f,r)*m
     return f_
@@ -250,7 +263,7 @@ def hemS(pos,g,q,p):
     a=np.arctan2(pos[...,0],pos[...,2]); y=pos[...,1]; c=scale(a*62.31,y+2); low=take('archer:F',-50+100*fold(a*66/50),ip(y,[43,55],[43.5,57])); gold=take('legionary:F',36+5.6*np.clip((57.5-y)/3,0,1),22+140*fold(a*66/145))*1.05
     m=step(-y,-55.5,-54.8)[...,None]; b=(step(-y,-58.4,-57.8)*step(y,54.8,55.5))[...,None]; return (c*(1-m)+low*m)*(1-b)+gold*b
 def knee(pos,g,q,p): return take('legionary:B',88+8*fold(q*4),84+20*p)
-OWN.update({'trunk':coat,'neck':coat,'legF':hoofs(70,False),'legB':hoofs(-71,True),'mane':hairs(0,0),'tail':hairs(0,0),'saddle':saddle,'strap':strap,'plate.scale':plateS,'hem.scale':hemS,'knee':knee})
+OWN.update({'trunk':coat,'neck':coat,'legF':hoofs(70,[0,21,36,128],[0,20,35,106]),'legB':hoofs(-71,[0,21,35,140],[0,20,35,118]),'mane':hairs(0,0),'tail':hairs(0,0),'saddle':saddle,'strap':strap,'plate.scale':plateS,'hem.scale':hemS,'knee':knee})
 
 # ---- where two parts meet the painter drew a dark line: every point asks what stands close above it
 def cloud(g):
@@ -259,9 +272,9 @@ def cloud(g):
         a,b,c=P[t]; n=int(np.ceil(max(np.linalg.norm(b-a),np.linalg.norm(c-a),np.linalg.norm(c-b))/2.2)); i,j=np.meshgrid(np.arange(n),np.arange(n)); k=i+j<n; u=(i[k]+.33)/n; v=(j[k]+.33)/n; o.append(a+u[:,None]*(b-a)+v[:,None]*(c-a)); 
     o=np.concatenate(o); q=np.unique((o/2.2).round().astype(int),axis=0,return_index=True)[1]; return o[q]
 CL=None
-HEAD={'head','calm','fight'}; SEES={'head':HEAD,'calm':HEAD,'fight':HEAD,'body':{'body','head'},'armR':{'body'},'footR':{'body'},'shield':{'shield'},'horse':{'horse','body'},'poll':{'poll','horse'},'tail':{'horse'}}
+FACES=('calm','calm2','calm3','fight'); HEAD={'head',*FACES}; SEES={'head':HEAD,**{f:HEAD for f in FACES},'body':{'body','head'},'armR':{'body'},'footR':{'body'},'shield':{'shield'},'horse':{'horse','body'},'poll':{'poll','horse'},'tail':{'horse'}}
 def close(g,pos,nor,hit):
-    L=[c for m,ch,b,c in CL if b in SEES.get(g['bone'],()) and ch!=g['chart'] and not (g['bone'] in('calm','fight') and b in('calm','fight')) and m not in('under','inside','guardin','nose') and not (g['name']=='shield' and m=='planks')]
+    L=[c for m,ch,b,c in CL if b in SEES.get(g['bone'],()) and ch!=g['chart'] and not (g['bone'] in FACES and b in FACES) and m not in('under','inside','guardin','nose') and not (g['name']=='shield' and m=='planks')]
     o=np.zeros(hit.shape,np.float32)
     if not L: return o
     h2=hit[::2,::2]; P=pos[::2,::2][h2]; N=nor[::2,::2][h2]; N=N/(np.linalg.norm(N,axis=-1,keepdims=True)+1e-6); P=P+N*.3; Q=np.concatenate(L).astype(np.float32); Q=Q[((Q>P.min(0)-11)&(Q<P.max(0)+11)).all(1)]; out=np.zeros(len(P),np.float32)
@@ -340,7 +353,7 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
     tone={'cap':0,'feather':0,'shirt':0,'crest':1/.86,'crestend':1/.95,'scarf':1/.66,'skirt':1/.68,'shield':1/.72,'arm':1/.74,'arm.red':1/.74,'arm.elite':1/.74,'vest.archer':1/.62,'saddle':1/.70,'shield.eagle':1/.72}.get(n,1) or tn*1.02; t=np.clip(c[...,0]*tone,0,1); t=np.clip(t-.16*(1-t)*t*4*.6,0,1); white=np.clip((c[...,1]-.36)*.8,0,.12)
     c=np.clip(c,0,1)**.84                                          # the game's own light deepens colours; the card's are meant as they are
     col=c*(1-red)[...,None]+(t+white)[...,None]*red[...,None]
-    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear','calm.bare','fight.bare','knee') and not n.startswith('band'): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in ('calm','fight') else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
+    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee') and not n.startswith('band'): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in FACES else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
     sheet[Y:Y+h,X:X+w,:3]=np.clip(col,0,1); sheet[Y:Y+h,X:X+w,3]=(.5+.5*shine)*(1-red); have[Y:Y+h,X:X+w]=1
 # ---- the cape: the champion's cloth, plain, with a gilt hem
 for kind in ('cape','cape.line','cape.laurel'):

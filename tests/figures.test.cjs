@@ -81,3 +81,56 @@ test('at double speed a figure takes fewer than four steps a second, and its hea
     for (const v of [12.6, 25.2]) assert.ok(v / E.cycle(v) < 2.3, v + ': ' + v / E.cycle(v) + ' strides a second');
     for (const key of KEYS) { const h = F.WHO[key].mount ? track(key, 25.2, 3) : track(key, 12, 2), say = key + ' ' + JSON.stringify(h); assert.ok(h.up < 90 && h.side < 90 && h.rise < (F.WHO[key].mount ? 12 : 8), say); }
 });
+
+// Where a point of the shape stands in a pose, in the card's pixels.
+const placed = (m, p, r) => [0, 1, 2].map(i => (m[i] * p[0] * F.S + m[4 + i] * p[1] * F.S + m[8 + i] * p[2] * F.S + m[12 + i]) / F.S + (i === 1 ? (r.bob || 0) / F.S : 0));
+
+// The first walk had every arm a quarter of a cycle beside its foot, which looks wrong to anybody
+// and nobody can say why. An arm goes forward with the foot of the other side.
+test('each arm swings with the foot of the other side', () => {
+    const lag = (a, b) => {                 // how far a runs behind b, in degrees, by their first harmonic
+        const at = l => { let c = 0, s = 0; l.forEach((v, i) => { c += v * Math.cos(2 * Math.PI * i / l.length); s += v * Math.sin(2 * Math.PI * i / l.length); }); return Math.atan2(s, c); };
+        return ((at(a) - at(b)) * 180 / Math.PI + 720) % 360;
+    };
+    for (const key of KEYS.filter(k => !F.WHO[k].mount)) for (const gait of [0, 2]) {
+        const hand = { L: [], R: [] }, foot = { L: [], R: [] };
+        for (let i = 0; i < 48; i++) { const r = pose(key, 'walk', 0, { stepWeight: 1, gait, beat: i / 48 * 2 * Math.PI }); for (const [k, x] of [['L', 1], ['R', -1]]) { hand[k].push(placed(r.mats['arm' + k], [92 * x, 96, 8], r)[2]); foot[k].push(placed(r.mats['foot' + k], [41 * x, 10, 0], r)[2]); } }
+        for (const k of ['L', 'R']) { const d = lag(hand[k], foot[k]); assert.ok(d > 145 && d < 215, key + ' gait ' + gait + ', ' + k + ': ' + d.toFixed(0) + ' degrees'); }
+    }
+});
+
+// The pony goes as the other horses do: knees bend, hooves on the ground stay on it, none goes
+// under it, and nothing comes apart at a joint.
+test('a pony bends its knees, and keeps its hooves on the ground and its legs in one piece', () => {
+    const L = F.LEGS, H = F.H, angle = m => Math.atan2(m[6], m[5]);
+    for (const [gait, going, bend] of [[0, 3, 20], [1, 6, 45], [2, 12.6, 55], [3, 25.2, 65]]) {
+        const most = { F: 0, B: 0 }; let low = 9, down = 0;
+        for (let i = 0; i < 48; i++) {
+            const r = pose('roman/equites', 'walk', 0, { stepWeight: 1, gait, going, horsePhase: i / 48 }), rock = m => { const c = Math.cos(r.pitch || 0), s = Math.sin(r.pitch || 0), R = U.ROCK_Y / F.S; return ([x, y, z]) => [x, R + (y - R) * c - z * s, (y - R) * s + z * c]; };
+            let standing = 0;
+            for (const k of ['F', 'B']) for (const side of ['L', 'R']) {
+                const J = L[k], n = k + side, joint = [0, J.knee[0] * H, J.knee[1] * H], ankle = [0, L.FETLOCK * H, J.fetlock * H], at = (b, p) => placed(r.mats[b + n], p, r);
+                for (const [a, b, p] of [['leg', 'shin', joint], ['shin', 'foot', ankle]]) { const u = at(a, p), v = at(b, p); assert.ok(Math.hypot(u[1] - v[1], u[2] - v[2]) < 4, 'gait ' + gait + ', ' + n + ': ' + a + ' and ' + b + ' come apart by ' + Math.hypot(u[1] - v[1], u[2] - v[2]).toFixed(1)); }
+                most[k] = Math.max(most[k], Math.abs(angle(r.mats['leg' + n]) - angle(r.mats['shin' + n])) * 180 / Math.PI);
+                const heel = Math.min(...[-24, 24].map(d => rock()(at('foot', [0, 0, (J.R[13][1] + d) * H]))[1])); low = Math.min(low, heel); if (heel < 3) standing++;
+            }
+            down = Math.max(down, standing);
+        }
+        assert.ok(low > -7, 'gait ' + gait + ': a hoof ' + low.toFixed(1) + ' under the ground');
+        assert.ok(most.F > bend && most.B > bend * .55, 'gait ' + gait + ': knees ' + most.F.toFixed(0) + ', hocks ' + most.B.toFixed(0) + ' degrees');
+        assert.ok(down >= 1, 'gait ' + gait + ': no hoof ever stands');
+    }
+});
+
+// An army that wears one face is eerie. Each man has one of three, always the same, and all of them
+// the same grim one in a fight; whatever is not worn is put away inside the head.
+test('three friendly faces, one to a man, and one for a fight', () => {
+    const FACES = ['calm', 'calm2', 'calm3', 'fight'], worn = (ph, t, o) => { const m = U.pose('swordsman', 'walk', t, ph, { figure: 'roman/legionary', stepWeight: 1, gait: 1, charge: 0, strike: null, ready: 0, beat: t, going: 9, ...o }).mats; return FACES.filter(f => Math.hypot(m[f][0], m[f][1], m[f][2]) > .9); };
+    const seen = { calm: 0, calm2: 0, calm3: 0 };
+    for (let i = 0; i < 60; i++) {
+        const ph = i * 1.37 % 6.28, w = worn(ph, 0, {});           // the phases the game hands out
+        assert.equal(w.length, 1); seen[w[0]]++;
+        assert.deepEqual(worn(ph, 3.3, {}), w, 'he keeps his face'); assert.deepEqual(worn(ph, 1, { charge: 1 }), ['fight']);
+    }
+    for (const [f, n] of Object.entries(seen)) assert.ok(n >= 12, f + ' on ' + n + ' of 60');
+});

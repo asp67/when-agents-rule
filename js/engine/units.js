@@ -1701,12 +1701,15 @@
     // The joints as the model has them: the leg's root, knee or hock, fetlock, toe.
     const FETLOCK_Y=.155;
     const joints = { F:{ fz:.4635, toe:.637, front:.52, sign:1 }, B:{ fz:-.5745, toe:-.389, front:.44, sign:-1 } };
-    function horseGait(m3, mats, at, G, cart, w) {
-        const wrap=v=>v-Math.floor(v), hip=HORSE_HIP_Y;
+    // B: another horse's measures (the ponies of js/engine/figures.js), in this one's units.
+    const HORSE={ hip:HORSE_HIP_Y, rock:ROCK_Y, fetlock:FETLOCK_Y, legs:horseLegs, joints, fold:1, high:1 };
+    EngineUnits.horseLift=horseLift; EngineUnits.horseGait=horseGait;
+    function horseGait(m3, mats, at, G, cart, w, B=HORSE) {
+        const wrap=v=>v-Math.floor(v), hip=B.hip, ROCK_Y=B.rock, FETLOCK_Y=B.fetlock;
         const [rise,rock]=cart ? [0,0] : horseLift(G,2*Math.PI*at), bob=rise*w, pitch=rock*w, cos=Math.cos(pitch), sin=Math.sin(pitch);
         const back=Math.min(G.cycle*G.contact,REACH), slope=-(1-G.contact)/G.contact;   // the ground's own speed, in swings
-        for (const leg of horseLegs) {
-            const e=leg.id[0]==='F' ? 0 : 1, J=joints[leg.id[0]], p=wrap(at-G.start[leg.id]);
+        for (const leg of B.legs) {
+            const e=leg.id[0]==='F' ? 0 : 1, J=B.joints[leg.id[0]], p=wrap(at-G.start[leg.id]);
             // Where the toe is, and how far the hoof is folded back.
             let u, high=0, fold=0, carry;
             if (p<=G.contact) {
@@ -1717,7 +1720,7 @@
                 u=get(1,slope*.45); high=Math.max(0,get(2,0)); fold=get(3,0);
                 const near=Math.max(0,1-f/.22,1-(1-f)/.22); carry=near*near*(3-2*near);
             }
-            fold*=w;
+            fold*=w*B.fold; high*=B.high;
             const z=J.toe+(back*(u-1+J.front))*w, y=high*w-bob-ROCK_Y;
             const toeY=ROCK_Y+y*cos+z*sin, toeZ=-y*sin+z*cos;                // the ground, seen from the rocking horse
             const turn=fold-pitch, tc=Math.cos(turn), ts=Math.sin(turn), dz=J.fz-J.toe;

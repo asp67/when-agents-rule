@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1531: smaller heads, arms in step, and a pony with knees (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the
+eight Roman units of build 1530.
+
+- **Heads are 15 percent smaller.** At their full size a marching army was all faces.
+- **An arm swings with the foot of the other side.** Before, it ran a quarter of a step beside it.
+- **The pony has longer legs with knees, hocks and fetlocks**, and it walks, trots, canters and gallops by the same
+  footfalls as the other horses. The ground it covers in a second decides which, as before.
+- **Three friendly faces instead of one**, and each man keeps his. On the march every head looks around a little.
+
 ## Build 1530: Roman soldiers after their character cards (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, and so far
