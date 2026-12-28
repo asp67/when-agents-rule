@@ -3307,7 +3307,7 @@
             // A unit falls in the pose it had: its bones' matrices are copied, once for all its batches.
             const pose = eb.boneMats ? eb.boneMats.slice() : null;
             const entries = (eb.drawn || eb.entries || eb.opaque || []).map(e => ({
-                buf: e.buf, tex: e.tex, tint: e.tint, model: e.model, bones: e.bones ? pose : null, buildHeight: e.buildHeight
+                buf: e.buf, tex: e.tex, tint: e.tint, model: e.model, bones: e.bones ? pose : null, buildHeight: e.buildHeight, face: eb.face, mood: eb.mood
             }));
             this._ghosts.push({ entries, px: entity.x, pz: entity.z, kind, t: 0, dur: kind === 'unit' ? 0.9 : 1.25 });
         }
@@ -4463,7 +4463,8 @@
                         // past ~100° it isn't steering, it's an about-face — pivot on
                         // the spot. At the old flat dt·10 rate a 180° turn took ~0.3s
                         // and cavalry visibly rode BACKWARDS through every U-turn.
-                        if (Math.abs(d) > 1.8) dir = want;
+                        if (ue.figure) ue.want = want;           // turned below
+                        else if (Math.abs(d) > 1.8) dir = want;
                         else dir += d * Math.min(1, udt * (10 + 12 * Math.abs(d)));
                         this._unitDir.set(u, dir);
                     }
@@ -4479,7 +4480,14 @@
                     let d = ue.restDir - dir;
                     while (d > Math.PI) d -= Math.PI * 2;
                     while (d < -Math.PI) d += Math.PI * 2;
-                    if (Math.abs(d) > 1e-3) { dir += d * Math.min(1, udt * 6); this._unitDir.set(u, dir); }
+                    if (ue.figure) ue.want = ue.restDir;
+                    else if (Math.abs(d) > 1e-3) { dir += d * Math.min(1, udt * 6); this._unitDir.set(u, dir); }
+                }
+                // A figure has a face and a back, and is seen to turn from one to the other.
+                const atOnce = (!!this.replayMode && !this.resimPlaying) || this._reducedMotion;
+                if (ue.figure && ue.want !== undefined) {
+                    if (atOnce) { dir = ue.want; ue.spin = ue.hop = ue.ahead = 0; } else dir = EngineFigures.turn(ue, dir, udt);
+                    this._unitDir.set(u, dir);
                 }
                 this._unitPrev.set(u, { x: u.x, z: u.z });
                 // Strides follow the ground actually covered (a jump -- a respawn, a seek
@@ -4515,14 +4523,24 @@
                 // A figure takes up its guard, and lowers it again, over a fifth of a second.
                 if (ue.figure) { const up = fighting ? 1 : 0; ue.ready = still || this._reducedMotion || ue.ready === undefined ? up : up + (ue.ready - up) * Math.exp(-udt * 11); }
                 if (!ue.static) this._unitGait(u, ue, { moved: moved < 3 ? moved : 0, dir, dt: udt, calm: still || this._reducedMotion, tSec, now });
+                const strike = fighting ? (still ? 0.5 : this._strikePhase(u)) : null;
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
-                    strike: fighting ? (still ? 0.5 : this._strikePhase(u)) : null,
+                    strike,
                     crossbow:u.type==='crossbowman', spear:EngineUnits.SPEARMEN?.[u.type], sling:u.type==='slinger', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride,
                     charge: ue.charge, cape: ue.cape, ...(still ? null : { gait: ue.gait, going: ue.going, beat: ue.beat, horsePhase: ue.horsePhase }),
                     shield: ue.type==='infantry' && !EngineRenderer.SHIELDLESS.has(u.type), club: u.type==='militia' || u.type==='scout',
                     twohand: u.type==='samurai', longbow: u.type==='elite_archer' || u.type==='plumed_archer',
                     cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
-                    far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, figure: ue.figure, ready: ue.ready, m3: fm });
+                    far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, figure: ue.figure, ready: ue.ready, turn: ue.ahead, hop: ue.hop, m3: fm });
+                if (ue.figure) {
+                    // Another action, or a blow begun over again, is another pose at once. (Between
+                    // walking and standing the step's own weight fades.)
+                    const gone = strike != null && ue.struck != null ? (strike - ue.struck + 1) % 1 : 0;
+                    const act = anim === 'idle' ? 'walk' : anim, cut = ue.acted !== undefined && ue.acted !== act || gone > Math.max(.25, udt * 6);
+                    EngineFigures.settle(ue, pose, udt, atOnce || !prev || moved >= 3 ? null : cut);
+                    EngineFigures.mood(ue, !!fighting || (ue.charge || 0) > .3, udt, atOnce);
+                    ue.acted = act; ue.struck = strike; ue.face ||= EngineFigures.face(ue.figure, ue.phase);
+                }
                 // The Maya spotter's parrot (b1065): up and circling while its spotter
                 // walks, back on the shoulder when it stands -- about a second each way.
                 if (ue.hasParrot === undefined) ue.hasParrot = !!(ue.boneNames && ue.boneNames.includes('parrot'));
@@ -4615,10 +4633,10 @@
                     // is persistent, unlike a death ghost: the analyzer uses it for a
                     // position it remembers but cannot currently see.
                     if (!solid) {
-                        dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, alpha: u._fade, bones: rigged });
+                        dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, alpha: u._fade, bones: rigged, face: ue.face, mood: ue.mood });
                     } else if (e.blend) dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, model, bones: rigged });
                     // noShadow: a rigged unit casts as one shape (its caster, above), not batch by batch.
-                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: red ? UNIT_FLASH : flash ? HIT(e) : e.tint, model, figure: !red, fight: red ? 0 : ue.fightLight, localLights:workerLights, bones: rigged, noShadow: !!rigged });
+                    else dl.opaque.push({ buf: e.buf, tex: e.tex, tint: red ? UNIT_FLASH : flash ? HIT(e) : e.tint, model, figure: !red, fight: red ? 0 : ue.fightLight, localLights:workerLights, bones: rigged, noShadow: !!rigged, face: ue.face, mood: ue.mood });
                 }
                 if (u.selected) {
                     // Deliberately the same shape as the building ring above: same texture,
@@ -4735,7 +4753,7 @@
                     const buildHeight = e.buildHeight ? A[5]*e.buildHeight + A[13] : 0;
                     if (e.buildHeight && buildHeight <= 0) continue;
                     dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, alpha: 1 - k,
-                        model: fm.multiply(A, e.model), bones: e.bones || null, buildHeight });
+                        model: fm.multiply(A, e.model), bones: e.bones || null, buildHeight, face: e.face, mood: e.mood });
                 }
             }
 
@@ -5488,6 +5506,7 @@
             // frame is runs of the same texture, tint and flags, and every uniform call
             // costs the same whether or not it changes anything. Arrays compare by
             // reference, which is safe -- the frame's lists are not changed while drawing.
+            const NO_FACE = this._noFace || (this._noFace = { at: [0, 0, 0, 0], to: [0, 0, 0, 0] });
             const U = this.prog.uniforms, NO_CLOTH = this._noCloth || (this._noCloth = [0, 0, 0, 0]);
             const NO_LIGHTS = this._noLocalLights || (this._noLocalLights = new Float32Array(12));
             // The round shadow disc under a unit, a tree or a building is the shadow of Simple
@@ -5501,7 +5520,7 @@
             let foundation = -1, buildHeight = 0;
             gl.uniform1f(U.uBuildHeight, 0);
             const draw = (list, unlit) => {
-                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, lights, lit, bones, mist, instanced, bump, fill, both = false;
+                let veg, tex, mat, tint, alpha, uvx, uvy, cloth, face, mood, lights, lit, bones, mist, instanced, bump, fill, both = false;
                 for (const obj of list) {
                     if (discShow <= 0 && obj.tex === disc) continue;
                     if (buildHeight !== (obj.buildHeight || 0)) {
@@ -5553,6 +5572,10 @@
                     if (ux !== uvx || uy !== uvy) { gl.uniform2f(U.uUvOffset, ux, uy); uvx = ux; uvy = uy; }
                     const c = obj.cloth || NO_CLOTH;
                     if (c !== cloth) { gl.uniform4fv(U.uCloth, c); cloth = c; }
+                    // Which face a painted figure wears, and how grim it is.
+                    const fc = obj.face || NO_FACE, md = obj.mood || 0;
+                    if (fc !== face) { gl.uniform4fv(U.uFaceAt, fc.at); gl.uniform4fv(U.uFaceTo, fc.to); face = fc; }
+                    if (md !== mood) { gl.uniform1f(U.uMood, md); mood = md; }
                     const l = obj.localLights || NO_LIGHTS;
                     if (l !== lights) { gl.uniform4fv(U.uLocalLights, l); lights = l; }
                     gl.uniformMatrix4fv(U.uModel, false, obj.model);

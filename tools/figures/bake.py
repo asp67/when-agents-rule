@@ -375,5 +375,6 @@ for _ in range(6):
     for ax,s in ((0,1),(0,-1),(1,1),(1,-1)): q=np.roll(have,s,ax); r=np.roll(sheet,s,ax); k=(have==0)&(q>0); sheet[k]=r[k]; have[k]=1
 im=Image.fromarray((np.clip(sheet,0,1)*255+.5).astype(np.uint8),'RGBA'); im.save(D+'atlas.png'); im.convert('RGB').save(D+'atlas_rgb.png'); Image.fromarray((sheet[...,3]*255).astype(np.uint8)).save(D+'atlas_a.png')
 W_=HERE+'../../units/'
-o=np.asarray(im).copy(); o[...,3]=np.round((1+2*(o[...,3].astype(np.float32)/255))*85); Image.fromarray(o).save(W_+'roman.webp',quality=90,exact=True,method=6)
+# The cards are painted for paper, with harder shadows and lights than anything on the map has: softened by a third.
+o=np.asarray(im).copy(); c=o[...,:3].astype(np.float32)/255; o[...,:3]=np.round((c*.65+np.sqrt(c)*.72*.35)*255); o[...,3]=np.round((1+2*(o[...,3].astype(np.float32)/255))*85); Image.fromarray(o).save(W_+'roman.webp',quality=90,exact=True,method=6)
 print('sheet',os.path.getsize(W_+'roman.webp')//1024,'KB')

@@ -6,6 +6,23 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1532: the Romans in the same light and at the same height as everyone else (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the
+eight Roman units of build 1530.
+
+- **They no longer look lit by themselves, or cut out of paper.** Beside the other models they were 45 percent
+  brighter, with 40 percent more contrast, and the side away from the sun was hardly darker than the other. Now the
+  sun falls on them as on anything else, and the hard shadows of the painting are softer.
+- **Nothing about them jumps.** A turn of more than 103 degrees used to happen in one picture. On models with a face
+  and a back that looked like a card being flipped, so the figures turn round, in about a fifth of a second. A blow
+  that ends with the enemy's death swings out, and a face turns grim over an eighth of a second and stays so for a
+  second and a half after the fight.
+- **The men on foot are 15 percent larger**, so a helmet is as high as any other people's helmet. The equites were
+  tall enough already.
+- **Militia and archers have smaller heads.** Cap and hair took up a quarter more room than a helmet.
+- **The equites have a rider's body**: a slimmer trunk, thinner arms, legs along the pony's flanks.
+
 ## Build 1531: smaller heads, arms in step, and a pony with knees (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the

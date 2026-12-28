@@ -56,7 +56,7 @@ const MOVES = [['idle', {}], ['walk', { stepWeight: 1, gait: 0, going: 6 }], ['w
 const pose = (key, anim, t, o) => U.pose(F.WHO[key].mount ? 'cavalry' : 'swordsman', anim, t, .3, { figure: key, stepWeight: 0, gait: 0, charge: 0, strike: null, ready: 0, beat: 0, horsePhase: 0, going: 0, ...o });
 test('every bone of a figure is moved, in every pose', () => {
     for (const key of KEYS) {
-        const bones = new Set(F.build(1, key).flatMap(g => g.bones || [g.bone]).filter(Boolean)); assert.ok(bones.size >= 8, key + ': ' + [...bones]);
+        const bones = new Set(scope.EngineMesh.cardFigure(key, 1).names.filter(Boolean)); assert.ok(bones.size >= 7, key + ': ' + [...bones]);
         for (const [anim, o] of MOVES) for (const t of [0, .37, 1.9]) {
             const m = pose(key, anim, t, o).mats;
             for (const b of bones) assert.ok(m[b], key + ' ' + anim + ': nothing moves ' + b);
@@ -69,10 +69,10 @@ test('every bone of a figure is moved, in every pose', () => {
 // at 273 pixels of the card a second. A man covers 6 units a second at 1x and 12 at 2x.
 test('at double speed a figure takes fewer than four steps a second, and its head sails along', () => {
     const track = (key, v, gait) => {       // two seconds of the head's height and side, in the card's pixels
-        const mount = F.WHO[key].mount, out = [], up = mount ? F.SEAT[0] : 0;
+        const mount = F.WHO[key].mount, out = [], up = mount ? F.SEAT[0] : 0, S = F.S * E.size(key);
         for (let i = 0; i < 240; i++) {
             const s = i / 120, r = pose(key, 'walk', s, { stepWeight: 1, gait, going: v, beat: v * s * 2 * Math.PI / E.stride(v), horsePhase: v * s / E.cycle(v) }), m = r.mats.head, y = 230 + up;
-            out.push([(m[4] * y * F.S + m[12]) / F.S, (m[5] * y * F.S + m[13] + r.bob) / F.S]);
+            out.push([(m[4] * y * S + m[12]) / S, (m[5] * y * S + m[13] + r.bob) / S]);
         }
         const fast = j => Math.max(...out.slice(1).map((p, i) => Math.abs(p[j] - out[i][j]) * 120)), span = j => Math.max(...out.map(p => p[j])) - Math.min(...out.map(p => p[j]));
         return { side: fast(0), up: fast(1), rise: span(1) };
@@ -83,7 +83,7 @@ test('at double speed a figure takes fewer than four steps a second, and its hea
 });
 
 // Where a point of the shape stands in a pose, in the card's pixels.
-const placed = (m, p, r) => [0, 1, 2].map(i => (m[i] * p[0] * F.S + m[4 + i] * p[1] * F.S + m[8 + i] * p[2] * F.S + m[12 + i]) / F.S + (i === 1 ? (r.bob || 0) / F.S : 0));
+const placed = (m, p, r, S = F.S) => [0, 1, 2].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + (m[12 + i] + (i === 1 ? r.bob || 0 : 0)) / S);
 
 // The first walk had every arm a quarter of a cycle beside its foot, which looks wrong to anybody
 // and nobody can say why. An arm goes forward with the foot of the other side.
@@ -94,7 +94,7 @@ test('each arm swings with the foot of the other side', () => {
     };
     for (const key of KEYS.filter(k => !F.WHO[k].mount)) for (const gait of [0, 2]) {
         const hand = { L: [], R: [] }, foot = { L: [], R: [] };
-        for (let i = 0; i < 48; i++) { const r = pose(key, 'walk', 0, { stepWeight: 1, gait, beat: i / 48 * 2 * Math.PI }); for (const [k, x] of [['L', 1], ['R', -1]]) { hand[k].push(placed(r.mats['arm' + k], [92 * x, 96, 8], r)[2]); foot[k].push(placed(r.mats['foot' + k], [41 * x, 10, 0], r)[2]); } }
+        for (let i = 0; i < 48; i++) { const r = pose(key, 'walk', 0, { stepWeight: 1, gait, beat: i / 48 * 2 * Math.PI }); for (const [k, x] of [['L', 1], ['R', -1]]) { hand[k].push(placed(r.mats['arm' + k], [92 * x, 96, 8], r, F.S * E.TALL)[2]); foot[k].push(placed(r.mats['foot' + k], [41 * x, 10, 0], r, F.S * E.TALL)[2]); } }
         for (const k of ['L', 'R']) { const d = lag(hand[k], foot[k]); assert.ok(d > 145 && d < 215, key + ' gait ' + gait + ', ' + k + ': ' + d.toFixed(0) + ' degrees'); }
     }
 });
@@ -123,14 +123,68 @@ test('a pony bends its knees, and keeps its hooves on the ground and its legs in
 });
 
 // An army that wears one face is eerie. Each man has one of three, always the same, and all of them
-// the same grim one in a fight; whatever is not worn is put away inside the head.
+// the same grim one in a fight. Nothing of it happens in one picture.
 test('three friendly faces, one to a man, and one for a fight', () => {
-    const FACES = ['calm', 'calm2', 'calm3', 'fight'], worn = (ph, t, o) => { const m = U.pose('swordsman', 'walk', t, ph, { figure: 'roman/legionary', stepWeight: 1, gait: 1, charge: 0, strike: null, ready: 0, beat: t, going: 9, ...o }).mats; return FACES.filter(f => Math.hypot(m[f][0], m[f][1], m[f][2]) > .9); };
-    const seen = { calm: 0, calm2: 0, calm3: 0 };
-    for (let i = 0; i < 60; i++) {
-        const ph = i * 1.37 % 6.28, w = worn(ph, 0, {});           // the phases the game hands out
-        assert.equal(w.length, 1); seen[w[0]]++;
-        assert.deepEqual(worn(ph, 3.3, {}), w, 'he keeps his face'); assert.deepEqual(worn(ph, 1, { charge: 1 }), ['fight']);
+    for (const key of KEYS) {
+        const seen = new Map(), { W, H, rects } = F.SHEETS.roman, bare = F.WHO[key].cap ? '.bare' : '';
+        for (let i = 0; i < 60; i++) { const f = E.face(key, i * 1.37 % 6.28); seen.set(f, (seen.get(f) || 0) + 1); }        // the phases the game hands out
+        assert.equal(seen.size, 3, key); for (const n of seen.values()) assert.ok(n >= 12, key + ': one face on ' + n + ' of 60');
+        const place = (f, i) => [f.at[0] + f.to[i], f.at[1] + f.to[i + 1]].map((x, j) => Math.round(x * [W, H][j]));
+        assert.deepEqual([...seen.keys()].map(f => place(f, 0).join()).sort(), ['calm', 'calm2', 'calm3'].map(n => rects[n + bare].slice(0, 2).join()).sort(), key);
+        for (const f of seen.keys()) assert.equal(place(f, 2).join(), rects['fight' + bare].slice(0, 2).join());
+        const own = scope.EngineMesh.cardFigure(key, 1), n = own.positions.length / 3; let on = 0;
+        for (let i = 0; i < n; i++) { const [u, v] = [own.uvs[i * 2], own.uvs[i * 2 + 1]], at = E.face(key, 0).at; if (u >= at[0] - 1e-6 && v >= at[1] - 1e-6 && u <= at[2] + 1e-6 && v <= at[3] + 1e-6) on++; }
+        assert.ok(on > 50 && on < 200, key + ' has one face: ' + on + ' points of ' + n);
     }
-    for (const [f, n] of Object.entries(seen)) assert.ok(n >= 12, f + ' on ' + n + ' of 60');
+});
+
+const DT = 1 / 60, wrap = a => Math.abs(a - 2 * Math.PI * Math.round(a / (2 * Math.PI)));
+test('a figure is seen to turn round, quickly and without swinging past', () => {
+    for (const by of [Math.PI, -Math.PI, 2.5, -1.9, .4]) {
+        const ue = { want: by }; let dir = 0, most = 0, half = 0, t = 0;
+        while (t < .6) { const d = E.turn(ue, dir, DT); most = Math.max(most, wrap(d - dir)); dir = d; t += DT; if (!half && wrap(by - dir) < Math.abs(by) / 2) half = t; }
+        assert.ok(wrap(by - dir) < .02, 'he gets there'); assert.ok(most < .42, by + ': ' + most.toFixed(2) + ' in one picture');
+        assert.ok(half < .14, 'and does not walk backwards for long: ' + half.toFixed(2)); assert.ok(wrap(E.turn(ue, 1, 0) - 1) < 1e-9, 'a second camera turns nobody');
+    }
+    const ue = { want: 0 }; let dir = 0;                 // one stray step to the side does not spin him
+    for (let i = 0; i < 30; i++) { ue.want = i === 5 ? Math.PI : 0; dir = E.turn(ue, dir, DT); assert.ok(wrap(dir) < .35, 'at ' + i + ': ' + dir); }
+});
+
+test('no pose, no weapon and no face jumps from one picture to the next', () => {
+    const far = (a, b) => { let n = 0; for (const k in a) if (k !== 'arrow' && a[k].length === 16) for (const p of [[0, 0, 0], [0, 1, 0], [.5, .8, .3]]) { const q = m => [0, 1, 2].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]); n = Math.max(n, Math.hypot(...q(a[k]).map((x, i) => x - q(b[k])[i]))); } return n; };
+    for (const key of KEYS) for (const [from, to] of [[['attack', { strike: .995, ready: 1 }], ['walk', { stepWeight: 1, gait: 2, going: 12 }]], [['walk', { stepWeight: 1, gait: 2, going: 12 }], ['attack', { strike: .9, ready: 1 }]]]) {
+        const ue = {}, copy = r => Object.fromEntries(Object.entries(r.mats).map(([k, m]) => [k, m.slice()]));
+        const a = copy(E.settle(ue, pose(key, from[0], 1, from[1]), DT, false)), raw = pose(key, to[0], 1, to[1]), jump = far(a, raw.mats); let last = a;
+        for (let i = 0; i < 20; i++) { const b = copy(E.settle(ue, pose(key, to[0], 1, to[1]), DT, i === 0)); const step = far(last, b); assert.ok(step < .16 * jump + 1e-6, key + ' ' + to[0] + ' picture ' + i + ': ' + step.toFixed(3) + ' of ' + jump.toFixed(3)); last = b; }
+        assert.ok(far(last, raw.mats) < 1e-5, key + ' ends in the pose the rules ask for');
+    }
+    const ue = {}; let last = E.mood(ue, false, DT), t = 0;
+    const until = (war, done) => { t = 0; while (!done(ue.mood) && t < 5) { const m = E.mood(ue, war, DT); assert.ok(Math.abs(m - last) < .2); last = m; t += DT; } return t; };
+    assert.ok(until(true, m => m === 1) < .2, 'grim soon'); assert.ok(until(false, m => m < 1) > 1.2, 'and for a while'); assert.ok(until(false, m => m === 0) < .5);
+});
+
+// What a figure measures in the game, from its finished mesh: heights, and the room a head takes up.
+const mesh = key => scope.EngineMesh.cardFigure(key, 1), span = (key, bones, i) => { const m = mesh(key), v = m.names.map((n, j) => bones(n) ? m.positions[j * 3 + i] : null).filter(x => x !== null); return [Math.min(...v), Math.max(...v)]; };
+test('a man on foot is as tall as the old models, helmet to helmet, and no head is the biggest for want of one', () => {
+    const skull = n => n === 'head' || n === 'calm', top = key => span(key, skull, 1)[1];     // not the tip of a pilum
+    for (const key of foot) assert.ok(top(key) > 1.68 && top(key) < 2.15, key + ' is ' + top(key).toFixed(2) + ' tall');
+    // room: slice by slice, without crest and feather, at the size it is drawn
+    const room = key => {
+        const P = F.build(1, key).filter(g => (g.bone === 'head' || g.bone === 'calm') && !/crest|feather/.test(g.name)).flatMap(g => g.P), wide = (L, i) => Math.max(...L.map(p => p[i])) - Math.min(...L.map(p => p[i]));
+        let v = 0; for (let y = 150; y < 330; y += 4) { const L = P.filter(p => Math.abs(p[1] - y) < 8); if (L.length > 3) v += wide(L, 0) * wide(L, 2); }
+        return v * (F.WHO[key].cap ? E.BARE : E.HEAD) ** 3;
+    };
+    const least = Math.min(...foot.filter(k => !F.WHO[k].cap).map(room));
+    for (const key of foot.filter(k => F.WHO[k].cap)) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of the smallest helmet');
+});
+
+test('a rider is no foot soldier on a horse: a flatter trunk and thinner arms', () => {
+    const deep = key => { const [a, b] = span(key, n => n === 'body', 2); return (b - a) / E.size(key); };
+    for (const key of mounted) assert.ok(deep(key) < .85 * deep('roman/legionary'), key + ': ' + deep(key).toFixed(2));
+});
+
+// The painted figures are lit by the same sun as the rest: no lamp of their own.
+test('no painted figure shines by itself', () => {
+    const s = read('js/engine/atmosphere.js'), own = s.match(/mix\(uTint\*([\d.]+) \+ 0\.03, vec3\(([\d.]+)\)/), sun = s.match(/painted \? ([\d.]+) \+ ([\d.]+)\*max\(/);
+    assert.ok(own && +own[2] <= 1 && +own[1] <= 1.4, 'no brighter than it is painted'); assert.ok(sun && +sun[1] <= .25 && +sun[1] + +sun[2] <= 1.2, 'and dark on the side away from the sun');
 });

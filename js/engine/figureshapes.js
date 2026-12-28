@@ -218,17 +218,35 @@
         const band = [[-9, -1], [-7.5, 3], [0, 4.6], [7.5, 3], [9, -1]];
         half({ name: 'strap', w: 84, h: 22, k: 1.2, cols: N(7, 4), v: [0, .1, .5, .9, 1], keep: true, noocc: true, bone: 'horse', shine: .8, at: (u, j) => { const a = u * PI / 2, z = 48 + 60.5 * Math.cos(a), y = lerp(110, 148, u) - band[j][0], x = u === 0 ? 0 : flank(y, Math.min(z, 105)); return [x + band[j][1] * Math.sin(a), y, z + band[j][1] * Math.cos(a) * .8]; } });
         ball('phalera', big([0, 109, 108]), [0, -.05, 1], 14 * H, { bone: 'horse', deep: .5, big: true, noocc: true });
-        for (const s of [-1, 1]) sweep('rein' + s, [[27 * s, 172, 142], [37 * s, 160, 118], [40 * s, 158, 92], [37 * s, 176, 66], [30 * s + 6, 200, 50], [30, 222, 42]].map(big), Array(6).fill(2.6 * H), { chart: 'rein', w: 18, h: 90, c: 5, c2: 3, keep: near, bone: 'horse', bones: (u, j) => ['poll', 'poll', 'poll', 'horse', 'body', 'body'][j], src: (q, t) => ['equites:L', lerp(-116, -76, t) , lerp(154, 157, t) + q * 2.4] });
+        for (const s of [-1, 1]) sweep('rein' + s, [[27 * s, 172, 142], [37 * s, 160, 118], [40 * s, 158, 92], [37 * s, 172, 64], [30 * s + 6, 192, 46], [30, 211, 34]].map(big), Array(6).fill(2.6 * H), { chart: 'rein', w: 18, h: 90, c: 5, c2: 3, keep: near, bone: 'horse', bones: (u, j) => ['poll', 'poll', 'poll', 'horse', 'body', 'body'][j], src: (q, t) => ['equites:L', lerp(-116, -76, t) , lerp(154, 157, t) + q * 2.4] });
         // the rider's bare knees, between his skirt and his boots
-        for (const s of [1]) sweep('knee', [[56, 60, 8], [72, 53, 16], [84, 42, 24], [86, 30, 26]].map(p => [p[0], p[1] + SEAT[0] - LIFT * H, p[2] + SEAT[1] + 18]), [17, 16.5, 15, 14], { chart: 'knee', w: 60, h: 40, c: 7, c2: 5, A: [0, 0, 1], keep: true, bone: 'horse', mirror: true, src: () => ['archer:L', -30, 192] });
+        for (const s of [1]) sweep('knee', [[44, 58, 0], [59, 51, 6], [71, 40, 12], [77, 26, 14]].map(p => [p[0], p[1] + SEAT[0] - LIFT * H, p[2] + SEAT[1] + 18]), [15, 16.5, 16.8, 16], { chart: 'knee', w: 60, h: 40, c: 7, c2: 5, A: [0, 0, 1], keep: true, bone: 'horse', mirror: true, src: () => ['archer:L', -30, 192] });
     }
     // The rider is a man on foot, lifted into the saddle, his boots at the pony's sides.
     function mount(list) {
         for (const g of list) {
-            if (/^foot/.test(g.bone)) { const s = g.bone === 'footR' ? -1 : 1; g.P = g.P.map(p => [86 * s + (p[0] - 41 * s) * .64, (p[1] < 41 ? p[1] : 41 + (p[1] - 41) * .12) * 1.42 + 117 + LIFT * H, p[2] * .74 + 25]); g.bone = 'horse'; }
+            if (/^foot/.test(g.bone)) { const s = g.bone === 'footR' ? -1 : 1; g.P = g.P.map(p => [77 * s + (p[0] - 41 * s) * .66 + p[2] * .17 * s, (p[1] < 41 ? p[1] : 41 + (p[1] - 41) * .12) * 1.26 + 109 + LIFT * H, p[2] * .71 + 14]); g.bone = 'horse'; }
             else { g.P = g.P.map(p => [p[0], p[1] + SEAT[0], p[2] + SEAT[1]]); g.down = (g.down || 0) - SEAT[0]; g.back = -SEAT[1]; }
         }
     }
+    // A rider is no man on foot put into a saddle. His card has him as broad, but a third flatter
+    // from front to back, a little shorter, with slimmer arms bent at the elbow. He is painted in
+    // the men's shapes and brought into his own here, piece by piece.
+    const ARM = { s: [61, 149, 6], d: norm([29, -52, 3]) }, RIDER = { shoulder: [52, 137, 2], hand: [79.3, 88, 1], neck: 154, cape: [-13, 24] };
+    const TRIM = [[44, 1.14, .80], [62, 1.06, .72], [84, .95, .62], [104, .89, .64], [124, .88, .64], [146, .91, .59], [170, .92, .68]], STUB = [[-3, .76], [20, .78], [33, .74], [38, .62], [48, .60], [58, .88], [75, .90]];
+    const lower = y => y < 44 ? y : 44 + (y - 44) * .9;
+    RIDER.trim = (P, NN, bone) => {
+        const M = [], side = bone === 'armR' ? -1 : 1, limb = /^arm/.test(bone);
+        const Q = P.map((p, i) => {
+            const y = p[1] - SEAT[0], z = p[2] - SEAT[1];
+            if (!limb) { const [kx, kz] = key(TRIM, y); if (NN) M.push(norm([NN[i][0] / kx, NN[i][1] / .9, NN[i][2] / kz])); return [p[0] * kx, lower(y) + SEAT[0], z * kz + SEAT[1]]; }
+            if (NN) M.push(NN[i]);
+            const r = [p[0] * side - ARM.s[0], y - ARM.s[1], z - ARM.s[2]], t = dot(r, ARM.d), k = key(STUB, t)[0], q = r.map((v, m) => RIDER.shoulder[m] + ARM.d[m] * t * 1.12 + (v - ARM.d[m] * t) * k);
+            return [q[0] * side, q[1] + SEAT[0], q[2] - 9 * Math.sin(PI * cl(t / 66)) + SEAT[1]];
+        });
+        return { P: Q, NN: M };
+    };
+
     // ---------- what they carry ----------
     // All of it stands upright through the hand as the arm hangs, (PIL[0], GRIP, PIL[1]) and for the
     // left hand mirrored, and is turned from there by the pose. The painting is taken along each
@@ -289,7 +307,7 @@
     const cape = q => { const cols = q > .8 ? 9 : q > .4 ? 6 : 4, rows = q > .8 ? 6 : q > .4 ? 5 : 3, P = [], T = [], H = [], I = [], n = (cols + 1) * (rows + 1); for (const b of [0, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const u = 1 - i / cols * 2, c = j / rows, p = capeAt(u, c); P.push([p[0], p[1], p[2] + (b ? 1.6 : 0)]); T.push([i / cols, c]); H.push(c); }
         for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, d = a + cols + 1, e = d + 1; I.push([a, d, b], [b, d, e], [a + n, b + n, d + n], [b + n, e + n, d + n]); } return { P, T, H, I, inner: n }; };
     const capeSurface = (x, y) => { let c = (CAPE.y - y) / CAPE.L; const u = x / lerp(50, 78, Math.pow(cl(c), .7)); return { p: capeAt(u, c), c }; };
-    root.CardFigure = { S, H, SEAT, LEGS, HEADED, build, cape, capeSurface, CAPE, CHEST, CAPEBADGE, BADGE_R, CAPE_R, PIL, SH, norm, cross, WHO, VEST, backBadge, badgeZ };
+    root.CardFigure = { S, H, SEAT, LEGS, HEADED, RIDER, build, cape, capeSurface, CAPE, CHEST, CAPEBADGE, BADGE_R, CAPE_R, PIL, SH, norm, cross, WHO, VEST, backBadge, badgeZ };
     // One sheet for a whole people: shelves, tallest first. tools/figures/export.cjs lays it out
     // once and writes down where everything went (figuresheets.js).
     root.CardFigure.layout = (who, W = 2048, D = 1.4) => {
