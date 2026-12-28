@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1533: slimmer Romans who do not waddle (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the
+seven Roman foot soldiers of build 1530.
+
+- **Their trunks are a fifth narrower**, across and deep, arms and boots an eighth thinner. A trunk is now about as
+  wide as the face above it, as on the channel's thumbnails; an archer's was a third wider.
+- **They walk without rocking from side to side.** On the march a man leaned 3.6 degrees over each foot, on very
+  short legs. It is less than half a degree now, and the trunk twists a third as much.
+- The elite archer's quiver hangs on his cape and no longer in the air behind it, and the pilum is carried with its
+  point a little outwards, clear of the crest.
+
 ## Build 1532: the Romans in the same light and at the same height as everyone else (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the

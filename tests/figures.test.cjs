@@ -178,9 +178,34 @@ test('a man on foot is as tall as the old models, helmet to helmet, and no head 
     for (const key of foot.filter(k => F.WHO[k].cap)) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of the smallest helmet');
 });
 
+// The build of the men on the channel's thumbnails: a trunk about as wide as the face, not a barrel.
+test('the men on foot are slim, and do not waddle', () => {
+    const across = (key, bone, lo, hi) => { const m = mesh(key), k = F.S * E.size(key), v = m.names.map((n, j) => n === bone && m.positions[j * 3 + 1] / k > lo && m.positions[j * 3 + 1] / k < hi ? m.positions[j * 3] / k : null).filter(x => x !== null); return Math.max(...v) - Math.min(...v); };
+    for (const key of foot) {
+        const wide = across(key, 'body', 80, 118), face = across(key, 'head', 185, 210);
+        assert.ok(wide < 1.08 * face, key + ': trunk ' + wide.toFixed(0) + ', head ' + face.toFixed(0)); assert.ok(wide > .65 * face, key + ' is no stick');
+        for (const [gait, going] of [[0, 6], [2, 12]]) {
+            const x = [], lean = [];
+            for (let i = 0; i < 120; i++) { const m = U.pose('swordsman', 'walk', 1, .3, { figure: key, stepWeight: 1, gait, going, charge: 0, strike: null, ready: 0, beat: i / 120 * 2 * Math.PI, horsePhase: 0 }).mats, k = F.S * E.size(key); x.push((m.head[4] * 250 * k + m.head[12]) / k); lean.push(Math.abs(Math.atan2(m.body[4], m.body[5])) * 180 / Math.PI); }
+            assert.ok(Math.max(...lean) < 1, key + ' leans ' + Math.max(...lean).toFixed(1) + ' degrees sideways'); assert.ok(Math.max(...x) - Math.min(...x) < 4, key + ': his head goes ' + (Math.max(...x) - Math.min(...x)).toFixed(1) + ' from side to side');
+        }
+    }
+});
+
+test('the pilum carried on the march stays clear of the crest', () => {
+    const key = 'roman/legionary', m = mesh(key), k = F.S * E.size(key), of = n => m.names.flatMap((b, j) => b === n ? [[0, 1, 2].map(i => m.positions[j * 3 + i])] : []), head = of('head'), pole = of('pilum');
+    const go = (M, p) => [0, 1, 2].map(i => M[i] * p[0] + M[4 + i] * p[1] + M[8 + i] * p[2] + M[12 + i]), mid = i => pole.reduce((n, p) => n + p[i], 0) / pole.length, ys = pole.map(p => p[1]);
+    for (let n = 0; n < 160; n++) {
+        const t = n * .27, r = U.pose('swordsman', 'walk', t, .3 + n % 7, { figure: key, stepWeight: 1, gait: 2, going: 12, charge: 0, strike: null, ready: 0, beat: t * 7, horsePhase: 0 }).mats;
+        const a = go(r.pilum, [mid(0), Math.min(...ys), mid(2)]), d = go(r.pilum, [mid(0), Math.max(...ys), mid(2)]).map((x, i) => x - a[i]), L = d.reduce((s, x) => s + x * x, 0);
+        for (const p of head) { const q = go(r.head, p), u = Math.max(0, Math.min(1, q.reduce((s, x, i) => s + (x - a[i]) * d[i], 0) / L)); assert.ok(Math.hypot(...q.map((x, i) => x - a[i] - d[i] * u)) / k > 4, 'the shaft is in the helmet at ' + t.toFixed(1)); }
+    }
+});
+
 test('a rider is no foot soldier on a horse: a flatter trunk and thinner arms', () => {
     const deep = key => { const [a, b] = span(key, n => n === 'body', 2); return (b - a) / E.size(key); };
-    for (const key of mounted) assert.ok(deep(key) < .85 * deep('roman/legionary'), key + ': ' + deep(key).toFixed(2));
+    const z = F.build(1, 'roman/legionary').filter(g => g.bone === 'body').flatMap(g => g.P.map(p => p[2])), card = (Math.max(...z) - Math.min(...z)) * F.S;     // the trunk as on the card
+    for (const key of mounted) assert.ok(deep(key) < .85 * card, key + ': ' + deep(key).toFixed(2) + ' of ' + card.toFixed(2));
 });
 
 // The painted figures are lit by the same sun as the rest: no lamp of their own.

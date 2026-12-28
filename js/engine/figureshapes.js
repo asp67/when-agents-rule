@@ -233,6 +233,27 @@
     // from front to back, a little shorter, with slimmer arms bent at the elbow. He is painted in
     // the men's shapes and brought into his own here, piece by piece.
     const ARM = { s: [61, 149, 6], d: norm([29, -52, 3]) }, RIDER = { shoulder: [52, 137, 2], hand: [79.3, 88, 1], neck: 154, cape: [-13, 24] };
+    // The men on foot are slimmer than on their cards: trunk and skirt by a fifth all round, till the
+    // trunk is hardly wider than the head, as on the channel's thumbnails (asp67, 28 December 2026).
+    // A man in a cap has the smaller head and the narrower waist. What is round stays round and only
+    // comes along; arms and boots are thinner by an eighth and move in, the shield with them.
+    const SLIM = [[40, .80], [90, .79], [125, .81], [148, .85], [175, .88]], MAN = { shoulder: [48, 149, 4], hand: [72.3, 105.3, 6.5], neck: 168, foot: 33, shield: [-12, 0, -12], cape: 12, wide: .84 };
+    const slim = (wear, y) => key(SLIM, y)[0] * (wear.cap ? .95 : 1);
+    MAN.shift = (at, wear) => { const k = slim(wear, at[1]) - 1; return [at[0] * k, 0, at[2] * k]; };
+    MAN.trim = (g, wear) => {
+        const by = d => ({ P: g.P.map(p => [p[0] + d[0], p[1] + d[1], p[2] + d[2]]), NN: g.NN }), side = /L$/.test(g.bone) ? 1 : -1;
+        if (/^arm[LR]$/.test(g.bone)) return { NN: g.NN, P: g.P.map(p => { const r = [p[0] * side - ARM.s[0], p[1] - ARM.s[1], p[2] - ARM.s[2]], t = dot(r, ARM.d), q = r.map((v, i) => MAN.shoulder[i] + ARM.d[i] * t + (v - ARM.d[i] * t) * .87); return [q[0] * side, q[1], q[2]]; }) };
+        if (/^foot[LR]$/.test(g.bone)) return { NN: g.NN, P: g.P.map(p => [MAN.foot * side + (p[0] - 41 * side) * .87, p[1], p[2] * .9]) };
+        if (g.bone === 'shield') return by(MAN.shield);
+        if (g.bone !== 'body') return g;
+        if (g.name === 'medal') return by(MAN.shift([0, wear.scarf ? CHEST : VEST, badgeZ(wear, 0)], wear));
+        if (/^(quiver|stem|flight)/.test(g.name)) { const d = MAN.shift(MAN.back(wear), wear); return by(wear.cape ? [d[0] + 12, 0, d[2] + 8] : d); }       // over a cape it hung in the air
+        if (g.name === 'backring') return by(MAN.shift(MAN.back(wear), wear));
+        if (/^(buckle|clasp)/.test(g.name)) return by(MAN.shift([0, 1, 2].map(i => g.P.reduce((n, p) => n + p[i], 0) / g.P.length), wear));
+        const K = g.P.map(p => slim(wear, p[1]));
+        return { P: g.P.map((p, i) => [p[0] * K[i], p[1], p[2] * K[i]]), NN: g.NN.map((n, i) => norm([n[0] / K[i], n[1], n[2] / K[i]])) };
+    };
+    MAN.back = wear => { const b = backBadge(wear); return b.at(0, 0, 0); };
     const TRIM = [[44, 1.14, .80], [62, 1.06, .72], [84, .95, .62], [104, .89, .64], [124, .88, .64], [146, .91, .59], [170, .92, .68]], STUB = [[-3, .76], [20, .78], [33, .74], [38, .62], [48, .60], [58, .88], [75, .90]];
     const lower = y => y < 44 ? y : 44 + (y - 44) * .9;
     RIDER.trim = (P, NN, bone) => {
@@ -303,11 +324,11 @@
                 sweep('flight' + i, [p(L + 10 + h), p(L + 16 + h), p(L + 34 + h), p(L + 42 + h)], [[1.6, 1.4], [7, 2.8], [7.4, 2.8], [1.4, 1]], { chart: gilt ? 'fletch.gilt' : 'fletch', w: 16, h: 34, k: 1.2, c: 5, c2: 4, keep: true, A: side.map((x, k) => x * Math.cos(w * .7) + out[k] * Math.sin(w * .7)), bone: 'body', src: gilt ? (s, t) => along('elite_archer:B', [59.5, 182], [70, 211], [[0, 1.5], [.25, 6], [.7, 6.4], [1, 1.5]])(s, t) : fletch }); } }
     }
     // The cape, from under the scarf to the calves, and the round field for the badge on it.
-    const CAPE = { y: 150, z: -61, L: 122 }, capeAt = (u, c) => { const w = lerp(50, 78, Math.pow(c, .7)), x = u * w * (1 - .05 * c * c * u * u), f = 4.6 * Math.cos(u * PI * 3) * smooth(c * 1.3 - .25); return [x, CAPE.y - CAPE.L * c * (1 - (.03 * u * u + .11 * u ** 6) * c), CAPE.z - 8 * c + 20 * u * u * (1 - .35 * c) - f]; };
-    const cape = q => { const cols = q > .8 ? 9 : q > .4 ? 6 : 4, rows = q > .8 ? 6 : q > .4 ? 5 : 3, P = [], T = [], H = [], I = [], n = (cols + 1) * (rows + 1); for (const b of [0, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const u = 1 - i / cols * 2, c = j / rows, p = capeAt(u, c); P.push([p[0], p[1], p[2] + (b ? 1.6 : 0)]); T.push([i / cols, c]); H.push(c); }
+    const CAPE = { y: 150, z: -61, L: 122 }, capeAt = (u, c, wide = 1) => { const w = wide * lerp(50, 78, Math.pow(c, .7)), x = u * w * (1 - .05 * c * c * u * u), f = 4.6 * Math.cos(u * PI * 3) * smooth(c * 1.3 - .25); return [x, CAPE.y - CAPE.L * c * (1 - (.03 * u * u + .11 * u ** 6) * c), CAPE.z - 8 * c + 20 * u * u * (1 - .35 * c) - f]; };
+    const cape = (q, wide) => { const cols = q > .8 ? 9 : q > .4 ? 6 : 4, rows = q > .8 ? 6 : q > .4 ? 5 : 3, P = [], T = [], H = [], I = [], n = (cols + 1) * (rows + 1); for (const b of [0, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const u = 1 - i / cols * 2, c = j / rows, p = capeAt(u, c, wide); P.push([p[0], p[1], p[2] + (b ? 1.6 : 0)]); T.push([i / cols, c]); H.push(c); }
         for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, d = a + cols + 1, e = d + 1; I.push([a, d, b], [b, d, e], [a + n, b + n, d + n], [b + n, e + n, d + n]); } return { P, T, H, I, inner: n }; };
-    const capeSurface = (x, y) => { let c = (CAPE.y - y) / CAPE.L; const u = x / lerp(50, 78, Math.pow(cl(c), .7)); return { p: capeAt(u, c), c }; };
-    root.CardFigure = { S, H, SEAT, LEGS, HEADED, RIDER, build, cape, capeSurface, CAPE, CHEST, CAPEBADGE, BADGE_R, CAPE_R, PIL, SH, norm, cross, WHO, VEST, backBadge, badgeZ };
+    const capeSurface = (x, y, wide = 1) => { let c = (CAPE.y - y) / CAPE.L; const u = x / wide / lerp(50, 78, Math.pow(cl(c), .7)); return { p: capeAt(u, c, wide), c }; };
+    root.CardFigure = { S, H, SEAT, LEGS, HEADED, RIDER, MAN, build, cape, capeSurface, CAPE, CHEST, CAPEBADGE, BADGE_R, CAPE_R, PIL, SH, norm, cross, WHO, VEST, backBadge, badgeZ };
     // One sheet for a whole people: shelves, tallest first. tools/figures/export.cjs lays it out
     // once and writes down where everything went (figuresheets.js).
     root.CardFigure.layout = (who, W = 2048, D = 1.4) => {

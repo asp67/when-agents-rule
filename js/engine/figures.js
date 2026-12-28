@@ -44,18 +44,18 @@
     const figure = (key, q) => once(key + q, () => {
         const P = [], N = [], T = [], X = [], names = [];
         const wear = WHO[key], [sy, sz] = wear.mount ? F.SEAT : [0, 0], neck = [0, (wear.scarf ? 166 : 156) + sy, sz], k = wear.cap ? E.BARE : E.HEAD, down = wear.mount ? F.RIDER.neck - 168 : 0;
-        const fit = g => F.HEADED.includes(g.bone) ? { P: g.P.map(p => p.map((x, i) => neck[i] + (x - neck[i]) * k + (i === 1 ? down : 0))), NN: g.NN } : wear.mount && !g.bones && /^(body|arm)/.test(g.bone) ? F.RIDER.trim(g.P, g.NN, g.bone) : g;
+        const fit = g => F.HEADED.includes(g.bone) ? { P: g.P.map(p => p.map((x, i) => neck[i] + (x - neck[i]) * k + (i === 1 ? down : 0))), NN: g.NN } : !wear.mount ? F.MAN.trim(g, wear) : !g.bones && /^(body|arm)/.test(g.bone) ? F.RIDER.trim(g.P, g.NN, g.bone) : g;
         for (const g of F.build(q, key)) { if (/^(calm\d|fight)$/.test(g.bone)) continue; const o = P.length, s = fit(g);     // one face; which, the shader says (E.face)
             P.push(...s.P); N.push(...s.NN); T.push(...g.T.map(t => onSheet(key, g.chart || g.name, t))); for (const t of g.I) X.push(t.map(i => i + o)); for (let i = 0; i < g.P.length; i++) names.push(g.bones ? g.bones[i] : g.bone === 'calm' ? 'head' : g.bone); }
         return pack(key, P, N, T, X, { names });
     });
     // The cape, with the gilt ring round the badge lying on the cloth and bending with it.
     // where the rider sits, or nothing for a man on foot
-    const seat = key => WHO[key].mount ? F.SEAT : [0, 0], drape = key => seat(key).map((x, i) => x + (WHO[key].mount ? F.RIDER.cape[i] : 0)), lift = (key, P) => { const [y, z] = drape(key); return y ? P.map(p => [p[0], p[1] + y, p[2] + z]) : P; };
+    const seat = key => WHO[key].mount ? F.SEAT : [0, 0], drape = key => WHO[key].mount ? F.SEAT.map((x, i) => x + F.RIDER.cape[i]) : [0, F.MAN.cape], lift = (key, P) => { const [y, z] = drape(key); return P.map(p => [p[0], p[1] + y, p[2] + z]); }, wideOf = key => WHO[key].mount ? 1 : F.MAN.wide;
     const cape = (key, q) => once(key + 'cape' + q, () => {
-        const c = F.cape(q), P = [...c.P], T = c.T.map(t => onSheet(key, WHO[key].cape, t)), H = [...c.H], n = q > .8 ? 18 : 10, o = P.length;
+        const c = F.cape(q, wideOf(key)), P = [...c.P], T = c.T.map(t => onSheet(key, WHO[key].cape, t)), H = [...c.H], n = q > .8 ? 18 : 10, o = P.length;
         for (let j = 0; j < 3; j++) for (let i = 0; i <= n; i++) {
-            const a = i / n * 2 * PI, r = F.CAPE_R + [-1.2, 1.6, 4.4][j], s = F.capeSurface(r * Math.sin(a), F.CAPEBADGE + r * Math.cos(a));
+            const a = i / n * 2 * PI, r = F.CAPE_R + [-1.2, 1.6, 4.4][j], s = F.capeSurface(r * Math.sin(a), F.CAPEBADGE + r * Math.cos(a), wideOf(key));
             P.push([s.p[0], s.p[1], s.p[2] - [1.4, 3.2, .4][j]]); H.push(s.c); T.push(onSheet(key, 'gold', [.05 + .9 * Math.abs(i / n * 2 % 2 - 1), [.75, .02, .4][j]]));
         }
         const X = [...c.I, ...disc(o, n, 2, true)];
@@ -68,11 +68,12 @@
         const R = cloth ? F.CAPE_R : b ? b.r : F.BADGE_R, y0 = wear.scarf ? F.CHEST : F.VEST, n = 20, rows = cloth ? 3 : b ? 2 : 1;
         for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
             const a = i / n * 2 * PI, r = R * j / rows, x = r * Math.sin(a), y = r * Math.cos(a);
-            if (cloth) { const s = F.capeSurface(x, F.CAPEBADGE + y); P.push([s.p[0], s.p[1], s.p[2] - 1.3]); H.push(s.c); }
+            if (cloth) { const s = F.capeSurface(x, F.CAPEBADGE + y, wideOf(key)); P.push([s.p[0], s.p[1], s.p[2] - 1.3]); H.push(s.c); }
             else P.push(b ? b.at(x, y, 1.2) : [x, y0 + y, F.badgeZ(wear, y) + 1.5 * (1 - (r / R) ** 2)]);
         }
         const X = disc(0, n, rows, behind);
-        const Q = cloth || !wear.mount ? lift(key, P) : F.RIDER.trim(P.map(p => [p[0], p[1] + F.SEAT[0], p[2] + F.SEAT[1]]), null, 'body').P;
+        const come = F.MAN.shift(b ? F.MAN.back(wear) : [0, y0, F.badgeZ(wear, 0)], wear);
+        const Q = cloth ? lift(key, P) : !wear.mount ? P.map(p => p.map((x, i) => x + come[i])) : F.RIDER.trim(P.map(p => [p[0], p[1] + F.SEAT[0], p[2] + F.SEAT[1]]), null, 'body').P;
         return pack(key, Q, soft(P, X), P.map(() => [0, 0]), X, cloth ? { hang: H } : {});
     });
     EngineMesh.cardFigure = figure; EngineMesh.cardCape = cape; EngineMesh.cardField = field;
@@ -84,7 +85,7 @@
         const wear = WHO[key], up = drape(key)[0], k = S * size(key), hangs = { cloth: { y: (F.CAPE.y + up) * k } }, wide = r => 2 * r * k * 1.02, badge = (where, x, y, r, o) => part('cardField', [where], { tex: 'cloth', badgePaint: { x: x * k, y: (y + up) * k, width: wide(r) }, ...o });
         const back = F.backBadge(wear);
         return [blob, part('cardFigure', [1], { vertexBones: figure(key, 1).names, bone: null }), ...(wear.cape ? [part('cardCape', [1], hangs)] : []),
-            badge('chest', 0, (wear.scarf ? F.CHEST : F.VEST) + (wear.mount ? 3 : 0), F.BADGE_R), wear.cape ? badge('cape', 0, F.CAPEBADGE, F.CAPE_R, hangs) : badge('back', back.x, back.y, back.r)];
+            badge('chest', 0, (wear.scarf ? F.CHEST : F.VEST) + (wear.mount ? 3 : 0), F.BADGE_R), wear.cape ? badge('cape', 0, F.CAPEBADGE, F.CAPE_R, hangs) : badge('back', back.x + (wear.mount ? 0 : F.MAN.shift(F.MAN.back(wear), wear)[0]), back.y, back.r)];
     };
     // The painting carries the detail, not the shape: from this view height on, half the triangles
     // look the same (compared at 9 and 14 on a screen 1440 pixels tall). On Low, sooner still.
@@ -103,7 +104,7 @@
     // A pony, twice as fast: one stride a second at a walk, about two at a canter and a gallop.
     E.cycle = v => (v + 2.5) / 2.3;
     const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
-    const FOOT = { shoulder: [61, 149, 6], hand: [85.3, 105.3, 8.5], neck: 168 }, GRIP = [F.PIL[0], 105, F.PIL[1]];
+    const FOOT = F.MAN, GRIP = [F.PIL[0], 105, F.PIL[1]];
     // One foot: a smooth round without a corner in it. On the ground it goes back, in the air
     // forward, and the faster he goes the more of the round is air. [along, up, tip of the toes]
     const step = (q, reach, up, tip, air) => {
@@ -135,9 +136,10 @@
         const draw = !hits ? 0 : A * sm(.42, .84, st) * (1 - sm(.90, .985, st)), hit = !hits ? 0 : A * (st > .5 ? sm(.90, .99, st) : 1 - sm(.05, .40, st)), breath = Math.sin(t * 1.9 + ph) * (1 - w);
         // a shot: loosed as the clock starts anew, then the next arrow, and the string comes back
         const pull = !aims ? 0 : st < .03 ? 1 - st / .03 : sm(.46, .86, st), fetch = !aims ? 0 : sm(.08, .24, st) * (1 - sm(.32, .46, st)), kick = aims && st < .10 ? A * (1 - st / .10) : 0;
-        // He leans over the foot he stands on, sway; but the arms go with the feet, each forward with
-        // the foot of the other side. (The first figures had them a quarter of a cycle late.)
-        const sway = Math.sin(b), arms = -Math.cos(b - .15), turn = bow ? 1.32 : 1.2, side = aims ? -turn * A : 0, roll = mix(.062, .038, g) * w * sway, yaw = mix(.075, .06, g) * w * arms + draw * .20 - hit * .16 + side, lean = w * mix(.03, .13, g) + c * .14 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
+        // The arms go with the feet, each forward with the foot of the other side. (The first figures
+        // had them a quarter of a cycle late.) From side to side he hardly moves: leaning over the
+        // foot he stands on, on legs as short as these, was the waddle of a dwarf (asp67, build 1533).
+        const sway = Math.sin(b), arms = -Math.cos(b - .15), turn = bow ? 1.32 : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = .028 * w * arms + draw * .20 - hit * .16 + side, lean = w * mix(.03, .13, g) + c * .14 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
         // The trunk rides on one shallow wave a step; the head, heavy and on no neck, comes after
         // it and makes good most of it: it floats.
         // A quick turn is a hop on the spot, and the eyes are there before the body is.
@@ -149,7 +151,7 @@
         m.head = X(body, X(at(0, -.62 * high * wave(.7), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : .66)))), 0, NECK, 0)));
         if (!wear.mount) for (const [k, s, q] of [['footR', -1, b], ['footL', 1, b + PI]]) {
             const [z, y, tip] = step(q, mix(21, 29, g) * w, mix(9, 15, g) * w, mix(.26, .42, g) * w, mix(.10, .38, g));
-            m[k] = X(at(0, y - bob / S + hop, z - s * 9 * A), about(m3.rotationX(tip), 41 * s, 9, tip > 0 ? 36 : -36));
+            m[k] = X(at(0, y - bob / S + hop, z - s * 9 * A), about(m3.rotationX(tip), F.MAN.foot * s, 9, tip > 0 ? 36 : -36));
         }
         // What stands upright through his hand, brought to where the hand is and turned there.
         const swing = .08 * w * arms + .02 * breath, on = m => [0, 1, 2].map(i => (m[i] * -HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2]) + m[12 + i] / S);
@@ -158,10 +160,10 @@
         // the line of a shot, past his chest: how far before him, how far along it, how high
         const along = (off, far, y) => [far * Math.sin(turn) - off * Math.cos(turn), y, far * Math.cos(turn) + off * Math.sin(turn)];
         const lvl = shoots ? 0 : Math.max(A, sm(.15, .8, c)), calm = 1 - A;
-        if (held === 'pilum' || held === 'lance') {                              // carried upright; levelled in a charge and for the thrust
+        if (held === 'pilum' || held === 'lance') {                              // carried upright, its point a little outwards, clear of the crest; levelled in a charge and for the thrust
             const arm = turnArm(-1, -mix((wear.mount ? 1.02 : .74) + swing, .55 - draw * .95 + hit * .75 + .06 * arms * calm, lvl), -.10 * lvl), h = on(arm);
             m.armR = X(body, arm);
-            m.pilum = X(body, hold([h[0] - (1 - lvl) * 3, h[1], h[2] + (1 - lvl) * 14], X(m3.rotationY(lvl * -.03), m3.rotationX(mix(.05 - swing * .5 - lean, 1.50 - lean * .8 - hit * .10, lvl))), mix(wear.mount ? -18 : 0, 34, lvl)));
+            m.pilum = X(body, hold([h[0] - (1 - lvl) * 3, h[1], h[2] + (1 - lvl) * 14], X(m3.rotationY(lvl * -.03), X(m3.rotationZ(wear.mount ? 0 : .08 * (1 - lvl)), m3.rotationX(mix(.05 - swing * .5 - lean, 1.50 - lean * .8 - hit * .10, lvl)))), mix(wear.mount ? -18 : 0, 34, lvl)));
         } else if (held === 'sword' || held === 'club') {    // hangs from the hand; goes up in a charge, over the shoulder, and comes down
             const heavy = held === 'club' ? 1 : 0, up = 1.55 - .10 * A + draw * (.95 + .15 * heavy) - hit * .80 + .06 * arms * calm, arm = turnArm(-1, -mix(.42 + swing * 1.6, up, lvl), mix(.02, -.16, lvl));
             m.armR = X(body, arm);
@@ -169,7 +171,7 @@
         } else if (bow) {
             // At rest the bow stands in the left hand beside him. To shoot he turns his side to the
             // target, pushes the bow out along his chest, and the other hand takes the string back.
-            const out = along(64, 55, 139).map((x, i) => mix([82, 112 + 1.5 * breath, 52 - 5 * w * arms][i], x, A));
+            const out = along(52, 55, 139).map((x, i) => mix([69, 112 + 1.5 * breath, 42 - 5 * w * arms][i], x, A));
             m.armL = X(body, reach(m3, 1, out));
             const stand = hold(out, X(m3.rotationY(mix(.55, turn, A)), X(m3.rotationZ(mix(-.06 - roll * .5, .10, A)), m3.rotationX(mix(-lean * .8 + .04, 0, A)))), 0, -1); m.bow = X(body, stand);
             const nock = [stand[8], stand[9], stand[10]], rest = [0, 1, 2].map(i => stand[i] * -GRIP[0] + stand[4 + i] * GRIP[1] + stand[8 + i] * (GRIP[2] - 15) + stand[12 + i] / S), back = 52 * pull * A, N = rest.map((x, i) => x - nock[i] * back);
@@ -177,24 +179,24 @@
             m.arrow = aims && st > .46 && A > .6 ? m.nock : m3.scaling(0, 0, 0);
             // to the string, or over the shoulder to the quiver
             const hang = turnArm(-1, -.18 - swing * 2.4 - .5 * g * w * (.4 + .6 * arms), .03);
-            m.armR = X(body, !aims ? hang : reach(m3, -1, N.map((x, i) => mix(mix(x, [-66, 178, -24][i], fetch), on(hang)[i], calm))));
+            m.armR = X(body, !aims ? hang : reach(m3, -1, N.map((x, i) => mix(mix(x, [-56, 178, -15][i], fetch), on(hang)[i], calm))));
         } else if (held === 'crossbow') {
             // Carried on its side across the belly, in both hands; to shoot it comes up level, to span it the nose goes down.
-            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(62, 68, load), 14 - 5 * kick, mix(134, 110, load)).map((x, i) => mix([-58, 97 + breath, 79 + 2 * w * arms][i], x, A));
+            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(50, 56, load), 14 - 5 * kick, mix(134, 110, load)).map((x, i) => mix([-52, 97 + breath, 66 + 2 * w * arms][i], x, A));
             const lie = hold(grip, X(m3.rotationY(mix(1.46 + .03 * w * arms, turn, A)), X(m3.rotationX(mix(.03, .85 * load - .05 * kick, A)), m3.rotationZ(-1.02 * calm)))); m.held = X(body, lie);
             const p = (y, z) => [0, 1, 2].map(i => lie[i] * GRIP[0] + lie[4 + i] * (GRIP[1] + y) + lie[8 + i] * (GRIP[2] + z) + lie[12 + i] / S), shot = aims && st < .56 ? A * (1 - (st < .30 ? 0 : haul)) : 0;
             m.nock = X(m.held, at(0, 0, 34 * shot)); m.arrow = !aims || st > .60 || st < .02 ? m.held : m3.scaling(0, 0, 0);
             const back = p(-13, -14), string = p(11, mix(30, -8, haul)), grab = sm(.3, .7, load);
-            m.armR = X(body, reach(m3, -1, back.map((x, i) => mix([-62, 90, 74][i], mix(x, string[i], grab), A))));
-            m.armL = X(body, reach(m3, 1, p(-14, 24).map((x, i) => mix([36, 86, 78][i], x, A))));
+            m.armR = X(body, reach(m3, -1, back.map((x, i) => mix([-55, 90, 61][i], mix(x, string[i], grab), A))));
+            m.armL = X(body, reach(m3, 1, p(-14, 24).map((x, i) => mix([32, 86, 65][i], x, A))));
         }
         const guard = lvl * .8;
         if (wear.shield) {                                    // the shield arm
             m.armL = X(body, turnArm(1, -(.42 - .05 * w * arms + guard * .22 + .02 * breath), 0));
-            m.shield = X(body, X(at(-guard * 5, 6 + guard * 5, guard * 6 - 2 * w * arms), about(X(m3.rotationY(-guard * .30), m3.rotationX(-lean * .6 + .025 * w * arms)), 78, 100, 60)));
+            m.shield = X(body, X(at(-guard * 5, 6 + guard * 5, guard * 6 - 2 * w * arms), about(X(m3.rotationY(-guard * .30), m3.rotationX(-lean * .6 + .025 * w * arms)), 78 + F.MAN.shield[0], 100, 60 + F.MAN.shield[2])));
         } else if (wear.mount) m.armL = X(body, reach(m3, 1, [38, 104, 54], SHOULDER, HAND));                  // the reins
         else if (!shoots) m.armL = X(body, turnArm(1, -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)));
-        if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = F.CAPE.z * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
+        if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = (F.CAPE.z + F.MAN.cape) * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
         return { mats: m, bob, pitch: 0 };
     };
     // The horseman: the same man, sitting on a pony. It goes as the other horses go, by the same
