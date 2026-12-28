@@ -2608,12 +2608,13 @@
             if(!this._unitModels.has(modelKey)) this._unitModels.set(modelKey,this._unitModel(EngineUnits.parts(engineType,options)));
             const model=this._unitModels.get(modelKey);
             const makeEntries=(list,skin)=>list.map(p=>({
-                buf:p.buf,tex:p.palette?this._unitPalette().tex:p.badgePaint?this._flagTexture(unit.seat,tint,true):this.tex[p.texName],
+                buf:p.buf,tex:p.palette?this._unitPalette().tex:p.badgePaint?this._flagTexture(unit.seat,tint,true):this._figureSheet(p.texName)||this.tex[p.texName],
                 tint:p.badgePaint?this.WHITE:(p.accent?badge[p.accent]:(p.team?tint:this.WHITE)),
                 base:M().identity(),bone:p.bone,blend:p.blend,model:M().identity(),skin
             }));
             const previous=refresh ? unit._engine : null;
-            unit._engine = Object.assign(this._unitRig(model), { type: engineType, entries: makeEntries(model.skin,true),
+            const figure = window.EngineFigures?.of(options.civ, options.unit) || null;
+            unit._engine = Object.assign(this._unitRig(model), { type: engineType, figure, entries: makeEntries(model.skin,true),
                 toolAge:options.age, phase:previous?.phase ?? (this.units.length * 1.37) % 6.28,
                 far: () => makeEntries(this._unitFarModel(modelKey, engineType),false),
                 mid: () => makeEntries(this._unitMidModel(modelKey),true) });
@@ -2631,6 +2632,15 @@
             unit.healthBar = { material: { color: { setHex: () => {} } } };
             unit.body = { material: { emissive: { setHex: () => {} } } };
             unit.baseY = 0;
+        }
+
+        // The painting of a figure drawn after its card (js/engine/figures.js): one for all who
+        // wear it, whatever their seat, and kept when another land brings other textures.
+        _figureSheet(name) {
+            if (!name || !name.startsWith('figure:')) return null;
+            const sheets = this._figureSheets || (this._figureSheets = new Map());
+            if (!sheets.has(name)) sheets.set(name, EngineFigures.sheet(this.gl, name.slice(7)));
+            return sheets.get(name);
         }
 
         // Keep only reduced geometry on the CPU until each view uploads it.
@@ -4499,6 +4509,8 @@
                 const target=anim==='walk'?1:0;
                 if (!footWalk || !prev || moved>=3 || still || this._reducedMotion) ue.stepWeight=target;
                 else ue.stepWeight=target+((ue.stepWeight ?? target)-target)*Math.exp(-udt*19);
+                // A figure takes up its guard, and lowers it again, over a fifth of a second.
+                if (ue.figure) { const up = fighting ? 1 : 0; ue.ready = still || this._reducedMotion || ue.ready === undefined ? up : up + (ue.ready - up) * Math.exp(-udt * 11); }
                 if (!ue.static) this._unitGait(u, ue, { moved: moved < 3 ? moved : 0, dir, dt: udt, calm: still || this._reducedMotion, tSec, now });
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
                     strike: fighting ? (still ? 0.5 : this._strikePhase(u)) : null,
@@ -4507,7 +4519,7 @@
                     shield: ue.type==='infantry' && !EngineRenderer.SHIELDLESS.has(u.type), club: u.type==='militia' || u.type==='scout',
                     twohand: u.type==='samurai', longbow: u.type==='elite_archer' || u.type==='plumed_archer',
                     cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
-                    far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, m3: fm });
+                    far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, figure: ue.figure, ready: ue.ready, m3: fm });
                 // The Maya spotter's parrot (b1065): up and circling while its spotter
                 // walks, back on the shoulder when it stands -- about a second each way.
                 if (ue.hasParrot === undefined) ue.hasParrot = !!(ue.boneNames && ue.boneNames.includes('parrot'));
@@ -4655,7 +4667,7 @@
                         for (const en of ge.opaque) dl.blended.push({ ...en, alpha });
                         for (const en of ge.blended) dl.blended.push({ ...en, alpha });
                     } else {
-                        const pose = ge.static ? { mats: this._siegePose(ent, ge), bob: 0 } : EngineUnits.pose(ge.type, 'idle', 0, ge.phase || 0, { strike: null, stride: 0, m3: fm });
+                        const pose = ge.static ? { mats: this._siegePose(ent, ge), bob: 0 } : EngineUnits.pose(ge.type, 'idle', 0, ge.phase || 0, { figure: ge.figure, strike: null, stride: 0, m3: fm });
                         const world = fm.translation(ent.x, pose.bob, ent.z);
                         const parts = this._halfH > EngineRenderer.FAR_UNIT_HALF_H ? (ge.farEntries || (ge.farEntries = ge.far()))
                             : (this.unitPalette && ge.mid && this._halfH > EngineRenderer.MID_UNIT_HALF_H) ? (ge.midEntries || (ge.midEntries = ge.mid()))

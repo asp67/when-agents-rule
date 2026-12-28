@@ -723,7 +723,18 @@
                 } else t.rgb *= (0.86 + 0.30*bank)*mix(vec3(1.0), vec3(0.33,0.35,0.39), uNight);
                 t.a = min(1.0, t.a*(1.0 + 0.16*bank));
             }
-            vec3 base = t.rgb * uTint * vInst.rgb;
+            // A painted figure (js/engine/figures.js). Its sheet's alpha says whose colour a place is:
+            // a third the seat's, two thirds its own, all of it its own and polished. Light and shade
+            // are in the painting already, so the sun only leans on it and blackens no side.
+            float shine = uMaterial > 2.5 && uMaterial < 3.5 ? 1.0 : 0.0;
+            vec3 seatTint = uTint;
+            bool painted = uMaterial > 9.1 && uMaterial < 9.3;
+            if (painted) {
+                seatTint = mix(uTint*1.55 + 0.03, vec3(1.16), clamp(t.a*3.0 - 1.0, 0.0, 1.0));
+                shine = clamp(t.a*3.0 - 2.0, 0.0, 1.0)*0.55;
+                t.a = 1.0;
+            }
+            vec3 base = t.rgb * seatTint * vInst.rgb;
             // A felled tree's cut faces (b1363, EngineRenderer._cutFace): discs in the bark's own
             // batch, so a chunk of forest draws no more, told apart by a V below -1. Pale wood
             // with growth rings a little off round, the bark's grain in it, a rim of bark.
@@ -902,7 +913,8 @@
                     * clamp(dot(n.xz,uSunDir.xz),-.095,.095) * (1.0-water) * uShine * (1.0-0.62*uCalm);
             if (onGround && uCalm > 0.0) n = normalize(mix(n, vec3(0.0,1.0,0.0), 0.55*uCalm*(1.0-water)));
             #endif
-            float sun = max(dot(n,uSunDir),0.0);
+            if (painted) n = normalize(n + vec3(0.0,0.45,0.0) + eye*0.35);
+            float sun = painted ? 0.64 + 0.44*max(dot(n,uSunDir),0.0) : max(dot(n,uSunDir),0.0);
             vec3 legacy = base*(uAmbient + uSunColor*sun);
             // Open ground is not one flat fill (overhaul step A3): three slow waves, 40 to
             // 160 units long, make it a little lighter here and darker there, lean the
@@ -968,6 +980,8 @@
                 relief *= 1.0 - uCloudShadow * smoothstep(0.56, 0.90, cl) * (1.0-0.6*uCalm);
             }
             vec3 light = mix(uFillLow,uFillHigh,n.y*0.5+0.5)*contact + uKey*sun*relief*visibility(n)*mix(1.0,contact,0.75);
+            // Shade is a cool, dim copy of the light elsewhere; it would turn painted gilt green.
+            if (painted) light = mix(light, vec3(dot(light, vec3(0.299,0.587,0.114))), 0.45*(1.0 - uNight));
             vec3 col = albedo*light + uSky*uSky*wetSand*0.07;
             // Sky light along an edge turned away from the eye, on things that stand:
             // it is what lifts a figure off the ground at night.
@@ -1001,12 +1015,12 @@
                 legacy+=base*vec3(1.0,.46,.12)*reach*1.8;
               }
             }
-            if (uMaterial > 2.5 && uMaterial < 3.5) {
+            if (shine > 0.0) {
                 // Broad polished highlight plus sky rim; silver stays silver.
                 vec3 specTint=mix(vec3(1.0),base,0.3);
                 float spec=pow(max(dot(n,normalize(eye+uSunDir)),0.0),48.0);
                 float rim=pow(1.0-max(dot(n,eye),0.0),4.0);
-                col += specTint*uKey*spec*0.6 + uSky*uSky*rim*0.3;
+                col += shine*(specTint*uKey*spec*0.6 + uSky*uSky*rim*0.3);
             } else if (uAtmosphere > 0.5 && uReliefStrength > 0.0 && uMaterial > 3.5 && uMaterial < 6.5) {
                 // Restrained material specular (G1): masonry mineral glint, ceramic roof tile sheen, satin wood.
                 float gloss = uMaterial < 4.5 ? 24.0 : (uMaterial < 5.5 ? 30.0 : 14.0);

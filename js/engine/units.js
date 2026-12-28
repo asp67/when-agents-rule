@@ -975,6 +975,9 @@
         const o = { ...opts };
         if (o.tier == null) o.tier = TIER[o.unit] || (type === 'ranged' ? 1 : 2);
         const b = builders[type];
+        // Drawn after its card (build 1530): of the old model only the blob under the feet stays.
+        const figure = window.EngineFigures?.of(o.civ, o.unit);
+        if (figure) return EngineFigures.parts(figure, b(o)[0]);
         const parts=b ? b(o) : [];
         // The metal of its age (build 1213, asp67): a unit of the ages before iron wears
         // and carries bronze wherever its model says metal, a unit of the Iron Age iron.
@@ -995,6 +998,7 @@
         const out=[];
         for (const p of parts) {
             if (p.closeDetail) continue;
+            if (p.figure) { out.push(EngineFigures.coarser(p, far)); continue; }
             const a=p.args;
             let args;
             if (p.compactStrip) args=[p.compactStrip,a[1]];
@@ -1059,10 +1063,10 @@
     const paintBadge = (mesh,list) => {
         let offset=0;
         for(const part of list){
-            const {y,width}=part.badgePaint;
+            const {x=0,y,width}=part.badgePaint;
             const count=(part.mesh || window.EngineMesh[part.kind](...part.args)).positions.length/3;
             for(let i=offset;i<offset+count;i++){
-                mesh.uvs[i*2]=.5+mesh.positions[i*3]/width;
+                mesh.uvs[i*2]=.5+(mesh.positions[i*3]-x)/width;
                 mesh.uvs[i*2+1]=.5+(y-mesh.positions[i*3+1])/width;
             }
             offset+=count;
@@ -1277,6 +1281,7 @@
     // keeps a pose leaves it out and gets matrices of its own.
     EngineUnits.pose = (type, anim, t, phase = 0, opts = {}) => {
         const m3 = opts.m3 || M();
+        if (opts.figure) return EngineFigures.pose(opts.figure, m3, t, phase, opts, EngineUnits.capeMatrix(type, opts.cape));
         const P = PIVOTS[type] || {};
         const mats = {};
         let bob = 0, pitch = 0;      // pitch: how far a galloping horse rocks, about ROCK_Y
@@ -1551,7 +1556,7 @@
             ue.gaitWant=EngineUnits.pickGait(ue.going,ue.gaitWant,Q.up,Q.slack);
             easeGait(ue,Math.min(o.most ?? 2,Math.max(ue.gaitWant,o.charge>.05 ? 2 : o.hurry ? 1 : 0)),o.dt*Q.change);
         }
-        ue.beat=(ue.beat ?? ue.phase ?? 0)+o.moved*2*Math.PI/EngineUnits.footStride(ue.gait||0,ue.going||0);
+        ue.beat=(ue.beat ?? ue.phase ?? 0)+o.moved*2*Math.PI/(ue.figure ? EngineFigures.stride(ue.going||0) : EngineUnits.footStride(ue.gait||0,ue.going||0));
     };
     // [rise, its beat, height] [hip: rest, swing, second swing] [knee: rest, fold, its beat, when it carries]
     const JOG=[.026,-2.294,.010, .150,.580,.120, .050,1.550,.087,.308], RUN=[.030,-1.459,.010, .144,.850,.120, .050,1.750,.263,.500];

@@ -7,7 +7,8 @@
 **Up to four LLMs. One map. One winner.**
 A browser-based, Age-of-Empires-style real-time strategy game in which competing language models play *against each other* — while you watch, coach, and score them.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Code: MIT](https://img.shields.io/badge/Code-MIT-yellow.svg)](LICENSE)
+[![Artwork: own license](https://img.shields.io/badge/Artwork-own%20license-orange.svg)](LICENSE-ARTWORK.md)
 ![No build step](https://img.shields.io/badge/build-none%20required-success)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-zero%20%C2%B7%20in--house%20engine-blue)
 ![Providers](https://img.shields.io/badge/providers-OpenAI%20%C2%B7%20Anthropic%20%C2%B7%20Ollama%20%C2%B7%20Google-purple)
@@ -107,7 +108,7 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 - **🏛️ Explore civilizations** — every civilization's buildings and units in summer, winter or desert, Stone through Iron Age, at any time of day: `/?showcase=1&civ=greek` (also `egyptian`, `persian`, `yamato`, `roman`, `viking`, `maya`). [Scope, graphics settings and verification](docs/VISUAL_MILESTONE.md).
 - **🌙 Keeps running in a background tab** — a Web-Worker driver keeps the simulation and the models' turns going while the tab is hidden.
 - **🎮 Also human-playable** — a **Campaign** mode: pick your civilization and face 1–5 opponents, model- or AI-controlled.
-- **🚫 No build step, no dependencies** — plain HTML/CSS/JS with an in-house WebGL engine; every texture painted procedurally at load.
+- **🚫 No build step, no dependencies** — plain HTML/CSS/JS with an in-house WebGL engine; the land and its materials are painted procedurally at load.
 
 ## 🚀 Quick start
 
@@ -563,7 +564,7 @@ Similar arenas, different games — worth knowing, and worth crediting:
 
 ## 🤝 Contributing
 
-Issues and PRs welcome — new providers, harnesses, civilizations, balance tweaks, better metrics, or translations. Keep it dependency-free and build-step-free where possible.
+Issues and PRs welcome — new providers, harnesses, civilizations, balance tweaks, better metrics, or translations. Keep it dependency-free and build-step-free where possible. What you contribute comes in under MIT, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Contributors**
 
@@ -571,7 +572,19 @@ Issues and PRs welcome — new providers, harnesses, civilizations, balance twea
 
 ## 📜 License
 
-[MIT](LICENSE) © 2026 asp67
+**The code is [MIT](LICENSE)**, © 2026 asp67 and contributors: engine, rules, harness, tools and documentation.
+
+**The painted figures and buildings** (the sheets in `units/` and `buildings/` and the 3-D models that wear them) have a [license of their own](LICENSE-ARTWORK.md):
+
+| You want to | |
+| --- | --- |
+| Play, host, study or change the game, at home, at school or at work | free |
+| Benchmark models with it, also for a company | free |
+| Publish videos, streams, thumbnails and articles, and earn money with them | free, at any size |
+| Sell shirts, figurines, cards or 3-D files with these figures and buildings | ask first |
+| Sell the game with this artwork, or use the artwork in another product that is sold | ask first |
+
+Whatever was published here under MIT before stays under MIT.
 
 ---
 

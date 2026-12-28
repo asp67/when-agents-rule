@@ -7,7 +7,7 @@
     "type": "git",
     "url": "https://github.com/asp67/when-agents-rule.git"
   },
-  "license": "MIT",
+  "license": "MIT AND LicenseRef-WAR-Artwork-1.0",
   "author": "asp67",
   "keywords": [
     "llm",
