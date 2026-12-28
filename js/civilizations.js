@@ -865,17 +865,6 @@ const CIVILIZATIONS = {
                 tier: 'bronze',
                 trainAt: 'barracks',
                 description: 'Elitewarrior mit starkem Schwert'
-            },
-            {
-                id: 'archer_ship',
-                name: 'Bogenschiffs',
-                cost: { food: 150, wood: 150, stone: 0, gold: 50 },
-                health: 200,
-                speed: 1.5,
-                attack: 8,
-                range: 12,
-                type: 'ranged',
-                description: 'Schiff mit Bogenschützen'
             }
         ],
         uniqueBuildings: [

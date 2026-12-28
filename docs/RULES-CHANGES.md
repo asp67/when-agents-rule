@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1529: no archer ship, and a new fingerprint without a new rule (28 December 2026)
+
+**No rule, prompt or model-facing text changed, but the rules fingerprint did**: it is taken from the text of the
+rule files, not from what they do. The season page groups matches by it, so matches from this build on stand
+apart from earlier ones. Older matches still replay, each with the files it was played with.
+
+- **Yamato's archer ship is gone.** It named no building and no age, and the game has no dock and no water to
+  sail: since the first release nobody could train it, and no model was ever told of it. For all seven
+  civilizations the units, buildings and training lists are the same but for this entry, and the golden traces
+  hold without being recorded again.
+- The minimap writes its ground instead of reading it back from the canvas, which Chrome warned about. The
+  picture is the same.
+
 ## Build 1528: the same order in every chart, and no colour on a near tie (28 December 2026)
 
 **No rule, prompt, score or rank changed.** Only how the results of a match, a series and a season are drawn.

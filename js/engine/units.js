@@ -773,7 +773,7 @@
         militia: 1, warrior: 2, champion: 3,
         archer: 1, crossbowman: 2, elite_archer: 3,
         scout_cavalry: 1, cavalry: 2, heavy_cavalry: 3,
-        slinger: 1, hoplite: 2, phalanx: 3, samurai: 3, archer_ship: 1,
+        slinger: 1, hoplite: 2, phalanx: 3, samurai: 3,
         legionary: 3, equites: 2, berserker: 3, axe_thrower: 1, engineer: 1,
         scout: 1, spotter: 1, jaguar_warrior: 3, plumed_archer: 2   // spotter: its id until b1077, in older transcripts
     };

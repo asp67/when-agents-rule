@@ -6675,7 +6675,8 @@ class Game {
         // Themed ground color (summer/winter/desert), tuned so every node color
         // keeps contrast: wood #228B22, stone #808080, gold #FFD700, food #8B4513.
         const MINIMAP_GROUND = { easy: '#4a8c3f', medium: '#5c7480', hard: '#8f7448' };
-        ctx.fillStyle = MINIMAP_GROUND[this.terrain.difficulty] || MINIMAP_GROUND.easy;
+        const ground = MINIMAP_GROUND[this.terrain.difficulty] || MINIMAP_GROUND.easy;
+        ctx.fillStyle = ground;
         ctx.fillRect(0, 0, 300, 300);
 
         // Draw fog of war overlay FIRST (so resources appear on top)
@@ -6685,8 +6686,12 @@ class Game {
             const minimapSize = 300;
             const tilesPerPixel = numTiles / minimapSize;
             
-            const imageData = ctx.getImageData(0, 0, minimapSize, minimapSize);
+            // The ground is one colour, so the picture is written whole instead of being
+            // read back from the canvas first, which Chrome warns about.
+            const imageData = ctx.createImageData(minimapSize, minimapSize);
             const data = imageData.data;
+            const lit = [1, 3, 5].map(i => parseInt(ground.slice(i, i + 2), 16));
+            const dim = lit.map(v => Math.floor(v * 0.7));
             
             for (let py = 0; py < minimapSize; py++) {
                 for (let px = 0; px < minimapSize; px++) {
@@ -6698,21 +6703,13 @@ class Game {
                     
                     const pixelIdx = (py * minimapSize + px) * 4;
                     
-                    if (fogValue === 0) {
-                        // Unexplored - solid black (matches playing field)
-                        data[pixelIdx] = 0;
-                        data[pixelIdx + 1] = 0;
-                        data[pixelIdx + 2] = 0;
-                        data[pixelIdx + 3] = 255;
-                    } else if (fogValue === 1) {
-                        // Explored but not visible - dim the bright green to dark green
-                        // (matches playing field).
-                        data[pixelIdx] = Math.floor(data[pixelIdx] * 0.7);
-                        data[pixelIdx + 1] = Math.floor(data[pixelIdx + 1] * 0.7);
-                        data[pixelIdx + 2] = Math.floor(data[pixelIdx + 2] * 0.7);
-                        data[pixelIdx + 3] = 255;
-                    }
-                    // fogValue === 2 (visible) - leave pixel unchanged (bright green)
+                    data[pixelIdx + 3] = 255;
+                    if (fogValue === 0) continue;   // unexplored: black, as on the playing field
+                    // Explored but out of sight is the ground dimmed; in sight, the ground itself.
+                    const c = fogValue === 1 ? dim : lit;
+                    data[pixelIdx] = c[0];
+                    data[pixelIdx + 1] = c[1];
+                    data[pixelIdx + 2] = c[2];
                 }
             }
             

@@ -116,7 +116,7 @@ test('veteran advancement differs by civilization — recorded, not endorsed', (
         egyptian: ['priest', 'slinger ADVANCES', 'horse_carriage'],
         greek: ['hoplite', 'phalanx'],
         persian: ['archer ADVANCES', 'cavalry ADVANCES', 'heavy_cavalry'],
-        yamato: ['samurai', 'archer_ship'],
+        yamato: ['samurai'],
         roman: ['legionary', 'equites'],
         viking: ['berserker', 'axe_thrower'],
         maya: ['scout', 'jaguar_warrior', 'plumed_archer'],
@@ -160,17 +160,13 @@ test('every unit a civilization declares as unique can actually be trained', () 
     // executeTrainUnit then refuses with "no finished building can train it" — a path whose
     // comment says outright it "is only reached for unique units with no tier mapping".
     //
-    // One unit in the shipped roster lands there: Yamato's archer_ship. Nothing in the
-    // codebase references it except the civilizations.js entry that declares it (no dock
-    // building exists), so it is unreachable content rather than a live bug — nothing can be
-    // charged for it and nothing can order it, but a civ card that ever renders
-    // uniqueUnits would promise a unit no building can produce. Naming it here is the point:
-    // give it a host, drop it from the roster, or add it to this list with a reason.
+    // Yamato's archer_ship was the one unit that landed there, with no dock to build it in,
+    // until it was removed (b1529). A new one needs a host, or a reason in this list.
     const unreachable = [];
     for (const civ of CIVS) {
         const ids = vm.runInContext(`(CIVILIZATIONS[${JSON.stringify(civ)}].uniqueUnits || []).map(u => u.id)`, scope);
         for (const id of ids) if (!requiredBuildingForUnit.call(null, id, civ)) unreachable.push(civ + '/' + id);
     }
-    assert.deepEqual(unreachable, ['yamato/archer_ship'],
+    assert.deepEqual(unreachable, [],
         'a civ declares a unique unit no host can produce: ' + unreachable.join(', '));
 });

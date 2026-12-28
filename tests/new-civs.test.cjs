@@ -29,7 +29,6 @@ test('every civilization carries the shared techs, one Wonder, and units that ca
             for (const r of t.requires || []) assert.ok(civ.techTree[r], `${id}: ${tid} requires ${r}`);
         // Every own unit is trainable somewhere, at an age it names, or replaces a shared one.
         for (const u of civ.uniqueUnits) {
-            if (u.id === 'archer_ship') continue;   // dead since before b1058 (ENHANCEMENT-REVIEW)
             if (c.UNIT_DEFS[u.id]) continue;
             assert.ok(u.trainAt && c.BUILDING_DEFS[u.trainAt], `${id}: ${u.id} has a building`);
             assert.ok(['stone', 'neolithic', 'bronze', 'iron'].includes(u.tier), `${id}: ${u.id} has an age`);
