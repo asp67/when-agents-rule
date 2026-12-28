@@ -135,26 +135,7 @@
 
             this._rolling = new URLSearchParams(window.location.search).get('relief') !== '0'
                 && this.gl.getParameter(this.gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0;
-            const prefix = this._rolling ? '#define ROLLING_GROUND\n' : '';
-            // The land, the open sea and the grass have a short program each (EngineAtmosphere.plain,
-            // build 1520), started before the long one so that the driver makes them side by side.
-            let plain = null;
-            try {
-                plain = ['land', 'sea', 'grass'].map(m => {
-                    const src = EngineAtmosphere.plain(m);
-                    return GLCore.startProgram(this.gl, prefix + src.vertex, prefix + src.fragment);
-                });
-            } catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
-            this.prog = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.vertex, prefix + EngineAtmosphere.fragment);
-            this.shadowProg = GLCore.compileProgram(this.gl, prefix + EngineAtmosphere.shadowVertex, EngineAtmosphere.shadowFragment);
-            // The woods from photographs of their trees (js/engine/treephotos.js); ?photos=0
-            // draws every tree itself, to compare.
-            this._photos = typeof EngineTreePhotos !== 'undefined' && !/[?&]photos=0(&|$)/.test(window.location.search || '')
-                ? EngineTreePhotos.create(this.gl, prefix) : null;
-            // Without the short programs everything is drawn with the long one; plainGround = false does so to compare.
-            this._plainProgs = null;
-            if (plain) try { this._plainProgs = plain.map(fetch => fetch()); }
-            catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
+            this._compilePrograms();
             this.sunDir = M().normalize([-0.65, 0.72, 0.36]);
             // The light travels through the day and the shadows with it (on since build 1193)
             // (EngineAtmosphere.sunDirection). false: it stands where it always has.
@@ -231,6 +212,9 @@
             this.WHITE = [1, 1, 1];
 
             window.addEventListener('resize', () => this.onWindowResize());
+            // The browser can take the graphics card away in the middle of a match.
+            canvas.addEventListener('webglcontextlost', (e) => this._onContextLost(e));
+            canvas.addEventListener('webglcontextrestored', () => this._onContextRestored());
             canvas.addEventListener('mousedown', (e) => this.onCanvasMouseDown(e));
             window.addEventListener('mousemove', (e) => this.onCanvasMouseMove(e));
             window.addEventListener('mouseup', (e) => this.onCanvasMouseUp(e));
@@ -260,6 +244,259 @@
             try { localStorage.setItem('warLightStyle', value); } catch (e) {}
         }
 
+        // ---- losing the graphics card --------------------------------------------
+        // The browser may take the WebGL context away at any time (the driver restarts, the
+        // card changes hands, memory runs short) and hand it back empty. The match does not
+        // notice: it runs in the page's memory, and frames go on, drawing nothing. When the
+        // context is back, everything that lived on the card is made again from what the
+        // page knows. Camera, selection, view and every effect under way stay as they are.
+        static get RESTORE_WAIT_MS() { return 10000; }
+        // For the driver to compile on the side. Long on purpose: giving up early does not make
+        // the map come sooner, it makes the page stand still for the rest of the compiling.
+        static get WARM_WAIT_MS() { return 30000; }
+        static get REMAKE_SLICE_MS() { return 100; }
+        static get LOST_NOTICE() {
+            return {
+                'pt-BR': 'O mapa parou de ser desenhado e ainda não voltou. A partida continua normalmente. Para ver o mapa de novo, recarregue a página depois que a partida terminar.',
+                en: 'The map stopped being drawn and has not come back yet. The match goes on as normal. To see the map again, reload the page after the match ends.',
+                de: 'Die Karte wird nicht mehr gezeichnet und ist noch nicht zurück. Die Partie läuft normal weiter. Um die Karte wieder zu sehen, lade die Seite nach dem Ende der Partie neu.',
+                es: 'El mapa dejó de dibujarse y aún no ha vuelto. La partida continúa con normalidad. Para volver a ver el mapa, recarga la página cuando termine la partida.',
+                zh: '地图已停止绘制，尚未恢复。对局照常进行。如需重新显示地图，请在对局结束后刷新页面。'
+            };
+        }
+
+        _onContextLost(e) {
+            if (e && e.preventDefault) e.preventDefault();   // without this it never comes back
+            console.warn('[renderer] the graphics context was lost');
+            // Lost again before it was made good: still the same outage, on the same clock.
+            this._remaking = null;
+            if (this._lostAt) return;
+            this._lostAt = performance.now();
+            clearTimeout(this._lostTimer);
+            this._lostTimer = setTimeout(() => this._tellMapLost(), EngineRenderer.RESTORE_WAIT_MS);
+        }
+
+        // The context is back. Making everything again takes seconds in a large match, more
+        // after a real crash of the graphics process, when the shaders are compiled from
+        // nothing. The match makes up for a gap of at most two seconds (Game.tick), so it
+        // goes on in between: first the driver compiles on the side, then the rest is made a
+        // slice at a time. Nothing is drawn until all of it is there (animate).
+        _onContextRestored() {
+            this._unmade = false;
+            const run = this._remaking = {}, t0 = performance.now(), ready = this._warmPrograms();
+            let steps = null;
+            const go = () => {
+                if (this._remaking !== run || this.gl.isContextLost()) return;   // lost again: another run follows
+                let done = false;
+                if (steps || ready() || performance.now() - t0 > EngineRenderer.WARM_WAIT_MS) {
+                    // A hidden page's timers fire once a second: larger slices, then.
+                    const until = performance.now() + (typeof document !== 'undefined' && document.hidden ? 1000 : EngineRenderer.REMAKE_SLICE_MS);
+                    try {
+                        steps = steps || this._restoreGraphics();
+                        do done = steps.next().done; while (!done && performance.now() < until);
+                    } catch (e) {
+                        // Failed because it was lost once more: the browser says when to try again.
+                        if (!this.gl.isContextLost()) this._remakeFailed(e);
+                        return;
+                    }
+                    // Lost during the last slice, and no event yet.
+                    if (this.gl.isContextLost()) return;
+                }
+                if (done) this._remade(performance.now() - t0); else setTimeout(go, 0);
+            };
+            go();
+        }
+
+        _remade(ms) {
+            clearTimeout(this._lostTimer);
+            this._remaking = null;
+            this._lostAt = 0;
+            this._breather = true;
+            this.contextRestores = (this.contextRestores || 0) + 1;
+            console.info('[renderer] the picture was made again in ' + Math.round(ms) + ' ms');
+            const el = this._lostNotice;
+            this._lostNotice = null;
+            if (el && el.textContent === this._lostText) el.hidden = true;
+        }
+
+        // _remaking stays set: half a picture is not drawn. The match goes on without one.
+        _remakeFailed(e) {
+            clearTimeout(this._lostTimer);
+            this._unmade = true;
+            console.error('[renderer] the picture could not be made again', e);
+            this._tellMapLost();
+        }
+
+        // Starts the shader programs compiling and returns how to ask whether they are
+        // done. Making them for real (_compilePrograms) then finds them in the driver's
+        // cache. Where a browser cannot say, there is nothing to wait for.
+        _warmPrograms() {
+            const gl = this.gl, ext = gl.getExtension('KHR_parallel_shader_compile');
+            if (!ext) return () => true;
+            const src = this._programSources();
+            const started = [...src.plain, src.picture, src.shadow, ...(src.photos || [])].map(([vertex, fragment]) => {
+                const prog = gl.createProgram();
+                for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+                    const shader = gl.createShader(type);
+                    gl.shaderSource(shader, source);
+                    gl.compileShader(shader);
+                    gl.attachShader(prog, shader);
+                }
+                gl.bindAttribLocation(prog, 0, 'aPosition');   // as GLCore.compileProgram, or it is another program
+                gl.linkProgram(prog);
+                return prog;
+            });
+            return () => started.every(prog => gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR));
+        }
+
+        // On the page's own notice, until it is clicked or the map is back.
+        _tellMapLost() {
+            const lang = typeof getUiLang === 'function' ? getUiLang() : 'en', all = EngineRenderer.LOST_NOTICE;
+            const text = '⚠️ ' + (all[lang] || all.en), ui = this.game && this.game.ui;
+            const el = typeof document !== 'undefined' && document.getElementById && document.getElementById('appNotice');
+            if (!el) { if (ui && ui.showErrorMessage) ui.showErrorMessage(text); return; }
+            clearTimeout(ui && ui._noticeTimer);
+            el.className = 'app-notice is-error';
+            el.setAttribute('role', 'alert');
+            el.textContent = this._lostText = text;
+            el.hidden = false;
+            el.onclick = () => { el.hidden = true; };
+            this._lostNotice = el;
+        }
+
+        // Everything on the card, again. Handles of the lost context are dropped, never
+        // deleted: they mean nothing to the new one. Runs in steps, with the match moving in
+        // between: what is born then is made with what is there already, and what dies then is
+        // dealt with at the end. Can be given up at any step and begun again.
+        *_restoreGraphics() {
+            const gl = this.gl;
+            gl._warVao = gl._warInstancing = undefined;      // extensions are asked for afresh
+            gl.enable(gl.DEPTH_TEST);                        // as GLCore.createContext leaves it
+            gl.enable(gl.CULL_FACE);
+            gl.cullFace(gl.BACK);
+            if (this.perf) {
+                const p = this.perf, who = [...p._timingFor];
+                p._timer = null; p._open = false; p._pending.length = 0;
+                p.reset();
+                for (const w of who) p.setGpuTiming(true, w);
+            }
+            const photographed = !!(this._photos && this._photos.sheet);
+            this._compilePrograms();
+            yield;
+            this._restoreTextures();
+            yield;
+            if (photographed) { this._photographTrees(); yield; }   // else the first wood drawn has them taken
+
+            // Models, and what was built from them: made again when next asked for.
+            this._geo = new Map();
+            this._unitModels = this._unitMid = this._unitFar = this._buildingModels = this._buildingCasters = undefined;
+            this._palette = this._workerLampModel = undefined;
+            this._resEntries = new WeakMap();
+            this._resChunks = this._propChunkList = this._coastChunkList = this._propTints = null;
+            // The pages they and the finished buildings lay in: a building settles again by itself.
+            this._propPages = this._stillPages = null;
+            this._fireSprites = this._grass = null;
+            this._grassCut = true;                           // all the grass in view at once, as after a cut
+            const had = { post: this._postFx, sky: this._skyFx };
+            this._postFx = this._skyFx = this._bloom = undefined;
+            this._postFailed = false;
+            this._noFrameLists();
+            this._makeShadowTarget();
+
+            // The fog, both the match's and one seat's. Its canvases may have gone with the
+            // card, so it is painted again from its grid first.
+            this._fogTex = this._fogEntry = this._fogCanvas = this._sightTex = this._sightCanvas = null;
+            this._clutterVisibilityTex = this._clutterFow = null;
+            for (const fow of this._fows()) {
+                if (!fow || !fow.fogDisplayCanvas || !fow.paintFog) continue;
+                fow._shoreKey = null;
+                fow.paintFog();
+            }
+            // Contact shading and worn ground: kept in memory, only sent again, all of it.
+            const o = this._occl;
+            if (o) {
+                o.texture = null;
+                for (let i = 0; i < EngineOcclusion.TILES * EngineOcclusion.TILES; i++) if (!o.dirty.has(i)) o.stale.add(i);
+                o.sync(gl, (x0, z0, x1, z1) => this._occlBlobs(x0, z0, x1, z1), Infinity);
+            }
+            if (this._particles) { this._particles.bufs = [null, null]; this._particles.ents = []; }
+            yield;
+            // Shaders of their own: now rather than all in the first frame.
+            if (had.post) { this._post(); yield; }
+            if (had.sky) { this._skyOn(); yield; }
+            if (this._land) this._uploadLand(this._land);    // levelled as it was
+            if (this._sea) this._groundPlanes();
+            yield;
+            for (const b of [...this.buildings]) if (b._engine) { this._recompose(b, 'building'); yield; }
+            for (const u of [...this.units]) if (u._engine) { this._recompose(u, 'unit'); yield; }
+            // The rest at once: whoever died or fell on the way is among these.
+            if (this._seatGhosts) for (const { kind, ent } of this._seatGhosts.values()) this._recompose(ent, kind);
+            this._restoreDebris();
+            this._restoreGhosts();
+            this._sizeCanvas();
+        }
+
+        // The lists of the last frame hold what was on the card; the next frame fills them.
+        _noFrameLists() {
+            for (const dl of [this._dl, this._dl2]) if (dl) for (const k of Object.keys(dl)) if (Array.isArray(dl[k])) dl[k].length = 0;
+            if (this._movers) this._movers.length = 0;
+        }
+
+        _restoreTextures() {
+            const old = this.tex;
+            if (old && Object.values(old).every(t => t._picture)) {
+                const tex = {};
+                for (const k of Object.keys(old)) tex[k] = this._resentTexture(old[k]);
+                this.tex = tex;
+            } else if (this._theme) {                        // no pictures were kept: paint them
+                const sun = this._sun, sky = this._sky, theme = this._theme;
+                this.tex = null;
+                try { this._buildTextures(theme); } catch (e) { this.tex = old; throw e; }
+                this._sun = sun; this._sky = sky;
+            }
+            // The seats' flags and the name tags over their towns.
+            for (const kept of [this._flagTextures, this._bannerTex])
+                for (const [key, t] of kept || []) if (t._picture) kept.set(key, this._resentTexture(t)); else kept.delete(key);
+        }
+
+        // A unit or building with its model on the card again, and everything else about it
+        // -- its stride, its fire, whether it is seen -- as it was.
+        _recompose(entity, kind) {
+            const was = entity._engine, { mesh, healthBar, body, baseY } = entity;
+            if (kind === 'building') this._composeBuilding(entity); else this._composeUnit(entity, true);
+            const now = entity._engine;
+            for (const k of Object.keys(was)) if (!(k in now) && !EngineRenderer.ON_CARD.has(k)) now[k] = was[k];
+            Object.assign(entity, { mesh, healthBar });
+            if (kind !== 'building') Object.assign(entity, { body, baseY });
+            return now;
+        }
+
+        // Buildings coming down and the heaps they left: cut up again the same way
+        // (_debris). A heap whose building sank has no meshes of its own.
+        _restoreDebris() {
+            const cut = (made, ruin, falling) => this._debris(made, EngineBuildings.parts(made.type, { age: made.age, civ: made.civ }), ruin, falling);
+            const falls = new Set();
+            for (const r of this._rubble) {
+                if (!r.made) continue;
+                const pieces = cut(r.made, r, !!r.fall);
+                if (r.fall) { r.fall.pieces = pieces; falls.add(r.fall); }
+                else while (r.pending.length) this._mergeDebris(r, r.pending.pop(), r.made.world);
+            }
+            for (const b of this._breaks || []) if (!falls.has(b)) b.pieces = cut(b.made, null, true);
+        }
+
+        // The dying, for the second they take: the model they had, in the pose they had.
+        _restoreGhosts() {
+            for (const g of this._ghosts) {
+                const like = Object.create(g.entity);        // the entity itself is left alone
+                like._engine = g.engine;
+                const eb = this._recompose(like, g.kind);
+                const list = g.kind === 'building' ? eb.opaque : g.view === 'entries' ? eb.entries : eb[g.view]();
+                g.engine = eb;
+                g.entries.forEach((e, i) => { e.buf = list[i].buf; e.tex = list[i].tex; });
+            }
+        }
+
         // ---- materials -------------------------------------------------------
         // What the viewer picked: 'auto', or a tier that then stays exactly as picked.
         // Picking Auto again measures afresh, from the top.
@@ -279,21 +516,27 @@
 
         // The tier being drawn. The choice behind it is setQualityChoice's.
         setGraphicsQuality(value) {
-            const sizes = { low: 0, balanced: 1024, cinematic: 2048 };
-            if (!Object.prototype.hasOwnProperty.call(sizes,value)) value = 'balanced';
+            if (!Object.prototype.hasOwnProperty.call(EngineRenderer.SHADOW_SIZES,value)) value = 'balanced';
             if (this.graphicsQuality === value) return;
             this.graphicsQuality = value;
             // A tier sows its own grass (how much, with pebbles or without): begin afresh.
             if (this._grass) { this._grass.dispose(); this._grass = null; }
             EngineAtmosphere.disposeShadowTarget(this.gl,this._shadowTarget);
-            this._shadowTarget = sizes[value] ? EngineAtmosphere.createShadowTarget(this.gl,sizes[value]) : null;
+            this._makeShadowTarget();
             if (this.canvas) this._sizeCanvas();      // each tier has its own resolution ceiling
+        }
+
+        static get SHADOW_SIZES() { return { low: 0, balanced: 1024, cinematic: 2048 }; }
+        _makeShadowTarget() {
+            const size = EngineRenderer.SHADOW_SIZES[this.graphicsQuality];
+            this._shadowTarget = size ? EngineAtmosphere.createShadowTarget(this.gl,size) : null;
         }
 
         // Auto quality: show the governor this frame's gap and draw with what it decides.
         _govern(now) {
             const g = this._governor;
             if (!g || !this.perf || this.qualityChoice !== 'auto' || this._pinnedSize) return;
+            if (this._lostAt) return;   // nothing is drawn: these frames say nothing about the machine
             // Only a picture someone is looking at: a match, a showcase or a replay.
             if (!this.replayMode && !(this.game && this.game.gameStarted)) return;
             const act = g.frame(this.perf.lastInterval, now);
@@ -375,6 +618,51 @@
             if (dither) gl.enable(gl.DITHER);
         }
 
+        // Every program the constructor makes, and a lost context makes again.
+        _compilePrograms() {
+            const src = this._programSources();
+            // The land, the open sea and the grass have a short program each (EngineAtmosphere.plain,
+            // build 1520), started before the long one so that the driver makes them side by side.
+            let plain = null;
+            try { plain = src.plain.map(([vertex, fragment]) => GLCore.startProgram(this.gl, vertex, fragment)); }
+            catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
+            this.prog = GLCore.compileProgram(this.gl, ...src.picture);
+            this.shadowProg = GLCore.compileProgram(this.gl, ...src.shadow);
+            // The woods from photographs of their trees (js/engine/treephotos.js); ?photos=0
+            // draws every tree itself, to compare.
+            this._photos = src.photos ? EngineTreePhotos.create(this.gl, src.prefix) : null;
+            // Without the short programs everything is drawn with the long one; plainGround = false does so to compare.
+            this._plainProgs = null;
+            if (plain) try { this._plainProgs = plain.map(fetch => fetch()); }
+            catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
+        }
+        // Their sources, each as [vertex, fragment]. photos: null where the woods have none.
+        _programSources() {
+            const prefix = this._rolling ? '#define ROLLING_GROUND\n' : '', A = EngineAtmosphere;
+            const wanted = typeof EngineTreePhotos !== 'undefined' && !/[?&]photos=0(&|$)/.test(window.location.search || '');
+            let plain = [], photos = null;
+            try { plain = ['land', 'sea', 'grass'].map(m => { const src = A.plain(m); return [prefix + src.vertex, prefix + src.fragment]; }); }
+            catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
+            // (create says itself what is wrong with them, and does without.)
+            if (wanted) try { photos = EngineTreePhotos.supported(this.gl) ? EngineTreePhotos.sources(prefix) : null; } catch (e) { photos = []; }
+            return { prefix, plain, photos, picture: [prefix + A.vertex, prefix + A.fragment], shadow: [prefix + A.shadowVertex, A.shadowFragment] };
+        }
+
+        // A painted texture that remembers its picture, so that it can be sent to the card
+        // again (_restoreGraphics) instead of painted again: the ground alone takes seconds.
+        // The pixels, not the canvas: a canvas can live on the card and be lost with it.
+        _keptTexture(canvas, opts) {
+            const t = GLCore.createTextureFromCanvas(this.gl, canvas, opts);
+            let image = null;
+            try { image = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height); } catch (e) { /* painted again, then */ }
+            t._picture = image && { image, opts };
+            return t;
+        }
+        // The same texture in the present context, with everything noted on the old one.
+        _resentTexture(old) {
+            return Object.assign(GLCore.createTextureFromCanvas(this.gl, old._picture.image, old._picture.opts), old);
+        }
+
         _buildTextures(theme) {
             if (this._theme === theme && this._texWorld === TexGen.TERRAIN_WORLD && this.tex) return;
             this._theme = theme;
@@ -388,7 +676,7 @@
                 : (theme === 'desert' ? [110, 116, 62] : [83, 108, 61]);
             // Each small texture remembers its average colour: from far away a unit is
             // drawn in those (b1082, _unitPalette).
-            const T = (c, o) => { const t = GLCore.createTextureFromCanvas(gl, c, o); t._avg = EngineRenderer._averageColor(c); t._texel = 1 / c.width; return t; };
+            const T = (c, o) => { const t = this._keptTexture(c, o); t._avg = EngineRenderer._averageColor(c); t._texel = 1 / c.width; return t; };
             // The set it replaces goes back to the graphics card: another theme or map size
             // built some forty textures more and kept the old ones, match after match.
             const old = this.tex;
@@ -1007,8 +1295,13 @@
                 for (const tile of this._land.tiles) GLCore.deleteMeshBuffers(gl, tile.buf);
                 gl.deleteTexture(this._land.texture);
             }
-            const land = EngineMesh.settledGround(TexGen.TERRAIN_WORLD, terrain.size || TexGen.MAP_SIZE);
-            const { n, step, bytes } = land;
+            this._land = this._uploadLand(EngineMesh.settledGround(TexGen.TERRAIN_WORLD, terrain.size || TexGen.MAP_SIZE));
+            this._fogEntry = null;
+        }
+
+        // The land's heights and tiles on the card, with whatever has been levelled on it.
+        _uploadLand(land) {
+            const gl = this.gl, { n, step, bytes } = land;
             const texture = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, texture);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -1026,8 +1319,7 @@
                     buf:GLCore.createMeshBuffers(gl,mesh), noShadow:true,
                     tex:this.tex.terrain, model:M().identity(), material:1});
             }
-            this._land = land;
-            this._fogEntry = null;
+            return land;
         }
 
         // Each view remembers only the rectangles it has seen. Grass and
@@ -1123,17 +1415,8 @@
             gl.activeTexture(gl.TEXTURE0);
         }
 
-        setTerrain(terrain) {
-            this._resetPlots();
-            if (this._grass) { this._grass.dispose(); this._grass = null; }
-            if (this._occl) { this._occl.dispose(this.gl); this._occl = null; }
-            if(this._clutterVisibilityTex){this.gl.deleteTexture(this._clutterVisibilityTex);this._clutterVisibilityTex=null;}
-            this._clutterFow=null;
-            this.terrain = terrain;
-            const theme = terrain.difficulty === 'medium' ? 'winter'
-                : (terrain.difficulty === 'hard' ? 'desert' : 'summer');
-            this._buildTextures(theme);
-            if (this._rolling) this._prepareLand(terrain);
+        // The ground (where it does not roll), the open sea and the surf.
+        _groundPlanes() {
             this._ground = this._rolling ? null : {
                 buf: this._buf('gridPlane', [TexGen.TERRAIN_WORLD, 1, 1]),
                 tex: this.tex.terrain, model: M().identity(), material: 1
@@ -1148,14 +1431,6 @@
                 buf: this._buf('gridPlane', [SEA, 1, SEA / TexGen.OPEN_WATER_TILE]),
                 tex: this.tex.openWater, model: M().translation(0, -0.35, 0), material: 2
             };
-            // Replace THREE resource meshes with engine handles: fog toggles
-            // handle.visible, depletion nulls res.mesh — both drive our draw.
-            this._resEntries = new WeakMap();
-            (terrain.resources || []).forEach(res => {
-                res.mesh = res.type === 'wood'
-                    ? { trunk: { visible: true }, leaves: { visible: true } }
-                    : { visible: true };
-            });
             // Shoreline foam: ONE closed ribbon that follows the painted coast,
             // pulsing and drifting (alpha/uvOff animated per frame). It replaces four
             // straight strips pinned at a fixed radius — the coast wobbles +/-13 units
@@ -1164,12 +1439,33 @@
             // TexGen.coastSampler, so they cannot drift apart again. A closed loop
             // also retires the corner hack the strips needed: there are no
             // overlapping ends left to double up and glow.
-            for (const f of this._foam || []) GLCore.deleteMeshBuffers(this.gl, f.buf);   // the last map's
             this._foam = [{
                 buf: GLCore.createMeshBuffers(this.gl, this._coastRibbonMesh()),
                 tex: this.tex.foam, tint: this.WHITE, model: M().identity()
             }];
+        }
 
+        setTerrain(terrain) {
+            this._resetPlots();
+            if (this._grass) { this._grass.dispose(); this._grass = null; }
+            if (this._occl) { this._occl.dispose(this.gl); this._occl = null; }
+            if(this._clutterVisibilityTex){this.gl.deleteTexture(this._clutterVisibilityTex);this._clutterVisibilityTex=null;}
+            this._clutterFow=null;
+            this.terrain = terrain;
+            const theme = terrain.difficulty === 'medium' ? 'winter'
+                : (terrain.difficulty === 'hard' ? 'desert' : 'summer');
+            this._buildTextures(theme);
+            if (this._rolling) this._prepareLand(terrain);
+            for (const f of this._foam || []) GLCore.deleteMeshBuffers(this.gl, f.buf);   // the last map's
+            this._groundPlanes();
+            // Replace THREE resource meshes with engine handles: fog toggles
+            // handle.visible, depletion nulls res.mesh — both drive our draw.
+            this._resEntries = new WeakMap();
+            (terrain.resources || []).forEach(res => {
+                res.mesh = res.type === 'wood'
+                    ? { trunk: { visible: true }, leaves: { visible: true } }
+                    : { visible: true };
+            });
             const m3 = M();
             // Actual ground cover sits above the blended terrain surface; no
             // duplicate painted bushes, flowers or pebble spots underneath it.
@@ -2492,7 +2788,7 @@
             if(!this._flagTextures)this._flagTextures=new Map();
             const key=JSON.stringify([seat,tint,unit,this._logoKey(seat)]);
             if(this._flagTextures.has(key))return this._flagTextures.get(key);
-            const tex=GLCore.createTextureFromCanvas(this.gl,this._flagCanvas(seat,tint,unit),{clamp:true});
+            const tex=this._keptTexture(this._flagCanvas(seat,tint,unit),{clamp:true});
             this._flagTextures.set(key,tex);return tex;
         }
 
@@ -3292,6 +3588,7 @@
 
         // ---- deaths & effects --------------------------------------------------
         _ghostFrom(entity, kind) {
+            if (this._unmade) return;     // no picture is coming, and nothing would take it off the list
             const eb = entity._engine;
             if (!eb) return;
             // A unit falls in the pose it had: its bones' matrices are copied, once for all its batches.
@@ -3299,7 +3596,9 @@
             const entries = (eb.drawn || eb.entries || eb.opaque || []).map(e => ({
                 buf: e.buf, tex: e.tex, tint: e.tint, model: e.model, bones: e.bones ? pose : null, buildHeight: e.buildHeight
             }));
-            this._ghosts.push({ entries, px: entity.x, pz: entity.z, kind, t: 0, dur: kind === 'unit' ? 0.9 : 1.25 });
+            // Which of its views it is falling in, so that the card can be given it again.
+            const view = !eb.drawn || eb.drawn === eb.entries ? 'entries' : eb.drawn === eb.midEntries ? 'mid' : 'far';
+            this._ghosts.push({ entity, engine: eb, view, entries, px: entity.x, pz: entity.z, kind, t: 0, dur: kind === 'unit' ? 0.9 : 1.25 });
         }
 
         killUnit(unit) {
@@ -3399,14 +3698,33 @@
             // The carpentry's trim does not fall (EngineFx.collapse), so it does not count (b1327).
             const structural = parts.filter(p => !p.trim).length;
             if (!structural || structural > EngineFx.BREAK_MAX_PARTS) return false;
-            // Its parts cut into chunks (EngineFx.collapse), each a small mesh of its own in the
-            // building's space. Keep one merged copy per material at rest.
-            const pieces = EngineFx.collapse(parts, EngineFx.seedOf(building.id || (building.x + ',' + building.z)), (kind, args) => EngineMesh[kind](...args));
-            if (!pieces.length) return false;
+            // What it takes to break it up the same way again (_restoreDebris).
+            const made = { type, age: building.age, civ: building.civilization, world: eb.world, teamTint: eb.teamTint,
+                seed: EngineFx.seedOf(building.id || (building.x + ',' + building.z)) };
+            const pieces = this._debris(made, parts, ruin);
+            if (!pieces) return false;
+            const fp = building._grassFootprint;
+            const fall = { made, pieces, wonder: !!building.isWonder, timber: EngineFx.timber(building), world: eb.world, t: 0, dust: 0, x: building.x, z: building.z, ex: fp ? fp.ex * 0.6 : 2, ez: fp ? fp.ez * 0.6 : 2 };
+            breaks.push(fall);
+            if (ruin) {
+                ruin.made = made;
+                ruin.fall = fall;
+                fall.keep = true;
+            }
+            return true;
+        }
+
+        // Its parts cut into chunks (EngineFx.collapse), each a small mesh of its own in the
+        // building's space. Keep one merged copy per material at rest. The same `made` gives
+        // the same chunks. falling: false for a heap at rest, which needs only the copy.
+        _debris(made, parts, ruin, falling = true) {
+            const pieces = EngineFx.collapse(parts, made.seed, (kind, args) => EngineMesh[kind](...args));
+            if (!pieces.length) return null;
             const groups = ruin ? new Map() : null;
+            if (ruin) ruin.entries = [];
             for (const piece of pieces) {
                 const p = piece.p;
-                piece.entry = { buf: GLCore.createMeshBuffers(this.gl, piece.mesh), tex: this.tex[p.tex] || this.tex.white, tint: p.team ? eb.teamTint : (p.tint || this.WHITE) };
+                piece.entry = { buf: falling ? GLCore.createMeshBuffers(this.gl, piece.mesh) : null, tex: this.tex[p.tex] || this.tex.white, tint: p.team ? made.teamTint : (p.tint || this.WHITE) };
                 piece.m = new Float32Array(16);
                 const m = EngineFx.seatDebris(piece);
                 if (ruin) {
@@ -3414,7 +3732,7 @@
                     let group = groups.get(tex);
                     const n = piece.mesh.positions.length / 3;
                     if (!group || group.vertices + n > 65535) {
-                        if (group) this._mergeDebris(ruin, group, eb.world);
+                        if (group) this._mergeDebris(ruin, group, made.world);
                         group = { tex, tint: [0.61, 0.55, 0.49], items: [], vertices: 0 };
                         groups.set(tex, group);
                     }
@@ -3426,16 +3744,8 @@
                 }
                 piece.mesh = null;
             }
-            const fp = building._grassFootprint;
-            const fall = { pieces, wonder: !!building.isWonder, timber: EngineFx.timber(building), world: eb.world, t: 0, dust: 0, x: building.x, z: building.z, ex: fp ? fp.ex * 0.6 : 2, ez: fp ? fp.ez * 0.6 : 2 };
-            breaks.push(fall);
-            if (ruin) {
-                ruin.entries = [];
-                ruin.pending = Array.from(groups.values());
-                ruin.fall = fall;
-                fall.keep = true;
-            }
-            return true;
+            if (ruin) ruin.pending = Array.from(groups.values());
+            return pieces;
         }
 
         _mergeDebris(ruin, group, model) {
@@ -5104,7 +5414,7 @@
             const left = (nameLeft + nameRight - iconW - nameW) / 2;
             if (picture) ctx.drawImage(picture, left, 9, 46, 46);
             ctx.fillText(name, left + iconW + nameW / 2, 34);
-            const tex = GLCore.createTextureFromCanvas(this.gl, c, { clamp: true, nomip: true });
+            const tex = this._keptTexture(c, { clamp: true, nomip: true });
             this._bannerTex.set(key, tex);
             return tex;
         }
@@ -5113,6 +5423,8 @@
         // on (js/seat-view.js, the model's view): then that seat's, a second fog object
         // with the same shape. Everything in this file that asks the fog asks here.
         _fow() { return this.fogView || (this.game && this.game.fogOfWar) || null; }
+        // That one and, behind a view of one seat's knowledge, the match's own.
+        _fows() { return new Set([this._fow(), (this.game && this.game.fogOfWar)]); }
 
         // fog display canvas → GL texture (uploaded only when fog marked it dirty)
         _syncFog() {
@@ -5190,6 +5502,11 @@
             // results kept the graphics card drawing a picture nobody could see (b1152).
             // Sound keeps its tick, which is how it notices a match has gone quiet.
             if (this._offScreen()) { if (this.game && this.game.sound) this.game.sound.update(); return; }
+            // The context is back but not everything is on the card yet. Sound goes on, as above.
+            if (this._remaking) { if (this.game && this.game.sound) this.game.sound.update(); return; }
+            // Everything has just been made again, and the first picture takes long too. The
+            // world moves in between: it makes up for one gap of at most two seconds (Game.tick).
+            if (this._breather) { this._breather = false; return; }
             this.renderFrame(frameTime);
         }
 
@@ -5691,6 +6008,8 @@
         }
     }
 
+    // What a unit's or building's _engine holds that lives on the card (_recompose).
+    EngineRenderer.ON_CARD = new Set(['farEntries', 'midEntries', 'midCaster', 'drawn', 'caster', 'casters', 'structure', 'details', 'detailCasters', 'wear', 'flagParts']);
     EngineRenderer.QUALITY_CHOICES = ['auto', 'cinematic', 'balanced', 'low'];
     // Contact shading: how much light the ground loses right under a wall or a crown, and
     // how many changed tiles of the map are painted in one frame (all 256 at a match's
