@@ -4505,7 +4505,7 @@
                 }
                 // Settle a walking pose over a fraction of a stride. Other
                 // actions still take control immediately on their own clocks.
-                const footWalk=ue.type!=='cavalry' && !ue.static && (anim==='walk' || anim==='idle');
+                const footWalk=(ue.type!=='cavalry' || ue.figure) && !ue.static && (anim==='walk' || anim==='idle');
                 const target=anim==='walk'?1:0;
                 if (!footWalk || !prev || moved>=3 || still || this._reducedMotion) ue.stepWeight=target;
                 else ue.stepWeight=target+((ue.stepWeight ?? target)-target)*Math.exp(-udt*19);
@@ -4651,7 +4651,7 @@
                 }
                 const hpct = u.health / u.maxHealth;
                 if (hpct < 0.999) {
-                    pushBar(u.x, ue.static ? 6.2 : EngineUnits.META[ue.type].barY, u.z, ue.static ? 3 : 1.5, hpct, this._barColor(hpct));
+                    pushBar(u.x, ue.static ? 6.2 : (ue.figure && EngineFigures.barY(ue.figure)) || EngineUnits.META[ue.type].barY, u.z, ue.static ? 3 : 1.5, hpct, this._barColor(hpct));
                 }
             }
 

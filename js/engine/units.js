@@ -1680,12 +1680,12 @@
             ue.gaitWant=EngineUnits.pickGait(ue.going,ue.gaitWant,Q.up,Q.slack);
             easeGait(ue,Math.max(ue.gaitWant,o.charge>.3 ? 3 : 0),o.dt*Q.change);
         }
-        ue.horsePhase=(ue.horsePhase ?? (ue.phase||0)/(2*Math.PI))+o.moved/horseStride(ue.gait||0,ue.going||0).cycle;
+        ue.horsePhase=(ue.horsePhase ?? (ue.phase||0)/(2*Math.PI))+o.moved/(ue.figure ? EngineFigures.cycle(ue.going||0) : horseStride(ue.gait||0,ue.going||0).cycle);
     };
     // Did a hind hoof come down in this frame's stretch of ground? Then where, from the horse's
     // middle: [side, back]. The dust rises there, where the hoof stands and not where the body is.
     EngineUnits.hindFall = (ue,moved) => {
-        const G=horseStride(ue.gait||0,ue.going||0), was=ue.horsePhase-moved/G.cycle;
+        const G=horseStride(ue.gait||0,ue.going||0), was=ue.horsePhase-moved/(ue.figure ? EngineFigures.cycle(ue.going||0) : G.cycle);
         for (const [id,side] of [['BL',-.174],['BR',.174]]) {
             const at=ue.horsePhase-G.start[id];
             if (Math.floor(at)!==Math.floor(was-G.start[id]))

@@ -39,6 +39,8 @@
         return pack(P, N, T, X, { names });
     });
     // The cape, with the gilt ring round the badge lying on the cloth and bending with it.
+    // where the rider sits, or nothing for a man on foot
+    const seat = key => WHO[key].mount ? F.SEAT : [0, 0], lift = (key, P) => { const [y, z] = seat(key); return y ? P.map(p => [p[0], p[1] + y, p[2] + z]) : P; };
     const cape = (key, q) => once(key + 'cape' + q, () => {
         const c = F.cape(q), P = [...c.P], T = c.T.map(t => onSheet(key, WHO[key].cape, t)), H = [...c.H], n = q > .8 ? 18 : 10, o = P.length;
         for (let j = 0; j < 3; j++) for (let i = 0; i <= n; i++) {
@@ -46,7 +48,7 @@
             P.push([s.p[0], s.p[1], s.p[2] - [1.4, 3.2, .4][j]]); H.push(s.c); T.push(onSheet(key, 'gold', [.05 + .9 * Math.abs(i / n * 2 % 2 - 1), [.75, .02, .4][j]]));
         }
         const X = [...c.I, ...disc(o, n, 2, true)];
-        return pack(P, soft(P, X), T, X, { hang: H });
+        return pack(lift(key, P), soft(P, X), T, X, { hang: H });
     });
     // The badge: a disc on the breast, and a round piece of the cloth on the cape, or a second disc
     // on the back of one who has none.
@@ -59,7 +61,7 @@
             else P.push(b ? b.at(x, y, 1.2) : [x, y0 + y, F.badgeZ(wear, y) + 1.5 * (1 - (r / R) ** 2)]);
         }
         const X = disc(0, n, rows, behind);
-        return pack(P, soft(P, X), P.map(() => [0, 0]), X, cloth ? { hang: H } : {});
+        return pack(lift(key, P), soft(P, X), P.map(() => [0, 0]), X, cloth ? { hang: H } : {});
     });
     EngineMesh.cardFigure = figure; EngineMesh.cardCape = cape; EngineMesh.cardField = field;
 
@@ -67,7 +69,7 @@
     const flat = () => M3D.identity();
     E.parts = (key, blob) => {
         const part = (kind, args, o) => ({ kind, args: [key, ...args], m: flat(), team: true, bone: 'body', blend: false, accent: null, key: kind + key + args, tex: 'figure:' + peopleOf(key), figure: key, ...o });
-        const wear = WHO[key], hangs = { cloth: { y: F.CAPE.y * S } }, wide = r => 2 * r * S * 1.02, badge = (where, x, y, r, o) => part('cardField', [where], { tex: 'cloth', badgePaint: { x: x * S, y: y * S, width: wide(r) }, ...o });
+        const wear = WHO[key], up = seat(key)[0], hangs = { cloth: { y: (F.CAPE.y + up) * S } }, wide = r => 2 * r * S * 1.02, badge = (where, x, y, r, o) => part('cardField', [where], { tex: 'cloth', badgePaint: { x: x * S, y: (y + up) * S, width: wide(r) }, ...o });
         const back = F.backBadge(wear);
         return [blob, part('cardFigure', [1], { vertexBones: figure(key, 1).names, bone: null }), ...(wear.cape ? [part('cardCape', [1], hangs)] : []),
             badge('chest', 0, wear.scarf ? F.CHEST : F.VEST, F.BADGE_R), wear.cape ? badge('cape', 0, F.CAPEBADGE, F.CAPE_R, hangs) : badge('back', back.x, back.y, back.r)];
@@ -83,6 +85,8 @@
     // head with them. So it is the stride that grows with the speed and hardly the step: about
     // three steps a second at 1x and not quite four at 2x, each of them a small leap.
     E.stride = v => (v + 1.9) / 2.1;
+    // A pony, twice as fast, rocks once in a stride: not quite two a second at 1x, a little over at 2x.
+    E.cycle = v => (v + 4) / 2.5;
     const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
     const SHOULDER = [61, 149, 6], HAND = [85.3, 105.3, 8.5], GRIP = [F.PIL[0], 105, F.PIL[1]];
     // One foot: a smooth round without a corner in it. On the ground it goes back, in the air
@@ -105,9 +109,9 @@
         return m;
     };
     // o: as EngineUnits.pose has them. cape: how the cloth hangs, as units.js made it.
-    E.pose = (key, m3, t, ph, o, cape) => {
+    const onFoot = (key, m3, t, ph, o, cape) => {
         const wear = WHO[key], held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow';
-        const m = {}, w = o.stepWeight ?? 0, g = cl(o.gait ?? 0, 0, 2) / 2, c = cl(o.charge || 0) * w, A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
+        const m = {}, w = wear.mount ? 0 : o.stepWeight ?? 0, g = cl(o.gait ?? 0, 0, 2) / 2, c = cl(o.charge || 0) * (wear.mount ? 1 : w), A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
         const high = w * mix(2.6, 3.8, g), wave = late => (1 - Math.cos(2 * b - late)) / 2;
         if (o.far) return { mats: m, bob: high * wave(0) * S, pitch: 0 };      // on the whole map he has no limbs
         const at = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, x, y, z) => m3.rotateAround(R, x * S, y * S, z * S), X = m3.multiply;
@@ -124,7 +128,7 @@
         m.head = X(body, X(at(0, -.62 * high * wave(.7), 0), about(X(m3.rotationY(-yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w)), m3.rotationX(-lean * .66))), 0, 168, 0)));
         // Two faces, one of them always away inside the skull.
         const war = A > .4 || c > .3, gone = X(m.head, about(m3.scaling(.35, .35, .35), 0, 205, 0)); m.calm = war ? gone : m.head; m.fight = war ? m.head : gone;
-        for (const [k, s, q] of [['footR', -1, b], ['footL', 1, b + PI]]) {
+        if (!wear.mount) for (const [k, s, q] of [['footR', -1, b], ['footL', 1, b + PI]]) {
             const [z, y, tip] = step(q, mix(21, 29, g) * w, mix(9, 15, g) * w, mix(.26, .42, g) * w, mix(.10, .38, g));
             m[k] = X(at(0, y - bob / S, z - s * 9 * A), about(m3.rotationX(tip), 41 * s, 9, tip > 0 ? 36 : -36));
         }
@@ -135,7 +139,7 @@
         // the line of a shot, past his chest: how far before him, how far along it, how high
         const along = (off, far, y) => [far * Math.sin(turn) - off * Math.cos(turn), y, far * Math.cos(turn) + off * Math.sin(turn)];
         const lvl = shoots ? 0 : Math.max(A, sm(.15, .8, c)), calm = 1 - A;
-        if (held === 'pilum') {                              // carried upright; levelled in a charge and for the thrust
+        if (held === 'pilum' || held === 'lance') {                              // carried upright; levelled in a charge and for the thrust
             const arm = turnArm(-1, -mix(.74 + swing, .55 - draw * .95 + hit * .75 + .06 * sway * calm, lvl), -.10 * lvl), h = on(arm);
             m.armR = X(body, arm);
             m.pilum = X(body, hold([h[0] - (1 - lvl) * 3, h[1], h[2] + (1 - lvl) * 14], X(m3.rotationY(lvl * -.03), m3.rotationX(mix(.05 - swing * .5 - lean, 1.50 - lean * .8 - hit * .10, lvl))), mix(0, 34, lvl)));
@@ -169,10 +173,38 @@
         if (wear.shield) {                                    // the shield arm
             m.armL = X(body, turnArm(1, -(.42 - .05 * w * sway + guard * .22 + .02 * breath), 0));
             m.shield = X(body, X(at(-guard * 5, 6 + guard * 5, guard * 6 - 2 * w * sway), about(X(m3.rotationY(-guard * .30), m3.rotationX(-lean * .6 + .025 * w * sway)), 78, 100, 60)));
-        } else if (!shoots) m.armL = X(body, turnArm(1, -(.20 - (.16 + .22 * g) * w * sway * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)));
-        if (cape) { cape[0] = F.CAPE.y * S; cape[1] = F.CAPE.z * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
+        } else if (wear.mount) m.armL = X(body, reach(m3, 1, [40, 116, 64]));                  // the reins
+        else if (!shoots) m.armL = X(body, turnArm(1, -(.20 - (.16 + .22 * g) * w * sway * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)));
+        if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = F.CAPE.z * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
         return { mats: m, bob, pitch: 0 };
     };
+    // The horseman: the same man, sitting on a pony. Its legs are as short as his and have no
+    // knees either: they swing from the shoulder, four beats at a walk, and at a canter the hind
+    // pair and then the fore pair, while the trunk rocks once in each stride. Rider and head even
+    // out half of the rocking, so that both sail along on top of it.
+    const BEATS = { walk: { BL: 0, FL: .25, BR: .50, FR: .75 }, run: { BL: 0, BR: .11, FL: .46, FR: .57 } }, HIP = 96;
+    const onHorse = (key, m3, t, ph, o, cape) => {
+        const H = F.H, [up, back] = F.SEAT, w = o.stepWeight ?? 0, run = sm(.4, 2, o.gait ?? 0), full = sm(2, 3, o.gait ?? 0), at = o.horsePhase ?? ph / (2 * PI), b = 2 * PI * at;
+        const rise = w * (mix(.7 * (1 + Math.cos(2 * b)), mix(3.2, 4.2, full) * (1 - Math.cos(b - .9)), run)), bob = rise * S;
+        const put = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, y, z) => m3.rotateAround(R, 0, y * S, z * S), X = m3.multiply;
+        if (cape) { cape[4] = .50 + cape[4] * .5; cape[5] = .34 + cape[5] * .4; }
+        const hang = () => { if (cape) { cape[0] = (F.CAPE.y + up) * S; cape[1] = (F.CAPE.z + back) * S; cape[2] = F.CAPE.L * S; } };
+        if (o.far) { hang(); return { mats: cape ? { cape } : {}, bob, pitch: 0 }; }
+        const pitch = w * run * mix(.032, .042, full) * Math.sin(b - 2.2), c = cl(o.charge || 0), still = 1 - w, m = {};
+        const horse = m.horse = about(m3.rotationX(pitch), 110 * H, 0);
+        m.poll = X(horse, about(X(m3.rotationY(.05 * Math.sin(t * .6 + ph * 2) * still), m3.rotationX(-pitch * .75 + w * mix(.022 * Math.cos(2 * b - .7), .030 * Math.sin(b - 3), run) + .10 * c + .018 * Math.sin(t * 1.1 + ph) * still)), 135 * H, 62 * H));
+        m.tail = X(horse, about(X(m3.rotationZ(.05 * Math.sin(t * 1.3 + ph) * still + .05 * w * Math.sin(b)), m3.rotationX(w * mix(.05, .34, run) + .05 * w * Math.sin(b - 1))), 162 * H, -94 * H));
+        for (const k in BEATS.walk) {
+            const [z, y, tip] = step(2 * PI * (at - mix(BEATS.walk[k], BEATS.run[k], run)), w * mix(17, 30, run), w * mix(8, 17, run), 0, mix(.12, .40, run)), a = Math.asin(z / HIP);
+            m['leg' + k] = X(put(0, (y - HIP * (1 - Math.cos(a))) * H - rise, 0), about(m3.rotationX(-a), HIP * H, (k[0] === 'F' ? 70 : -71) * H));
+        }
+        const man = onFoot(key, m3, t, ph, o, cape).mats, sit = X(horse, X(about(m3.rotationX(-pitch * .7), up + 55, back), put(0, up + w * .4 * Math.sin(b - 1.6), back))), rest = put(0, -up, -back);
+        for (const k in man) if (k !== 'cape') m[k] = X(sit, X(man[k], rest));
+        if (cape) { hang(); m.cape = cape; }
+        return { mats: m, bob, pitch: 0 };
+    };
+    E.pose = (key, ...a) => (WHO[key].mount ? onHorse : onFoot)(key, ...a);
+    E.barY = key => WHO[key].mount ? 2.95 : null;
 
     // ---- the painting ---------------------------------------------------------------------------
     // One picture a people, fetched when the first of them is put on the map. Until it is there, a
