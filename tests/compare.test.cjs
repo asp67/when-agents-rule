@@ -18,14 +18,28 @@ test('every chart has a title, what it counts and why it is useful, in all four 
     }
 });
 
-test('a bar is the mean of the matches, its line runs from the lowest to the highest, the best stands first', () => {
+test('a bar is the mean of the matches, its line runs from the lowest to the highest', () => {
     const html = C.chart(spec('rejected'), [model('Worse', { rejected: 10, judged: 100 }, { rejected: 30, judged: 100 }), model('Better', { rejected: 0, judged: 50 }, { rejected: 5, judged: 50 })]);
-    assert.deepEqual(bars(html), [['5.0 %', '0–10 %', 'Better'], ['20 %', '10–30 %', 'Worse']]);
+    assert.deepEqual(bars(html), [['20 %', '10–30 %', 'Worse'], ['5.0 %', '0–10 %', 'Better']]);
     assert.equal((html.match(/<s style=/g) || []).length, 2);
     // One match has no spread, and what was not recorded is not a zero.
     const one = C.chart(spec('out'), [model('Raw', { out: 5000, told: 10 }), model('Harness', { out: null, told: null })]);
     assert.doesNotMatch(one, /<s style=/);
     assert.deepEqual(bars(one), [['500', '&nbsp;', 'Raw'], ['–', '&nbsp;', 'Harness']]);
+});
+
+test('every model keeps its place in every chart, with two, three and four of them (b1528)', () => {
+    const facts = (i, n) => ({ calls: 5 + i, callTurns: 5, rejected: n - i, judged: 50, madeUp: i, plans: i % 2 ? 9 : 2, used: 10 + i, open: 40, idle: n - i, idleTurns: 20,
+        ms: 1000 * (i % 2 ? 9 : 3 + i), out: 900 * (n - i), in: 5000 * (i + 1), told: 10, scores: { index: 40 + 10 * i, grounding: 90 - 9 * i, macro: 50, spatial: i % 2 ? 80 : 60, tactical: 70 - i, strategy: 20 + i } });
+    for (const n of [2, 3, 4]) {
+        const names = ['Zeta', 'Alpha', 'Mid', 'Beta'].slice(0, n), models = names.map((name, i) => model(name, facts(i, n)));
+        // One of them without tokens, as a harness reports none: an empty column in its own place.
+        Object.assign(models[0].matches[0], { in: null, out: null, told: null });
+        const html = C.html(models, 'en'), charts = html.split('<figure').slice(1);
+        assert.equal(charts.length, C.MEASURED.length + C.SCORED.length);
+        for (const c of charts) assert.deepEqual([...c.matchAll(/<em><span>(.*?)<\/span>/g)].map(m => m[1]), names);
+        assert.match(html, /is-none" title="Zeta/);
+    }
 });
 
 test('tokens used are added up over a series, but only between models with the same number of matches', () => {

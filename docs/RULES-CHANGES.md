@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1528: the same order in every chart, and no colour on a near tie (28 December 2026)
+
+**No rule, prompt, score or rank changed.** Only how the results of a match, a series and a season are drawn.
+
+- **Every bar chart keeps the models in one order**, the order of the scoreboard. Before, each chart put its best
+  model at the left, so the models changed places from chart to chart. In a series the overall ranking counts, also
+  when one difficulty is chosen. A model without a number, such as a harness without tokens, keeps its empty
+  column where it stands. The saved comparison and the charts of the survey report follow.
+- **"Highest" and "Lowest" in the category table go only to a model that stands clear of the next one**: by at
+  least 5 points, and over several matches by more than twice the standard error of the difference from match to
+  match. With two models every category had a green and a red value before, even at 97.7 against 96.3.
+
 ## Build 1527: Claude's effort levels, and its cache (28 December 2026)
 
 **No rule and no prompt changed.** Only what a library seat sends to Claude, on Anthropic's own protocol. MCP

@@ -204,7 +204,9 @@
         : m.logo ? `<img class="model-logo" src="${esc(m.logo)}" width="${px}" height="${px}" alt="">`
         : `<i class="cmp-dot" style="background:${m.ink};width:${px * .6}px;height:${px * .6}px"></i>`;
 
-    // Every model in one chart, the best at the left (or the highest, where neither is better).
+    // Every model in one chart, in the order they came in: the same place in every chart of the
+    // page, so a model is found once and not again in each chart (asp67, b1528). A model
+    // without this number keeps its place too.
     function chart(spec, models, L = TEXT.en) {
         const [title, unit, why] = spec.title ? [spec.title, spec.unit, ''] : L[spec.key];
         const most = Math.max(...models.map(m => m.matches.length));
@@ -216,7 +218,7 @@
             const told = v && spec.parts ? m.matches.filter(x => spec.of(x) != null) : [];
             const parts = told.length ? spec.parts.map(p => sum(told.map(p)) / (add ? 1 : told.length)) : null;
             return { m, parts, v: v && add ? { mean: all, lo: all, hi: all, n: 1 } : v };
-        }).sort((a, b) => !a.v - !b.v || (a.v && b.v ? (spec.better < 0 ? 1 : -1) * (a.v.mean - b.v.mean) : 0));
+        });
         const top = spec.top || niceTop(Math.max(spec.least || 0, ...rows.map(r => r.v ? r.v.hi : 0)));
         const y = v => (100 * Math.min(1, v / top)).toFixed(2) + '%';
         const bars = rows.map(({ m, v, parts }) => {
@@ -239,7 +241,7 @@
     // Wide enough for a column of the same width a model, in every chart of the page.
     const grid = (n, charts, three) => `<div class="cmp-grid${three ? ' is-three' : ''}" style="--w:${Math.max(216, 52 * n + 36)}px">${charts}</div>`;
 
-    // models: [{ name, logo, ink, matches: [ofSeat(...), ...] }]
+    // models: [{ name, logo, ink, matches: [ofSeat(...), ...] }], in the order of the scoreboard
     function html(models, lang) {
         const list = models.filter(m => m.matches.length).map(m => m.ink ? m : Object.assign({}, m, { ink: inkOf(models.indexOf(m), models.length) })), L = textOf(lang);
         if (!list.length) return '';

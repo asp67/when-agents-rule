@@ -389,7 +389,7 @@
                 facts:["{0} of {1} orders accepted ({2})", "Idle workers · {2} across {1} turns", "Location errors · {0} | Orders with a location · {1}", "Responded promptly to {0} of {1} raids", "Average finish · {0} of {1}"],
                 notes:["Counts rated orders across these rounds. Waits and contested orders are excluded.", "Average share of idle workers across observed turns. Lower is better.", "The game counts location errors and orders that use a location separately. They cover different actions.", "A response counts on the decision that revealed the raid or the next one. Raids depend on the opponents.", "First place is best. The score also considers power during play."]
             },
-            group:{"high": "Highest", "low": "Lowest", "places": "First-place finishes out of matches with a recorded placement.", "mean": "{0} averaged {1} out of 100. Scored matches · {2}.", "note": "Category scores are averages out of 100. Highlights compare models only when the same matches count for everyone. Hover, tap or focus a score for details.", "schedule": "Seat rotation and finishes", "place": "Place", "seat": "Seat", "short": ["Rules", "Economy", "Scouting", "Combat", "Control"]},
+            group:{"high": "Highest", "low": "Lowest", "places": "First-place finishes out of matches with a recorded placement.", "mean": "{0} averaged {1} out of 100. Scored matches · {2}.", "note": "Category scores are averages out of 100. Highlights compare models only when the same matches count for everyone, and mark a model only when it is clearly apart from the next one. Near ties stay unmarked. Hover, tap or focus a score for details.", "schedule": "Seat rotation and finishes", "place": "Place", "seat": "Seat", "short": ["Rules", "Economy", "Scouting", "Combat", "Control"]},
             standings:{"rank": "Rank", "pooled": "Pooled WAR", "order": "Ranked by pooled WAR across the selected rounds. Ties use the placement rating, then first places. Models still tied share a rank.", "tie": "Tied", "poolHelp": "Pooled WAR combines the underlying results across the selected rounds. Category columns show round averages."},
             metrics:["Accepted orders divided by rated orders. Waiting and timing conflicts are excluded.", "Largest share of the map explored at any point in the match.", "Average share of workers idle at observed turns. Lower is better.", "Raids answered immediately out of all raids shown to the model.", "Typical reply time is the median. One in ten responses took about the second value or longer. The server affects both times.", "Output tokens spent per valid order. A lower value means less generated text per order.", "Power at the end of the match. The model with the most power can still lose."],
             model:'Model', map:'Map seed', how:'Scores run from 0 to 100. Higher is better. Hover, tap or focus an underlined value for an explanation.',
@@ -438,7 +438,7 @@
                 facts:["{0} von {1} Befehlen angenommen ({2})", "Untätige Arbeiter · {2} über {1} Züge", "Ortsfehler · {0} | Befehle mit Ortsangabe · {1}", "Auf {0} von {1} Überfällen rasch reagiert", "Mittlerer Platz · {0} von {1}"],
                 notes:["Alle gewerteten Befehle dieser Runden. Warten und umkämpfte Aktionen zählen nicht.", "Mittlerer Anteil untätiger Arbeiter über alle beobachteten Züge. Weniger ist besser.", "Die Zähler für Ortsfehler und Befehle mit Ortsangabe erfassen unterschiedliche Aktionen.", "Eine Reaktion zählt im Zug, in dem der Überfall sichtbar wurde, oder im nächsten. Die Zahl der Überfälle hängt vom Gegner ab.", "Platz eins ist der beste. Auch die Stärke im Spielverlauf fließt in die Wertung ein."]
             },
-            group:{"high": "Höchster", "low": "Niedrigster", "places": "Erste Plätze als Anteil der Partien mit bekannter Platzierung.", "mean": "{0} erreichte im Mittel {1} von 100 Punkten in {2} gewerteten Partien.", "note": "Kategoriewerte sind Durchschnittswerte von 100 Punkten. Höchst- und Tiefstwerte sind nur markiert, wenn für alle dieselben Partien zählen. Für Details Werte antippen oder fokussieren.", "schedule": "Startplätze und Platzierungen", "place": "Platz", "seat": "Startplatz", "short": ["Regeln", "Wirtschaft", "Erkundung", "Kampf", "Kontrolle"]},
+            group:{"high": "Höchster", "low": "Niedrigster", "places": "Erste Plätze als Anteil der Partien mit bekannter Platzierung.", "mean": "{0} erreichte im Mittel {1} von 100 Punkten in {2} gewerteten Partien.", "note": "Kategoriewerte sind Durchschnittswerte von 100 Punkten. Höchst- und Tiefstwerte sind nur markiert, wenn für alle dieselben Partien zählen und der Abstand zum nächsten Modell deutlich ist. Knappe Werte bleiben unmarkiert. Für Details Werte antippen oder fokussieren.", "schedule": "Startplätze und Platzierungen", "place": "Platz", "seat": "Startplatz", "short": ["Regeln", "Wirtschaft", "Erkundung", "Kampf", "Kontrolle"]},
             standings:{"rank": "Rang", "pooled": "WAR gesamt", "order": "Die gepoolte WAR-Wertung der gewählten Runden bestimmt den Rang. Bei Gleichstand zählen zuerst die Platzierungswertung und dann die Anzahl erster Plätze. Bleibt der Gleichstand, teilen sich die Modelle den Rang.", "tie": "Ranggleich", "poolHelp": "Der WAR-Gesamtwert fasst die Rohdaten der gewählten Runden zusammen. Die Kategorien zeigen Rundendurchschnitte."},
             metrics:["Angenommene Befehle geteilt durch bewertete Befehle. Warten und Zeitkonflikte zählen nicht.", "Größter Anteil der Karte, der im Spiel erkundet wurde.", "Mittlerer Anteil untätiger Arbeiter bei beobachteten Zügen. Weniger ist besser.", "Sofort beantwortete Überfälle im Verhältnis zu allen dem Modell gezeigten Überfällen.", "Typische Antwortzeit als Median. Jede zehnte Antwort dauerte etwa so lange wie der zweite Wert oder länger. Der Server beeinflusst beide Zeiten.", "Ausgabetokens pro gültigem Befehl. Ein kleinerer Wert bedeutet weniger erzeugten Text pro Befehl.", "Macht am Spielende. Auch das stärkste Modell kann verlieren."],
             model:'Modell',map:'Karten-Seed',how:'0 bis 100 Punkte. Mehr ist besser. Für Erklärungen unterstrichene Werte mit der Maus berühren, antippen oder per Tab auswählen.',
@@ -487,7 +487,7 @@
                 facts:["{0} de {1} órdenes aceptadas ({2})", "Trabajadores inactivos · {2} en {1} turnos", "Errores de ubicación · {0} | Órdenes con ubicación · {1}", "Respuesta rápida a {0} de {1} incursiones", "Posición media · {0} de {1}"],
                 notes:["Suma las órdenes evaluadas de estas rondas. Excluye esperas y órdenes disputadas.", "Proporción media de trabajadores inactivos en los turnos observados. Cuanto menos, mejor.", "Los errores de ubicación y las órdenes con ubicación se cuentan por separado porque abarcan acciones distintas.", "Cuenta una respuesta en el turno en que se detectó la incursión o en el siguiente. Las incursiones dependen de los rivales.", "El primer puesto es el mejor. La puntuación también tiene en cuenta el poder a lo largo de la partida."]
             },
-            group:{"high": "Máximo", "low": "Mínimo", "places": "Primeros puestos entre las partidas con clasificación registrada.", "mean": "{0} promedió {1} de 100 puntos en {2} partidas puntuadas.", "note": "Medias por categoría sobre 100. Se resaltan los extremos solo si se comparan las mismas partidas para todos. Toca o enfoca un valor para ver los detalles.", "schedule": "Posiciones iniciales y resultados", "place": "Puesto", "seat": "Posición", "short": ["Reglas", "Economía", "Exploración", "Combate", "Control"]},
+            group:{"high": "Máximo", "low": "Mínimo", "places": "Primeros puestos entre las partidas con clasificación registrada.", "mean": "{0} promedió {1} de 100 puntos en {2} partidas puntuadas.", "note": "Medias por categoría sobre 100. Se resaltan los extremos solo si se comparan las mismas partidas para todos y la distancia con el siguiente modelo es clara. Los casi empates quedan sin marcar. Toca o enfoca un valor para ver los detalles.", "schedule": "Posiciones iniciales y resultados", "place": "Puesto", "seat": "Posición", "short": ["Reglas", "Economía", "Exploración", "Combate", "Control"]},
             standings:{"rank": "Rango", "pooled": "WAR combinado", "order": "El WAR combinado de las rondas seleccionadas determina el orden. Los empates se resuelven por la valoración de puestos y después por primeros puestos. Si persiste el empate, se comparte el rango.", "tie": "Empate", "poolHelp": "El WAR combinado agrupa los datos de las rondas seleccionadas. Las categorías muestran medias por ronda."},
             metrics:["Órdenes aceptadas entre las evaluadas. No cuentan las esperas ni los conflictos de tiempo.", "Mayor porcentaje del mapa explorado en la partida.", "Porcentaje medio de trabajadores inactivos en los turnos observados. Cuanto menos, mejor.", "Incursiones atendidas de inmediato frente al total mostrado al modelo.", "Tiempo típico de respuesta según la mediana. Una de cada diez respuestas tardó al menos el segundo valor aproximadamente. El servidor influye en ambos.", "Tokens de salida por orden válida. Un valor bajo indica menos texto generado por orden.", "Poder al terminar la partida. El modelo con más poder puede perder."],
             model:'Modelo',map:'Semilla',how:'De 0 a 100 puntos. Más es mejor. Pasa el cursor, toca o enfoca un valor subrayado para ver su explicación.',
@@ -536,7 +536,7 @@
                 facts:["{1} 条指令中有 {0} 条获准（{2}）", "{1} 回合内平均闲置工人占比 {2}", "位置错误 {0} 次 | 位置指令 {1} 条", "{1} 次袭击中及时应对 {0} 次", "平均名次 · 第 {0} 名，共 {1} 名"],
                 notes:["统计这些对局的全部计分指令，排除等待和冲突指令。", "各观测回合的闲置工人比例平均值，越低越好。", "位置错误和位置指令分别统计，涵盖的行动类型不同。", "发现袭击时或下一次决策时作出反应即为及时应对。袭击次数取决于对手。", "第一名最好。得分也考虑对局过程中的实力。"]
             },
-            group:{"high": "最高", "low": "最低", "places": "获得第一名的次数与有排名记录的对局数。", "mean": "{0} 在 {2} 场有效对局中的平均分为 {1}，满分 100。", "note": "各项显示平均分，满分 100。仅当所有模型采用相同对局时标出最高和最低分。悬停、点按或聚焦分数可查看详情。", "schedule": "席位轮换和最终排名", "place": "名次", "seat": "席位", "short": ["规则", "经济", "侦察", "战斗", "控制"]},
+            group:{"high": "最高", "low": "最低", "places": "获得第一名的次数与有排名记录的对局数。", "mean": "{0} 在 {2} 场有效对局中的平均分为 {1}，满分 100。", "note": "各项显示平均分，满分 100。仅当所有模型采用相同对局、且与相邻模型差距明显时，才标出最高和最低分；接近的分数不标记。悬停、点按或聚焦分数可查看详情。", "schedule": "席位轮换和最终排名", "place": "名次", "seat": "席位", "short": ["规则", "经济", "侦察", "战斗", "控制"]},
             standings:{"rank": "排名", "pooled": "综合 WAR", "order": "按所选轮次的综合 WAR 得分排名。同分时先看名次评级，再看第一名次数。仍相同则并列。", "tie": "并列", "poolHelp": "综合 WAR 汇总所选轮次的原始数据。各项得分为每轮的平均值。"},
             metrics:["接受指令占被评估指令的比例，不包括等待和时序冲突。", "本场比赛中探索地图的最高比例。", "观测回合中闲置工人的平均占比，越低越好。", "模型看到的突袭中立即应对的次数与总次数。", "典型响应时间为中位数。约十分之一的响应耗时达到或超过第二个数值。两者均受服务器影响。", "每条有效指令的输出词元数，越少表示生成文本越短。", "比赛结束时的实力。实力最强的模型也可能输掉比赛。"],
             model:'模型',map:'地图种子',how:'满分 100 分，越高越好。悬停、点按或用键盘聚焦带下划线的数值可查看解释。',
@@ -560,7 +560,7 @@
         'pt-BR': {
             pressure: { title: 'Sob pressão', note: 'Os tempos mostram quando o modelo recebeu cada relatório. Uma ordem de resposta é a que cumpriu os critérios, mesmo que uma perda tenha vindo antes.', replay: ' Selecione um turno para ver a visão do modelo.', attack: 'Incursão', wonder: 'Maravilha rival avistada', lost: 'Perda relatada', held: 'O alerta terminou sem perda registrada', open: 'Alerta ainda aberto na última observação', none: 'Nenhuma ordem de resposta em {0} decisões', unknown: 'Registro de resposta incompleto', order: 'Ordem de resposta', actions: { attack_target: 'Atacar', move_units: 'Mover unidades', build_structure: 'Construir uma torre', repair_building: 'Reparar uma construção', assign_workers: 'Redistribuir trabalhadores' }, more: 'Mais incidentes', view: 'Ver turno' },
             observed: { facts: ['{0} de {1} ordens aceitas ({2})', 'Trabalhadores ociosos · {2} em {1} turnos', 'Erros de local · {0} | Ordens com um local · {1}', 'Respondeu prontamente a {0} de {1} incursões', 'Colocação média · {0} de {1}'], notes: ['Conta as ordens avaliadas nestas rodadas. Esperas e ordens disputadas ficam de fora.', 'Proporção média de trabalhadores ociosos nos turnos observados. Menor é melhor.', 'O jogo conta separadamente os erros de local e as ordens que usam um local. Eles abrangem ações diferentes.', 'Uma resposta conta se vier na decisão que revelou a incursão ou na seguinte. As incursões dependem dos oponentes.', 'O primeiro lugar é o melhor. A pontuação também considera o poder durante o jogo.'] },
-            group: { high: 'Maior', low: 'Menor', places: 'Primeiros lugares entre as partidas com colocação registrada.', mean: '{0} fez em média {1} de 100. Partidas pontuadas · {2}.', note: 'As pontuações por categoria são médias de 0 a 100. Os destaques só comparam modelos quando as mesmas partidas contam para todos. Passe o mouse, toque ou foque uma pontuação para ver os detalhes.', schedule: 'Rotação de posições e colocações', place: 'Colocação', seat: 'Pos. inicial', short: ['Regras', 'Economia', 'Exploração', 'Combate', 'Controle'] },
+            group: { high: 'Maior', low: 'Menor', places: 'Primeiros lugares entre as partidas com colocação registrada.', mean: '{0} fez em média {1} de 100. Partidas pontuadas · {2}.', note: 'As pontuações por categoria são médias de 0 a 100. Os destaques só comparam modelos quando as mesmas partidas contam para todos e só aparecem quando a distância para o modelo seguinte é clara. Quase empates ficam sem marca. Passe o mouse, toque ou foque uma pontuação para ver os detalhes.', schedule: 'Rotação de posições e colocações', place: 'Colocação', seat: 'Pos. inicial', short: ['Regras', 'Economia', 'Exploração', 'Combate', 'Controle'] },
             standings: { rank: 'Posição', pooled: 'WAR combinado', order: 'Ordenados pelo WAR combinado nas rodadas selecionadas. Empates são decididos pelo rating de colocação e depois pelos primeiros lugares. Modelos ainda empatados dividem a posição.', tie: 'Empatado', poolHelp: 'O WAR combinado reúne os dados brutos das rodadas selecionadas. As colunas de categorias mostram as médias por rodada.' },
             metrics: ['Ordens aceitas divididas pelas ordens avaliadas. Esperas e conflitos de sincronia ficam de fora.', 'Maior proporção do mapa explorada em qualquer momento da partida.', 'Proporção média de trabalhadores ociosos nos turnos observados. Menor é melhor.', 'Incursões respondidas imediatamente entre todas as mostradas ao modelo.', 'O tempo de resposta típico é a mediana. Uma em cada dez respostas levou aproximadamente o segundo valor ou mais. O servidor afeta os dois tempos.', 'Tokens de saída gastos por ordem válida. Um valor menor significa menos texto gerado por ordem.', 'Poder no final da partida. O modelo com mais poder ainda pode perder.'],
             model: 'Modelo',
@@ -1347,6 +1347,19 @@
 
     // Each player contributes at most one observation per round. Preserve the
     // distinction between a missing score and a zero, even in older reports.
+    // Does model a stand clear of model b, both with a score from the same rounds? A lead of
+    // under 5 points is a near tie. Over several rounds the lead must also outgrow its own
+    // ups and downs: more than twice the standard error of the round-by-round differences (b1528).
+    const NEAR=5;
+    function clear(a,b) {
+        if (tenth(a.mean-b.mean)<NEAR) return false;
+        const d=a.scores.map((x,i)=>x-b.scores[i]), n=d.length;
+        if (n<2) return true;
+        const gap=d.reduce((x,y)=>x+y,0)/n;
+        const sd=Math.sqrt(d.reduce((x,y)=>x+(y-gap)**2,0)/(n-1));
+        return gap>2*sd/Math.sqrt(n);
+    }
+
     // `match`: one match, in the order it was won instead of the order of the scores.
     function groupResults(models,difficulty,match) {
         const rounds=new Map(), scales=new Set();
@@ -1385,15 +1398,19 @@
         if (match) for (const m of entries) { m.rank=m.history[0]?.rank ?? null; m.tied=false; }
         const columns=axes.map(key=>{
             const values=entries.map(({history})=>{
-                const valid=mixed?[]:history.filter(h=>Number.isFinite(h.scores[key]));
+                const valid=mixed?[]:history.filter(h=>Number.isFinite(h.scores[key])).sort((a,b)=>a.round-b.round);
                 const mean=valid.length?tenth(valid.reduce((sum,h)=>sum+h.scores[key],0)/valid.length):null;
-                return {mean,ids:valid.map(h=>h.round).sort((a,b)=>a-b).join(','),n:valid.length};
+                return {mean,ids:valid.map(h=>h.round).join(','),n:valid.length,scores:valid.map(h=>h.scores[key])};
             });
             // A high or low label would be misleading across different subsets.
             const same=values.every(v=>v.n && v.ids===values[0].ids);
-            const means=values.map(v=>v.mean);
-            const hi=Math.max(...means), lo=Math.min(...means);
-            for (const v of values) v.mark=!same || hi===lo?'':v.mean===hi?'high':v.mean===lo?'low':'';
+            for (const v of values) v.mark='';
+            if (same && values.length>1) {
+                // Only a model that stands clear of the next one is marked; near ties stay plain.
+                const order=values.slice().sort((a,b)=>b.mean-a.mean), n=order.length;
+                if (clear(order[0],order[1])) order[0].mark='high';
+                if (clear(order[n-2],order[n-1])) order[n-1].mark='low';
+            }
             return values;
         });
         return {entries,columns,mixed,rounds:[...rounds.values()].sort((a,b)=>a.round-b.round)};

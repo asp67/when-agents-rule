@@ -231,6 +231,28 @@ test('four models share one difficulty filter and highlights require comparable 
     assert.ok(results().columns[1].every(v=>v.mean===null));
 });
 
+test('Highest and Lowest go only to a model that stands clear of the next one (b1528)',()=>{
+    // rows: a model each, a score a round.
+    const marks=(...rows)=>recap.groupResults(rows.map((scores,j)=>({name:'M'+j,turns:9,
+        history:scores.map((macro,i)=>({round:i+1,seat:j,rank:j+1,scores:{macro}}))}))).columns[1].map(v=>v.mark);
+    // One match: five points or more on the board.
+    assert.deepEqual(marks([80],[75]),['high','low']);
+    assert.deepEqual(marks([80],[75.1]),['','']);
+    // Video 43, two matches: Rules 97.7 against 96.3 is a near tie, Control 66.4 against 33.6 is not.
+    assert.deepEqual(marks([99.8,95.6],[94.3,98.3]),['','']);
+    assert.deepEqual(marks([60.5,72.3],[39.5,27.7]),['high','low']);
+    // The same average lead of ten: steady, or the work of one match.
+    assert.deepEqual(marks([70,72,69,71],[60,61,60,61]),['high','low']);
+    assert.deepEqual(marks([95,60,62,60],[42,65,67,63]),['','']);
+    // Three and four: a near tie at one end leaves the other end alone.
+    assert.deepEqual(marks([90],[88],[40]),['','','low']);
+    assert.deepEqual(marks([90],[42],[40]),['high','','']);
+    assert.deepEqual(marks([50],[91],[70],[30]),['','high','','low']);
+    assert.deepEqual(marks([90],[89],[41],[40]),['','','','']);
+    assert.deepEqual(marks([70],[70],[70]),['','','']);
+    assert.deepEqual(marks([70]),['']);
+});
+
 test('series observations follow seat changes and sum opportunities only across the scored pairs',()=>{
     const models=['North','South'].map((name,k)=>({name,history:[0,1,2].map(i=>({
         round:i+1,seat:(i+k)%2,scores:{grounding:82,macro:73,spatial:65,tactical:60,strategy:70}
