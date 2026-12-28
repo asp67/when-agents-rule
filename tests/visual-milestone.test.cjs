@@ -186,7 +186,8 @@ test('every handheld assembly tilts away from the body and stays anchored to its
         const held=parts.filter(p=>p.attachment===name && p.bone!=='arrow' && p.bone!=='nock');
         assert.ok(held.length,name);
         const {grip,gripFrame:frame,bone}=held[0];
-        const palm=parts.find(p=>p.tex==='skin' && p.bone===bone && grip.every((v,i)=>Math.abs(v-p.m[12+i])<1e-6));
+        const wrist=bone==='tool' ? 'wristR' : bone;      // a worker's axe goes with his fist, but can be put away (build 1540)
+        const palm=parts.find(p=>p.tex==='skin' && p.bone===wrist && grip.every((v,i)=>Math.abs(v-p.m[12+i])<1e-6));
         assert.ok(palm,name+' palm');
         // Long shafts lean forward and out, away from the upper arm. A crossbow
         // has a horizontal stock: its forward end tilts upward instead.
@@ -197,9 +198,9 @@ test('every handheld assembly tilts away from the body and stays anchored to its
         }
         for(const animation of ['idle','walk','attack','harvest']) for(const t of [0,.23,.61,1.07]) {
             const pose=s.EngineUnits.pose(type,animation,t,.3),arm=pose.mats[bone]||m.identity();
-            const expected=transform(arm,Array.from(palm.m).slice(12,15));
+            const expected=transform(pose.mats[wrist]||m.identity(),Array.from(palm.m).slice(12,15));
             for(const piece of held) {
-                assert.equal(piece.bone,palm.bone,name+' must follow the palm bone');
+                assert.equal(piece.bone,bone,name+' must follow the palm bone');
                 assert.equal(piece.gripFrame,frame,name+' pieces share one rigid grip frame');
                 const actual=transform(m.multiply(arm,piece.gripFrame),[0,0,0]);
                 actual.forEach((v,i)=>assert.ok(Math.abs(v-expected[i])<1e-6,name+' animated grip'));
@@ -976,7 +977,7 @@ test('worker cosmetics follow age on every LOD without changing the model of oth
             const grip=lod.filter(p=>p.attachment==='axe');
             const head=grip.find(p=>p.tex===tex);
             assert.ok(head,age);
-            assert.ok(grip.every(p=>p.bone==='wristR'));
+            assert.ok(grip.every(p=>p.bone==='tool'));     // a bone of its own since he farms with a sickle (build 1540)
             assert.ok(grip.every(p=>!['iron','bronze','rock'].includes(p.tex)||p.tex===tex));
             if(lod===parts) shapes.push(head.kind);
         }

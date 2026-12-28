@@ -461,7 +461,14 @@ def cudgel(pos,g,q,p):
     v=.80+.22*mottle(q,p,17,3,8)+.16*mottle(q,p,43,6,9); knot=np.zeros_like(p)
     for a,b in((.12,.62),(.47,.80),(.80,.55),(.30,.34)): d=np.hypot((q-a)*4.2,(p-b)*7.2); knot=np.maximum(knot,step(-d,-.30,-.16)*(.55+.45*np.cos(d*52)))
     return np.array([.53,.36,.21])*(v*(1-.42*knot))[...,None]
-OWN2={'rock':rock,'flint':flakes(16,5,11,True),'flintpoint':flakes(8,6,12,False),'lash':lash,'club.plain':cudgel,
+def wax(pos,g,q,p): return np.array([.95,.90,.76])*(.86+.16*p+.05*mottle(q,p,9,4,21))[...,None]
+def straw(pos,g,q,p):                                             # stalks up to the hand's height, ears above it
+    a=.72+.30*mottle(q,p,46,3,31)+.16*mottle(q,p,97,4,32); e=step(p,.50,.60); r=.62+.46*np.abs(np.sin(q*2*np.pi*9+3.1*np.floor(p*17)))*(.55+.45*np.abs(np.sin(p*17*np.pi))); v=a*(1-e)+r*e; band=step(-np.abs(p-.40),-.045,-.03)
+    return np.minimum(np.stack([1.12*v,(.88-.07*e)*v,(.42-.10*e)*v],-1)*(1-.35*band)[...,None],1)
+def greyhair(pos,g,q,p): return np.array([.66,.645,.63])*(.74+.34*np.abs(np.sin(q*2*np.pi*11+1.9*np.sin(p*9)))*(.6+.4*mottle(q,p,14,3,41))+.12*mottle(q,p,60,3,42))[...,None]
+def sole(pos,g,q,p): return np.array([.30,.19,.125])*(.78+.26*mottle(q,p,17,3,51)+.14*mottle(q,p,70,3,52))[...,None]*(1-.45*step(-np.abs(p-.17),-.05,-.02))[...,None]
+def bronze(pos,g,q,p): return np.array([1.0,.68,.30])*(.62+.34*np.abs(np.sin(q*2*np.pi+.5))+.10*mottle(q,p,11,4,61)-.10*step(-np.abs(p-.5),-.5,-.44))[...,None]
+OWN2={'bronze':bronze,'sole':sole,'greyhair':greyhair,'wax':wax,'straw':straw,'rock':rock,'flint':flakes(16,5,11,True),'flintpoint':flakes(8,6,12,False),'lash':lash,'club.plain':cudgel,
  'cab':cab,'dome.gilt':domegilt,'mop':mop,'headband':headband,'headcloth':headcloth,'brow.gilt':browgilt,'brow.inlay':browinlay,'cap.linen':capLinen('e.worker:B',258,306,50),'veil.top':capLinen('e.priest:B',303,331,50),**{'nemes.'+k:nemes_(k) for k in('teal','blue','gold','stripe')},**{'crown.'+k:crown_(k) for k in('teal','blue','gold','stripe')},'veil':veil,'hood':hood,
  'collar':collar_([(.17,.84)],40),'collar.broad':collar_([(.12,.42),(.53,.88)],44),'vest.worker':shirt,'hem.worker':hemof('worker',-70,30,44,88),'tunic':linen,'tunic.scout':linen,'hem.tri':hemof('e.worker',-50,72,40,78),'hem.scout':hemscout,'hem.linen':hemlinen,'hem.kilt':hemkilt,
  'vest.stud':wrapof('e.militia',22,42,48,(113,163),(112,152)),'hem.stud':hemof('e.militia',-66,70,43,86),'scale.gold':gscale,'tunic.sash':tunicS,'hem.slinger':hemof('e.slinger',-16,58,41,74),'vest.quilt':quilt,'hem.quilt':hemof('e.crossbowman',-68,66,42,92),'apron':apron,'hem.apron':hemapron,'apron.egypt':aprone,
@@ -571,6 +578,7 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
     t=np.clip(t-.16*(1-t)*t*4*.6,0,1); white=np.clip((c[...,1]-.36)*.8,0,.12)
     c=np.clip(c,0,1)**.84                                          # the game's own light deepens colours; the card's are meant as they are
     col=c*(1-red)[...,None]+(t+white)[...,None]*red[...,None]
+    if n.startswith('hem'): k=step(((np.arange(h)+.5)/h)[:,None]*np.ones((h,w),np.float32),.685,.715)[...,None]; c=c*(1-k)+np.array([.17,.115,.08],np.float32)*k; red=red*(1-k[...,0])      # turned in below: there the card shows what is behind him
     if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee','leaf','steel','staff','eagle','pinion') and not n.startswith('band'): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in FACES else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
     sheet[Y:Y+h,X:X+w,:3]=np.clip(col,0,1); sheet[Y:Y+h,X:X+w,3]=(.5+.5*shine)*(1-red); have[Y:Y+h,X:X+w]=1
 # ---- the cape: the champion's cloth, plain, with a gilt hem

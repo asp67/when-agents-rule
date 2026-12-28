@@ -28,6 +28,7 @@ const action = (type, unit) => type === 'priest' ? 'channel' : type === 'ranged'
 const pose = (type, unit, anim, extra = {}) => U.pose(type, anim, 0.4, 0, { stride: 0.7, stepWeight: anim === 'walk' ? 1 : 0, spear: U.SPEARMEN[unit],
     sling: unit === 'slinger', crossbow: unit === 'crossbowman', cart: unit === 'horse_carriage', twohand: unit === 'samurai',
     longbow: unit === 'elite_archer' || unit === 'plumed_archer', ...extra }).mats;
+const shown = m => Math.abs(m[0]) + Math.abs(m[1]) + Math.abs(m[2]) > 1e-6;
 const held = parts => parts.filter(p => p.attachment);
 // Where the weapon's own axis starts and ends, in front of and behind the palm.
 const along = pieces => {
@@ -42,7 +43,7 @@ test('every weapon of every people and age runs through the palm that holds it',
     for (const [type, unit] of ALL) for (const civ of CIVS) for (const age of AGES) {
         const parts = U.parts(type, { civ, unit, age, metal: age === 'iron' ? 'iron' : 'bronze', badge: 'circle' }), pieces = held(parts);
         assert.ok(pieces.length, unit);
-        const palm = parts.find(p => p.tex === 'skin' && p.bone === pieces[0].bone && pieces[0].grip.every((v, i) => Math.abs(v - p.m[12 + i]) < 1e-6));
+        const palm = parts.find(p => p.tex === 'skin' && p.bone === (pieces[0].bone === 'tool' ? 'wristR' : pieces[0].bone) && pieces[0].grip.every((v, i) => Math.abs(v - p.m[12 + i]) < 1e-6));
         assert.ok(palm, unit + ': the palm hangs on the bone the weapon hangs on');
         if (pieces[0].attachment === 'crossbow' || pieces[0].attachment === 'sling') continue;   // a stock and a cord have no shaft along the palm
         const [lo, hi] = along(pieces);
@@ -60,11 +61,15 @@ test('a spear and a lance have a shaft behind the hand, and no butt goes into th
             const [lo, hi] = along(pieces);
             assert.ok(-lo > 0.24 * (hi - lo), `${unit}: ${(-lo / (hi - lo)).toFixed(2)} of the shaft is behind the hand`);
         }
-        for (const [anim, extra] of [['idle', {}], ...[0, .4, .8, 1.2, 1.6, 2, 2.4].map(stride => ['walk', { stride }]), ...[0, .1, .3, .5, .7, .82, .9, .999].map(strike => [action(type, unit), { strike }])]) {
+        for (const [anim, extra] of [['idle', {}], ...[0, .4, .8, 1.2, 1.6, 2, 2.4].map(stride => ['walk', { stride }]), ...[0, .1, .3, .5, .7, .82, .9, .999].map(strike => [action(type, unit), { strike }]), ...(type === 'worker' ? [0, .15, .3, .46, .6, .75, .9].map(work => ['farm', { work }]) : [])]) {
             const mats = pose(type, unit, anim, extra);
+            if (type === 'worker') {
+                if (anim === 'farm') assert.ok(!shown(mats.tool) && shown(mats.sickle) && shown(mats.sheaf));
+                else { assert.ok(!shown(mats.sickle) && !shown(mats.sheaf)); assert.deepEqual([...mats.tool], [...mats.wristR], 'the axe is in his fist'); }
+            }
             let low = Infinity;
-            // (An arrow that is not on the string is drawn at no size at all.)
-            for (const p of pieces.filter(p => p.bone !== 'arrow' || mats.arrow[0])) { const v = Mesh[p.kind](...p.args).positions, m = M.multiply(mats[p.bone] || M.identity(), p.m); for (let i = 0; i < v.length; i += 3) low = Math.min(low, at(m, [v[i], v[i + 1], v[i + 2]])[1]); }
+            // (An arrow that is not on the string is drawn at no size at all, and so are a worker's sickle and straw while he has his axe.)
+            for (const p of pieces.filter(p => !/^(arrow|tool|sickle|sheaf)$/.test(p.bone) || shown(mats[p.bone]))) { const v = Mesh[p.kind](...p.args).positions, m = M.multiply(mats[p.bone] || M.identity(), p.m); for (let i = 0; i < v.length; i += 3) low = Math.min(low, at(m, [v[i], v[i + 1], v[i + 2]])[1]); }
             assert.ok(low > 0.02, `${unit} ${anim} ${JSON.stringify(extra)}: ${low.toFixed(2)} above the ground`);
         }
     }

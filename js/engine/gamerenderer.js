@@ -4521,7 +4521,7 @@
                 // attack timer, so the blow lands with the damage. The analyzer holds a
                 // single frame: a recorded board is a moment, not a loop.
                 const fighting = u.isAttacking && !u.isMoving && facingTarget;
-                const anim = (u.isHarvesting || u.isBuilding) ? 'harvest'
+                const anim = (u.isHarvesting || u.isBuilding) ? 'harvest' : EngineUnits.reaps(u) ? 'farm'
                     : fighting ? (ue.type === 'ranged' && u.type!=='axe_thrower' && u.type!=='slinger' ? 'shoot' : ue.type === 'priest' ? 'channel' : 'attack')
                     : (ue.type === 'priest' && now < (ue.channelUntil || 0)) ? 'channel'
                     : (u.isMoving && !u._formWait ? 'walk' : 'idle');   // waiting for a trebuchet: standing (b1110)
@@ -4546,7 +4546,7 @@
                 if (!ue.static) this._unitGait(u, ue, { moved: moved < 3 ? moved : 0, dir, dt: udt, calm: still || this._reducedMotion, tSec, now });
                 const strike = fighting ? (still ? 0.5 : this._strikePhase(u)) : null;
                 // Work, in blows: begun anew with every trip, and as many as fit into it (EngineUnits.WORK).
-                if (anim!=='harvest' || still) ue.blows = 0;
+                if (anim!=='harvest' && anim!=='farm' || still) ue.blows = 0;
                 else if (!ue.blows) { ue.blows = EngineUnits.blows(work.rate); ue.work = Math.ceil(ue.work || 0); }
                 else if (udt) ue.work += work.moved/EngineUnits.WORK.trip*ue.blows;
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
@@ -4596,7 +4596,8 @@
                 if(u.type==='worker'&&ue.type==='worker'&&this.graphicsQuality==='cinematic'&&lampFade>0&&!(u._fade!=null&&u._fade<1)){
                     if(!this._workerLampModel)this._workerLampModel=EngineUnits.batches(EngineUnits.workerLantern()).map(p=>({buf:GLCore.createMeshBuffers(this.gl,p.mesh),texName:p.tex,flame:p.blend,tint:p.blend?[1,.66,.18]:p.tex==='white'?[1,.91,.70]:this.WHITE}));
                     const [lx,ly,lz]=ue.figure?(ue.lampAt||=EngineFigures.lantern(ue.figure)):EngineUnits.WORKER_LANTERN_POSITION;
-                    const x=world[0]*lx+world[8]*lz+world[12],y=world[5]*ly+world[13],z=world[2]*lx+world[10]*lz+world[14];
+                    const hung=ue.figure&&pose.mats.body?m3.multiplyInto(ue.mLamp||=new Float32Array(16),world,pose.mats.body):world, LAMP=EngineUnits.WORKER_LANTERN_POSITION;
+                    const [x,y,z]=[0,1,2].map(i=>hung[i]*lx+hung[4+i]*ly+hung[8+i]*lz+hung[12+i]);
                     const visible=!this._fow()||this._fow().isPositionVisible(x,z);
                     const strength=visible?1.1*EngineRenderer.LANTERN_LIGHT*lampNight*lampFade*(1+.04*Math.sin(ambientTime*7+ue.phase)):0;
                     workerLights=ue.lampLights||=(new Float32Array(12));workerLights.set([x,y,z,strength]);
@@ -4609,9 +4610,11 @@
                     // From where units are their far models: only its light, the glow on the
                     // ground and around the flame, which is what is seen of it from there.
                     const lampNear=this._halfH<=EngineRenderer.MID_UNIT_HALF_H, lampFar=this._halfH>EngineRenderer.FAR_UNIT_HALF_H;
-                    if(!lampFar&&!ue.figure)for(const part of this._workerLampModel){
-                        if(!lampNear&&!part.flame&&part.texName!=='iron')continue;
-                        const e={...part,tex:this.tex[part.texName],model:world,localLights:workerLights,noShadow:!lampNear};
+                    // A figure has its lantern on him already, open, with a candle in it; only the flame is
+                    // lit here, and it stays in the lantern however far he bends (build 1540).
+                    if(!lampFar)for(const part of this._workerLampModel){
+                        if(ue.figure?!part.flame:!lampNear&&!part.flame&&part.texName!=='iron')continue;
+                        const e={...part,tex:this.tex[part.texName],model:ue.figure?fm.translation(x-LAMP[0],y-LAMP[1]-.015,z-LAMP[2]):world,localLights:workerLights,noShadow:!lampNear};
                         // Flame uses the unlit pass, so it cannot turn blue in night light.
                         if(part.flame){if(strength>0)dl.blended.push({...e,alpha:Math.min(1,strength)});}
                         else (lampFade===1?dl.opaque:dl.blended).push(lampFade===1?e:{...e,alpha:lampFade});
@@ -4625,7 +4628,11 @@
                         const grow=Math.max(1,this._halfH/EngineRenderer.LANTERN_FAR),wide=TexGen.LANTERN[0][0]*grow;
                         for(const [y0,w,tint,alpha]of lampFar?EngineRenderer.LANTERN_POOLS.slice(0,1):EngineRenderer.LANTERN_POOLS)
                             dl.blended.push({buf:ringBuf,tex:this.tex.mote,tint,alpha:strength*alpha,additive:true,model:fm.multiply(fm.translation(x,y0,z),fm.scaling(w,1,w))});
-                        dl.blended.push({buf:quad,tex:this.tex.lantern,alpha:Math.min(1,strength)/grow,additive:true,model:fm.multiply(fm.multiply(fm.translation(x,y+.015,z),bb),fm.scaling(wide,wide,1))});
+                        // The glow is a disc that faces the eye. A figure's lantern hangs lower than the old
+                        // models' did: as large as theirs, it stuck into the ground and ended there in a
+                        // straight line. So it is no larger than fits above the ground (build 1540).
+                        const size=ue.figure ? Math.min(wide,2*(y-.02)/Math.max(.3,Math.abs(bb[5]))) : wide;
+                        dl.blended.push({buf:quad,tex:this.tex.lantern,alpha:Math.min(1,strength)/grow,additive:true,model:fm.multiply(fm.multiply(fm.translation(x,y+.015,z),bb),fm.scaling(size,size,1))});
                     }
                 }
                 const parts = this._halfH > EngineRenderer.FAR_UNIT_HALF_H ? (ue.farEntries || (ue.farEntries = ue.far()))

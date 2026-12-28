@@ -265,7 +265,7 @@ test('no pose, no weapon and no face jumps from one picture to the next', () => 
 const mesh = key => scope.EngineMesh.cardFigure(key, 1), span = (key, bones, i) => { const m = mesh(key), v = m.names.map((n, j) => bones(n) ? m.positions[j * 3 + i] : null).filter(x => x !== null); return [Math.min(...v), Math.max(...v)]; };
 test('a man on foot is as tall as the old models, helmet to helmet, and no head is the biggest for want of one', () => {
     const skull = n => n === 'head' || n === 'calm', top = key => span(key, skull, 1)[1];     // not the tip of a pilum
-    for (const key of foot) assert.ok(top(key) > 1.68 && top(key) < 2.15, key + ' is ' + top(key).toFixed(2) + ' tall');
+    for (const key of foot) assert.ok(top(key) > 1.62 && top(key) < 2.15, key + ' is ' + top(key).toFixed(2) + ' tall');
     // room: slice by slice, without crest and feather, at the size it is drawn
     const room = key => {
         const P = F.build(1, key).filter(g => (g.bone === 'head' || g.bone === 'calm') && !/crest|feather/.test(g.name)).flatMap(g => g.P), wide = (L, i) => Math.max(...L.map(p => p[i])) - Math.min(...L.map(p => p[i]));
@@ -276,12 +276,13 @@ test('a man on foot is as tall as the old models, helmet to helmet, and no head 
     for (const key of foot.filter(k => F.bare(F.WHO[k]))) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of the smallest helmet');
 });
 
-// The build of the men on the channel's thumbnails: a trunk about as wide as the face, not a barrel.
+// The build of the men on the channel's thumbnails: a trunk not much wider than the face, no barrel. (Since
+// build 1540 the faces are narrower and the trunks as they were: as wide as the face became 1.14 of it.)
 test('the men on foot are slim, and do not waddle', () => {
     const across = (key, bone, lo, hi) => { const m = mesh(key), k = F.S * E.size(key), v = m.names.map((n, j) => n === bone && m.positions[j * 3 + 1] / k > lo && m.positions[j * 3 + 1] / k < hi ? m.positions[j * 3] / k : null).filter(x => x !== null); return Math.max(...v) - Math.min(...v); };
     for (const key of foot) {
         const wide = across(key, 'body', 80, 118), face = across(key, 'head', 185, 210);
-        assert.ok(wide < 1.08 * face, key + ': trunk ' + wide.toFixed(0) + ', head ' + face.toFixed(0)); assert.ok(wide > .65 * face, key + ' is no stick');
+        assert.ok(wide < 1.16 * face && wide < 113, key + ': trunk ' + wide.toFixed(0) + ', head ' + face.toFixed(0)); assert.ok(wide > .65 * face, key + ' is no stick');
         for (const [gait, going] of [[0, 6], [2, 12]]) {
             const x = [], lean = [];
             for (let i = 0; i < 120; i++) { const m = U.pose('swordsman', 'walk', 1, .3, { figure: key, stepWeight: 1, gait, going, charge: 0, strike: null, ready: 0, beat: i / 120 * 2 * Math.PI, horsePhase: 0 }).mats, k = F.S * E.size(key); x.push((m.head[4] * 250 * k + m.head[12]) / k); lean.push(Math.abs(Math.atan2(m.body[4], m.body[5])) * 180 / Math.PI); }
@@ -310,4 +311,106 @@ test('a rider is no foot soldier on a horse: a flatter trunk and thinner arms', 
 test('no painted figure shines by itself', () => {
     const s = read('js/engine/atmosphere.js'), own = s.match(/mix\(uTint\*([\d.]+) \+ 0\.03, vec3\(([\d.]+)\)/), sun = s.match(/painted \? ([\d.]+) \+ ([\d.]+)\*max\(/);
     assert.ok(own && +own[2] <= 1 && +own[1] <= 1.4, 'no brighter than it is painted'); assert.ok(sun && +sun[1] <= .25 && +sun[1] + +sun[2] <= 1.2, 'and dark on the side away from the sun');
+});
+
+// ---- after the second test game (asp67, 29 December 2026, build 1540) ----
+const poseOf = (key, anim, o = {}) => U.pose(F.WHO[key].mount ? 'cavalry' : /worker/.test(key) ? 'worker' : /priest/.test(key) ? 'priest' : 'infantry', anim, 1, .3, { figure: key, stepWeight: 0, gait: 0, going: 0, charge: 0, strike: null, ready: 0, beat: 0, horsePhase: 0, ...o }).mats;
+const moved = (M, p) => [0, 1, 2].map(i => M[i] * p[0] + M[4 + i] * p[1] + M[8 + i] * p[2] + M[12 + i]), gone = M => Math.abs(M[0]) + Math.abs(M[5]) + Math.abs(M[10]) < 1e-6;
+
+test('nobody can be looked through: from no side is the nearest thing the back of a shape with nothing behind it', () => {
+    const step = 4, w = 150, h = 180;
+    for (const key of [...KEYS, ...F.OLDER.filter(k => /militia/.test(k))]) {
+        const m = mesh(key), k = F.S * E.size(key), mats = poseOf(key, 'idle'), V = m.names.map((n, j) => { const p = [0, 1, 2].map(i => m.positions[j * 3 + i]), M = mats[n]; return (M && M.length === 16 ? moved(M, p) : p).map(x => x / k); });
+        for (const pitch of [-.3, -.1, .15, .7]) for (let y = 0; y < 8; y++) {
+            const a = y * Math.PI / 4 + .1, Q = V.map(([x, u, z]) => { const X = x * Math.cos(a) - z * Math.sin(a), Z = x * Math.sin(a) + z * Math.cos(a); return [X / step + w / 2, (u * Math.cos(pitch) - Z * Math.sin(pitch)) / step + 40, u * Math.sin(pitch) + Z * Math.cos(pitch)]; });
+            const front = new Float32Array(w * h).fill(-1e9), back = new Float32Array(w * h).fill(-1e9);
+            for (let t = 0; t < m.indices.length; t += 3) {
+                const [p, q, r] = [Q[m.indices[t]], Q[m.indices[t + 1]], Q[m.indices[t + 2]]], A = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]); if (Math.abs(A) < 1e-9) continue;
+                const D = A > 0 ? front : back;
+                for (let Y = Math.max(0, Math.ceil(Math.min(p[1], q[1], r[1]))); Y <= Math.min(h - 1, Math.max(p[1], q[1], r[1])); Y++) for (let X = Math.max(0, Math.ceil(Math.min(p[0], q[0], r[0]))); X <= Math.min(w - 1, Math.max(p[0], q[0], r[0])); X++) {
+                    const u = ((q[0] - X) * (r[1] - Y) - (r[0] - X) * (q[1] - Y)) / A, v = ((r[0] - X) * (p[1] - Y) - (p[0] - X) * (r[1] - Y)) / A, n = 1 - u - v; if (u < 0 || v < 0 || n < 0) continue;
+                    const d = u * p[2] + v * q[2] + n * r[2]; if (d > D[Y * w + X]) D[Y * w + X] = d;
+                }
+            }
+            // The largest spot in one piece. Without the hair under the priest's hood it is 50 of these
+            // dots, without soles 57; what is left today is 22 at most, on the chariot seen from below.
+            const H = back.map((d, c) => d > -1e8 && d - front[c] > 30 ? 1 : 0); let hole = 0;
+            for (let c = 0; c < H.length; c++) if (H[c]) { const S = [c]; H[c] = 0; let n = 0; while (S.length) { const e = S.pop(); n++; for (const d of [1, -1, w, -w]) if (H[e + d]) { H[e + d] = 0; S.push(e + d); } } hole = Math.max(hole, n); }
+            assert.ok(hole < 28, key + ' from ' + y * 45 + ' degrees, pitch ' + pitch + ': one looks through him in a spot of ' + hole);
+        }
+    }
+    for (const key of KEYS) { const L = F.build(.34, key), n = L.filter(g => g.name.startsWith('sole')).length + L.filter(g => g.name.startsWith('hoof')).length; assert.equal(n, (F.WHO[key].cart ? 0 : 2) + (F.WHO[key].mount ? 4 : 0), key + ': a sole under every boot and hoof'); }
+});
+
+test('a rider\'s legs end in his boots', () => {
+    for (const key of mounted.filter(k => !F.WHO[k].cart)) {
+        const L = F.build(1, key), low = g => Math.min(...g.P.map(p => p[1])), leg = L.find(g => g.name === 'knee'), boot = L.find(g => g.name === 'boot' + (leg.P[0][0] < 0 === L.find(g => g.name === 'boot').P[0][0] < 0 ? '' : "'")), top = Math.max(...boot.P.map(p => p[1]));
+        assert.ok(low(leg) < top - 15, key + ': the leg goes down to ' + low(leg).toFixed(0) + ', the boot begins at ' + top.toFixed(0));
+        const end = leg.P.filter(p => p[1] < low(leg) + 12), ring = boot.P.filter(p => Math.abs(p[1] - low(leg)) < 14), mid = (P, i) => (Math.min(...P.map(p => p[i])) + Math.max(...P.map(p => p[i]))) / 2;
+        for (const i of [0, 2]) { const r = [Math.min(...ring.map(p => p[i])), Math.max(...ring.map(p => p[i]))]; assert.ok(mid(end, i) > r[0] && mid(end, i) < r[1], key + ': and in the middle of it'); }
+    }
+});
+
+test('the riders lie over the neck at a gallop, as the old ones did, and lean into a bend with the pony', () => {
+    const lean = (key, o) => { const m = poseOf(key, 'walk', { stepWeight: 1, ...o }).body; return Math.atan2(m[6], m[5]) * 180 / Math.PI; };
+    for (const key of mounted.filter(k => !F.WHO[k].cart)) {
+        const at = (gait, going) => { const L = []; for (let i = 0; i < 24; i++) L.push(lean(key, { gait, going, horsePhase: i / 24 })); return [Math.min(...L), Math.max(...L)]; };
+        const walk = at(0, 4), run = at(3, 14); assert.ok(walk[1] < 12, key + ' walks upright: ' + walk[1].toFixed(0)); assert.ok(run[0] > 28 && run[1] < 52, key + ' gallops at ' + run.map(x => x.toFixed(0)));
+        // his hand stays with the reins
+        for (const sit of [0, 1]) { const m = poseOf(key, 'walk', { stepWeight: sit, gait: 3 * sit, going: 14 * sit, horsePhase: .3 }), [up, back] = F.seatOf(F.WHO[key]), S = F.S, end = moved(m.rein, [38 * S, (up + 104) * S, (back + 54) * S]), hand = moved(m.armL, [F.RIDER.hand[0] * S, (up + F.RIDER.hand[1]) * S, (back + F.RIDER.hand[2]) * S]); assert.ok(Math.hypot(...end.map((x, i) => x - hand[i])) < 16 * S, key + ': the reins end in his hand'); }
+        const bend = turn => poseOf(key, 'walk', { stepWeight: 1, gait: 2, going: 10, horsePhase: .3, ride: { turn } }), a = bend(-1), b = bend(1);
+        assert.ok(Math.abs(Math.asin(a.body[1]) - Math.asin(b.body[1])) > .25, key + ' leans into the bend'); assert.ok(Math.abs(a.poll[8] - b.poll[8]) > .2, 'and the pony looks into it');
+    }
+});
+
+test('the lantern is open: only thin bars and the candle stand round its flame, and the flame is inside however he bends', () => {
+    for (const key of KEYS.filter(k => F.WHO[k].lamp)) for (const q of FINE) {
+        const L = F.build(q, key), [x, , z] = scope.CardWear.LAMP, y = scope.CardWear.FLAME, top = Math.min(...L.find(g => g.name === 'lamp').P.map(p => p[1])), foot_ = Math.max(...L.find(g => g.name === 'lampfoot').P.map(p => p[1])), wax = Math.max(...L.find(g => g.name === 'candle').P.map(p => p[1]));
+        assert.ok(foot_ < wax && wax < y && y < top, key + ': foot, candle, flame, roof');
+        const shut = L.filter(g => /^lampbar/.test(g.name)); assert.equal(shut.length, 4); for (const g of shut) { const s = i => Math.max(...g.P.map(p => p[i])) - Math.min(...g.P.map(p => p[i])); assert.ok(Math.max(s(0), s(2)) < 6, 'a bar is thin'); }
+        for (const g of L.filter(g => /^lamp/.test(g.name) && !/^lampbar/.test(g.name))) assert.ok(!g.P.some(p => p[1] > wax + 1 && p[1] < top - 1 && Math.hypot(p[0] - x, p[2] - z) < 20), key + ': ' + g.name + ' is in the way of the light');
+    }
+    for (const key of KEYS.filter(k => F.WHO[k].lamp)) { const k = F.S * E.size(key), m = mesh(key), bars = m.names.flatMap((n, j) => { const p = [0, 1, 2].map(i => m.positions[j * 3 + i] / k); return n === 'body' && p[0] > 0 && p[2] > 30 && p[1] > 60 && p[1] < 78 ? [p] : []; }), f = E.lantern(key).map(x => x / k); assert.ok(Math.abs(f[1] - 70) < 1); assert.ok(bars.some(p => Math.hypot(p[0] - f[0], p[2] - f[2]) < 20), key); }
+    const r = read('js/engine/gamerenderer.js'); assert.match(r, /hung=ue\.figure&&pose\.mats\.body/); assert.match(r, /ue\.figure\?!part\.flame/);
+});
+
+test('farmhands reap: sickle and straw in hand, in whole cuts; and only then', () => {
+    const hand = { type: 'worker', task: 'farm_work', harvestTimer: 500, isMoving: false, farmRef: { health: 100, foodAmount: 80 } };
+    assert.ok(U.reaps(hand)); for (const o of [{ isMoving: true }, { harvestTimer: 0 }, { carryingResource: true }, { farmRef: null }, { farmRef: { health: 100, foodAmount: 0 } }, { farmRef: { health: 100, foodAmount: 80, underConstruction: true } }, { task: 'harvesting' }, { isAttacking: true }, { type: 'militia' }]) assert.ok(!U.reaps({ ...hand, ...o }), JSON.stringify(o));
+    const stage = { type: 'worker', isMoving: false, workSound: 'harvest' }; assert.ok(U.reaps(stage), 'in a replay the sound tells it'); assert.ok(!U.reaps({ ...stage, isHarvesting: true }), 'that one is at a bush'); assert.ok(!U.reaps({ ...stage, workSound: null }));
+    assert.deepEqual([...U.reap(0)].map(x => +x.toFixed(6)), [1, 0]); assert.ok(U.reap(.46)[0] < .01 && U.reap(.2)[1] > .9 && U.reap(U.WORK.hit)[0] > .3 && U.reap(U.WORK.hit)[0] < .7 && U.reap(.95)[0] === 1, 'out over the ears, back low, home');
+    for (const key of [...KEYS, ...F.OLDER].filter(k => /worker/.test(k))) {
+        for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, going: 6 }], ['harvest', { work: .3 }]]) { const m = poseOf(key, anim, o); assert.ok(gone(m.sickle) && gone(m.sheaf) && !gone(m.held), key + ' ' + anim); }
+        const far = U.pose('worker', 'farm', 1, .3, { figure: key, far: true }).mats; assert.ok(gone(far.sickle) && gone(far.sheaf), 'on the whole map he holds only the axe');
+        const m = mesh(key), k = F.S * E.size(key), tip = [0, 1, 2].map(i => { let n = 0, s = 0; m.names.forEach((b, j) => { if (b === 'sickle' && m.positions[j * 3 + 1] > 150 * k) { n++; s += m.positions[j * 3 + i]; } }); return s / n; }), way = [];
+        for (let i = 0; i <= 20; i++) { const p = poseOf(key, 'farm', { work: i / 20 }); assert.ok(gone(p.held) && !gone(p.sickle) && !gone(p.sheaf), key); way.push(moved(p.sickle, tip)); }
+        const xs = way.map(p => p[0]), ys = way.map(p => p[1]); assert.ok(Math.max(...xs) - Math.min(...xs) > .5, key + ': a wide cut, ' + (Math.max(...xs) - Math.min(...xs)).toFixed(2)); assert.ok(Math.min(...ys) > .1 && Math.max(...ys) < 1.1, key + ': over the ground, below his chest: ' + Math.min(...ys).toFixed(2) + ' to ' + Math.max(...ys).toFixed(2));
+    }
+    // and the peoples who still have their old models
+    for (const age of ['stone', 'bronze', 'iron']) { const P = U.parts('worker', { civ: 'viking', unit: 'worker', age }), names = new Set(P.map(p => p.bone)); for (const n of ['tool', 'sickle', 'sheaf']) assert.ok(names.has(n), n); assert.ok(U.skinned(P).bones.filter(Boolean).length < U.MAX_BONES); }
+    const old = (anim, o) => U.pose('worker', anim, 1, .3, { stepWeight: 0, ...o }).mats; assert.ok(gone(old('idle').sickle) && gone(old('harvest', { work: .3 }).sheaf) && !gone(old('idle').tool)); assert.ok(gone(old('farm', { work: .3 }).tool) && !gone(old('farm', { work: .3 }).sickle));
+    const r = read('js/engine/gamerenderer.js'); assert.match(r, /EngineUnits\.reaps\(u\) \? 'farm'/); assert.match(r, /anim!=='harvest' && anim!=='farm' \|\| still\) ue\.blows = 0/);
+});
+
+test('the clubs are the old ones: no thicker than those were, one spike of the age\'s stuff between two bands, the iron one longest', () => {
+    for (const civ of PEOPLES) { const reach = {};
+        for (const age of ['stone', 'neolithic', 'bronze', 'iron']) {
+            const L = F.build(1, E.of(civ, 'militia', age)).filter(g => g.bone === 'held'), club = L.find(g => g.name === 'club'), thick = (Math.max(...club.P.map(p => p[0])) - Math.min(...club.P.map(p => p[0]))) / 2, spikes = L.filter(g => g.name === 'spike'), bands = L.filter(g => /^band/.test(g.name));
+            assert.ok(thick > 14 && thick < 18.5, civ + ' ' + age + ': half as wide as ' + thick.toFixed(1)); assert.equal(spikes.length, age === 'stone' ? 0 : 1); assert.equal(bands.length, 2); assert.ok(!L.some(g => /^stud/.test(g.name)));
+            if (spikes[0]) { reach[age] = Math.max(...spikes[0].P.map(p => p[2])); assert.equal(spikes[0].chart, { neolithic: 'flintpoint', bronze: 'bronze', iron: 'steel' }[age]); }
+        }
+        assert.ok(reach.iron > reach.bronze + 5, 'iron reaches farther: ' + JSON.stringify(reach));
+    }
+});
+
+test('the head is a block with round corners, no pear: straight sides, a flat chin, and smaller than it was', () => {
+    for (const key of KEYS) for (const face of ['calm', 'fight']) {
+        const g = F.build(1, key).find(g => g.name === face), down = 252 - Math.max(...g.P.map(p => p[1])), at = y => { const v = g.P.filter(p => Math.abs(p[1] + down - y) < 4); return Math.max(...v.map(p => p[0])) - Math.min(...v.map(p => p[0])); }, brow = at(252), jaw = at(189), chin = at(171.5);
+        assert.ok(jaw < 1.06 * brow, key + ': the jaw is ' + (jaw / brow).toFixed(2) + ' of the brow'); assert.ok(chin > .78 * jaw, key + ': the chin is ' + (chin / jaw).toFixed(2) + ' of the jaw');
+        // square, too, seen from above: on the way to his ear the cheek stands farther out than an ellipse would
+        const row = g.P.filter(p => Math.abs(p[1] + down - 204) < 1), w = Math.max(...row.map(p => p[0])), sat = F.seatOf(F.WHO[key])[1], z = Math.max(...row.map(p => p[2])) - sat, out = Math.max(...row.map(p => Math.hypot(p[0] / w, (p[2] - sat) / z))); assert.ok(out > 1.08 && out < 1.25, key + ': ' + out.toFixed(2));
+    }
+    assert.ok(E.HEAD < .8 && E.BARE < .71 && E.CLOTH < .74);
+    // what grows on it, or lies against it, goes along: the moustache on the lip, the cheek plates outside the cheeks
+    const kit = F.build(1, 'egyptian/engineer'), tash = kit.find(g => g.name === 'tash'), calm = kit.find(g => g.name === 'calm'), top = Math.max(...calm.P.map(p => p[1])), lip = Math.max(...calm.P.filter(p => Math.abs(p[1] - top + 63) < 1 && Math.abs(p[0]) < 12).map(p => p[2])), z = tash.P.filter(p => Math.abs(p[0]) < 12).map(p => p[2]); assert.ok(Math.min(...z) < lip + 2 && Math.max(...z) > lip + 2);
 });

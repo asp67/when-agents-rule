@@ -158,6 +158,14 @@
         part(p,'cylinder',[r,r,h,6],tex,{y});
         detail(p);
     };
+    // A sickle: a short handle, and a blade that bends forward and back towards the reaper.
+    function sickle(q,age) {
+        const tex=!age||age==='stone'||age==='neolithic' ? 'rock' : age==='bronze' ? 'bronze' : 'iron';
+        part(q,'cylinder',[.028,.024,.20,6],'wood',{y:.01});
+        const C=[[.10,0],[.17,-.035],[.25,-.02],[.31,.05],[.32,.13],[.28,.20]];
+        for (let i=1;i<C.length;i++) { const [y0,z0]=C[i-1],[y1,z1]=C[i],l=Math.hypot(y1-y0,z1-z0);
+            part(q,'box',[.016,l+.012,i===C.length-1 ? .028 : .046],tex,{y:(y0+y1)/2,z:(z0+z1)/2,rx:Math.atan2(z1-z0,y1-y0)}); }
+    }
     function axe(q,age,heavy=false) {
         const rough=age==='stone', early=rough||age==='neolithic';
         const y=heavy?.45:.40;
@@ -561,7 +569,13 @@
             humanoid(p, o);
             shoulders(p,'leather');   // caps the sleeve, whose top read as a flat disc
             onHead(p,()=>headgear(p, o.civ, o.civ === 'maya' ? 'worker' : 'civil', 0, 1.49, 0));   // the Maya's workers wear green (b1068)
-            held(p,'axe',onWrist(p,[.37,.77,.045]),[.37,.77,.045],q=>axe(q,o.age),.84,-.24);
+            // The axe is a bone of its own, for in the field he puts it away and takes the sickle (build 1540).
+            onWrist(p,[.37,.77,.045]);
+            held(p,'axe','tool',[.37,.77,.045],q=>axe(q,o.age),.84,-.24);
+            held(p,'sickle','sickle',[.37,.77,.045],q=>sickle(q,o.age),0,0);
+            held(p,'sheaf','sheaf',[-.37,.77,.045],q=>{
+                part(q,'cylinder',[.040,.030,.26,7],'thatch',{y:-.02}); part(q,'cylinder',[.085,.040,.20,7],'thatch',{y:.20});
+            },0,0);
             return p;
         },
         infantry: (o = {}) => {
@@ -1380,6 +1394,17 @@
             gripOf(m3,mats,'R',null,0,null,m3.multiply(m3.rotationX(1.72-1.80*up),m3.rotationX(type==='worker' ? -.84 : -.70)));
             bendArm(m3,mats,'L',.34-.62*up,.50+.45*up,base);
             headUp(m3,mats,base,bow,yaw);
+        } else if (anim === 'farm') {
+            // Bent over the crop: the sickle goes out to the right, over the ears, and comes through low
+            // to the left, where the other hand has hold of the straw.
+            const [cut,over]=EngineUnits.reap(opts.work ?? t/EngineUnits.WORK.pace+phase/(2*Math.PI)), S=(a,b)=>a+(b-a)*cut;
+            const yaw=S(.26,-.24), bow=.70+.06*cut-.06*over, base=mats.body=m3.rotateAround(m3.multiply(m3.rotationY(yaw),m3.rotationX(bow)),0,.70,0);
+            reachFor(m3,mats,'R',[S(.62,.12),.72+.12*over,S(.42,.62)],[1,-.2,-.6],base);
+            reachFor(m3,mats,'L',[S(-.34,-.40),S(.74,.84),S(.60,.52)],[-1,-.2,-.6],base);
+            const flat=m3.multiply(m3.rotationZ(-Math.PI/2),m3.rotationX(Math.PI/2));       // laid down, its handle forward, open to the left
+            gripOf(m3,mats,'R',null,0,null,m3.multiply(m3.rotationY(S(.85,-.70)),flat)); mats.sickle=mats.wristR; mats.tool=m3.scaling(0,0,0);
+            gripOf(m3,mats,'L',null,.35-.25*cut); mats.sheaf=mats.wristL;
+            headUp(m3,mats,base,bow*.7,yaw);
         } else if (anim === 'attack') {
             // the blow lands with the damage: a slow wind-up from the hips, the elbow folding, and a
             // fast stroke in which the shoulder goes first and the forearm whips after it
@@ -1459,6 +1484,7 @@
         if (type!=='cavalry') for (const k of ['L','R']) if (!mats['shin'+k] && mats['leg'+k]) mats['shin'+k]=mats['leg'+k];
         if (type!=='cavalry') for (const k of ['L','R']) if (!mats['foot'+k] && mats['shin'+k]) mats['foot'+k]=mats['shin'+k];
         for (const k of ['L','R']) if (mats['arm'+k]) { mats['fore'+k]=mats['fore'+k] || mats['arm'+k]; mats['wrist'+k]=mats['wrist'+k] || mats['fore'+k]; }
+        if (type==='worker') { mats.tool=mats.tool || mats.wristR; for (const k of ['sickle','sheaf']) mats[k]=mats[k] || m3.scaling(0,0,0); }     // what he has not in hand
         if(type==='ranged' && anim!=='shoot') { mats.nock=mats.wristL; mats.arrow=m3.scaling(0,0,0); }
         if (type!=='cavalry' && mats.body && !mats.head) mats.head=mats.body;
         const hanging=EngineUnits.capeMatrix(type, opts.cape);
@@ -1551,6 +1577,15 @@
     // How high the tool is: up at once, a breath, down on it, a little rebound, and there it rests.
     EngineUnits.workLift = q => { q=((q%1)+1)%1; const v=q/.40, h=EngineUnits.WORK.hit;
         return q<.40 ? v*v*(3-2*v) : q<.46 ? 1 : q<h ? 1-((q-.46)/(h-.46))**2 : .09*Math.sin(Math.PI*Math.min(1,(q-h)/.18)); };
+    // Reaping, on the same clock: how far through its cut the sickle is (0 out to the right, 1 home on
+    // the left), and how high it is carried on its way back over the ears. In the middle of the cut at hit.
+    EngineUnits.reap = q => { q=((q%1)+1)%1; const e=v=>v*v*(3-2*v);
+        return [q<.40 ? 1-e(q/.40) : q<.46 ? 0 : q<.70 ? e((q-.46)/.24) : 1, q<.40 ? Math.sin(Math.PI*q/.40) : 0]; };
+    // Whether a worker is reaping his field just now. The rules count the time (harvestTimer) but raise
+    // no flag for it, as they do at a tree, so farmhands had always stood there with idle hands (asp67,
+    // 29 December 2026). A replay's units know no field; there the sound they work to tells it.
+    EngineUnits.reaps = u => u.type==='worker' && !u.isMoving && !u.isHarvesting && !u.isBuilding && !u.isAttacking && !u.carryingResource && (u.workSound!==undefined
+        ? u.workSound==='harvest' : u.task==='farm_work' && u.harvestTimer>0 && u.farmRef?.health>0 && !u.farmRef.underConstruction && u.farmRef.foodAmount>=10);
     EngineUnits.FOOT_AT = { up:[7.4,10.4], slack:.35, change:4 };
     EngineUnits.footStride = (g,v) => {
         const run=Math.max(2.8,Math.min(5.4,1.4+.267*v)), c=Math.min(1,g);

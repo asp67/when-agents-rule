@@ -45,10 +45,10 @@
     // faces. They shrink towards the neck, so nothing gapes at the collar.
     // A cap on a full head of hair takes up a quarter more room than a helmet: those heads are
     // smaller still, or the men without one had the biggest heads of all.
-    // Where a worker's lantern hangs, for its light: the lantern itself is part of the figure.
-    E.lantern = key => { const p = CardWear.LAMP, d = F.MAN.shift(p, WHO[key]); return [(p[0] + d[0]) * S, 85 * S, (p[2] + d[2]) * S]; };
+    // Where the flame of a worker's lantern burns, on his body: the lantern itself is part of the figure.
+    E.lantern = key => { const p = CardWear.LAMP, d = F.MAN.shift(p, WHO[key]), k = S * E.size(key); return [(p[0] + d[0]) * k, CardWear.FLAME * k, (p[2] + d[2]) * k]; };
     // So does a headcloth, wide as it is on the shoulders.
-    E.HEAD = .85; E.BARE = .75; E.CLOTH = .79;
+    E.HEAD = .782; E.BARE = .68; E.CLOTH = .727;      // 8 % smaller since build 1540
     // q: how fine. 1 close up, .5 at playing height, .34 on the whole map.
     const figure = (key, q) => once(key + q, () => {
         const P = [], N = [], T = [], X = [], names = [];
@@ -139,39 +139,41 @@
     // o: as EngineUnits.pose has them. cape: how the cloth hangs, as units.js made it.
     const CLUBS = { sword: 0, khopesh: 0, club: 1, axe: 1, hammer: 1 };          // how heavy it swings
     const onFoot = (key, m3, t, ph, o, cape) => {
-        const wear = WHO[key], { shoulder: SHOULDER, hand: HAND, neck: NECK } = wear.mount ? F.RIDER : FOOT, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow', prays = held.startsWith('staff'), works = o.anim === 'harvest';
+        const wear = WHO[key], { shoulder: SHOULDER, hand: HAND, neck: NECK } = wear.mount ? F.RIDER : FOOT, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow', prays = held.startsWith('staff'), works = o.anim === 'harvest', reaps = o.anim === 'farm' && held === 'axe';
         const m = {}, w = wear.mount ? 0 : o.stepWeight ?? 0, gait = cl(o.gait ?? 0, 0, 2), g = gait / 2, jog = Math.min(1, gait), c = cl(o.charge || 0) * (wear.mount ? 1 : w), A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
         // One foot at its beat [along, up, tip of the toes], and how high it all carries him, late or not.
         const path = q => jog > 0 ? EngineUnits.footPath(q + PI / 2, Math.max(1, gait)) : null;
         const foot = q => { const a = step(q, 21, 9, .26, .10), f = path(q); return f ? [mix(a[0], f[0] * SHORT / PX, jog) * w, mix(a[1], f[1] * SHORT / PX, jog) * w, mix(a[2], f[2] * TIP, jog) * w] : a.map(x => x * w); };
         const rise = late => { const a = 2.6 * (1 - Math.cos(2 * b - late)) / 2, f = path(b - late / 2); return w * (f ? mix(a, f[3] / PX, jog) : a); };
-        if (o.far) return { mats: m, bob: rise(0) * S, pitch: 0 };      // on the whole map he has no limbs
+        if (o.far) { if (held === 'axe') m.sickle = m.sheaf = m3.scaling(0, 0, 0); return { mats: m, bob: rise(0) * S, pitch: 0 }; }      // on the whole map he has no limbs
         const at = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, x, y, z) => m3.rotateAround(R, x * S, y * S, z * S), X = m3.multiply;
         const hits = st != null && !shoots && !prays, aims = st != null && shoots;      // A: how far his guard is up
         // a blow: he draws back, throws his whole weight behind it and rocks back
         // At work the tool goes up, waits a breath and comes down as the chips fly (EngineUnits.WORK).
-        const raised = works ? EngineUnits.workLift(o.work ?? t / EngineUnits.WORK.pace + ph / (2 * PI)) : 0;
+        const time = o.work ?? t / EngineUnits.WORK.pace + ph / (2 * PI), raised = works ? EngineUnits.workLift(time) : 0, [cut, over] = reaps ? EngineUnits.reap(time) : [0, 0];
         const draw = works ? raised : !hits ? 0 : A * sm(.42, .84, st) * (1 - sm(.90, .985, st)), hit = works ? 1 - raised : !hits ? 0 : A * (st > .5 ? sm(.90, .99, st) : 1 - sm(.05, .40, st)), breath = Math.sin(t * 1.9 + ph) * (1 - w);
         // a shot: loosed as the clock starts anew, then the next arrow, and the string comes back
         const pull = !aims ? 0 : st < .03 ? 1 - st / .03 : sm(.46, .86, st), fetch = !aims ? 0 : sm(.08, .24, st) * (1 - sm(.32, .46, st)), kick = aims && st < .10 ? A * (1 - st / .10) : 0;
         // The arms go with the feet, each forward with the foot of the other side: taken from where the
         // feet are, so that at no gait they can fall out of step. From side to side he hardly moves: leaning over the
         // foot he stands on, on legs as short as these, was the waddle of a dwarf (asp67, build 1533).
-        const fR = foot(b), fL = foot(b + PI), sway = Math.sin(b), arms = w > 0 ? cl((fL[0] - fR[0]) / (2 * w * mix(21, mix(32, 39, cl(gait - 1)), jog)), -1, 1) : 0, turn = bow ? 1.32 : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = mix(.028, .06, jog) * w * arms + draw * .20 - hit * .16 + side, lean = w * mix(.03, .17, g) + c * .12 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
+        const fR = foot(b), fL = foot(b + PI), sway = Math.sin(b), arms = w > 0 ? cl((fL[0] - fR[0]) / (2 * w * mix(21, mix(32, 39, cl(gait - 1)), jog)), -1, 1) : 0, turn = bow ? 1.32 : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = reaps ? mix(-.30, .26, cut) : mix(.028, .06, jog) * w * arms + draw * .20 - hit * .16 + side, lean = reaps ? .56 + .05 * cut - .06 * over : w * mix(.03, .17, g) + c * .12 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
         // The trunk rides on one shallow wave a step; the head, heavy and on no neck, comes after
         // it and makes good most of it: it floats.
         // A quick turn is a hop on the spot, and the eyes are there before the body is.
         const hop = 7 * (o.hop || 0), ahead = cl(o.turn || 0, -1, 1) * .5;
         const bob = (rise(0) + hit * 2 + hop) * S, sq = 1 + .010 * breath - .007 * w * Math.cos(2 * b);
         const body = m.body = X(at(0, 0, hit * 10 - draw * 6 - kick * 3), X(about(X(m3.rotationY(yaw), X(m3.rotationZ(roll), m3.rotationX(lean))), 0, 42, 0), about(m3.scaling(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)), 0, 42, 0)));
+        // a place beside him, as his leaning body has it
+        const into = p => { const b = body, d = p.map((x, i) => x - b[12 + i] / S); return [0, 1, 2].map(i => b[4 * i] * d[0] + b[4 * i + 1] * d[1] + b[4 * i + 2] * d[2]); };
         // Everybody carries his head in his own way, and now and then looks to a side; not in a fight.
         const look = (1 - A) * (1 - c);
-        m.head = X(body, X(at(0, -mix(.62, .85, jog) * rise(mix(.7, .25, jog)), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : .66)))), 0, NECK, 0)));
+        m.head = X(body, X(at(0, -mix(.62, .85, jog) * rise(mix(.7, .25, jog)), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : reaps ? .62 : .66)))), 0, NECK, 0)));
         if (!wear.mount) for (const [k, s, [z, y, tip]] of [['footR', -1, fR], ['footL', 1, fL]]) {
             // Walking he rolls over toe and heel; jogging the boot turns at the ankle, and whole of it leaves
             // the ground: long as it is for such steps, its toe would be dragged along.
             const long = mix(36, 0, jog), up = mix(9, 24, jog), dip = Math.max(0, up * Math.cos(tip) + 36 * Math.abs(Math.sin(tip)) - up) * jog;
-            m[k] = X(at(0, mix(y, dip + LIFT * y, jog) - bob / S + hop, z - s * 9 * A), about(m3.rotationX(tip), F.MAN.foot * s, up, tip > 0 ? long : -long));
+            m[k] = X(at(0, mix(y, dip + LIFT * y, jog) - bob / S + hop, z - s * 9 * (reaps ? 1.3 : A)), about(m3.rotationX(tip), F.MAN.foot * s, up, tip > 0 ? long : -long));
         }
         // What stands upright through his hand, brought to where the hand is and turned there.
         const swing = mix(.08, .17, jog) * w * arms + .02 * breath, on = m => [0, 1, 2].map(i => (m[i] * -HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2]) + m[12 + i] / S);
@@ -193,6 +195,15 @@
             const [a, p] = st != null ? EngineUnits.slingAngles(st) : [0, 0], arm = turnArm(-1, mix(-(.30 + swing * 1.8), a * .95, A), mix(.03, -.10, A));
             m.armR = X(body, arm);
             m.held = X(body, hold(on(arm), X(m3.rotationZ(mix(.10, 0, A)), m3.rotationX(PI + mix(.25 * swing * 4 + .06 * breath - lean, p + (a > -1.3 ? 0 : .15), A)))));
+        } else if (reaps) {
+            // Bent over the crop, a stance wide: the sickle goes out to his right, over the ears, and comes
+            // through low to the left, where the other hand has hold of the straw and gathers it up.
+            const b = m.body, back = m3.translation(0, 0, 0), flat = m3.translation(0, 0, 0);
+            for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { back[4 * j + i] = b[4 * i + j]; flat[4 * j + i] = i === (j + 1) % 3 ? 1 : 0; }      // back: out of his lean; flat: the sickle laid down, its handle forward, open to the left
+            const right = into([mix(-84, 2, cut), 76 + 20 * over, mix(58, 86, cut) + 8 * over]), left = into([mix(50, 56, cut), mix(80, 94, cut), mix(86, 74, cut)]);
+            m.armR = X(body, reach(m3, -1, right)); m.armL = X(body, reach(m3, 1, left));
+            m.sickle = X(body, hold(right, X(back, X(m3.rotationY(mix(-.95, .75, cut)), X(m3.rotationX(.26 - .3 * over), flat)))));
+            m.sheaf = X(body, hold(left, X(back, X(m3.rotationZ(-.32 - .25 * cut), m3.rotationX(.45 - .25 * cut))), 0, -1));
         } else if (held in CLUBS) {    // hangs from the hand; goes up in a charge, over the shoulder, and comes down
             const heavy = CLUBS[held], up = 1.55 - .10 * A + draw * (.95 + .15 * heavy) - hit * .80 + .06 * arms * calm, arm = turnArm(-1, -mix(.42 + swing * 1.6, up, lvl), mix(.02, -.16, lvl));
             m.armR = X(body, arm);
@@ -220,12 +231,16 @@
             m.armR = X(body, reach(m3, -1, back.map((x, i) => mix([-55, 90, 61][i], mix(x, string[i], grab), A))));
             m.armL = X(body, reach(m3, 1, p(-14, 24).map((x, i) => mix([32, 86, 65][i], x, A))));
         }
+        // The tools he has not in hand are there all the same, shrunk away in it.
+        if (held === 'axe') { const none = m3.scaling(0, 0, 0), at0 = p => X(at(...p), none); if (reaps) m.held = X(body, at0(on(turnArm(-1, -1, 0)))); else { m.sickle = X(m.armR, at0([-HAND[0], HAND[1], HAND[2]])); m.sheaf = X(body, at0([HAND[0], HAND[1], HAND[2]])); } }
         const guard = lvl * .8;
-        if (wear.shield) {                                    // the shield arm
+        if (reaps) { /* both hands are at it, above */ }
+        else if (wear.shield) {                               // the shield arm
             m.armL = X(body, turnArm(1, -(.42 - .05 * w * arms + guard * .22 + .02 * breath), 0));
             m.shield = X(body, X(at(-guard * 5, 6 + guard * 5, guard * 6 - 2 * w * arms), about(X(m3.rotationY(-guard * .30), m3.rotationX(-lean * .6 + .025 * w * arms)), 78 + F.MAN.shield[0], 100, 60 + F.MAN.shield[2])));
         } else if (prays) { /* both hands are at it, above */ }
-        else if (wear.mount) m.armL = X(body, reach(m3, 1, [38, 104, 54], SHOULDER, HAND));                  // the reins
+        else if (wear.mount) {      // the reins: his hand stays over the pony's neck, whatever the rest of him does
+            const l = Math.max(0, lean), p = into([38 + 4 * l, 104 - 14 * l, 54 + 40 * l]); m.armL = X(body, reach(m3, 1, p, SHOULDER, HAND)); m.rein = X(body, at(p[0] - 38, p[1] - 104, p[2] - 54)); }
         else if (!shoots) m.armL = X(body, turnArm(1, -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)));
         if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = (F.CAPE.z + F.MAN.cape) * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
         return { mats: m, bob, pitch: 0 };
@@ -241,7 +256,7 @@
     const LIMBS = ['leg', 'shin', 'foot'].flatMap(n => ['FL', 'FR', 'BL', 'BR'].map(k => n + k));
     const onHorse = (key, m3, t, ph, o, cape) => {
         const H = F.H, cart = WHO[key].cart, [up, back] = F.seatOf(WHO[key]), w = o.stepWeight ?? 0, at = o.horsePhase ?? ph / (2 * PI), b = 2 * PI * at, v = o.going || 6;
-        const G = EngineUnits.horseStride(o.gait ?? 0, v / K), { W, T, C, L: R } = G, run = C + R, c = cl(o.charge || 0), still = 1 - w, m = {};
+        const G = EngineUnits.horseStride(o.gait ?? 0, v / K), { W, T, C, L: R } = G, run = C + R, c = cl(o.charge || 0), still = 1 - w, turn = w * (o.ride?.turn || 0), m = {};
         G.cycle = E.cycle(v) / K; G.contact = Math.max(G.contact, .60 * W + .42 * T + .32 * C + .25 * R);     // so short a leg would hardly touch the ground
         const put = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, y, z) => m3.rotateAround(R, 0, y * S, z * S), X = m3.multiply;
         if (cape) { cape[4] = .50 + cape[4] * .5; cape[5] = .34 + cape[5] * .4; }
@@ -258,11 +273,13 @@
         // a walk, is held up and still at a trot, and reaches out once a stride at a gallop.
         m.horse = one;
         const nod = w * (W * (.10 + .045 * Math.sin(2 * b + 1.2)) - T * .03 + C * (.07 + .05 * Math.sin(b - 2.4)) + R * (.20 + .06 * Math.sin(b - 2.4))) + .018 * Math.sin(t * 1.1 + ph) * still;
-        m.poll = about(X(m3.rotationY(.05 * Math.sin(t * .6 + ph * 2) * still), m3.rotationX(nod)), L.up(135), 62 * H);
-        m.tail = about(X(m3.rotationZ(.05 * Math.sin(t * 1.3 + ph) * still + w * (W * .09 + T * .07 + run * .04) * Math.sin(b - .8)), m3.rotationX(w * (W * .05 + T * (.20 + .04 * Math.sin(2 * b - 1)) + run * (.42 + .06 * Math.sin(b - 1))))), L.up(162), -94 * H);
-        // The rider gives with the stride and leans into a canter; most of the rocking he evens out.
-        const sit = cart ? w * (.04 + .06 * run) : w * (T * .05 + C * .10 + R * .19) + w * run * .025 * Math.sin(b - 1.6), man = onFoot(key, m3, t, ph, { ...o, sit }, cape).mats;
-        const seat = X(about(X(m3.rotationZ(w * (W * .030 + T * .012) * Math.sin(b - .3)), m3.rotationX(-pitch * 1.2)), up + 55, back), put(0, up - bob / S * .45, back)), rest = put(0, -up, -back);
+        m.poll = about(X(m3.rotationY(.05 * Math.sin(t * .6 + ph * 2) * still + .16 * turn), m3.rotationX(nod)), L.up(135), 62 * H);
+        m.tail = about(X(m3.rotationZ(-.22 * turn + .05 * Math.sin(t * 1.3 + ph) * still + w * (W * .09 + T * .07 + run * .04) * Math.sin(b - .8)), m3.rotationX(w * (W * .05 + T * (.20 + .04 * Math.sin(2 * b - 1)) + run * (.42 + .06 * Math.sin(b - 1))))), L.up(162), -94 * H);
+        // The rider gives with the stride; most of the rocking he evens out. Into a canter he leans, at a
+        // gallop he lies over the neck and comes out of the saddle, as the old riders did (until build 1540
+        // he sat there all but upright; asp67, 29 December 2026), and into a bend he leans with his pony.
+        const sit = cart ? w * (.04 + .06 * run) : w * (W * .02 + T * .10 + C * .36 + R * .60) + w * run * .035 * Math.sin(b - 1.6), man = onFoot(key, m3, t, ph, { ...o, sit }, cape).mats;
+        const seat = X(about(X(m3.rotationZ(w * (W * .030 + T * .012) * Math.sin(b - .3) - (cart ? 0 : .20) * turn), m3.rotationX(-pitch * 1.2)), up + 55, back), put(0, up - bob / S * .45 + (cart ? 0 : 5 * w * R), back)), rest = put(0, -up, -back);
         for (const k in man) if (k !== 'cape') m[k] = X(seat, X(man[k], rest));
         if (cape) { hang(); m.cape = cape; }
         return { mats: m, bob, pitch };
@@ -357,5 +374,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1539;
+    E.VERSION = 1540;
 })();

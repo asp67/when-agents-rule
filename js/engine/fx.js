@@ -629,11 +629,12 @@
         }
         // Chips: with every blow of a worker's tool that lands (EngineUnits.WORK), what it
         // strikes gives something up.
-        if ((u.isHarvesting || u.isBuilding) && !o.far) {
+        const reaps = window.EngineUnits?.reaps?.(u);
+        if ((u.isHarvesting || u.isBuilding || reaps) && !o.far) {
             const swing = Math.floor((ue.work || 0) + 1 - window.EngineUnits.WORK.hit);
             if (ue.swing !== undefined && swing !== ue.swing) {
                 const w = o.world, reach = 0.75;
-                EngineFx.chips(P, u.isBuilding ? 'saw' : (u.harvestTarget && u.harvestTarget.type) || 'food', w[8] * reach + w[12], 0.75, w[10] * reach + w[14]);
+                EngineFx.chips(P, reaps ? 'straw' : u.isBuilding ? 'saw' : (u.harvestTarget && u.harvestTarget.type) || 'food', w[8] * reach + w[12], 0.75, w[10] * reach + w[14]);
             }
             ue.swing = swing;
         } else ue.swing = undefined;
@@ -649,6 +650,7 @@
         else if (kind === 'stone') { fly(4, [0.62, 0.62, 0.64], 0.42); fly(1, [1, 0.8, 0.4], 0.4, { additive: true, life: 0.25 }); }
         else if (kind === 'gold') { fly(3, [0.58, 0.55, 0.50], 0.4); fly(2, [1, 0.86, 0.32], 0.5, { additive: true, life: 0.35 }); }
         else if (kind === 'saw') { for (let i = 0; i < 3; i++) P.emit({ x: x + rand(-0.3, 0.3), y: y - 0.2, z: z + rand(-0.3, 0.3), vy: rand(0.2, 0.6), life: rand(0.6, 0.9), size: 0.9, grow: 1.9, tint: [0.82, 0.70, 0.50], alpha: 0.4, drag: 1 }); }
+        else if (kind === 'straw') fly(3, [0.86, 0.72, 0.36], 0.34, { y: y - 0.25 });
         else fly(2, [0.42, 0.56, 0.26], 0.36);
     };
 

@@ -6,6 +6,22 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1540: what the second test game showed (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
+
+- **Farmhands reap.** The rules have them cut for two seconds before they carry a load off, and the picture showed them
+  standing still. That was so with the old models too. Now they bend over the crop with a sickle and an armful of straw.
+  All seven peoples do; the sickle is flint, bronze or iron by the age.
+- **The heads are smaller and squarer.** They were pears, wider at the jaw than at the brow. Now the sides are straight
+  and the chin is flat, and the jaw is 17 % narrower. The bodies are as they were.
+- **The lantern is open**: four bars, a candle, and at night the flame stands between them. It used to be one solid piece.
+- **Riders lean into canter and gallop again**, and into bends, as they did before the new figures.
+- **The clubs are the old ones**: slim, with a spike that changes with the age (flint, bronze, iron). Workers' axes are
+  10 % smaller.
+- **Nothing is hollow any more**: soles under boots and hooves, hair and a dark lining under the priest's hood, and the
+  scouts' legs reach into their boots.
+
 ## Build 1539: what the first test game with the new figures showed (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
