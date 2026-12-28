@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1538: a replay starts at the first step, however busy the computer is (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** When the analyzer plays a
+match again, the game's own frame loop ran for a moment before the replay took over, and it plays the real time
+that has passed. On a very busy computer the world was then a few steps ahead, and the match was called diverged
+though it was not. Now only the replay moves that world. Older matches gain by it too.
+
 ## Build 1537: the map comes back after a graphics crash, and nothing is asked past the round limit (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Both changes were written
