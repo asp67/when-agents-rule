@@ -6,6 +6,26 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1527: Claude's effort levels, and its cache (28 December 2026)
+
+**No rule and no prompt changed.** Only what a library seat sends to Claude, on Anthropic's own protocol. MCP
+seats, every other model and other servers on that protocol get the requests they always got.
+
+- **Reasoning effort is a level: low, medium, high, xhigh or max**, for Claude 4.6 and newer (4.6 has no
+  xhigh). The menu offered token budgets before, which Claude refuses since 4.7. Without a level a model plays
+  on its own default, which the menu now names: medium for Opus 5.6 and Sonnet 5.6. Claude 4.5 and older keep
+  their budgets. A budget saved with a newer model is cleared.
+- With a level chosen, the transcript shows Claude's thinking as a **summary**. Claude does not give out the
+  thinking itself.
+- **The part of a prompt that repeats is cached**: the rules, the tools and the history up to the seat's last
+  reply. On 16 recorded DeepSeek seats, rebuilt as Claude requests, 78 to 91% of the prompt would be read from
+  the cache, at a twentieth of the price for Opus 5.6.
+- Cached tokens count as prompt tokens, in the statistics as in the sizing of the history. The split is in
+  each turn's `usageRaw`.
+- The survey after a match keeps the tool list for Claude and switches the tools off, as its documentation asks.
+- **Claude over OpenRouter works on this protocol too** (`https://openrouter.ai/api/v1`, provider Anthropic).
+  The browser blocked it before, over two headers OpenRouter does not accept from a page.
+
 ## Build 1526: no map seed and no lockstep that nobody set (28 December 2026)
 
 **No rule, prompt or model-facing text changed.** The arena and campaign setup only.

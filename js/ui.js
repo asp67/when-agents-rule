@@ -1239,7 +1239,8 @@ class UIManager {
             // Parameters this endpoint has been observed to refuse (see noteModelRejection).
             rejectedParams: opts.rejectedParams || {},
             // Extended thinking. One field, read against the resolved provider: an effort
-            // word for OpenAI, a token budget for Anthropic and Google, on/off for Ollama.
+            // word for OpenAI and Claude, a token budget for older Claude models and Google,
+            // on/off for Ollama.
             // '' = don't ask for it at all.
             reasoning: opts.reasoning != null ? opts.reasoning : '',
             // Raw JSON merged into the request body. The escape hatch for whatever this
@@ -2266,6 +2267,9 @@ class UIManager {
     // request body, where it stays visible and editable. Nothing changes on the wire.
     settleReasoning(m) {
         const th = this.thinkingFor(m);
+        // A token budget kept from an older Claude model, or from before b1527: the model
+        // takes effort levels, and refuses a budget (Claude since 4.7).
+        if (th && th.send === 'anthropic-effort' && m.reasoning && !this.thinkingAllows(th, m.reasoning)) { m.reasoning = ''; return true; }
         if (!th || (th.source && !th.unsupported) || m.reasoning === '' || m.reasoning == null) return false;
         const prov = OpenAIAIManager.resolveProvider(m);
         const r = OpenAIAIManager.reasoningFor(prov, m.reasoning);
@@ -2888,6 +2892,7 @@ class UIManager {
             const k = x.chat_template_kwargs;
             if (k && typeof k === 'object' && ok(k.reasoning_effort)) return String(k.reasoning_effort);
             if (ok(x.reasoning_effort)) return String(x.reasoning_effort);
+            if (x.output_config && typeof x.output_config === 'object' && ok(x.output_config.effort)) return String(x.output_config.effort);   // Claude's
         }
         return ok(reasoning) ? String(reasoning) : null;
     }

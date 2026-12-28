@@ -1610,7 +1610,7 @@ class OpenAIAIManager {
     // Flexible authentication for any OpenAI-compatible endpoint.
     // auth = { type: 'none'|'bearer'|'header'|'basic'|'oauth', ...creds }
     // ----------------------------------------------------------------
-    static async buildAuthHeaders(auth, provider = 'openai') {
+    static async buildAuthHeaders(auth, provider = 'openai', endpoint = '') {
         const headers = { 'Content-Type': 'application/json' };
         const a = auth || { type: 'none' };
 
@@ -1635,8 +1635,13 @@ class OpenAIAIManager {
         // match. Sending both costs one header and is ignored by whichever server does
         // not want it; sending one costs the seat.
         if (provider === 'anthropic') {
-            headers['anthropic-version'] = '2023-06-01';
-            headers['anthropic-dangerous-direct-browser-access'] = 'true';
+            // OpenRouter speaks the dialect without these two and does not list them among
+            // the headers a page may send: the browser then blocks every request (b1527,
+            // measured on its /messages).
+            if (!OpenAIAIManager.isOpenRouter(endpoint)) {
+                headers['anthropic-version'] = '2023-06-01';
+                headers['anthropic-dangerous-direct-browser-access'] = 'true';
+            }
             const key = await primaryKey();
             if (key) {
                 headers['x-api-key'] = key;
@@ -1740,7 +1745,8 @@ class OpenAIAIManager {
     // ignored rather than sent as nonsense.
     //
     //   openai     reasoning_effort: minimal | low | medium | high
-    //   anthropic  thinking: { type: 'enabled', budget_tokens: N }
+    //   anthropic  output_config: { effort }, or thinking: { type: 'enabled', budget_tokens: N }
+    //              for Claude 4.5 and older
     //   google     generationConfig.thinkingConfig: { thinkingBudget: N }  (0 off, -1 auto)
     //   ollama     think: true | false
     static reasoningFor(provider, raw, send = null) {
@@ -1757,6 +1763,13 @@ class OpenAIAIManager {
             return { kind: 'patch', patch: sw === null ? { reasoning_effort: s } : { enable_thinking: sw } };
         if (send === 'ollama' && provider === 'ollama') return { kind: 'think', value: sw === null ? s : sw };
         if (send === 'google' && provider === 'google' && sw === false) return { kind: 'budget', value: 0 };
+        // Claude since 4.6 (b1527): an effort level, with adaptive thinking named beside it
+        // because 4.6 to 4.8 do not think unless asked. "summarized" only decides whether
+        // the reply carries a readable summary of the thinking, for the transcript: what
+        // the model does and what it costs are the same without it.
+        if (send === 'anthropic-effort' && provider === 'anthropic')
+            return OpenAIAIManager.CLAUDE_EFFORTS.includes(s) ? { kind: 'patch', patch: {
+                thinking: { type: 'adaptive', display: 'summarized' }, output_config: { effort: s } } } : null;
         if (provider === 'openai') {
             // Two different things share this branch. OpenAI's own reasoning models take
             // reasoning_effort; a Qwen served through vLLM or SGLang ignores that entirely
@@ -1921,7 +1934,7 @@ class OpenAIAIManager {
     // llama.cpp's chat template (/props), Unsloth Studio's /v1/status, and OpenAI's own
     // documented efforts. Everything else (vLLM, SGLang, other gateways) does not say,
     // and returns source null: the card then says "not provided" rather than offer a key
-    // the server would ignore in silence. Anthropic and Google keep their budget field.
+    // the server would ignore in silence. Anthropic and Google: see thinkingByProtocol.
     // Never throws. { source, send, levels, canOn, canOff, def, unsupported }
     static async discoverThinking(conn, timeoutMs = 6000) {
         const none = { source: null };
@@ -1932,7 +1945,7 @@ class OpenAIAIManager {
             if (prov === 'anthropic' || prov === 'google') return OpenAIAIManager.thinkingByProtocol(conn) || none;
             if (prov !== 'openai' && prov !== 'ollama') return none;
             let headers = { 'Content-Type': 'application/json' };
-            try { headers = await OpenAIAIManager.buildAuthHeaders(conn.auth || { type: 'none' }, prov); } catch (e) { /* unauthenticated is still worth asking */ }
+            try { headers = await OpenAIAIManager.buildAuthHeaders(conn.auth || { type: 'none' }, prov, endpoint); } catch (e) { /* unauthenticated is still worth asking */ }
             const root = OpenAIAIManager.stripSlash(endpoint.replace(/\/(v1|api)$/i, ''));
             const getJson = async (url, opts) => {
                 try {
@@ -1985,14 +1998,43 @@ class OpenAIAIManager {
         } catch (e) { /* asking is optional; not knowing is the old behaviour */ }
         return none;
     }
-    // Anthropic's and Google's own APIs take a token budget, documented and the same for
-    // every model, so they need no asking (b1030). The same protocol spoken by another
-    // server (vLLM, Unsloth, a gateway) does not promise to read it: null there.
+    // The effort levels a Claude model takes (output_config.effort), by its name, or null for
+    // one that takes a token budget: Claude 4.5 and older, and a name without a version. Per
+    // platform.claude.com/docs/en/build-with-claude/effort, read 28 Dec 2026 (b1527). `def`
+    // is what a request without a level gets. 4.6 to 4.8 do not think at all then, so no
+    // level is named as theirs.
+    static get CLAUDE_EFFORTS() { return ['low', 'medium', 'high', 'xhigh', 'max']; }
+    static claudeEfforts(model) {
+        if (!model) return { levels: OpenAIAIManager.CLAUDE_EFFORTS, def: null };   // none chosen yet
+        const id = String(model).toLowerCase().replace(/\./g, '-');
+        const m = /claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(id);
+        const v = m ? Number(m[2]) * 100 + Number(m[3] || 0) : 0;
+        if (v < 406) return null;
+        const medium = ['opus-505', 'opus-506', 'sonnet-506', 'haiku-505'].includes(m[1] + '-' + v);
+        return { levels: OpenAIAIManager.CLAUDE_EFFORTS.filter(e => v > 406 || e !== 'xhigh'),
+                 def: v < 500 || v > 506 ? null : medium ? 'medium' : 'high' };
+    }
+    // Is this Claude, asked where Claude's own request options are documented to work:
+    // Anthropic's API, and OpenRouter's /messages for its Claude models?
+    static isClaudeApi(endpoint, model) {
+        let host = '';
+        try { host = new URL(OpenAIAIManager.stripSlash(endpoint || '')).hostname; } catch (e) { return false; }
+        return /(^|\.)api\.anthropic\.com$/i.test(host)
+            || (OpenAIAIManager.isOpenRouter(endpoint) && /(^|\/)claude-/i.test(String(model || '')));
+    }
+
+    // Anthropic's and Google's own APIs document what they take, so they need no asking
+    // (b1030): an effort level for Claude since 4.6 (b1527), a token budget for older Claude
+    // models and for Gemini. The same protocol spoken by another server (vLLM, Unsloth, a
+    // gateway) does not promise to read it: null there.
     static thinkingByProtocol(conn) {
         const prov = OpenAIAIManager.resolveProvider(conn);
         let host = '';
         try { host = new URL(OpenAIAIManager.stripSlash((conn && conn.endpoint) || '')).hostname; } catch (e) { return null; }
         const f = (source, send, levels, canOff) => ({ source, send, levels, canOn: false, canOff, def: null, unsupported: false });
+        const claude = prov === 'anthropic' && OpenAIAIManager.isClaudeApi(conn.endpoint, conn.model)
+            ? OpenAIAIManager.claudeEfforts(conn.model) : null;
+        if (claude) return Object.assign(f('Anthropic', 'anthropic-effort', claude.levels, false), { def: claude.def });
         if (prov === 'anthropic' && /(^|\.)api\.anthropic\.com$/i.test(host))
             return f('Anthropic', 'anthropic', ['1024', '2048', '4096', '8192', '16000', '32000'], false);
         if (prov === 'google' && /(^|\.)generativelanguage\.googleapis\.com$/i.test(host))
@@ -2385,6 +2427,19 @@ class OpenAIAIManager {
         return built;
     }
 
+    // Claude caches only what a request marks, and what is read again costs a twentieth
+    // (Opus 5.6) of what it costs to send (b1527). Two marks: the end of the system prompt, the
+    // tools included, and the end of the seat's last reply. Not the end of the request: the
+    // current state is replayed as a short recap next turn, so nothing after it repeats.
+    static markClaudeCache(body) {
+        const cache_control = { type: 'ephemeral' };   // lasts five minutes, renewed by each use
+        if (body.system) body.system = [{ type: 'text', text: String(body.system), cache_control }];
+        const reply = body.messages[body.messages.length - 2];
+        if (!reply || reply.role !== 'assistant' || !reply.content || !reply.content.length) return;
+        const blocks = Array.isArray(reply.content) ? reply.content : [{ type: 'text', text: String(reply.content) }];
+        reply.content = blocks.map((b, i) => i === blocks.length - 1 ? Object.assign({}, b, { cache_control }) : b);
+    }
+
     static _buildChatRequest(provider, endpoint, modelId, systemPrompt, turns, opts = {}) {
         // Left undefined when unset so each branch can OMIT it. Sending a hard-coded 0.7
         // for every model was the old behaviour and it silently overrode whatever default
@@ -2399,11 +2454,15 @@ class OpenAIAIManager {
         const model = modelId || 'default';
         // Only ever add a key we actually have a value for.
         const put = (obj, key, val) => { if (val !== undefined && !Number.isNaN(val)) obj[key] = val; return obj; };
-        const reasoning = opts.omitReasoning ? null : OpenAIAIManager.reasoningFor(provider, opts.reasoning, opts.thinkingSend);
+        // A caller without the library's page (tools/eval) names no form: Claude's is read off the model.
+        const send = opts.thinkingSend || (provider === 'anthropic'
+            ? (OpenAIAIManager.thinkingByProtocol({ provider, endpoint, model: modelId }) || {}).send : null);
+        const reasoning = opts.omitReasoning ? null : OpenAIAIManager.reasoningFor(provider, opts.reasoning, send);
         // Anthropic forbids temperature, top_p and top_k while extended thinking is on.
         // Suppressed here rather than left to 400, and the library says so on the card so
         // it does not look like the settings were quietly ignored.
         const thinkingSuppressesSampling = (provider === 'anthropic' && reasoning && reasoning.kind === 'budget');
+        const claudeEffort = provider === 'anthropic' && reasoning && reasoning.kind === 'patch';
 
         if (provider === 'anthropic') {
             return {
@@ -2416,13 +2475,22 @@ class OpenAIAIManager {
                         // user message, not as its own role, and its calls as tool_use
                         // blocks in the assistant's: toolTurnsForAnthropic writes both.
                         // (The turns were flattened to prose here until that dialect
-                        // could be tried against a server.) Open, and not yet tried against
-                        // the API: only the text of a turn's thinking is kept, so an
-                        // earlier turn's thinking blocks are not sent back with its tool
-                        // calls, which a seat with thinking switched on may be held to.
+                        // could be tried against a server.) A turn's thinking blocks are not
+                        // sent back with its calls. Claude's documentation allows that with
+                        // adaptive thinking (b1527); the model starts each turn without its
+                        // earlier reasoning, as every other seat does.
                         messages: OpenAIAIManager.toolTurnsForAnthropic(turns)
                     };
+                    const claude = OpenAIAIManager.isClaudeApi(endpoint, model);
                     if (!opts.omitTools) b.tools = OpenAIAIManager.toolsFor('anthropic');
+                    // The questions after a match follow a history of calls. Claude's way to
+                    // ask for text there is to keep the tools and switch their use off.
+                    else if (claude && (turns || []).some(t => t.toolCalls && t.toolCalls.length)) {
+                        b.tools = OpenAIAIManager.toolsFor('anthropic');
+                        b.tool_choice = { type: 'none' };
+                    }
+                    if (claude) OpenAIAIManager.markClaudeCache(b);
+                    if (claudeEffort) return Object.assign(b, reasoning.patch);   // takes no sampling either
                     if (thinkingSuppressesSampling) {
                         const budget = OpenAIAIManager.anthropicThinkingBudget(reasoning.value, maxTokens);
                         if (budget != null) { b.thinking = { type: 'enabled', budget_tokens: budget }; return b; }
@@ -2635,7 +2703,10 @@ class OpenAIAIManager {
     static extractUsage(provider, data) {
         try {
             if (provider === 'anthropic' && data.usage) {
-                return { prompt: data.usage.input_tokens || 0, completion: data.usage.output_tokens || 0 };
+                // input_tokens leaves out what the cache held or took in (b1527).
+                const u = data.usage;
+                return { prompt: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0),
+                         completion: u.output_tokens || 0 };
             }
             if (provider === 'ollama') {
                 if (data.prompt_eval_count != null || data.eval_count != null) {
@@ -2768,7 +2839,7 @@ class OpenAIAIManager {
         const bareSystem = 'This is a check, not a game. Answer with one raw JSON object.';
         const started = Date.now();
         const send = async (sys, tns, omitTools) => {
-            const headers = await OpenAIAIManager.buildAuthHeaders(conn.auth, provider);
+            const headers = await OpenAIAIManager.buildAuthHeaders(conn.auth, provider, conn.endpoint);
             const req = OpenAIAIManager.buildChatRequest(provider, conn.endpoint, conn.model || 'default', sys, tns,
                 { temperature: conn.temperature, topP: conn.topP, topK: conn.topK, minP: conn.minP,
                   reasoning: conn.reasoning, thinkingSend: conn.thinkingSend, extraBody: conn.extraBody, maxTokens: conn.maxTokens, numCtx: conn.contextSize,
@@ -2843,7 +2914,7 @@ class OpenAIAIManager {
         const prov = provider === 'auto' ? OpenAIAIManager.detectProvider(endpoint) : provider;
         let headers;
         try {
-            headers = await OpenAIAIManager.buildAuthHeaders(auth, prov);
+            headers = await OpenAIAIManager.buildAuthHeaders(auth, prov, endpoint);
         } catch (e) {
             const detail = (e && e.message) || String(e);
             return { ok: false, errorCode: 'authFailed', errorDetail: detail, error: 'Authentication failed: ' + detail };
@@ -5516,7 +5587,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             const auth = model.auth || (model.apiKey ? { type: 'bearer', key: model.apiKey } : { type: 'none' });
             let headers;
             try {
-                headers = await OpenAIAIManager.buildAuthHeaders(auth, provider);
+                headers = await OpenAIAIManager.buildAuthHeaders(auth, provider, model.endpoint);
             } catch (authErr) {
                 console.error(`[OpenAIAI] Auth failed for ${ai.id}:`, authErr);
                 headers = { 'Content-Type': 'application/json' };
@@ -7317,7 +7388,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         }
         const auth = model.auth || (model.apiKey ? { type: 'bearer', key: model.apiKey } : { type: 'none' });
         let headers;
-        try { headers = await OpenAIAIManager.buildAuthHeaders(auth, provider); }
+        try { headers = await OpenAIAIManager.buildAuthHeaders(auth, provider, model.endpoint); }
         catch (e) { headers = { 'Content-Type': 'application/json' }; }
 
         // Its OWN abort handle, NOT controller._abort. endArena calls stop() immediately,
@@ -7689,7 +7760,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             } else {
                 const auth = model.auth || (model.apiKey ? { type: 'bearer', key: model.apiKey } : { type: 'none' });
                 let headers;
-                try { headers = await OpenAIAIManager.buildAuthHeaders(auth, provider); }
+                try { headers = await OpenAIAIManager.buildAuthHeaders(auth, provider, model.endpoint); }
                 catch (e) { headers = { 'Content-Type': 'application/json' }; }
 
                 const ctx = controller._finalWordContext || { systemPrompt: this.buildSystemPrompt(ai), turns: [], outcome };

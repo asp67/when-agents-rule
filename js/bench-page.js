@@ -88,7 +88,7 @@ class BenchPage {
             const endpoint = M.normalizeLocalEndpoint(m.endpoint || '');
             if (!endpoint) return null;
             const prov = (m.provider || 'auto') === 'auto' ? M.detectProvider(endpoint) : m.provider;
-            const headers = await M.buildAuthHeaders(this.ui.cleanAuth(m.auth), prov);
+            const headers = await M.buildAuthHeaders(this.ui.cleanAuth(m.auth), prov, endpoint);
             const url = prov === 'ollama' ? M.ollamaRoot(endpoint) + '/api/tags' : M.stripSlash(endpoint) + '/models';
             let resp = await M.fetchWithTimeout(url, { headers, mode: 'cors' }, 6000);
             const fallback = M.localV1Fallback(endpoint, prov);

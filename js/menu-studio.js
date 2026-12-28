@@ -945,6 +945,10 @@
             }
             if (spec.type === 'reasoning') {
                 const prov = typeof OpenAIAIManager !== 'undefined' ? OpenAIAIManager.resolveProvider(m) : (m.provider || 'openai');
+                const claude = prov === 'anthropic' ? this.thinkingFor(m) : null;
+                if (claude && claude.send === 'anthropic-effort') {
+                    return `<select class="ms-select" data-ms-k="${dk}">${['', ...claude.levels].map(v => `<option value="${e(v)}" ${String(m.reasoning || '') === v ? 'selected' : ''}>${e(v || (claude.def ? t('ar.thinkDefault', { v: claude.def }) : t('ar.reasoningOff')))}</option>`).join('')}</select>`;
+                }
                 if (prov === 'anthropic') {
                     return `<input type="number" class="ms-input" min="0" step="256" value="${e(m.reasoning)}" placeholder="≥ 1024" data-ms-k="${dk}">`;
                 }
@@ -1525,6 +1529,8 @@
                     warns.push(t('ar.thinkOverridesSampling'));
                 }
             }
+            if (th && th.send === 'anthropic-effort' && m.reasoning && (m.temperature !== '' || m.topP !== '' || m.topK !== ''))
+                warns.push(t('ar.thinkOverridesSampling'));
             const extraBodyErr = this.parseExtraBody(m.extraBody).error;
             const sampleActive = ['temperature', 'topP', 'topK', 'minP', 'presencePenalty', 'repetitionPenalty'].filter(k => String(m[k] || '').trim() !== '').length;
             const company = UIManager.inferModelCompany(m);
