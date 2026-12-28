@@ -793,6 +793,21 @@
         return c;
     };
 
+    // What a shot is made of (EngineMesh.shot): ash wood along its grain, a goose feather's vane with
+    // its barbs, and a ground steel edge.
+    TexGen.fletching = (size = 64) => {
+        const c=canvas(size), x=c.getContext('2d'), h=size/2, rand=TexGen.rng(271);
+        x.fillStyle='#b98a52'; x.fillRect(0,0,h,size);
+        for(let i=0;i<h;i++) { x.fillStyle=rand()<.5 ? 'rgba(92,58,26,.30)' : 'rgba(236,200,146,.28)'; x.fillRect(i,rand()*size*.5,1,size*(.4+rand()*.6)); }
+        x.fillStyle='#f3ede0'; x.fillRect(h,0,h,h);
+        x.strokeStyle='rgba(120,104,84,.38)'; x.lineWidth=1;
+        for(let i=-h;i<size;i+=3) { x.beginPath(); x.save(); x.rect(h,0,h,h); x.clip(); x.moveTo(h,i); x.lineTo(size,i+h*.8); x.stroke(); x.restore(); }
+        x.fillStyle='rgba(110,84,56,.55)'; x.fillRect(h,0,2,h);
+        const g=x.createLinearGradient(h,0,size,0); g.addColorStop(0,'#7d848c'); g.addColorStop(.6,'#aab2ba'); g.addColorStop(.85,'#e9eef2'); g.addColorStop(1,'#ffffff');
+        x.fillStyle=g; x.fillRect(h,h,h,h);
+        return c;
+    };
+
     TexGen.softMote = (size = 64) => {
         const c=canvas(size),ctx=c.getContext('2d');
         const g=ctx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);

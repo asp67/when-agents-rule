@@ -1517,6 +1517,52 @@
         quad(...prev,[0,1,0]);
     });
 
+    // What is shot or thrown (build 1539), its nose along +z, a unit and a quarter long. kind: 'arrow',
+    // 'bolt' (a crossbow's: short and thick, two vanes) or 'axe' (thrown). It wears TexGen.fletching:
+    // wood on the left half, feathers upper right, steel lower right.
+    EngineMesh.shot = (kind='arrow') => {
+        const positions=[], normals=[], uvs=[], indices=[];
+        const WOOD=[.03,.44,.03,.97], FEATHER=[.53,.97,.03,.47], STEEL=[.53,.97,.53,.97];
+        // A quad a-b-c-d in one part of the picture: a at its corner, b along its length.
+        const quad=(cell,a,b,c,d,out,both)=>{
+            const u=b.map((v,k)=>v-a[k]), v=d.map((x,k)=>x-a[k]);
+            let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]; const l=Math.hypot(...n)||1;
+            n=n.map(x=>x/l); const flip=out && n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0;
+            for(const side of both?[false,true]:[flip]) {
+                const i=positions.length/3, C=[[a,0,0],[b,0,1],[c,1,1],[d,1,0]];
+                for(const [p,s,t] of side?C.reverse():C) { positions.push(...p); normals.push(...n.map(x=>side?-x:x)); uvs.push(cell[0]+(cell[1]-cell[0])*s,cell[2]+(cell[3]-cell[2])*t); }
+                indices.push(i,i+1,i+2,i,i+2,i+3);
+            }
+        };
+        // A rod of n sides through [z, radius] stations.
+        const rod=(cell,S,n=6)=>{ for(let k=1;k<S.length;k++) for(let i=0;i<n;i++) {
+            const at=(j,[z,r])=>{ const a=2*Math.PI*j/n; return [r*Math.sin(a),r*Math.cos(a),z]; }, m=2*Math.PI*(i+.5)/n;
+            quad(cell,at(i,S[k-1]),at(i,S[k]),at(i+1,S[k]),at(i+1,S[k-1]),[Math.sin(m),Math.cos(m),0]);
+        } };
+        // A flat blade, ground to an edge: its outline [x, z] on one side of the middle line, th thick there.
+        const blade=(P,th)=>{ for(let k=1;k<P.length;k++) for(const s of [-1,1]) for(const u of [-1,1])
+            quad(STEEL,[0,u*th*(P[k-1][0]>0?1:.2),P[k-1][1]],[0,u*th*(P[k][0]>0?1:.2),P[k][1]],[s*P[k][0],0,P[k][1]],[s*P[k-1][0],0,P[k-1][1]],[s*.2,u,0]); };
+        if(kind==='axe') {
+            // Haft along x, so that it tumbles head over haft round its middle; the edge looks forward.
+            const w=.035;
+            for(const [y,z] of [[1,0],[-1,0],[0,1],[0,-1]]) { const p=z?[0,w,0]:[0,0,w];
+                quad(WOOD,[-.5,y*w-p[1],z*w-p[2]],[.42,y*w-p[1],z*w-p[2]],[.42,y*w+p[1],z*w+p[2]],[-.5,y*w+p[1],z*w+p[2]],[0,y,z]); }
+            const E=[[.12,.34],[.20,.40],[.34,.42],[.48,.38],[.55,.30]], B=[[.23,-.09],[.25,-.09],[.31,-.09],[.37,-.09],[.40,-.09]];
+            for(let k=1;k<E.length;k++) for(const u of [-1,1]) quad(STEEL,[B[k-1][0],u*.05,B[k-1][1]],[B[k][0],u*.05,B[k][1]],[E[k][0],0,E[k][1]],[E[k-1][0],0,E[k-1][1]],[0,u,0]);
+            for(const u of [-1,1]) quad(STEEL,[u>0?.40:.23,-.05,-.09],[u>0?.40:.23,.05,-.09],[u>0?.55:.12,0,u>0?.30:.34],[u>0?.55:.12,0,u>0?.30:.34],[u,0,0]);
+            quad(STEEL,[.23,-.05,-.09],[.40,-.05,-.09],[.40,.05,-.09],[.23,.05,-.09],[0,0,-1]);
+            return {positions,normals,uvs,indices};
+        }
+        const bolt=kind==='bolt', back=bolt?-.36:-.62, neck=bolt?.26:.40, tip=bolt?.48:.66, r=bolt?.038:.030;
+        rod(WOOD,[[back,0],[back,r*1.25],[back+.05,r*1.25],[back+.07,r],[neck,r]]);
+        rod(STEEL,[[neck-.05,r*1.05],[neck-.04,r*1.45],[neck+.05,r*1.1]]);
+        blade(bolt?[[0,tip],[.052,tip-.10],[.052,neck]]:[[0,tip],[.052,tip-.09],[.090,neck+.02],[.085,neck-.02],[.02,neck+.05]],r*1.25);
+        const from=back+.07, long=bolt?.24:.34, high=bolt?.10:.125, n=bolt?2:3;
+        for(let i=0;i<n;i++) { const a=2*Math.PI*i/n+(bolt?Math.PI/2:0), o=[Math.sin(a),Math.cos(a)], p=(h,z)=>[o[0]*h,o[1]*h,z];
+            quad(FEATHER,p(r*.8,from),p(r*.8,from+long),p(high*.62,from+long*.66),p(high,from-.05),null,true); }
+        return {positions,normals,uvs,indices};
+    };
+
     // One bay, floor at y=0. The jambs taper in plan so adjacent bays
     // meet on a radial plane. The curved soffit is visible from below.
     EngineMesh.arcade = (width,h,depth,r,spring,backWidth=width) => architecturalMesh(quad=>{

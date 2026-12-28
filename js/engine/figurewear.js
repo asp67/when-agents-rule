@@ -53,11 +53,19 @@
         k.sweep('cobra', P, R, { chart: 'cobra', w: 30, h: 60, k: 1.3, c: 8, c2: 5, keep: k.near, bone: 'head', shine: 1, src: along('e.champion:F', [13, 274], [13, 322], [[0, 7], [.3, 13], [.5, 15], [.75, 10], [1, 10]]) }); };
     const wings = k => { const L = [[-20, 306], [-7, 300], [7, 303], [21, 310], [34, 320], [41, 338]], U = [[-18, 317], [-7, 323], [4, 325], [15, 331], [25, 339], [36, 347]], n = 5;
         for (const back of [0, 1]) k.grid({ name: 'wing' + back, chart: 'wing', w: 74, h: 48, k: 1.4, cols: 2, v: k.lin(n), keep: true, flip: !!back, bone: 'head', gate: 'none', seat: 'own', shine: 1, noocc: true, mirror: true, at: (u, j) => { const x = lerp(L[j][0], U[j][0], u), y = lerp(L[j][1], U[j][1], u); return [66 + 9 * j / n + (back ? -3 : 3) * (1 - Math.abs(2 * u - 1)), y - 47, 8 - x]; }, uv: (u, j) => [j / n, u], src: (u, j) => ['e.elite_archer:L', lerp(L[j][0], U[j][0], u), lerp(L[j][1], U[j][1], u)] }); };
-    const BEARD = { goatee: [[[0, 175, 55], [0, 167, 60], [0, 157, 59.5], [0, 149, 56.5], [0, 146.5, 55]], [[6, 3], [10.5, 6], [9.4, 6.5], [4.4, 4.4], [.5, .5]]], beard: [[[0, 177, 56], [0, 167, 61.5], [0, 151, 63], [0, 139, 61.5], [0, 136.5, 60]], [[9, 3], [14, 7], [15, 7.4], [16, 7.4], [13, 4.6]]] };
+    // It begins right under the mouth, in front of the chin, and hangs free over the collar. (The first
+    // ones began below the chin and were gone in the collar; asp67, 28 December 2026.) No higher than
+    // 181: the lower teeth of the fighting face end there.
+    const BEARD = { goatee: [[[0, 181.5, 62], [0, 177, 67.5], [0, 168, 71.5], [0, 158, 71.5], [0, 150.5, 69.5], [0, 147, 68]], [[3, 1.6], [9.6, 6], [12, 8], [8.6, 7], [4, 4], [.5, .5]]], beard: [[[0, 181.5, 62], [0, 177, 68], [0, 166, 73], [0, 152, 74.5], [0, 146, 73.5], [0, 144.5, 72]], [[3, 1.6], [10, 6.4], [13, 9], [14.6, 9.4], [14, 8.4], [10, 5]]] };
     const beard = (k, kind) => { const [P, R] = BEARD[kind === 'full' ? 'beard' : kind === 'tash' ? 'goatee' : kind], hair = { chart: 'beard', w: 34, h: 40, k: 1.4, c: 8, c2: 5, keep: true, bone: 'head', src: along('e.champion:F', [15, 194], [15, 165], [[0, 11], [.4, 14], [1, 12]]) };
         k.sweep('beard', P, R, hair);
-        if (kind === 'full' || kind === 'tash') { const S = kind === 'full' ? [-1, -.8, -.55, -.28, 0, .28, .55, .8, 1] : [-1, -.7, -.35, 0, .35, .7, 1];
-            k.sweep('jaw', S.map(s => { if (kind === 'tash') return [21 * s, 193 - 8 * s * s, 69.5 - 7 * s * s]; const a = s * 72 * D, [x, z] = k.headR(lerp(175, 196, Math.abs(s) ** 1.6)); return [(x + 1) * Math.sin(a), lerp(175, 196, Math.abs(s) ** 1.6), (z + 1) * Math.cos(a)]; }), S.map(s => kind === 'tash' ? lerp(5, .6, Math.abs(s) ** 1.5) : lerp(6.5, 3, Math.abs(s))), { ...hair, A: [0, 1, 0], borrow: true, c: 6, c2: 4, uv: (u, v) => [u, .2 + .5 * v] }); } };
+        if (kind !== 'full' && kind !== 'tash') return;
+        // the moustache, close under the nose and down past the corners of the mouth
+        const S = k.near ? [-1, -.8, -.55, -.28, 0, .28, .55, .8, 1] : [-1, -.55, 0, .55, 1];
+        k.sweep('tash', S.map(s => { const e = Math.abs(s), y = 198 - 3 * e - 9 * e ** 3, a = Math.asin(30 * s / 57); return [30 * s, y, k.headR(y)[1] * Math.cos(a) + 2.6]; }), S.map(s => { const e = Math.abs(s); return [key([[0, 3.2], [.28, 5], [.55, 4.6], [.8, 3.2], [1, .6]], e)[0], key([[0, 3], [.28, 4.4], [.8, 3], [1, .6]], e)[0]]; }), { ...hair, A: [0, 1, 0], borrow: true, c: 6, c2: 4, uv: (u, v) => [u, .2 + .5 * v] });
+        // the full one: a shell round the jaw from ear to ear, under both mouths
+        if (kind === 'full') { const E = 78, top = a => key([[0, 180], [30, 176], [42, 178], [60, 192], [E, 205]], Math.abs(a))[0], low = a => key([[0, 158], [30, 162], [60, 172], [E, 184]], Math.abs(a))[0], n = k.near ? 5 : 3, V = k.near ? [[0, -1], [.06, 4], [.45, 7.5], [.92, 7], [1, 2], [.93, -7]] : [[0, -1], [.1, 5], [.95, 7], [.93, -7]];
+            k.grid({ name: 'jaw', ...hair, borrow: true, cols: k.N(16, 10), v: k.lin(n), flip: false, gate: 'none', seat: 'own', at: (u, j) => { const a = (u * 2 - 1) * E, [t, off] = V[j], y = lerp(top(a), low(a), t), [x, z] = k.headR(Math.max(y, 178)), o = off * (Math.abs(a) > E - 1 ? .1 : 1); return [(x + o) * Math.sin(a * D), y, (z + o) * Math.cos(a * D)]; }, uv: (u, j) => [.14 + .72 * Math.abs(u * 7 % 2 - 1), .22 + .5 * V[j][0]], src: () => ['e.champion:F', 15, 180] }); } };
     // A cloak drawn over the head: a red border round the face, and behind it a bag that hangs on the back.
     const hood = (k, chart) => { const T = k.near ? [[0, .93, 0], [.05, 1.0, 1], [.20, 1.055, -9], [.36, 1.09, -26], [.54, 1.07, -48], [.72, .92, -70], [.88, .60, -86], [1, .01, -92]] : [[0, .93, 0], [.05, 1, 1], [.20, 1.055, -9], [.45, 1.08, -40], [.72, .92, -70], [1, .01, -92]], n = T.length - 1;
         let V; const pt = (a, t) => { const c = Math.cos(a), z0 = c > 0 ? 12 + 34 * c ** 1.3 : 12 - 4 * c; const [, r, z] = T[t], f = (1 - T[t][0]) ** 1.4; return [67 * r * Math.sin(a), 219 + (c > 0 ? 68 : 60) * r * c - 12 * Math.sin(T[t][0] * PI) * Math.max(0, -c), z0 * f + z + 8 * (1 - f)]; };
@@ -124,8 +132,19 @@
     W.tools = (k, w, X, Z) => {
         const up = (R, dz = 0) => R.map(r => [X, r[0], Z + (r[2] || 0) + dz]), held = w.held, { sweep, tube, ball, near } = k;
         const haft = (y0, y1, r) => sweep('haft', up([[y0], [y0 + 2], [lerp(y0, y1, .5)], [y1 - 2], [y1]]), [2, r, r, r * .95, 2], { chart: 'haft', w: 30, h: 110, k: 1, c: 7, c2: 4, keep: true, bone: 'held', src: along('worker:R', [13, 92], [60, 71], 8) });
-        if (held === 'axe') { haft(76, 204, 6.6);
-            k.box('axehead', [-11, -8, 12, 36, 44, 46].map(z => [X, 184 - .12 * z, Z + z]), [[11, 6], [13, 8.5], [14.5, 8.5], [25, 5.4], [28.5, 1.6], [28, .4]], [0, 1, 0], { chart: 'axehead', w: 150, h: 66, k: 1.2, bone: 'held', shine: 1, src: (s, t, i) => along('worker:R', [74, 79], [57, 13], [[0, 9], [.35, 12], [.8, 21], [1, 20]])(i % 2 ? s * .4 : s, cl(t, .03, .97)) }); }
+        // The axe goes with the age (build 1539): a round stone tied to a stick, then a flint knapped to an
+        // edge, then copper, and iron as on the card.
+        const made = w.made || 'iron', early = made === 'stone' || made === 'neolithic';
+        if (held === 'axe') { haft(76, early ? 200 : 204, 6.6); }
+        if (held === 'axe' && early) { const y = 184, stone = made === 'stone';
+            if (stone) { const Q = [[-25, .5, .5], [-23, 9, 8], [-14, 16, 13], [0, 19.5, 15.5], [14, 19, 15], [27, 14.5, 11.5], [35, 7.5, 6.5], [36.5, .5, .5]]; sweep('axehead', Q.map(q => [X, y + 1.2 * Math.sin(q[0]), Z + 4 + q[0]]), Q.map(q => [q[1], q[2]]), { chart: 'rock', w: 90, h: 60, k: 1.3, c: 9, c2: 6, A: [0, 1, 0], keep: near, bone: 'held', src: () => ['e.engineer:R', 68, 62] }); }
+            else k.box('axehead', [-20, -17, -4, 14, 34, 45, 47].map(z => [X, y - .10 * z, Z + z]), [[8, 5], [11, 8], [15, 10], [17, 9], [23, 5.5], [25, 1.4], [24, .4]], [0, 1, 0], { chart: 'flint', w: 120, h: 66, k: 1.2, bone: 'held', src: () => ['e.engineer:R', 68, 62] });
+            tie([y, 4], stone ? [15.4, 20] : [11.4, 17.5]); }
+        // two thongs crossed over what is tied to the shaft. c: how high, how far forward; r: to the side, and along the slant
+        function tie(c, r) { for (const s of [-1, 1]) tube('tie' + s, t => { const a = t * 2 * PI; return [X + r[0] * Math.sin(a), c[0] + r[1] * .72 * Math.cos(a), Z + c[1] * .4 + s * r[1] * .69 * Math.cos(a)]; }, 3.3, near ? 14 : 7, { chart: 'lash', w: 60, h: 14, uv: (u, j) => [.04 + .92 * Math.abs(j / (near ? 14 : 7) * 4 % 2 - 1), u], gate: 'none', shine: 0, bone: 'held', closed: true, m: 5, up: [.0001, 0, 1], wide: 1.3, src: () => ['militia:B', 0, 130] }); }
+
+        if (held === 'axe' && !early) {
+            k.box('axehead', [-11, -8, 12, 36, 44, 46].map(z => [X, 184 - .12 * z, Z + z]), [[11, 6], [13, 8.5], [14.5, 8.5], [25, 5.4], [28.5, 1.6], [28, .4]], [0, 1, 0], { chart: made === 'bronze' ? 'axehead.bronze' : 'axehead', w: 150, h: 66, k: 1.2, bone: 'held', shine: 1, src: (s, t, i) => along('worker:R', [74, 79], [57, 13], [[0, 9], [.35, 12], [.8, 21], [1, 20]])(i % 2 ? s * .4 : s, cl(t, .03, .97)) }); }
         if (held === 'hammer') { haft(76, 196, 7);
             k.box('hammerhead', [-31, -28, 28, 31].map(z => [X, 184, Z + z]), [[15, 14], [18, 17], [18, 17], [15, 14]], [0, 1, 0], { chart: 'hammerhead', w: 120, h: 60, k: 1.2, bone: 'held', shine: 1, src: (s, t) => ['e.engineer:R', 68 + 13 * s + 5 * (t - .5), 62 + 34 * (t - .5)] });
             ball('peg', [X, 202, Z], [0, 1, 0], 8, { chart: 'nail', from: ['militia:R', 91.5, 68.5, 9, 9], bone: 'held', deep: .5, noocc: true, big: true }); }

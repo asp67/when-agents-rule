@@ -569,7 +569,7 @@
     EngineFx.SMOKE_STEP = 0.05;
     EngineFx.trail = (P, kind, x, y, z, dx, dy, dz, puff) => {
         if (kind === 'fire') {
-            P.streak(x, y, z, dx, dy, dz, 2.6, 9, 0.75, [1, 0.5, 0.12], 0.9, true);
+            P.streak(x, y, z, dx, dy, dz, 2.8, 12, 0.55, [1, 0.5, 0.12], 0.75, true);
             if (puff) P.emit({ x, y: y + 0.05, z, vy: 0.5, life: 0.7, size: 0.26, grow: 2.2, tint: [0.4, 0.39, 0.38], alpha: 0.25, drag: 1 });
         } else if (kind === 'boulder') {
             P.streak(x, y, z, dx, dy, dz, 2.2, 6, 1.3, [0.62, 0.6, 0.56], 0.4, false);
@@ -577,7 +577,7 @@
         } else if (kind === 'stone') {
             P.streak(x, y, z, dx, dy, dz, 1.2, 5, 0.45, [0.9, 0.9, 0.88], 0.5, false);
         } else {
-            P.streak(x, y, z, dx, dy, dz, 3.0, 12, 0.5, [0.98, 0.96, 0.9], 0.8, false);
+            P.streak(x, y, z, dx, dy, dz, 2.3, 15, 0.36, [0.98, 0.96, 0.9], 0.6, false);
         }
     };
 
@@ -627,10 +627,10 @@
                     life: horse ? rand(.46,.79) : rand(1.0, 1.7), size: (kind === 'engine' ? 3.4 : horse ? (ue.gait > 1.5 ? 2.3 : 1.65) : kind === 'cavalry' ? 2.8 : 2.2) * EngineFx.MARCH_DUST, grow: 2.3 * EngineFx.MARCH_DUST, tint, alpha, drag: 1 });
             }
         }
-        // Chips: a worker's tool comes down once in a swing (EngineUnits.pose, 'harvest': the
-        // arm is lowest when sin(5.5 t + phase) is -1), and what it strikes gives something up.
+        // Chips: with every blow of a worker's tool that lands (EngineUnits.WORK), what it
+        // strikes gives something up.
         if ((u.isHarvesting || u.isBuilding) && !o.far) {
-            const swing = Math.floor((o.tSec * 5.5 + (ue.phase || 0) + Math.PI / 2) / (2 * Math.PI));
+            const swing = Math.floor((ue.work || 0) + 1 - window.EngineUnits.WORK.hit);
             if (ue.swing !== undefined && swing !== ue.swing) {
                 const w = o.world, reach = 0.75;
                 EngineFx.chips(P, u.isBuilding ? 'saw' : (u.harvestTarget && u.harvestTarget.type) || 'food', w[8] * reach + w[12], 0.75, w[10] * reach + w[14]);

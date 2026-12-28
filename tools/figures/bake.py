@@ -444,7 +444,25 @@ def lames(pos,g,q,p):
 def chamfron(pos,g,q,p): x=pos[...,0]/H_S; return take('heavy_cavalry:F',np.sign(x+1e-6)*np.minimum(np.abs(x)*.62,21*np.ones_like(x)),164-52*p)
 def breastplate(pos,g,q,p):
     x=ip(q,[0,1],[-76,-33]); return take('heavy_cavalry:L',x,ip(q,[0,1],[94,126])*(1-p)+ip(q,[0,.6,1],[51,74,98])*p)
-OWN2={'cab':cab,'dome.gilt':domegilt,'mop':mop,'headband':headband,'headcloth':headcloth,'brow.gilt':browgilt,'brow.inlay':browinlay,'cap.linen':capLinen('e.worker:B',258,306,50),'veil.top':capLinen('e.priest:B',303,331,50),**{'nemes.'+k:nemes_(k) for k in('teal','blue','gold','stripe')},**{'crown.'+k:crown_(k) for k in('teal','blue','gold','stripe')},'veil':veil,'hood':hood,
+# ---- the tools of the earlier ages, which no card shows
+def mottle(q,p,kx,ky,seed):                                       # soft spots that go on round the seam
+    r=np.random.default_rng(seed).random((ky+1,kx)); x=(q%1)*kx; y=np.clip(p,0,1)*ky; i=x.astype(int)%kx; j=np.minimum(y.astype(int),ky-1); u=x-np.floor(x); v=y-j; u=u*u*(3-2*u); v=v*v*(3-2*v); k=(i+1)%kx
+    return (r[j,i]*(1-u)+r[j,k]*u)*(1-v)+(r[j+1,i]*(1-u)+r[j+1,k]*u)*v
+def rock(pos,g,q,p):
+    v=.60+.20*mottle(q,p,7,5,3)+.12*mottle(q,p,19,13,4)+.07*mottle(q,p,47,31,5); pit=step(-mottle(q,p,27,18,6),-.17,-.08)
+    return (v*(1-.34*pit)*(.80+.24*np.sin(np.pi*np.clip(p,0,1))))[...,None]*np.array([.94,.90,.83])
+def flakes(nx,ny,seed,edge):                                      # knapped: hollow after hollow, light along their rims, and lighter to the edge
+    def f_(pos,g,q,p):
+        r=np.random.default_rng(seed); P=np.stack([(np.arange(nx*ny)%nx+r.random(nx*ny))/nx,(np.arange(nx*ny)//nx+r.random(nx*ny))/ny],-1); w=r.random(nx*ny); dx=np.abs(q[...,None]-P[:,0]); dx=np.minimum(dx,1-dx)*nx; dy=(p[...,None]-P[:,1])*ny; d=np.sqrt(dx*dx+dy*dy); o=np.argsort(d,-1)[...,:2]; d1=np.take_along_axis(d,o[...,:1],-1)[...,0]; d2=np.take_along_axis(d,o[...,1:],-1)[...,0]
+        v=.23+.13*w[o[...,0]]+.10*d1+.26*step(-(d2-d1),-.16,-.02)+(.26*step(p,.72,1.) if edge else .16*step(p,.55,1.)); return v[...,None]*np.array([.98,1.0,1.06])
+    return f_
+def lash(pos,g,q,p): return np.array([.50,.31,.17])*(.62+.55*np.sin(np.pi*p)*(.75+.25*np.sin(q*70+p*5)))[...,None]
+def cudgel(pos,g,q,p):
+    v=.80+.22*mottle(q,p,17,3,8)+.16*mottle(q,p,43,6,9); knot=np.zeros_like(p)
+    for a,b in((.12,.62),(.47,.80),(.80,.55),(.30,.34)): d=np.hypot((q-a)*4.2,(p-b)*7.2); knot=np.maximum(knot,step(-d,-.30,-.16)*(.55+.45*np.cos(d*52)))
+    return np.array([.53,.36,.21])*(v*(1-.42*knot))[...,None]
+OWN2={'rock':rock,'flint':flakes(16,5,11,True),'flintpoint':flakes(8,6,12,False),'lash':lash,'club.plain':cudgel,
+ 'cab':cab,'dome.gilt':domegilt,'mop':mop,'headband':headband,'headcloth':headcloth,'brow.gilt':browgilt,'brow.inlay':browinlay,'cap.linen':capLinen('e.worker:B',258,306,50),'veil.top':capLinen('e.priest:B',303,331,50),**{'nemes.'+k:nemes_(k) for k in('teal','blue','gold','stripe')},**{'crown.'+k:crown_(k) for k in('teal','blue','gold','stripe')},'veil':veil,'hood':hood,
  'collar':collar_([(.17,.84)],40),'collar.broad':collar_([(.12,.42),(.53,.88)],44),'vest.worker':shirt,'hem.worker':hemof('worker',-70,30,44,88),'tunic':linen,'tunic.scout':linen,'hem.tri':hemof('e.worker',-50,72,40,78),'hem.scout':hemscout,'hem.linen':hemlinen,'hem.kilt':hemkilt,
  'vest.stud':wrapof('e.militia',22,42,48,(113,163),(112,152)),'hem.stud':hemof('e.militia',-66,70,43,86),'scale.gold':gscale,'tunic.sash':tunicS,'hem.slinger':hemof('e.slinger',-16,58,41,74),'vest.quilt':quilt,'hem.quilt':hemof('e.crossbowman',-68,66,42,92),'apron':apron,'hem.apron':hemapron,'apron.egypt':aprone,
  'robe.toga':robeT,'robe.lotus':robeL,'scarf.toga':rolls,'scarf.linen':mantle,'scarf.fur':furcollar,**{'arm.'+k:sleeve2(k) for k in('linen','nile','cuff','gilt','scout','band','bare','robe','toga')},'calm.old':faceof('H',231),'calm2.old':faceof('A',231),'calm3.old':faceof('B2',231),'fight.old':faceof('W',231),
@@ -543,6 +561,9 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
         if told is not None: red=told
         elif g['seat']=='auto': red=(cool if PEOPLE=='egyptian' else ruddy)(c); red=np.asarray(Image.fromarray((red*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255
     if n=='vest.cross' or n=='hem.cross': red[:]=0
+    if n in('axehead.bronze','stud.bronze'): c=np.clip((c.max(-1)[...,None]-.06)*1.16,0,1)*np.array([1.02,.60,.33],np.float32)
+    if n=='stud.iron': c=np.clip((c.max(-1)[...,None]-.12)*1.12,0,1)**1.15*np.array([.86,.90,.96],np.float32)
+    if n=='beard': c=c*np.array([.80,.75,.72],np.float32)
     if n in('club','nail','stock'): c=c*np.array([.80,.74,.68],np.float32)
     if n in ('cap','feather','shirt'): tn=1/np.percentile(c[...,0][hit],88)
     tone={'cap':0,'feather':0,'shirt':0,'crest':1/.86,'crestend':1/.95,'scarf':1/.66,'skirt':1/.68,'shield':1/.72,'arm':1/.74,'arm.red':1/.74,'arm.elite':1/.74,'vest.archer':1/.62,'saddle':1/.70,'shield.eagle':1/.72}.get(n,1) or tn*1.02; t=np.clip(c[...,0]*tone,0,1)

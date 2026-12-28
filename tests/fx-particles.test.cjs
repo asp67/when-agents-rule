@@ -116,7 +116,7 @@ test('what the effects make: a burst of dust, sparks off a unit, sparks and chip
     P = new F.Particles(64); F.sparks(P, 0, 1, 0, false); assert.deepEqual(count(P), [0, 6]);
     P = new F.Particles(64); F.sparks(P, 0, 1, 0, true); assert.deepEqual(count(P), [5, 3]);
     // A shot's streak by its kind; smoke and dust are left hanging only when a puff is due.
-    for (const [kind, laid, added, puff] of [['arrow', 12, 0, 0], ['stone', 5, 0, 0], ['fire', 0, 9, 1], ['boulder', 6, 0, 1]]) {
+    for (const [kind, laid, added, puff] of [['arrow', 15, 0, 0], ['stone', 5, 0, 0], ['fire', 0, 12, 1], ['boulder', 6, 0, 1]]) {
         P = new F.Particles(64); F.trail(P, kind, 0, 2, 0, 1, 0, 0, false); assert.deepEqual(count(P), [laid, added], kind);
         P = new F.Particles(64); F.trail(P, kind, 0, 2, 0, 1, 0, 0, true); assert.equal(P.n, puff, kind + ' leaves ' + puff + ' behind');
     }
@@ -177,7 +177,7 @@ test('the renderer: dust bursts are particles on every tier; sparks and trails o
     assert.match(r, /if \(this\._fxLevel\(\) > 0 && !\(now < entity\._sparkUntil\) && !this\._cull\(entity\.x, entity\.z, 4\)\) \{/);
     assert.match(r, /entity\._sparkUntil = now \+ 100;/);
     // A shot's streak follows the way it flies at this point of its arc.
-    assert.match(r, /let vx = p\.tx - p\.sx, vy = \(p\.ty - p\.sy\) \+ Math\.PI \* Math\.cos\(Math\.PI \* k\) \* p\.arc, vz = p\.tz - p\.sz;/);
+    assert.match(r, /let vx = p\.tx - p\.sx, vy = p\.ty - p\.sy \+ 4 \* \(1 - 2 \* k\) \* p\.arc, vz = p\.tz - p\.sz;/);
     assert.match(r, /const fxLevel = this\._fxLevel\(\), fxP = fxLevel > 0 \? this\._fx\(\) : null;/);
     assert.match(r, /const trails = fxP;/);
     assert.match(r, /if \(this\._particles\) this\._particles\.clear\(\);/);
@@ -186,6 +186,30 @@ test('the renderer: dust bursts are particles on every tier; sparks and trails o
     assert.doesNotMatch(fxSrc, /SimRng|game\.rng|\.rng\(/);
     const manifest = read('js/manifest.js');
     assert.doesNotMatch(manifest.slice(manifest.indexOf('rules'), manifest.indexOf(']', manifest.indexOf('rules'))), /fx\.js|gamerenderer/);
+});
+
+// Until build 1539 every shot was a plain stick that lay level all along its curve, and a tower's a
+// grey block (asp67: "they look like we forgot them 400 commits ago").
+test('a shot goes with its nose along its way, up and down again; a tower shoots arrows, a slinger stones', () => {
+    const r = read('js/engine/gamerenderer.js'), cut = (a, b) => { const i = r.indexOf(a), j = r.indexOf(b, i); assert.ok(i > 0 && j > i, a); return r.slice(i, j); };
+    const scope = { console, Math, performance: { now: () => 0 }, WHITE: [1, 1, 1] }; scope.window = scope; vm.createContext(scope);
+    for (const f of ['js/engine/math3d.js', 'js/engine/mesh.js']) vm.runInContext(read(f), scope); Object.assign(scope, scope.window);
+    vm.runInContext('class EngineRenderer { ' + cut('spawnProjectile(from, to, kind, shooter, timing) {', '\n        }\n'.replace(/\n/g, r.includes('\r\n') ? '\r\n' : '\n')) + ' }\n draw(dt, dl) { const M = () => M3D, m3 = M3D, fm = M3D, now = 0, bb = M3D.identity(), quad = "quad", inset = false, fxP = null; ' + cut('const trails = fxP;', '// The particles: dust, sparks') + ' } }\n'
+        + cut('EngineRenderer.SHOTS =', 'EngineRenderer.SHIELDLESS') + ' this.EngineRenderer = EngineRenderer;', scope);
+    const { EngineRenderer: R, M3D } = scope;
+    const shoot = (kind, type, from = { x: 0, y: 1.5, z: 0 }, to = { x: 9, y: 1.1, z: 12 }) => {
+        const g = Object.assign(new R(), { _projectiles: [], tex: { shot: 'shot', rock: 'rock', mote: 'mote' }, WHITE: [1, 1, 1], _halfH: 10, _cull: () => false, _buf: (k, a) => k + ':' + a.join() }), out = [];
+        g.spawnProjectile(from, to, kind, type && { type }); const p = g._projectiles[0]; for (let i = 0; i < 19; i++) { const dl = { opaque: [], blended: [] }; g.draw(p.dur / 20, dl); out.push(dl); } return out; };
+    for (const [kind, type, from] of [['arrow', 'archer'], ['stone', undefined, { x: 0, y: 4.6, z: 0 }], ['fireArrow', 'archer'], ['arrow', 'crossbowman']]) {
+        const F = shoot(kind, type, from).map(d => d.opaque[0]), at = e => [12, 13, 14].map(i => e.model[i]); assert.equal(F[0].buf, type === 'crossbowman' ? 'shot:bolt' : 'shot:arrow', kind + ' of ' + type); assert.equal(F[0].tex, 'shot');
+        for (let i = 1; i < F.length - 1; i++) { const a = at(F[i - 1]), b = at(F[i + 1]), w = b.map((x, k) => x - a[k]), l = Math.hypot(...w), nose = [8, 9, 10].map(k => F[i].model[k]), n = Math.hypot(...nose); assert.ok(nose.reduce((s, x, k) => s + x * w[k], 0) / l / n > .9995, kind + ' ' + type + ' at ' + i); }
+        assert.ok(F[F.length - 1].model[9] < -.1, 'down at the end'); if (type) assert.ok(F[0].model[9] > .1, 'up at first');
+    }
+    const climb = d => Math.max(...shoot('arrow', 'archer', undefined, { x: d, y: 1.1, z: 0 }).map(f => f.opaque[0].model[13])); assert.ok(climb(3) < 2.2 && climb(14) > 3 && climb(14) < 4.5, 'the farther, the higher: ' + climb(3) + ', ' + climb(14));
+    assert.equal(shoot('arrow', 'slinger')[3].opaque[0].buf, 'sphere:1,8,6'); assert.equal(shoot('arrow', 'axe_thrower')[3].opaque[0].buf, 'shot:axe'); const spark = shoot('arrow', 'priest')[3]; assert.ok(!spark.opaque.length && spark.blended.length === 2);
+    for (const kind of ['arrow', 'bolt', 'axe']) { const m = scope.EngineMesh.shot(kind), n = m.positions.length / 3; assert.ok(m.positions.every(Number.isFinite) && m.normals.every(Number.isFinite) && m.uvs.every(u => u >= 0 && u <= 1) && m.indices.every(i => i < n) && m.indices.length / 3 < 160, kind + ' ' + m.indices.length / 3); }
+    // whoever is named there is a unit of the game
+    const units = read('js/units.js') + read('js/civilizations.js'); for (const t of Object.keys(R.SHOTS)) assert.ok(units.includes("id: '" + t + "'"), t);
 });
 
 // ---- what a unit raises and carries (build 1207) ----------------------------------------
@@ -247,18 +271,19 @@ test('no birds and no torches: nothing of either is left in the effects or the r
 });
 
 test('chips: once a swing a worker\'s tool throws up what it strikes', () => {
-    const { F } = fx();
+    const { F, scope } = fx(); scope.window.EngineUnits = { WORK: { hit: .58 } };
+    // Two blows a second, as the renderer counts them (EngineUnits.WORK).
     const work = (u, seconds) => { const P = new F.Particles(200), ue = { type: 'worker', phase: 0 }; let made = 0;
-        for (let i = 0; i < seconds * 60; i++) { const before = P.n; F.unitMotion(P, u, ue, { moved: 0, tSec: i / 60, level: 1, theme: 'summer', night: 0, world: ONE, far: false }); made += P.n - before; P.update(0); }
+        for (let i = 0; i < seconds * 60; i++) { const before = P.n; ue.work = i / 30; F.unitMotion(P, u, ue, { moved: 0, tSec: i / 60, level: 1, theme: 'summer', night: 0, world: ONE, far: false }); made += P.n - before; P.update(0); }
         return { P, made, ue }; };
-    // A swing is 2 pi / 5.5 seconds: in four seconds, three blows land (the first frame only starts the count).
-    const wood = work({ x: 0, z: 0, isHarvesting: true, harvestTarget: { type: 'wood' } }, 4);
+    // In a second and a half three blows land.
+    const wood = work({ x: 0, z: 0, isHarvesting: true, harvestTarget: { type: 'wood' } }, 1.5);
     assert.equal(wood.made, 3 * 4, 'four chips a blow');
-    const stone = work({ x: 0, z: 0, isHarvesting: true, harvestTarget: { type: 'stone' } }, 4);
+    const stone = work({ x: 0, z: 0, isHarvesting: true, harvestTarget: { type: 'stone' } }, 1.5);
     assert.equal(stone.made, 3 * 5); stone.P.fill(); assert.equal(stone.P.counts[1], 3, 'a spark a blow off the rock');
-    assert.equal(work({ x: 0, z: 0, isHarvesting: true, harvestTarget: { type: 'gold' } }, 4).made, 3 * 5);
-    assert.equal(work({ x: 0, z: 0, isBuilding: true }, 4).made, 3 * 3, 'sawdust where a building goes up');
-    assert.equal(work({ x: 0, z: 0, isHarvesting: true, harvestTarget: null }, 4).made, 3 * 2, 'a field or a bush: a leaf or two');
+    assert.equal(work({ x: 0, z: 0, isHarvesting: true, harvestTarget: { type: 'gold' } }, 1.5).made, 3 * 5);
+    assert.equal(work({ x: 0, z: 0, isBuilding: true }, 1.5).made, 3 * 3, 'sawdust where a building goes up');
+    assert.equal(work({ x: 0, z: 0, isHarvesting: true, harvestTarget: null }, 1.5).made, 3 * 2, 'a field or a bush: a leaf or two');
     assert.equal(work({ x: 0, z: 0 }, 4).made, 0, 'idle hands throw up nothing');
     // The chips fly from before the worker, where the tool comes down.
     const P = new F.Particles(8); F.chips(P, 'wood', 3, 0.75, 4); assert.ok(P.p[0] === 3 && P.p[2] === 4);

@@ -17,7 +17,8 @@
     // the badge keeps the player's colour, and so does the cloth where two seats share a people.
     E.DYES = { egyptian: [0xffd700, 0x18686f] };
     E.dye = (civ, color) => E.DYES[civ] && E.DYES[civ][0] === color ? E.DYES[civ][1] : color;
-    E.of = (civ, unit) => E.off ? null : WHO[civ + '/' + unit] ? civ + '/' + unit : null;
+    // age: whose tools he carries, if he is one of those whose tools go with the age.
+    E.of = (civ, unit, age) => { const key = civ + '/' + unit; return E.off || !WHO[key] ? null : age && WHO[key + '@' + age] ? key + '@' + age : key; };
 
     // ---- the meshes ------------------------------------------------------------------------
     const once = (key, make) => { let m = made.get(key); if (!m) made.set(key, m = make()); return m; };
@@ -105,13 +106,16 @@
 
     // ---- how they walk ------------------------------------------------------------------------
     // The game's 1x covers six units of ground a second, its 2x twelve: six of their own heights.
-    // Legs this short would have to patter seven steps a second to keep up with that, and the
-    // head with them. So it is the stride that grows with the speed and hardly the step: about
-    // three steps a second at 1x and not quite four at 2x, each of them a small leap.
-    E.stride = v => (v + 1.9) / 2.1;
+    // Up to 1x they walk, about three steps a second. Faster, they jog and run as the other units do
+    // (EngineUnits.footPath): five steps a second at 2x, the heel up behind, and most of the time no
+    // foot on the ground. The first figures kept to not quite four: one foot was always down,
+    // sliding, and an army at 2x looked as if it walked on the moon (asp67, 28 December 2026).
+    E.stride = v => mix((v + 1.9) / 2.1, Math.max(cl(1.4 + .267 * v, 2.8, 5.4), v / 3.1), sm(6, 9, v));
     // A pony, twice as fast: one stride a second at a walk, about two at a canter and a gallop.
     E.cycle = v => (v + 2.5) / 2.3;
     const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
+    // How far a foot goes against theirs: farther, and the boot comes out from under the skirt with no leg to it.
+    const PX = S * E.TALL, SHORT = .5, LIFT = .5, TIP = .48;
     const FOOT = F.MAN, GRIP = [F.PIL[0], 105, F.PIL[1]];
     // One foot: a smooth round without a corner in it. On the ground it goes back, in the air
     // forward, and the faster he goes the more of the round is air. [along, up, tip of the toes]
@@ -136,37 +140,41 @@
     const CLUBS = { sword: 0, khopesh: 0, club: 1, axe: 1, hammer: 1 };          // how heavy it swings
     const onFoot = (key, m3, t, ph, o, cape) => {
         const wear = WHO[key], { shoulder: SHOULDER, hand: HAND, neck: NECK } = wear.mount ? F.RIDER : FOOT, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow', prays = held.startsWith('staff'), works = o.anim === 'harvest';
-        const m = {}, w = wear.mount ? 0 : o.stepWeight ?? 0, g = cl(o.gait ?? 0, 0, 2) / 2, c = cl(o.charge || 0) * (wear.mount ? 1 : w), A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
-        const high = w * mix(2.6, 3.8, g), wave = late => (1 - Math.cos(2 * b - late)) / 2;
-        if (o.far) return { mats: m, bob: high * wave(0) * S, pitch: 0 };      // on the whole map he has no limbs
+        const m = {}, w = wear.mount ? 0 : o.stepWeight ?? 0, gait = cl(o.gait ?? 0, 0, 2), g = gait / 2, jog = Math.min(1, gait), c = cl(o.charge || 0) * (wear.mount ? 1 : w), A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
+        // One foot at its beat [along, up, tip of the toes], and how high it all carries him, late or not.
+        const path = q => jog > 0 ? EngineUnits.footPath(q + PI / 2, Math.max(1, gait)) : null;
+        const foot = q => { const a = step(q, 21, 9, .26, .10), f = path(q); return f ? [mix(a[0], f[0] * SHORT / PX, jog) * w, mix(a[1], f[1] * SHORT / PX, jog) * w, mix(a[2], f[2] * TIP, jog) * w] : a.map(x => x * w); };
+        const rise = late => { const a = 2.6 * (1 - Math.cos(2 * b - late)) / 2, f = path(b - late / 2); return w * (f ? mix(a, f[3] / PX, jog) : a); };
+        if (o.far) return { mats: m, bob: rise(0) * S, pitch: 0 };      // on the whole map he has no limbs
         const at = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, x, y, z) => m3.rotateAround(R, x * S, y * S, z * S), X = m3.multiply;
         const hits = st != null && !shoots && !prays, aims = st != null && shoots;      // A: how far his guard is up
         // a blow: he draws back, throws his whole weight behind it and rocks back
-        // At work the tool goes up, waits a breath and comes down as the chips fly: when
-        // sin(5.5 t + phase) is -1 (EngineFx.unitMotion).
-        const wq = works ? ((((t * 5.5 + ph) / (2 * PI) + .25) % 1) + 1) % 1 : 0, raised = !works ? 0 : wq < .08 ? 0 : wq < .64 ? sm(.08, .64, wq) : wq < .70 ? 1 : 1 - ((wq - .70) / .30) ** 2;
+        // At work the tool goes up, waits a breath and comes down as the chips fly (EngineUnits.WORK).
+        const raised = works ? EngineUnits.workLift(o.work ?? t / EngineUnits.WORK.pace + ph / (2 * PI)) : 0;
         const draw = works ? raised : !hits ? 0 : A * sm(.42, .84, st) * (1 - sm(.90, .985, st)), hit = works ? 1 - raised : !hits ? 0 : A * (st > .5 ? sm(.90, .99, st) : 1 - sm(.05, .40, st)), breath = Math.sin(t * 1.9 + ph) * (1 - w);
         // a shot: loosed as the clock starts anew, then the next arrow, and the string comes back
         const pull = !aims ? 0 : st < .03 ? 1 - st / .03 : sm(.46, .86, st), fetch = !aims ? 0 : sm(.08, .24, st) * (1 - sm(.32, .46, st)), kick = aims && st < .10 ? A * (1 - st / .10) : 0;
-        // The arms go with the feet, each forward with the foot of the other side. (The first figures
-        // had them a quarter of a cycle late.) From side to side he hardly moves: leaning over the
+        // The arms go with the feet, each forward with the foot of the other side: taken from where the
+        // feet are, so that at no gait they can fall out of step. From side to side he hardly moves: leaning over the
         // foot he stands on, on legs as short as these, was the waddle of a dwarf (asp67, build 1533).
-        const sway = Math.sin(b), arms = -Math.cos(b - .15), turn = bow ? 1.32 : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = .028 * w * arms + draw * .20 - hit * .16 + side, lean = w * mix(.03, .13, g) + c * .14 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
+        const fR = foot(b), fL = foot(b + PI), sway = Math.sin(b), arms = w > 0 ? cl((fL[0] - fR[0]) / (2 * w * mix(21, mix(32, 39, cl(gait - 1)), jog)), -1, 1) : 0, turn = bow ? 1.32 : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = mix(.028, .06, jog) * w * arms + draw * .20 - hit * .16 + side, lean = w * mix(.03, .17, g) + c * .12 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
         // The trunk rides on one shallow wave a step; the head, heavy and on no neck, comes after
         // it and makes good most of it: it floats.
         // A quick turn is a hop on the spot, and the eyes are there before the body is.
         const hop = 7 * (o.hop || 0), ahead = cl(o.turn || 0, -1, 1) * .5;
-        const bob = (high * wave(0) + hit * 2 + hop) * S, sq = 1 + .010 * breath - .007 * w * Math.cos(2 * b);
+        const bob = (rise(0) + hit * 2 + hop) * S, sq = 1 + .010 * breath - .007 * w * Math.cos(2 * b);
         const body = m.body = X(at(0, 0, hit * 10 - draw * 6 - kick * 3), X(about(X(m3.rotationY(yaw), X(m3.rotationZ(roll), m3.rotationX(lean))), 0, 42, 0), about(m3.scaling(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)), 0, 42, 0)));
         // Everybody carries his head in his own way, and now and then looks to a side; not in a fight.
         const look = (1 - A) * (1 - c);
-        m.head = X(body, X(at(0, -.62 * high * wave(.7), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : .66)))), 0, NECK, 0)));
-        if (!wear.mount) for (const [k, s, q] of [['footR', -1, b], ['footL', 1, b + PI]]) {
-            const [z, y, tip] = step(q, mix(21, 29, g) * w, mix(9, 15, g) * w, mix(.26, .42, g) * w, mix(.10, .38, g));
-            m[k] = X(at(0, y - bob / S + hop, z - s * 9 * A), about(m3.rotationX(tip), F.MAN.foot * s, 9, tip > 0 ? 36 : -36));
+        m.head = X(body, X(at(0, -mix(.62, .85, jog) * rise(mix(.7, .25, jog)), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : .66)))), 0, NECK, 0)));
+        if (!wear.mount) for (const [k, s, [z, y, tip]] of [['footR', -1, fR], ['footL', 1, fL]]) {
+            // Walking he rolls over toe and heel; jogging the boot turns at the ankle, and whole of it leaves
+            // the ground: long as it is for such steps, its toe would be dragged along.
+            const long = mix(36, 0, jog), up = mix(9, 24, jog), dip = Math.max(0, up * Math.cos(tip) + 36 * Math.abs(Math.sin(tip)) - up) * jog;
+            m[k] = X(at(0, mix(y, dip + LIFT * y, jog) - bob / S + hop, z - s * 9 * A), about(m3.rotationX(tip), F.MAN.foot * s, up, tip > 0 ? long : -long));
         }
         // What stands upright through his hand, brought to where the hand is and turned there.
-        const swing = .08 * w * arms + .02 * breath, on = m => [0, 1, 2].map(i => (m[i] * -HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2]) + m[12 + i] / S);
+        const swing = mix(.08, .17, jog) * w * arms + .02 * breath, on = m => [0, 1, 2].map(i => (m[i] * -HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2]) + m[12 + i] / S);
         const turnArm = (s, a, out) => about(X(m3.rotationZ(out), m3.rotationX(a)), SHOULDER[0] * s, SHOULDER[1], SHOULDER[2]);
         const hold = (to, R, slide = 0, s = 1) => X(at(...to), X(R, at(-GRIP[0] * s, -GRIP[1] - slide, -GRIP[2])));
         // the line of a shot, past his chest: how far before him, how far along it, how high
@@ -190,12 +198,13 @@
             m.armR = X(body, arm);
             m.held = X(body, hold(on(arm), X(m3.rotationZ(mix(.20, -.10, lvl)), m3.rotationX(mix(2.35 - .30 * heavy + swing, .55 - draw * .95 + hit * 1.35, lvl)))));
         } else if (bow) {
-            // At rest the bow stands in the left hand beside him. To shoot he turns his side to the
+            // At rest the bow stands in the left hand beside him, turned in, so that the string is on the
+            // inner side of the arm and not in it. To shoot he turns his side to the
             // target, pushes the bow out along his chest, and the other hand takes the string back.
-            const out = along(52, 55, 139).map((x, i) => mix([69, 112 + 1.5 * breath, 42 - 5 * w * arms][i], x, A));
+            const out = along(60, 55, 139).map((x, i) => mix([69, 112 + 1.5 * breath, 42 - mix(5, 11, jog) * w * arms][i], x, A));
             m.armL = X(body, reach(m3, 1, out));
-            const stand = hold(out, X(m3.rotationY(mix(.55, turn, A)), X(m3.rotationZ(mix(-.06 - roll * .5, .10, A)), m3.rotationX(mix(-lean * .8 + .04, 0, A)))), 0, -1); m.bow = X(body, stand);
-            const nock = [stand[8], stand[9], stand[10]], rest = [0, 1, 2].map(i => stand[i] * -GRIP[0] + stand[4 + i] * GRIP[1] + stand[8 + i] * (GRIP[2] - 15) + stand[12 + i] / S), back = 52 * pull * A, N = rest.map((x, i) => x - nock[i] * back);
+            const stand = hold(out, X(m3.rotationY(mix(2.3, turn, A)), X(m3.rotationZ(mix(-.06 - roll * .5, .10, A)), m3.rotationX(mix(-lean * .8 + .04, 0, A)))), 0, -1); m.bow = X(body, stand);
+            const nock = [stand[8], stand[9], stand[10]], rest = [0, 1, 2].map(i => stand[i] * -GRIP[0] + stand[4 + i] * GRIP[1] + stand[8 + i] * (GRIP[2] - F.BRACE) + stand[12 + i] / S), back = 52 * pull * A, N = rest.map((x, i) => x - nock[i] * back);
             m.nock = X(body, X(at(-nock[0] * back, -nock[1] * back, -nock[2] * back), stand));
             m.arrow = aims && st > .46 && A > .6 ? m.nock : m3.scaling(0, 0, 0);
             // to the string, or over the shoulder to the quiver
@@ -348,5 +357,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1536;
+    E.VERSION = 1539;
 })();

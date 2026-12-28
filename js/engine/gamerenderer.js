@@ -438,6 +438,7 @@
                 smoke: T(TexGen.smokeSprite(), { clamp: true }),
                 fire: T(TexGen.fireNoise()),
                 mote: T(TexGen.softMote(), { clamp: true }),
+                shot: T(TexGen.fletching(), { clamp: true }),
                 lantern: T(TexGen.lanternGlow(), { clamp: true }),
                 cloth: T(TexGen.cloth(155)),
                 runner: T(TexGen.runner()),
@@ -2608,7 +2609,7 @@
             if(!this._unitModels.has(modelKey)) this._unitModels.set(modelKey,this._unitModel(EngineUnits.parts(engineType,options)));
             const model=this._unitModels.get(modelKey);
             const previous=refresh ? unit._engine : null;
-            const figure = window.EngineFigures?.of(options.civ, options.unit) || null, cloth = figure ? this._tintOf(EngineFigures.dye(unit.civilization, color)) : tint;
+            const figure = window.EngineFigures?.of(options.civ, options.unit, options.age) || null, cloth = figure ? this._tintOf(EngineFigures.dye(unit.civilization, color)) : tint;
             const makeEntries=(list,skin)=>list.map(p=>({
                 buf:p.buf,tex:p.palette?this._unitPalette().tex:p.badgePaint?this._flagTexture(unit.seat,tint,true):this._figureSheet(p.texName)||this.tex[p.texName],
                 tint:p.badgePaint?this.WHITE:(p.accent?badge[p.accent]:(p.team?cloth:this.WHITE)),
@@ -2624,7 +2625,7 @@
                 unit._engine.stride=previous.stride;
                 unit._engine.stepWeight=previous.stepWeight;
                 unit._engine.restDir=previous.restDir;
-                for (const k of ['charge','gait','gaitWant','going','beat','horsePhase','band','pace','cape']) unit._engine[k]=previous[k];
+                for (const k of ['charge','gait','gaitWant','going','beat','horsePhase','band','pace','cape','work','blows','swing']) unit._engine[k]=previous[k];
                 return;
             }
             // inert THREE-shaped handles for game.js/fogofwar.js property pokes
@@ -3243,6 +3244,21 @@
                 p.attack = u.isAttacking ? u.attackTimer : null;
             }
         }
+        // How far the rules' own clock went since the last frame (ms), between two steps as the
+        // units are, and how fast it runs (ms a second): measured, so that it holds for a match
+        // and for a replay at any speed. A pause or a jump is no speed.
+        _workTime(tSec) {
+            const w=this._workClock || (this._workClock={rate:2000});
+            if(w.frame===tSec) return w;      // the second picture of the same frame
+            w.frame=tSec;
+            const at=(this.game?.simNow?.() || 0)-50*(1-(this._drawAlpha ?? 1));
+            w.moved=at>w.at && at-w.at<1000 ? at-w.at : 0;
+            if(w.moved) w.ran=tSec;
+            if(w.from===undefined || at<w.at || at-w.at>=1000 || tSec-w.ran>.25) { w.from=at; w.since=w.ran=tSec; }
+            else if(at-w.from>=500 && tSec>w.since) { w.rate=(at-w.from)/(tSec-w.since); w.from=at; w.since=tSec; }
+            w.at=at;
+            return w;
+        }
         _strikePhase(u) {
             const end=u.attackTimer || 0, alpha=this._drawAlpha;
             const start=alpha<1 ? this._stepFrom?.get(u)?.attack : null;
@@ -3476,12 +3492,16 @@
                     tint: [0.55, 0.53, 0.5], scale: 0.55, fire: false, round: true });
                 return;
             }
+            // What it is goes by who lets it go (build 1539). The rules say 'arrow' for every
+            // soldier's shot and 'stone' for a tower's, and a tower shoots arrows as well.
+            const by = kind === 'fireArrow' ? null : EngineRenderer.SHOTS[shooter?.type];
+            // It leaves the bow and not the archer's middle, and climbs the higher the farther it has to go.
+            const lead = shooter ? Math.min(.8, dist * .3) / (dist || 1) : 0;
             Object.assign(p, {
                 active: true, wait: 0, round: false, t: 0, dur: Math.max(0.16, dist / 42),
-                sx: from.x, sy: from.y, sz: from.z, tx: to.x, ty: to.y, tz: to.z,
-                arc: kind === 'stone' ? 2.0 : 3.0,
-                tint: kind === 'stone' ? [0.6, 0.64, 0.68] : kind === 'fireArrow' ? [0.3, 0.2, 0.12] : [0.48, 0.32, 0.19],
-                scale: kind === 'stone' ? 0.24 : 0.09,
+                sx: from.x + (to.x - from.x) * lead, sy: shooter?._engine?.figure ? 1.15 : from.y, sz: from.z + (to.z - from.z) * lead, tx: to.x, ty: to.y, tz: to.z,
+                arc: Math.max(.35, Math.min(3, dist * .15)), what: by || 'arrow', trail: 0,
+                tint: this.WHITE, scale: 1,
                 fire: kind === 'fireArrow'   // Fire Arrows: a flame rides the tip
             });
         }
@@ -4421,6 +4441,7 @@
                 && this.tiltShift && this._halfH<EngineRenderer.FOCUS.far && this.gl?.warVersion===2
                 && !(this.sceneScale<1) && !(this.replayMode && !this.resimPlaying);
             let onTheMove = 0;
+            const work = this._workTime(tSec);
             for (const u of this.units) {
                 let ue = u._engine;
                 if (!ue || (u.mesh && u.mesh.visible === false) || (this.entityHidden && this.entityHidden(u, 'unit')) || this._cull(u.x, u.z, 6)) continue;
@@ -4524,8 +4545,12 @@
                 if (ue.figure) { const up = fighting ? 1 : 0; ue.ready = still || this._reducedMotion || ue.ready === undefined ? up : up + (ue.ready - up) * Math.exp(-udt * 11); }
                 if (!ue.static) this._unitGait(u, ue, { moved: moved < 3 ? moved : 0, dir, dt: udt, calm: still || this._reducedMotion, tSec, now });
                 const strike = fighting ? (still ? 0.5 : this._strikePhase(u)) : null;
+                // Work, in blows: begun anew with every trip, and as many as fit into it (EngineUnits.WORK).
+                if (anim!=='harvest' || still) ue.blows = 0;
+                else if (!ue.blows) { ue.blows = EngineUnits.blows(work.rate); ue.work = Math.ceil(ue.work || 0); }
+                else if (udt) ue.work += work.moved/EngineUnits.WORK.trip*ue.blows;
                 const pose = ue.static ? { mats: this._siegePose(u, ue), bob: 0 } : EngineUnits.pose(ue.type, anim, still ? 0 : tSec, ue.phase, {
-                    strike,
+                    strike, work: still ? undefined : ue.work,
                     crossbow:u.type==='crossbowman', spear:EngineUnits.SPEARMEN?.[u.type], sling:u.type==='slinger', stepWeight:ue.stepWeight, stride: still ? 0 : ue.stride,
                     charge: ue.charge, cape: ue.cape, ...(still ? null : { gait: ue.gait, going: ue.going, beat: ue.beat, horsePhase: ue.horsePhase }),
                     shield: ue.type==='infantry' && !EngineRenderer.SHIELDLESS.has(u.type), club: u.type==='militia' || u.type==='scout',
@@ -4774,17 +4799,21 @@
                 const k = p.t;
                 const x = p.sx + (p.tx - p.sx) * k;
                 const z = p.sz + (p.tz - p.sz) * k;
-                const y = p.sy + (p.ty - p.sy) * k + Math.sin(Math.PI * k) * p.arc;
-                const yaw = Math.atan2(p.tx - p.sx, p.tz - p.sz);
+                const y = p.sy + (p.ty - p.sy) * k + 4 * k * (1 - k) * p.arc;
+                // Its nose goes where it is going: up at first, and down again behind the top of the
+                // curve. (Until build 1539 every shot lay level all the way, a plain stick.)
+                let vx = p.tx - p.sx, vy = p.ty - p.sy + 4 * (1 - 2 * k) * p.arc, vz = p.tz - p.sz;
+                const vl = Math.hypot(vx, vy, vz) || 1, yaw = Math.atan2(vx, vz), pitch = Math.asin(vy / vl);
                 // The streak behind the shot (overhaul step A9), along the way it is flying
                 // at this point of its arc. Drawn anew in each picture; the smoke a fire
                 // arrow and a boulder leave hanging is laid once, at even steps of the flight.
                 if (trails && !this._cull(x, z, 4)) {
-                    let vx = p.tx - p.sx, vy = (p.ty - p.sy) + Math.PI * Math.cos(Math.PI * k) * p.arc, vz = p.tz - p.sz;
-                    const vl = Math.hypot(vx, vy, vz) || 1;
+                    // It begins at the feathers, or it would hide the arrow; the fire's at the burning tip.
+                    const tail = p.round || p.what === 'pebble' || p.what === 'axe' || p.what === 'spark' ? 0 : (p.fire ? -.5 : .55) * EngineRenderer.shotScale(this._halfH) / vl;
                     let puff = false;
                     if (!inset) { p.trail = (p.trail || 0) + dt; if (p.trail >= EngineFx.SMOKE_STEP) { p.trail = 0; puff = true; } }
-                    EngineFx.trail(trails, p.round ? 'boulder' : p.fire ? 'fire' : p.scale > 0.2 ? 'stone' : 'arrow', x, y, z, vx / vl, vy / vl, vz / vl, puff);
+                    EngineFx.trail(trails, p.round ? 'boulder' : p.fire ? 'fire' : p.what === 'pebble' || p.what === 'axe' ? 'stone' : 'arrow',
+                        x - vx * tail, y - vy * tail, z - vz * tail, vx / vl, vy / vl, vz / vl, puff);
                 }
                 if (p.round) {
                     // The boulder tumbles as it flies.
@@ -4792,18 +4821,24 @@
                         model: fm.multiply(fm.translation(x, y, z), fm.multiply(fm.rotationX(k * 9), fm.scaling(p.scale, p.scale * 0.9, p.scale))) });
                     continue;
                 }
-                dl.opaque.push({
-                    buf: this._buf('box', [1, 1, 1]), tex: this.tex.white, tint: p.tint,
-                    model: fm.multiply(fm.translation(x, y, z),
-                        fm.multiply(fm.rotationY(yaw), fm.scaling(p.scale, p.scale, 1.2)))
-                });
+                if (p.what === 'spark') {
+                    // A priest throws no arrow but a light.
+                    for (const [w, tint, alpha] of [[.62, [1, .74, .3], .7], [.26, [1, .96, .8], 1]])
+                        dl.blended.push({ buf: quad, tex: this.tex.mote, tint, alpha, additive: true, model: fm.multiply(fm.multiply(fm.translation(x, y, z), bb), fm.scaling(w, w, 1)) });
+                    continue;
+                }
+                const at = fm.multiply(fm.translation(x, y, z), fm.rotationY(yaw)), far = EngineRenderer.shotScale(this._halfH);
+                if (p.what === 'pebble') dl.opaque.push({ buf: this._buf('sphere', [1, 8, 6]), tex: this.tex.rock || this.tex.white, tint: [.80, .78, .74],
+                    model: fm.multiply(at, fm.multiply(fm.rotationX(k * 14), fm.scaling(.11 * far, .09 * far, .13 * far))) });
+                else dl.opaque.push({ buf: this._buf('shot', [p.what]), tex: this.tex.shot, tint: p.tint,
+                    model: fm.multiply(at, fm.multiply(p.what === 'axe' ? fm.multiply(fm.rotationX(k * p.dur * 17), fm.rotationZ(Math.PI / 2)) : fm.multiply(fm.rotationX(-pitch), fm.rotationZ(k * 5)), fm.scaling(far, far, far))) });
                 if (p.fire) {
                     // A small flame at the tip, and its light: orange body, yellow core.
-                    const tx = x + Math.sin(yaw) * 0.62, tz = z + Math.cos(yaw) * 0.62;
+                    const reach = .6 * far * Math.cos(pitch), tx = x + Math.sin(yaw) * reach, tz = z + Math.cos(yaw) * reach;
                     const f = this._reducedMotion ? 1 : 1 + 0.2 * Math.sin(now * 0.04 + p.sx);
                     for (const [w, tint, alpha] of [[0.42 * f, [1, 0.42, 0.08], 0.85], [0.2 * f, [1, 0.86, 0.42], 0.95]])
                         dl.blended.push({ buf: quad, tex: this.tex.mote, tint, alpha, additive: true,
-                            model: fm.multiply(fm.multiply(fm.translation(tx, y + 0.04, tz), bb), fm.scaling(w, w * 1.25, 1)) });
+                            model: fm.multiply(fm.multiply(fm.translation(tx, y + .6 * far * Math.sin(pitch) + 0.04, tz), bb), fm.scaling(w, w * 1.25, 1)) });
                 }
             }
 
@@ -5743,6 +5778,9 @@
     // how many changed tiles of the map are painted in one frame (all 256 at a match's
     // start take eleven frames).
     // Foot soldiers whose left arm is free to swing when they run.
+    // Who lets go of something else than an arrow; and from high up a shot is drawn half as large again.
+    EngineRenderer.SHOTS = { crossbowman: 'bolt', slinger: 'pebble', axe_thrower: 'axe', priest: 'spark' };
+    EngineRenderer.shotScale = halfH => Math.max(1, Math.min(1.5, halfH / 22));
     EngineRenderer.SHIELDLESS = new Set(['militia', 'scout', 'samurai', 'engineer']);
     // From this camera half-height up a unit is drawn from its middle-distance model, where
     // unitPalette is on. At 30 a soldier stands some seventy pixels tall on a 1080-line screen.

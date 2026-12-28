@@ -6,6 +6,24 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1539: what the first test game with the new figures showed (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
+
+- **A worker's blow lands.** He is at his tree for two seconds of the game's time, which is one second at 1x and half a
+  second at 2x. The swing ran by the clock on the wall and was cut off with the axe in the air. Now as many whole blows
+  as fit into the trip are made: four at half speed, two at 1x, one at 2x. The chips fly when the tool lands. Workers of
+  the other peoples swing the same way.
+- **At 2x the figures run.** They take the steps of the old models, a trot for workers and a run for soldiers, scaled to
+  their short legs: both boots leave the ground and the heel comes up behind. Before, one boot was always down and slid.
+  Boots this short cannot cover the whole distance, so a little sliding is left. 1x is as it was.
+- **The arms swing with the feet.** At 2x they were up to a fifth of a stride late.
+- **Axe and club change with the age again**: a stone on a stick, a knapped flint, copper, iron.
+- **The bowstring is on the inner side of the arm** and goes through no arm any more.
+- **Arrows are arrows**: shaft, head and feathers, with the nose along the curve. Towers shoot them too, where a grey
+  block flew before. Crossbows shoot bolts, slingers stones, axe throwers an axe that tumbles, and priests a small light.
+- **Beards begin under the mouth** and lie over the collar.
+
 ## Build 1536: bigger horses on slimmer legs, and a clean shield rim (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only, for the

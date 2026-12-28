@@ -976,7 +976,7 @@
         if (o.tier == null) o.tier = TIER[o.unit] || (type === 'ranged' ? 1 : 2);
         const b = builders[type];
         // Drawn after its card (build 1530): of the old model only the blob under the feet stays.
-        const figure = window.EngineFigures?.of(o.civ, o.unit);
+        const figure = window.EngineFigures?.of(o.civ, o.unit, o.age);
         if (figure) return EngineFigures.parts(figure, b(o)[0]);
         const parts=b ? b(o) : [];
         // The metal of its age (build 1213, asp67): a unit of the ages before iron wears
@@ -1372,9 +1372,7 @@
         } else if (anim === 'harvest') {
             // One hand on the haft: up beside the head with the elbow back, a breath, and down with
             // the shoulder behind it. The other arm swings against it, as it does when he walks.
-            // It comes down when sin(5.5 t + phase) is -1, as the chips fly (EngineFx.unitMotion).
-            const q=((((t*5.5+phase)/(2*Math.PI)+.25)%1)+1)%1, ease=v=>v*v*(3-2*v);
-            const up=q<.08 ? 0 : q<.64 ? ease((q-.08)/.56) : q<.70 ? 1 : 1-((q-.70)/.30)**2;
+            const up=EngineUnits.workLift(opts.work ?? t/EngineUnits.WORK.pace+phase/(2*Math.PI));
             const yaw=-.16+.38*up, bow=.24-.29*up;                // the right shoulder goes back, then through
             const base=mats.body=m3.rotateAround(m3.multiply(m3.rotationY(yaw),m3.rotationX(bow)),0,.70,0);
             // Shoulder and elbow fold in one plane, close in and straight ahead: there the blow has its force.
@@ -1544,6 +1542,15 @@
     // foot pushes off, lowest before the next one lands, and hip and knee were fitted to it:
     // the sole comes to the ground and stays on it by itself. Before (build 1482), the trunk
     // sat on whichever foot was lower and dropped by a hand's breadth in one frame at every step.
+    // Work. A worker is at a tree or a rock for two seconds of the rules' time, which is one second
+    // at 1x and half of one at 2x. A swing that ran by the clock on the wall was cut off wherever it
+    // happened to be, mostly with the axe in the air (asp67, 28 December 2026). So as many whole
+    // blows as fit are laid into that time, about one in half a second (pace), and each lands at hit.
+    EngineUnits.WORK = { trip:2000, pace:.5, hit:.58 };
+    EngineUnits.blows = rate => Math.max(1,Math.round(EngineUnits.WORK.trip/(rate||2000)/EngineUnits.WORK.pace));
+    // How high the tool is: up at once, a breath, down on it, a little rebound, and there it rests.
+    EngineUnits.workLift = q => { q=((q%1)+1)%1; const v=q/.40, h=EngineUnits.WORK.hit;
+        return q<.40 ? v*v*(3-2*v) : q<.46 ? 1 : q<h ? 1-((q-.46)/(h-.46))**2 : .09*Math.sin(Math.PI*Math.min(1,(q-h)/.18)); };
     EngineUnits.FOOT_AT = { up:[7.4,10.4], slack:.35, change:4 };
     EngineUnits.footStride = (g,v) => {
         const run=Math.max(2.8,Math.min(5.4,1.4+.267*v)), c=Math.min(1,g);
@@ -1560,6 +1567,14 @@
     };
     // [rise, its beat, height] [hip: rest, swing, second swing] [knee: rest, fold, its beat, when it carries]
     const JOG=[.026,-2.294,.010, .150,.580,.120, .050,1.550,.087,.308], RUN=[.030,-1.459,.010, .144,.850,.120, .050,1.750,.263,.500];
+    // The same jog (g 1) and run (g 2) for one who shows no legs (figures.js): where the ankle is at that
+    // beat, before the hip and over the ground, how far the sole is tipped, and how high the body.
+    EngineUnits.footPath = (ph,g) => {
+        const e=Math.max(0,g-1), n=i => JOG[i]+(RUN[i]-JOG[i])*e, thigh=.68-KNEE, shin=KNEE-ANKLE;
+        const hip=-(n(3)+n(4)*Math.sin(ph)+n(5)*Math.sin(2*ph)), tip=hip+n(6)+n(7)*Math.max(0,Math.cos(ph+n(8)))+n(9)*Math.max(0,Math.cos(ph-2.2))**2;
+        const rise=n(0)*(1+Math.cos(2*ph+n(1)));
+        return [-thigh*Math.sin(hip)-shin*Math.sin(tip), Math.max(0,.68-ANKLE-thigh*Math.cos(hip)-shin*Math.cos(tip)+n(2)+rise-n(0)), tip, rise];
+    };
     // The walk: a mean, then cosine and sine of one stride, of two to the stride, and so on.
     const WALK={ hip:[.127,-.028,.403,.045,.089,.003,.027], knee:[.394,.336,-.015,.222,-.039,.056,.016],
         sole:[.102,.187,-.191,.087,-.128,-.024,-.040,-.028,-.034], rise:[-.011,0,0,.006,.007] };

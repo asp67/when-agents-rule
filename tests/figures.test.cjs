@@ -1,7 +1,8 @@
 // The units drawn after their cards (js/engine/figures.js, figureshapes.js, figurewear.js, figuresheets.js).
 // Pictures only, so what is held here is what an eye would trip over: a hole in a shape, a piece
 // without its painting, a bone nobody moves, and the walk. At the game's double speed the first
-// walk took seven steps a second and threw the head about; the measure of the new one is below.
+// walk took seven steps a second and threw the head about; the second took not quite four, and slid
+// (asp67: "a bunch of moonwalking figures"). The measure of the third is below.
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -75,8 +76,9 @@ test('every bone of a figure is moved, in every pose', () => {
 });
 
 // What the first walk got wrong at double speed: seven steps a second, a head thrown up and down
-// at 273 pixels of the card a second. A man covers 6 units a second at 1x and 12 at 2x.
-test('at double speed a figure takes fewer than four steps a second, and its head sails along', () => {
+// at 273 pixels of the card a second. A man covers 6 units a second at 1x and 12 at 2x: there he
+// runs, in the other units' own steps.
+test('at double speed a figure runs as the other units do, and its head sails along', () => {
     const track = (key, v, gait) => {       // two seconds of the head's height and side, in the card's pixels
         const mount = F.WHO[key].mount, out = [], up = F.seatOf(F.WHO[key])[0], S = F.S * E.size(key);
         for (let i = 0; i < 240; i++) {
@@ -86,13 +88,83 @@ test('at double speed a figure takes fewer than four steps a second, and its hea
         const fast = j => Math.max(...out.slice(1).map((p, i) => Math.abs(p[j] - out[i][j]) * 120)), span = j => Math.max(...out.map(p => p[j])) - Math.min(...out.map(p => p[j]));
         return { side: fast(0), up: fast(1), rise: span(1) };
     };
-    for (const [v, most] of [[6, 3.4], [12, 3.8]]) assert.ok(2 * v / E.stride(v) < most, v + ': ' + 2 * v / E.stride(v) + ' steps a second');
+    assert.ok(2 * 6 / E.stride(6) < 3.4, 'a calm walk at 1x');
+    for (const v of [10, 12, 15]) for (const g of [1, 2]) assert.ok(Math.abs(E.stride(v) / U.footStride(g, v) - 1) < .06, v + ': ' + E.stride(v) + ' for ' + U.footStride(g, v));
     for (const v of [12.6, 25.2]) assert.ok(v / E.cycle(v) < 2.3, v + ': ' + v / E.cycle(v) + ' strides a second');
     for (const key of KEYS) { const h = F.WHO[key].mount ? track(key, 25.2, 3) : track(key, 12, 2), say = key + ' ' + JSON.stringify(h); assert.ok(h.up < 90 && h.side < 90 && h.rise < (F.WHO[key].mount ? 12 : 8), say); }
 });
 
 // Where a point of the shape stands in a pose, in the card's pixels.
 const placed = (m, p, r, S = F.S) => [0, 1, 2].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + (m[12 + i] + (i === 1 ? r.bob || 0 : 0)) / S);
+
+// What the second got wrong: one foot was always on the ground, and as legs this short cannot take
+// long steps, it slid. A runner is in the air between his steps, and draws his heel up behind.
+test('running, he leaves the ground between his steps and the heel comes up behind; walking, a foot stays down', () => {
+    for (const key of ['roman/legionary', 'egyptian/militia', 'roman/worker']) for (const [gait, going, air, heel] of [[0, 6, [0, .1], [14, 28]], [1, 12, [.15, .7], [45, 75]], [2, 12, [.3, .7], [60, 90]]]) {
+        const Y = { L: [], R: [] }, Z = { L: [], R: [] }, heels = [], n = 120;
+        for (let i = 0; i < n; i++) { const r = pose(key, 'walk', 0, { stepWeight: 1, gait, going, beat: i / n * 2 * Math.PI }); for (const [k, x] of [['L', 1], ['R', -1]]) { const p = [-34, 34].map(z => placed(r.mats['foot' + k], [41 * x, 2, z], r, F.S * E.TALL)); Y[k].push(Math.min(p[0][1], p[1][1])); heels.push(p[0][1]); Z[k].push(placed(r.mats['foot' + k], [41 * x, 20, 0], r, F.S * E.TALL)); } }
+        const low = Math.min(...Y.L, ...Y.R), up = Math.max(...heels) - low, flight = Y.L.filter((y, i) => y > low + 2 && Y.R[i] > low + 2).length / n, say = key + ' gait ' + gait + ': ';
+        assert.ok(low > -4, say + 'a boot ' + low.toFixed(1) + ' in the ground'); assert.ok(flight >= air[0] && flight <= air[1], say + 'in the air ' + flight.toFixed(2)); assert.ok(up > heel[0] && up < heel[1], say + 'a heel comes up ' + up.toFixed(0));
+        const top = Z.L.reduce((a, p) => p[1] > a[1] ? p : a); if (gait) assert.ok(top[2] < 0, say + 'it is highest behind him, at ' + top[2].toFixed(0));
+        const far = Math.max(...Z.L.map(p => Math.abs(p[2]))); assert.ok(far < 62, say + 'and no foot comes out from under him: ' + far.toFixed(0));
+    }
+});
+
+// A worker is at his tree for two seconds of the rules' time: one second at 1x, half of one at 2x.
+// The first swing ran by the clock on the wall and was cut off with the axe in the air.
+test('as many whole blows as fit into a trip, and the tool is down when it ends', () => {
+    const W = U.WORK, G = read('js/engine/gamerenderer.js'); assert.equal(W.trip, 2000);
+    assert.equal(read('js/game.js').match(/const harvestTime = 2000;/g).length, 2, 'the rules\' own time for it');
+    for (const [rate, n] of [[1000, 4], [2000, 2], [4000, 1], [8000, 1], [0, 2]]) assert.equal(U.blows(rate), n, rate + ' ms a second');
+    for (const q of [0, 1, 2, .9, .8]) assert.ok(U.workLift(q) < .01, 'down at ' + q); assert.ok(U.workLift(W.hit) < 1e-9, 'it lands'); assert.ok(U.workLift(.43) === 1 && U.workLift(.2) > .4);
+    let up = 0, down = 0; for (let q = 0; q < 1; q += .01) { const d = U.workLift(q + .01) - U.workLift(q); if (d > .005) up++; if (d < -.02) down++; } assert.ok(up > 2 * down, 'raised slowly and brought down fast: ' + up + ', ' + down);
+    // The renderer counts them on the rules' clock, and the pose and the chips go by its count.
+    assert.match(G, /ue\.work \+= work\.moved\/EngineUnits\.WORK\.trip\*ue\.blows/); assert.match(G, /strike, work: still \? undefined : ue\.work,/);
+    const tip = key => q => { const r = pose(key, 'harvest', 0, { work: q }); return placed(r.mats.held, [F.PIL[0], 190, F.PIL[1]], r, F.S * E.TALL)[1]; };
+    for (const key of ['roman/worker', 'egyptian/worker', 'roman/worker@stone', 'roman/engineer']) { const y = tip(key); assert.ok(y(.43) - y(W.hit) > 90, key + ': ' + (y(.43) - y(W.hit)).toFixed(0)); assert.ok(Math.abs(y(0) - y(.999)) < 2, key); }
+});
+
+// Four ages, four axes and four clubs: a stone on a stick, a knapped flint, copper, iron.
+test('the axe of a worker and the club of a militiaman go with their people\'s age', () => {
+    assert.equal(F.OLDER.length, 12); assert.ok(F.OLDER.every(k => !KEYS.includes(k)), 'they are nobody\'s units');
+    for (const civ of PEOPLES) for (const unit of ['worker', 'militia']) {
+        const looks = ['stone', 'neolithic', 'bronze', 'iron'].map(age => { const key = E.of(civ, unit, age); return F.build(1, key).filter(g => g.bone === 'held').map(g => g.chart || g.name).sort().join(); });
+        assert.equal(new Set(looks).size, 4, civ + ' ' + unit + ': ' + looks.join(' | '));
+        assert.equal(E.of(civ, unit, 'iron'), civ + '/' + unit); assert.equal(E.of(civ, unit), civ + '/' + unit, 'a unit remembered in the fog tells nothing');
+        const rest = age => F.build(1, E.of(civ, unit, age)).filter(g => g.bone !== 'held').map(g => g.name).join(); assert.equal(rest('stone'), rest('iron'), 'the man himself stays who he is');
+    }
+    assert.equal(E.of('roman', 'legionary', 'bronze'), 'roman/legionary');
+    assert.match(read('js/engine/gamerenderer.js'), /EngineFigures\?\.of\(options\.civ, options\.unit, options\.age\)/); assert.match(read('js/engine/units.js'), /EngineFigures\?\.of\(o\.civ, o\.unit, o\.age\)/);
+});
+
+// The first bows had their string through the arm that held them, in every pose but the shot itself.
+// Counted by the triangles it goes through: the nearest corner of an arm says nothing about it.
+test('a bowstring goes through no arm, and hangs free of the man until it is drawn', () => {
+    const go = (M, p) => [0, 1, 2].map(i => M[i] * p[0] + M[4 + i] * p[1] + M[8 + i] * p[2] + M[12 + i]), sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cuts = (key, r) => { const m = scope.EngineMesh.cardFigure(key, 1), P = j => [0, 1, 2].map(i => m.positions[j * 3 + i]), of = n => m.names.flatMap((b, j) => b === n ? [go(r[n], P(j))] : []);
+        const nock = of('nock').reduce((a, p, i, L) => a.map((x, k) => x + p[k] / L.length), [0, 0, 0]), bow = of('bow').sort((a, b) => a[1] - b[1]), hit = {};
+        for (const tip of [bow[0], bow[bow.length - 1]]) { const d = sub(tip, nock); for (let i = 0; i < m.indices.length; i += 3) { const t = [0, 1, 2].map(j => m.indices[i + j]), n = m.names[t[0]]; if (!/^(armL|body|head)$/.test(n)) continue;
+            const [p, q, s] = t.map(j => go(r[n], P(j))), e = sub(q, p), f = sub(s, p), h = F.cross(d, f), det = dot(e, h); if (Math.abs(det) < 1e-12) continue; const o = sub(nock, p), u = dot(o, h) / det, Q = F.cross(o, e), v = dot(d, Q) / det, w = dot(f, Q) / det; if (u >= 0 && v >= 0 && u + v <= 1 && w > .02 && w < .98) hit[n] = 1; } }
+        return Object.keys(hit).join(); };
+    for (const key of ['roman/archer', 'roman/elite_archer', 'egyptian/elite_archer']) {
+        for (const [anim, o] of [['idle', {}], ...[0, 1, 2].flatMap(gait => [0, 1.57, 3.14, 4.71].map(beat => ['walk', { stepWeight: 1, gait, going: gait ? 12 : 6, beat }]))]) assert.equal(cuts(key, pose(key, anim, .8, o).mats), '', key + ' ' + anim + ' ' + JSON.stringify(o));
+        assert.equal(cuts(key, pose(key, 'shoot', 1, { strike: .4, ready: 1 }).mats), '', key + ' aims'); for (const strike of [.1, .6, .8, .95]) assert.ok(!cuts(key, pose(key, 'shoot', 1, { strike, ready: 1 }).mats).includes('armL'), key + ' draws at ' + strike);
+    }
+    // and the measure does find one, where there is one: the bow moved sideways into the arm
+    const r = pose('roman/archer', 'idle', .8, {}).mats; let found = false;
+    for (let x = 0; x < .4 && !found; x += .02) { const m = Object.fromEntries(Object.entries(r).map(([k, v]) => { v = [...v]; if (k === 'bow' || k === 'nock') v[12] += x; return [k, v]; })); found = cuts('roman/archer', m).includes('armL'); }
+    assert.ok(found, 'the measure is blind');
+});
+
+// The first beards began under the chin, and there the collar swallowed them.
+test('a beard begins under the mouth, stands before the face and hangs over the collar', () => {
+    const bearded = KEYS.filter(k => F.WHO[k].beard); assert.ok(bearded.length >= 10);
+    for (const key of bearded) {
+        const parts = F.build(1, key), B = parts.filter(g => g.name === 'beard').flatMap(g => g.P), face = parts.find(g => g.name === 'calm').P, down = 252 - Math.max(...face.map(p => p[1])), top = Math.max(...B.map(p => p[1])) + down, low = Math.min(...B.map(p => p[1])) + down;     // a head without a helmet sits lower
+        assert.ok(top > 178 && top < 184, key + ' begins at ' + top.toFixed(0) + ', and the fighting mouth ends at 181'); assert.ok(low < 150, key + ' ends at ' + low.toFixed(0));
+        const chin = Math.max(...face.filter(p => Math.abs(p[0]) < 8 && p[1] + down < 182).map(p => p[2])), front = Math.max(...B.map(p => p[2])); assert.ok(front > chin + 8, key + ': ' + front.toFixed(0) + ' before a chin at ' + chin.toFixed(0));
+    }
+});
 
 // The first walk had every arm a quarter of a cycle beside its foot, which looks wrong to anybody
 // and nobody can say why. An arm goes forward with the foot of the other side.
