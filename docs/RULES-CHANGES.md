@@ -6,6 +6,23 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1537: the map comes back after a graphics crash, and nothing is asked past the round limit (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Both changes were written
+by Erasmo Gusmao (GitHub: ErasmoGusmao), as pull requests 7 and 6. Builds 1530 to 1536 are on a branch of their own.
+
+- **The map comes back when the browser takes the graphics card away**, for example when the driver restarts.
+  Before, the match went on but the map stayed blank until the page was reloaded. The painted textures are kept in
+  memory for it, 22 MB. Tried on a real card by ending the browser's graphics process in the middle of a match: the
+  map was back after about three seconds, and the match never stopped. After a second crash right behind the first,
+  Chrome gives no graphics back; then a notice says so and the match goes on.
+- **Nothing is sent to a model after the last round.** With two lanes and a slow sign-in, a request that was still
+  waiting when the last round closed was sent after the end. Repeats after a rate limit are held back too.
+- **"Skip closing statements" also covers a model that is defeated before the limit.** It was still asked for one.
+  With the questionnaire on, a harness seat keeps its closing message, because the questions follow it.
+- If ending the match should ever fail at the limit, it is tried three times, and then the page says so instead of
+  playing on past the limit.
+
 ## Build 1529: no archer ship, and a new fingerprint without a new rule (28 December 2026)
 
 **No rule, prompt or model-facing text changed, but the rules fingerprint did**: it is taken from the text of the
