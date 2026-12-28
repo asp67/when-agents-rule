@@ -5,6 +5,7 @@
 // game's units. The painting on them is the card's as well, laid on by tools/figures/bake.py;
 // how they move is in figures.js. Pictures only: no rule knows about any of this.
 (function (root) {
+    if (typeof module !== 'undefined' && typeof require !== 'undefined') require('./figurewear.js');
     const PI = Math.PI, D = PI / 180, S = .0058, lerp = (a, b, t) => a + (b - a) * t, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = t => { t = cl(t); return t * t * (3 - 2 * t); };
     const key = (list, x) => { for (let i = 1; i < list.length; i++) if (x <= list[i][0] || i === list.length - 1) { const a = list[i - 1], b = list[i], t = cl((x - a[0]) / (b[0] - a[0])); return a.slice(1).map((v, k) => lerp(v, b[k + 1], t)); } };
     const spline = (rows, m) => { const o = []; for (let i = 0; i < rows.length - 1; i++) for (let s = 0; s < m; s++) { const t = s / m, p = rows[Math.max(0, i - 1)], a = rows[i], b = rows[i + 1], c = rows[Math.min(rows.length - 1, i + 2)];
@@ -19,6 +20,7 @@
     // What each of them wears. The names are charts on the sheet: a part of the same shape in
     // another painting has the same name with an ending of its own.
     const STEEL = { bowl: 'bowl', band: 'band', cheek: 'cheek', guard: 'guard' };
+    const INLAY = { chart: 'brow.inlay', high: 20, disc: true }, GILT = { chart: 'brow.gilt', high: 13, gilt: true, disc: true, half: true }, nemes = n => ({ nemes: 'nemes.' + n, dome: 'crown.' + n });
     const WHO = {
         'roman/legionary': { helmet: STEEL, crest: true, scarf: 1, torso: 'plate', skirt: 'skirt', arm: 'arm', foot: 'foot', shield: 'shield', held: 'pilum', cape: 'cape' },
         'roman/warrior': { helmet: { bowl: 'bowl.br', band: 'band.br', cheek: 'cheek.br' }, hair: 'low', scarf: 1, torso: 'plate.br', skirt: 'skirt.br', arm: 'arm.red', foot: 'boot', shield: 'shield', held: 'sword', cape: 'cape.line' },
@@ -27,15 +29,33 @@
         'roman/archer': { cap: true, hair: 'full', torso: 'vest.archer', belt: true, hem: 'hem.archer', arm: 'arm.bracer', foot: 'boot', held: 'bow', quiver: 'quiver' },
         'roman/crossbowman': { helmet: STEEL, crest: true, torso: 'vest.cross', belt: true, hem: 'hem.cross', arm: 'arm.bracer', foot: 'boot', held: 'crossbow', quiver: 'quiver' },
         'roman/elite_archer': { helmet: { ...STEEL, band: 'band.laurel' }, crest: true, scarf: 1, torso: 'plate.belt', skirt: 'skirt', arm: 'arm.elite', foot: 'boot', held: 'bow.gilt', quiver: 'quiver.gilt', cape: 'cape.laurel' },
-        'roman/equites': { mount: true, helmet: { ...STEEL, band: 'band.laurel', cheek: 'cheek.gilt' }, crest: true, scarf: 1, torso: 'plate.scale', belt: true, hem: 'hem.scale', arm: 'arm.red', foot: 'boot', held: 'lance', cape: 'cape.line' }
+        'roman/equites': { mount: true, helmet: { ...STEEL, band: 'band.laurel', cheek: 'cheek.gilt' }, crest: true, scarf: 1, torso: 'plate.scale', belt: true, hem: 'hem.scale', arm: 'arm.red', foot: 'boot', held: 'lance', cape: 'cape.line' },
+        'roman/worker': { hair: 'full', mop: 'mop', brow: { chart: 'headband', high: 23, tie: 'short' }, feather: 'feather.green', torso: 'vest.worker', belt: true, hem: 'hem.worker', arm: 'arm.linen', foot: 'boot', held: 'axe', lamp: true },
+        'roman/engineer': { helmet: { ...STEEL, band: 'band.laurel', cheek: 'cheek.gilt' }, crest: true, scarf: 2, soft: true, torso: 'apron', pockets: true, hem: 'hem.apron', arm: 'arm', foot: 'boot', held: 'hammer', beam: true, cape: 'cape.line' },
+        'roman/priest': { hood: 'hood', face: 'old', scarf: 1, scarfed: 'scarf.toga', soft: true, robe: 'robe.toga', arm: 'arm.toga', wide: true, foot: 'boot', held: 'staff.eagle' },
+        'roman/scout_cavalry': { mount: true, cap: true, wreath: true, hair: 'full', scarf: 1, soft: true, torso: 'tunic.scout', belt: true, buckle: false, hem: 'hem.scout', arm: 'arm.scout', foot: 'boot', held: 'lance', cape: 'cape.plain', coat: 'palomino', saddle: 'saddle.scout', strap: false },
+        'roman/heavy_cavalry': { mount: true, helmet: { bowl: 'bowl.br', band: 'band.gilt', cheek: 'cheek.gilt', guard: 'guard.br' }, crest: true, scarf: 1, scarfed: 'scarf.fur', torso: 'plate.lion', skirt: 'skirt.br', arm: 'arm.red', foot: 'boot', held: 'lance', tuft: true, cape: 'cape.ermine', coat: 'night', bard: true, saddle: 'saddle.heavy', strap: false },
+        'egyptian/worker': { hair: 'full', dome: 'cap.linen', brow: { ...INLAY, high: 21 }, feather: 'feather.green', beard: 'goatee', collar: 'collar', torso: 'tunic', belt: true, buckle: false, hem: 'hem.tri', arm: 'arm.linen', foot: 'boot', held: 'axe', lamp: true },
+        'egyptian/militia': { ...nemes('teal'), brow: GILT, feather: 'feather', beard: 'goatee', torso: 'vest.stud', belt: true, hem: 'hem.stud', arm: 'arm.linen', foot: 'boot', held: 'club' },
+        'egyptian/warrior': { ...nemes('blue'), brow: { ...GILT, half: false }, beard: 'beard', scarf: 2, scarfed: 'scarf.linen', soft: true, torso: 'scale.gold', belt: true, buckle: 'disc', hem: 'hem.kilt', panel: 'panel', arm: 'arm.band', foot: 'boot', shield: 'sun.teal', held: 'sword', blade: 'blade.bronze' },
+        'egyptian/champion': { ...nemes('gold'), brow: { ...GILT, disc: false }, cobra: true, beard: 'beard', collar: 'collar.broad', torso: 'scale.gold', belt: true, buckle: 'disc', hem: 'hem.kilt', panel: 'panel.gold', arm: 'arm.band', foot: 'boot', shield: 'sun.gold', held: 'khopesh', cape: 'cape.lotus' },
+        'egyptian/slinger': { hair: 'full', mop: 'mop', brow: { chart: 'headcloth', high: 22, disc: true, tie: 'long' }, beard: 'goatee', torso: 'tunic.sash', belt: true, buckle: false, hem: 'hem.slinger', arm: 'arm.linen', foot: 'boot', held: 'sling', pouch: true },
+        'egyptian/crossbowman': { ...nemes('stripe'), brow: INLAY, beard: 'goatee', collar: 'collar', torso: 'vest.quilt', belt: true, buckle: false, hem: 'hem.quilt', arm: 'arm.nile', foot: 'boot', held: 'crossbow', quiver: 'quiver.teal' },
+        'egyptian/elite_archer': { ...nemes('stripe'), brow: INLAY, wings: true, beard: 'goatee', collar: 'collar.broad', torso: 'scale.gold', belt: true, buckle: 'disc', hem: 'hem.kilt', panel: 'panel.elite', arm: 'arm.gilt', foot: 'boot', held: 'bow.nile', quiver: 'quiver.lotus', cape: 'cape.nile' },
+        'egyptian/engineer': { ...nemes('teal'), brow: GILT, beard: 'full', collar: 'collar.broad', torso: 'apron.egypt', belt: true, hem: 'hem.linen', panel: 'panel.apron', arm: 'arm.cuff', foot: 'boot', held: 'hammer', beam: true },
+        'egyptian/priest': { nemes: 'veil', dome: 'veil.top', brow: { ...INLAY, high: 23 }, beard: 'beard', collar: 'collar.broad', robe: 'robe.lotus', panel: 'panel.lotus', arm: 'arm.robe', wide: true, foot: 'boot', held: 'staff.ankh' },
+        'egyptian/scout_cavalry': { mount: true, ...nemes('stripe'), brow: GILT, beard: 'goatee', collar: 'collar', torso: 'tunic', belt: true, buckle: false, hem: 'hem.linen', arm: 'arm.bare', foot: 'boot', held: 'lance', tip: 'tip.gilt', coat: 'sand', saddle: 'saddle.sun', strap: 'strap.inlay' },
+        'egyptian/horse_carriage': { mount: true, cart: true, nemes: 'nemes.teal', dome: 'dome.gilt', brow: { chart: 'brow.gilt', high: 15, gilt: true }, fan: 'crest.nile', beard: 'tash', collar: 'collar.broad', torso: 'tunic', belt: true, buckle: false, hem: 'hem.linen', arm: 'arm.bare', foot: 'boot', held: 'lance', tip: 'tip.gilt', coat: 'white', saddle: false, strap: 'strap.inlay', plume: 'plume' }
     };
+    // Whose head is not in a helmet, a hood or a headcloth; where the badge sits on his chest.
+    const bare = wear => !wear.helmet && !wear.hood && !wear.nemes, chestOf = wear => wear.scarf ? CHEST : wear.collar ? 113 : VEST;
     const VEST = 118;                                       // the badge of those without a scarf sits higher, clear of the belt
 
     // What sits on the neck: the head, and his faces. Three calm ones, and a man keeps his; one for a fight.
     const HEADED = ['head', 'calm', 'calm2', 'calm3', 'fight'];
 
     function build(q, who = 'roman/legionary') {
-        const wear = WHO[who], hat = wear.helmet, chest = wear.scarf ? CHEST : VEST;
+        const wear = WHO[who], hat = wear.helmet, chest = chestOf(wear), More = root.CardWear;
         const list = [], near = q > .8, far = q < .4, N = (n, min = 5) => near ? n : Math.max(min, Math.round(n * q));
         // One grid of points: rows downwards, columns to the viewer's right seen from outside.
         const grid = o => { const rows = near || o.keep ? o.v : o.v.filter((_, j) => j === 0 || j === o.v.length - 1 || (far ? j % 3 === 1 : j % 2 === 0)), J = rows.map(v => o.v.indexOf(v)), c = o.cols, P = [], NN = [], T = [], I = [], H = [], X = [], W = o.bones && [];
@@ -43,7 +63,7 @@
             for (let j = 0; j < J.length - 1; j++) for (let i = 0; i < c; i++) { const a = j * (c + 1) + i, b = a + 1, d = a + c + 1, e = d + 1; for (const t of [[a, d, b], [b, d, e]]) { const n = cross([0, 1, 2].map(k => P[t[1]][k] - P[t[0]][k]), [0, 1, 2].map(k => P[t[2]][k] - P[t[0]][k])); if (Math.hypot(...n) < 1e-4) continue; for (const k of t) for (let m = 0; m < 3; m++) NN[k][m] += n[m]; I.push(o.flip ? [t[0], t[2], t[1]] : t); } }
             if (o.closed) for (let j = 0; j < J.length; j++) { const a = j * (c + 1), b = a + c; for (let m = 0; m < 3; m++) NN[a][m] = NN[b][m] = NN[a][m] + NN[b][m]; }
             for (const j of [0, J.length - 1]) { const a = j * (c + 1); if (Math.hypot(P[a][0] - P[a + (c >> 1)][0], P[a][1] - P[a + (c >> 1)][1], P[a][2] - P[a + (c >> 1)][2]) < .5) { const s = [0, 0, 0]; for (let i = 0; i <= c; i++) for (let m = 0; m < 3; m++) s[m] += NN[a + i][m]; for (let i = 0; i <= c; i++) NN[a + i] = s; } }
-            const g = { ...o, P, NN: NN.map(n => norm(o.flip ? n.map(x => -x) : n)), T, I, X, H, bones: W }; list.push(g);
+            const g = { ...o, rigid: o.rigid, P, NN: NN.map(n => norm(o.flip ? n.map(x => -x) : n)), T, I, X, H, bones: W }; list.push(g);
             if (o.mirror) list.push({ ...g, name: o.name + "'", chart: o.chart || o.name, copy: true, P: P.map(p => [-p[0], p[1], p[2]]), NN: g.NN.map(n => [-n[0], n[1], n[2]]), I: I.map(t => [t[0], t[2], t[1]]), bone: other(o.bone), bones: W && W.map(other) });
             return g; };
         const other = b => b && b.replace(/R$/, 'X').replace(/L$/, 'R').replace(/X$/, 'L');
@@ -53,17 +73,18 @@
         const tube = (name, path, r, n, o = {}) => { const m = near ? (o.m || 5) : 3, L = lin(n).map(path); let len = 0; const at = [0]; for (let i = 1; i <= n; i++) at.push(len += Math.hypot(...L[i].map((x, k) => x - L[i - 1][k])));
             const c = o.mid || [0, 230, 0], R = L.map((p, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(n, i + 1)], t = norm(o.closed && (i === 0 || i === n) ? L[1].map((x, k) => x - L[n - 1][k]) : b.map((x, k) => x - a[k])), out = norm([p[0] - c[0], o.flat ? 0 : (p[1] - c[1]) * .3, p[2] - c[2]]), ref = o.up || [out[0] * .8, 1 + out[1] * .8, out[2] * .8], k = dot(ref, t), A = norm(ref.map((x, m) => x - t[m] * k)); return { p, A, B: cross(t, A) }; });
             const fold = x => { x = (x / 145) % 2; return x > 1 ? 2 - x : x; }, rr = o.r || (() => 1);
-            grid({ name, chart: 'gold', w: 145, h: 26, k: 1, cols: m, v: lin(n), keep: true, flip: true, noocc: o.noocc, bone: o.bone || 'head', gate: 'gold', seat: 'own', shine: 1, mirror: o.mirror, near: o.near, at: (u, j) => { const { p, A, B } = R[j], a = u * 2 * PI, k = r * rr(j / n); return [0, 1, 2].map(i => p[i] + k * (A[i] * Math.cos(a) + B[i] * Math.sin(a) * (o.wide || 1))); },
+            grid({ name, chart: 'gold', w: 145, h: 26, k: 1, cols: m, v: lin(n), keep: true, flip: true, noocc: o.noocc, bone: o.bone || 'head', rigid: o.rigid, gate: 'gold', seat: 'own', shine: 1, mirror: o.mirror, near: o.near, at: (u, j) => { const { p, A, B } = R[j], a = u * 2 * PI, k = r * rr(j / n); return [0, 1, 2].map(i => p[i] + k * (A[i] * Math.cos(a) + B[i] * Math.sin(a) * (o.wide || 1))); },
                 uv: (u, j) => [cl(fold(at[j]), .01, .99), u], src: (u, j) => ['F', 36 + 5.6 * (1 - Math.cos(u * 2 * PI)) / 2, 22 + 140 * fold(at[j])] }); };
         const ball = (name, c, axis, r, o = {}) => { const a = norm(axis), e = norm(cross(Math.abs(a[1]) > .95 ? [0, 0, 1] : [0, 1, 0], a)), f = cross(a, e), m = near ? 3 : 2; if (!near && !o.big) return;
-            grid({ name, chart: o.chart || 'boss', w: o.chart ? 34 : 30, h: o.chart ? 34 : 30, k: 1, cols: near ? 10 : 6, v: lin(m), keep: true, closed: true, flip: true, noocc: o.noocc, bone: o.bone || 'head', gate: o.chart ? 'none' : 'gold', seat: 'own', shine: o.chart ? 0 : 1, mirror: o.mirror, at: (u, j) => { const t = j / m * 100 * D, w = u * 2 * PI, s = r * Math.sin(t); return [0, 1, 2].map(i => c[i] + s * (e[i] * Math.sin(w) + f[i] * Math.cos(w)) * (o.oval && i === 1 ? o.oval : 1) + a[i] * r * (o.deep || 1) * Math.cos(t)); },
+            grid({ name, chart: o.chart || 'boss', w: o.chart ? 34 : 30, h: o.chart ? 34 : 30, k: 1, cols: near ? 10 : 6, v: lin(m), keep: true, closed: true, flip: true, noocc: o.noocc, bone: o.bone || 'head', rigid: o.rigid, gate: o.chart ? 'none' : 'gold', seat: o.seat || 'own', shine: o.chart ? 0 : 1, mirror: o.mirror, at: (u, j) => { const t = j / m * 100 * D, w = u * 2 * PI, s = r * Math.sin(t); return [0, 1, 2].map(i => c[i] + s * (e[i] * Math.sin(w) + f[i] * Math.cos(w)) * (o.oval && i === 1 ? o.oval : 1) + a[i] * r * (o.deep || 1) * Math.cos(t)); },
                 uv: (u, j) => [.5 + .48 * Math.sin(j / m * PI / 2) * Math.sin(u * 2 * PI), .5 - .48 * Math.sin(j / m * PI / 2) * Math.cos(u * 2 * PI)], src: (u, j) => { const [v, x, y, rx, ry] = o.from || ['F', 88, 95, 10, 15], k = Math.sin(j / m * PI / 2); return [v, x + rx * k * Math.sin(u * 2 * PI), y + ry * k * Math.cos(u * 2 * PI)]; } }); };
 
         // ---------- the head ----------
         // the face: a pear, widest at the jaw. y, half width, how far forward
         const FACE = [[252, 50, 53.5], [236, 52.5, 57.5], [220, 55.5, 61.5], [204, 58, 65.5], [189, 55.5, 67], [179.5, 48.5, 63], [172, 37, 54.5], [166.5, 21, 40], [164.5, .5, 22]];
         const headR = y => { const f = [...FACE].reverse().map(r => [r[0], r[1], r[2]]); return key(f, y); };
-        for (const [n, view] of [['calm', 'H'], ['calm2', 'A'], ['calm3', 'B2'], ['fight', 'W']]) if (n === 'calm' || !far) grid({ name: n, chart: hat ? n : n + '.bare', w: 112, h: 96, k: 1.9, cols: N(12, 8), v: vs(FACE.map(r => [r[0], r[2]])), bone: n, gate: 'none', seat: 'own', noocc: true, at: (u, j) => { const a = (u * 2 - 1) * 78 * D, [y, x, z] = FACE[j]; return [x * Math.sin(a), y, z * Math.cos(a)]; }, src: (u, j, p) => [view, p[0], p[1]] });
+        const kit = { grid, tube, ball, lin, vs, N, near, far, headR }; kit.sweep = sweeper(kit); kit.box = (...a) => More.box(kit, ...a);
+        for (const [n, view] of [['calm', 'H'], ['calm2', 'A'], ['calm3', 'B2'], ['fight', 'W']]) if (n === 'calm' || !far) grid({ name: n, chart: n + (wear.face ? '.' + wear.face : bare(wear) ? '.bare' : ''), w: 112, h: 96, k: 1.9, cols: N(12, 8), v: vs(FACE.map(r => [r[0], r[2]])), bone: n, gate: 'none', seat: 'own', noocc: true, at: (u, j) => { const a = (u * 2 - 1) * 78 * D, [y, x, z] = FACE[j]; return [x * Math.sin(a), y, z * Math.cos(a)]; }, src: (u, j, p) => [view, p[0], p[1]] });
         grid({ name: 'nose', w: 26, h: 24, k: 1.9, cols: N(8, 6), v: lin(near ? 4 : 3), keep: true, closed: true, bone: 'head', gate: 'none', seat: 'own', noocc: true, at: (u, j) => { const t = j / (near ? 4 : 3) * PI, a = u * 2 * PI; return [9.6 * Math.sin(t) * Math.sin(a), 206 + 7.4 * Math.cos(t), 63.5 + 9.5 * Math.sin(t) * Math.cos(a)]; }, src: (u, j, p) => ['H', p[0] * .93, 206 + (p[1] - 206) * .93] });
         grid({ name: 'inside', w: 40, h: 12, k: .5, cols: N(12, 8), v: lin(2), keep: true, closed: true, bone: 'head', gate: 'none', seat: 'own', noocc: true, at: (u, j) => { const a = u * 2 * PI, r = [50, 51, 30][j]; return [r * Math.sin(a), [232, 190, 166][j], r * Math.cos(a) - 4]; }, src: () => ['R', -15, 192] });
         // ---------- a helmet ----------
@@ -112,22 +133,24 @@
             grid({ name: 'cap', hem: [vs(R.map(r => [r[0], r[2]]))[1], vs(R.map(r => [r[0], r[2]]))[4]], w: 330, h: 120, k: 1, cols: N(20, 10), v: vs(R.map(r => [r[0], r[2]])), closed: true, flip: true, bone: 'head', gate: 'none', seat: 'seat', at: (u, j) => { const a = (u * 2 - 1) * PI, r = R[j], z = r[3] * Math.cos(a); return [r[2] * Math.sin(a), r[0] + r[1] * z, z + r[4]]; } });
             // the feather: a leaf that lies back over the cap
             { const n = near ? 6 : 3, A = [22, 262, 18], Z = [70, 317, -72], W = [2, 10, 14.5, 15, 13, 8, .8], at = t => key([0, 1, 2, 3, 4, 5, 6].map(i => [i / 6, W[i]]), t)[0];
-              for (const back of [0, 1]) grid({ name: back ? 'quill' : 'feather', chart: 'feather', w: 40, h: 110, k: 1, cols: 2, v: lin(n), keep: true, flip: !!back, bone: 'head', gate: 'none', seat: 'seat', noocc: true, at: (u, j) => { const t = j / n, s = u * 2 - 1, p = [0, 1, 2].map(i => lerp(A[i], Z[i], t)); return [p[0] - 4 * (1 - s * s) * (back ? 1 : 0) - s * at(t) * .52, p[1] + 9 * Math.sin(t * PI) + s * at(t) * .74, p[2] + s * at(t) * .44]; }, uv: (u, j) => [u, j / n], src: (u, j) => { const t = j / n, s = u * 2 - 1; return ['archer:L', lerp(-8, 80, t) - s * at(t) * .55, lerp(270, 317, t) + 6 * Math.sin(t * PI) + s * at(t) * .84]; } }); } }
+              if (!wear.wreath) for (const back of [0, 1]) grid({ name: back ? 'quill' : 'feather', chart: 'feather', w: 40, h: 110, k: 1, cols: 2, v: lin(n), keep: true, flip: !!back, bone: 'head', gate: 'none', seat: 'seat', noocc: true, at: (u, j) => { const t = j / n, s = u * 2 - 1, p = [0, 1, 2].map(i => lerp(A[i], Z[i], t)); return [p[0] - 4 * (1 - s * s) * (back ? 1 : 0) - s * at(t) * .52, p[1] + 9 * Math.sin(t * PI) + s * at(t) * .74, p[2] + s * at(t) * .44]; }, uv: (u, j) => [u, j / n], src: (u, j) => { const t = j / n, s = u * 2 - 1; return ['archer:L', lerp(-8, 80, t) - s * at(t) * .55, lerp(270, 317, t) + 6 * Math.sin(t * PI) + s * at(t) * .84]; } }); } }
 
+        More.head(kit, wear);
         // ---------- the body ----------
         const ring = (y, x, zf, zb, n = 2) => a => { const [s, c] = sup(a, n); return [x * s, y, (c > 0 ? zf : zb) * c]; };
         // the scarf: rolls of cloth on the shoulders; the head rests in it, there is no neck
         if (wear.scarf) { const R = spline([[170, 172, 170, 42, 43, 42], [169, 176.5, 173, 55, 57, 55], [163, 173.5, 168, 65, 69, 66], [155.5, 168, 161, 66, 74, 68], [152.5, 165, 157, 66, 74, 68], [147, 161, 151, 73, 81, 76], [139, 154, 143, 77, 85, 80], [131.5, 147.5, 136, 74, 82, 77], [129, 145, 134, 62, 70, 66]], 1);
-          grid({ name: 'scarf', w: 400, h: 62, k: 1, cols: N(20, 12), v: vs(R.map(r => [r[1], r[4]])), closed: true, bone: 'body', gate: 'red', seat: 'seat', at: (u, j) => { const a = (u * 2 - 1) * PI, s = Math.sin(a) ** 2, c = Math.cos(a), r = R[j]; return [r[4] * Math.sin(a), lerp(c > 0 ? r[0] : r[2], r[1], s), (c > 0 ? r[3] : r[5]) * c]; } }); }
+          grid({ name: 'scarf', chart: wear.scarfed || 'scarf', w: 400, h: 62, k: 1, cols: N(20, 12), v: vs(R.map(r => [r[1], r[4]])), closed: true, bone: 'body', gate: 'red', seat: wear.scarfed ? 'own' : 'seat', at: (u, j) => { const a = (u * 2 - 1) * PI, s = Math.sin(a) ** 2, c = Math.cos(a), r = R[j]; return [r[4] * Math.sin(a), lerp(c > 0 ? r[0] : r[2], r[1], s), (c > 0 ? r[3] : r[5]) * c]; } }); }
         // the breastplate: three hoops, each lapping over the next
-        if (wear.scarf) { const R = [[158, 50], [124.5, 57], [122.6, 54.5], [105, 61.5], [103.4, 58.6], [85, 65], [81.5, 64], [80.5, 57]];
+        if (wear.scarf && !wear.soft) { const R = [[158, 50], [124.5, 57], [122.6, 54.5], [105, 61.5], [103.4, 58.6], [85, 65], [81.5, 64], [80.5, 57]];
           grid({ name: wear.torso, w: 340, h: 70, k: 1.1, cols: N(18, 10), v: vs(R), closed: true, bone: 'body', gate: 'plate', seat: 'own', shine: .5, at: (u, j) => ring(R[j][0], R[j][1], R[j][1] + 2, R[j][1] - 2, 2.2)((u * 2 - 1) * PI) }); }
         // or a vest, closed up to the chin, with a belt, and the hem of a shirt below it
-        else { const R = [[170, 18], [168, 38], [162, 49], [149, 55], [124, 59.5], [100, 63.5], [84, 65.5], [74, 65]];
+        else if (wear.torso) { const R = [[170, 18], [168, 38], [162, 49], [149, 55], [124, 59.5], [100, 63.5], [84, 65.5], [74, 65]];
           grid({ name: wear.torso, w: 340, h: 104, k: 1, cols: N(18, 10), v: vs(R), closed: true, bone: 'body', gate: 'none', seat: 'auto', at: (u, j) => ring(R[j][0], R[j][1], R[j][1] + 2, R[j][1] - 2, 2.2)((u * 2 - 1) * PI) }); }
         if (wear.belt) { const R = [[91, 63], [90.5, 68.5], [76.5, 70.5], [75.5, 64]], b = 82.5, sq = [[-13, 6], [-13, -6], [-10, -9], [10, -9], [13, -6], [13, 6], [10, 9], [-10, 9], [-13, 6]];
           grid({ name: 'belt', w: 340, h: 26, k: 1, cols: N(18, 10), v: vs(R), keep: true, closed: true, bone: 'body', gate: 'none', seat: 'own', shine: .5, at: (u, j) => ring(R[j][0], R[j][1], R[j][1] + 2, R[j][1] - 2, 2.2)((u * 2 - 1) * PI) });
-          tube('buckle', t => { const [x, y] = sq[Math.round(t * 8)]; return [x, b + y, 73.5 - .012 * x * x]; }, 3.6, 8, { bone: 'body', mid: [0, b, 50], m: 4, closed: true, noocc: true }); }
+          if (wear.buckle === 'disc') { ball('buckledisc', [0, b, 69], [0, 0, 1], 12, { bone: 'body', deep: .5, big: true, noocc: true }); tube('bucklering', t => { const a = t * 2 * PI; return [13 * Math.sin(a), b + 13 * Math.cos(a), 71]; }, 3, near ? 12 : 7, { bone: 'body', mid: [0, b, 50], m: 4, closed: true, noocc: true }); }
+          else if (wear.buckle !== false) tube('buckle', t => { const [x, y] = sq[Math.round(t * 8)]; return [x, b + y, 73.5 - .012 * x * x]; }, 3.6, 8, { bone: 'body', mid: [0, b, 50], m: 4, closed: true, noocc: true }); }
         if (wear.hem) { const R = [[80, 62], [70, 66.5], [57, 69.5], [46, 72.5], [43.5, 71], [45.5, 58]];
           grid({ name: wear.hem, w: 390, h: 44, k: 1.1, cols: N(22, 12), v: vs(R), closed: true, bone: 'body', gate: 'none', seat: 'auto', at: (u, j) => { const a = (u * 2 - 1) * PI, k = R[j][1] * (1 + (near ? .012 : 0) * Math.cos(u * 2 * PI * 9) * smooth((j - 1) / 2)); return [k * Math.sin(a) * 1.01, R[j][0] - (j > 1 ? 2 * Math.cos(a) ** 2 : 0), k * .97 * Math.cos(a)]; } }); }
         // the skirt: sixteen strips of leather, on some of them over a red shirt
@@ -136,15 +159,17 @@
         if (wear.skirt) { const R = short ? [[86, 57], [76, 61.5], [56, 69], [53.8, 68], [55, 59]] : [[86, 57], [74, 60.5], [48, 69.5], [45.8, 68.5], [47, 58]], c = near ? 32 : 16;
           grid({ name: wear.skirt, w: 390, h: 44, k: 1.1, cols: c, v: [0, .27, .88, .95, 1], closed: true, bone: 'body', gate: 'skirt', seat: 'auto', at: (u, j) => { const a = (u * 2 - 1) * PI, p = ((u * 16 + .5) % 1 + 1) % 1, gap = near && (p < .1 || p > .9), k = (gap ? .945 : 1) * R[j][1]; return [k * Math.sin(a) * 1.01, R[j][0] + (gap && j > 1 ? 1.6 : 0) - (j > 1 ? 2 * Math.cos(a) ** 2 : 0), k * .97 * Math.cos(a)]; } });
         }
-        { grid({ name: 'under', chart: 'inside', w: 40, h: 12, cols: 8, v: [0, 1], keep: true, closed: true, noocc: true, bone: 'body', gate: 'none', seat: 'own', flip: false, at: (u, j) => { const a = (u * 2 - 1) * PI, r = [60, .5][j]; return [r * Math.sin(a), 51, r * Math.cos(a)]; }, uv: () => [.5, .5], src: () => ['R', -15, 192] }); }
+        { grid({ name: 'under', chart: 'inside', w: 40, h: 12, cols: 8, v: [0, 1], keep: true, closed: true, noocc: true, bone: 'body', gate: 'none', seat: 'own', flip: false, at: (u, j) => { const a = (u * 2 - 1) * PI, r = [60, .5][j]; return [r * Math.sin(a), wear.robe ? 27 : 51, r * Math.cos(a)]; }, uv: () => [.5, .5], src: () => ['R', -15, 192] }); }
+        More.body(kit, wear);
         // arms: stubs with a ball for a hand
-        { const A = [-61, 149, 6], d = norm([-29, -52, 3]), e = norm([-d[1], d[0], 0]).map(x => x), f = [0, 0, 1], R = [[-3, 10, 11], [4, 19, 20], [12, 26, 27], [18, 29, 30], [20, 27.5, 29], [33, 28.5, 30], [37, 27, 28.5], [39, 23.5, 25], [48, 25.8, 26.6], [58, 25, 25.4], [68, 18.5, 19], [74.5, .5, .5]];
-          grid({ name: wear.arm, hem: [vs(R.map(r => [r[0], r[1]]))[4] + .10, vs(R.map(r => [r[0], r[1]]))[7] + .002], w: 175, h: 92, k: 1.1, cols: N(12, 8), v: vs(R.map(r => [r[0], r[1]])), closed: true, bone: 'armR', gate: 'none', seat: 'auto', mirror: true, at: (u, j) => { const a = (u * 2 - 1) * PI, [s, r1, r2] = R[j]; return [0, 1, 2].map(i => A[i] + d[i] * s + e[i] * r1 * Math.sin(a) + f[i] * r2 * Math.cos(a)); } }); }
+        { const A = [-61, 149, 6], d = norm([-29, -52, 3]), e = norm([-d[1], d[0], 0]).map(x => x), f = [0, 0, 1], R = wear.wide ? More.SLEEVE : [[-3, 10, 11], [4, 19, 20], [12, 26, 27], [18, 29, 30], [20, 27.5, 29], [33, 28.5, 30], [37, 27, 28.5], [39, 23.5, 25], [48, 25.8, 26.6], [58, 25, 25.4], [68, 18.5, 19], [74.5, .5, .5]];
+          grid({ name: wear.arm, hem: wear.wide ? [vs(R.map(r => [r[0], r[1]]))[3], vs(R.map(r => [r[0], r[1]]))[7]] : [vs(R.map(r => [r[0], r[1]]))[4] + .10, vs(R.map(r => [r[0], r[1]]))[7] + .002], w: 175, h: 92, k: 1.1, cols: N(12, 8), v: vs(R.map(r => [r[0], r[1]])), closed: true, bone: 'armR', gate: 'none', seat: 'auto', mirror: true, at: (u, j) => { const a = (u * 2 - 1) * PI, [s, r1, r2] = R[j]; return [0, 1, 2].map(i => A[i] + d[i] * s + e[i] * r1 * Math.sin(a) + f[i] * r2 * Math.cos(a)); } }); }
         // feet: sandals, and the bit of leg that shows
         { const R = [[56, 15, 9, 18, 2.2], [48, 21, 14, 27, 2.4], [40.5, 25.5, 20, 39, 2.4], [40, 28, 22.5, 42, 2.6], [31, 28, 23, 43, 2.6], [29.5, 27.5, 23, 41.5, 2.5], [21, 32.5, 40, 44, 2.6], [9.6, 31.8, 43.8, 44, 2.8], [9.2, 33.5, 46.5, 46, 3], [1.5, 34, 47, 46.5, 3], [0, 32.5, 45.5, 45, 3]];
           grid({ name: wear.foot, w: 250, h: 82, k: 1.1, cols: N(14, 8), v: vs(R.map(r => [r[0], r[2]])), closed: true, bone: 'footR', gate: wear.foot === 'foot' ? 'foot' : 'none', seat: 'own', shine: wear.foot === 'greave' ? .8 : 0, mirror: true, at: (u, j) => { const [s, c] = sup((u * 2 - 1) * PI, R[j][4]), r = R[j]; return [-41 + r[1] * s, r[0], (c > 0 ? r[2] : r[3]) * c]; } }); }
         // the shield: painted front, planks behind, a gilt rim and boss
-        if (wear.shield) { const half = [[1, .76], [.985, .87], [.955, .94], [.915, .98], [.86, 1], [.4, 1], [-.4, 1], [-.86, 1], [-.915, .98], [-.955, .94], [-.985, .87], [-1, .76]], n = near ? 6 : 4, pt = (x, y, k) => shieldAt(x * SH.w, y * SH.h, 13 * (1 - x * x) - 6 + k);
+        if (/^sun/.test(wear.shield)) More.sun(kit, wear.shield, shieldAt);
+        else if (wear.shield) { const half = [[1, .76], [.985, .87], [.955, .94], [.915, .98], [.86, 1], [.4, 1], [-.4, 1], [-.86, 1], [-.915, .98], [-.955, .94], [-.985, .87], [-1, .76]], n = near ? 6 : 4, pt = (x, y, k) => shieldAt(x * SH.w, y * SH.h, 13 * (1 - x * x) - 6 + k);
           for (const back of [0, 1]) grid({ name: back ? 'planks' : wear.shield, w: 96, h: 168, k: back ? .7 : 1.5, cols: back ? 3 : n, v: half.map(h => (1 - h[0]) / 2), keep: near, flip: !!back, noocc: false, bone: 'shield', gate: back ? 'none' : 'shield', seat: back ? 'own' : 'auto', shine: 0, uv: (u, j) => [.5 + (u - .5) * half[j][1], (1 - half[j][0]) / 2], at: (u, j) => pt((u * 2 - 1) * half[j][1], half[j][0], back ? -4 : 0),
               src: (u, j) => back ? ['B', -80 - (u * 2 - 1) * half[j][1] * 14, 90 + half[j][0] * 62] : ['F', 87 - Math.abs((u * 2 - 1) * half[j][1]) * 50, 92.5 + half[j][0] * 81] });
           const E = []; for (let i = -4; i <= 4; i += 2) E.push([i / 4 * .76, 1]); for (const h of half.slice(1, -1)) E.push([h[1], h[0]]); for (let i = 4; i >= -4; i -= 2) E.push([i / 4 * .76, -1]); for (const h of half.slice(1, -1).reverse()) E.push([-h[1], h[0]]); E.push(E[0]); const L = near ? E : E.filter((_, i) => i % 2 === 0 || i === E.length - 1);
@@ -165,23 +190,22 @@
           grid({ name: 'socket', chart: 'gold', w: 145, h: 26, cols: c, v: vs(socket), keep: true, closed: true, noocc: true, bone: 'pilum', gate: 'gold', seat: 'own', shine: 1, at: P(socket), uv: (u, j) => [u * .4, vs(socket)[j] * .5], src: () => ['F', 36, 90] }); }
         // Without a scarf to rest in, the head sinks into the collar: nobody here has a neck.
         if (!wear.scarf) for (const g of list) if (HEADED.includes(g.bone)) { g.P = g.P.map(p => [p[0], p[1] - 10, p[2]]); g.down = 10; }
-        const kit = { grid, tube, ball, lin, vs, N, near, far };
-        if (wear.held !== 'pilum') arms(wear, kit);
-        if (wear.mount) { mount(list); const n = list.length; pony(kit); for (const g of list.slice(n)) if (!g.long) { g.P = g.P.map(p => [p[0], p[1] + LIFT * H, p[2]]); g.down = -LIFT * H; } }
+        if (wear.held !== 'pilum') { arms(wear, kit); More.tools(kit, wear, ...PIL); }
+        if (wear.mount) { if (wear.cart) for (let i = list.length; i--;) if (/^foot/.test(list[i].bone)) list.splice(i, 1); /* nobody sees the feet of a man in a cab */ mount(list, wear); const n = list.length; pony(kit, wear); for (const g of list.slice(n)) if (!g.long) { g.P = g.P.map(p => [p[0], p[1] + LIFT * H, p[2]]); g.down = -LIFT * H; } }
         return list;
     }
     const badgeZ = (wear, y) => wear.scarf ? 66 - .06 * y : 66.5 - .13 * y;
-    const backBadge = wear => { const x = wear.quiver ? 21 : 0, y = wear.quiver ? 118 : 120, r = wear.quiver ? 20 : 21.5; return { x, y, r, at: (dx, dy, off) => { const X = x + dx, Y = y + dy, R = key([[84, 65.5], [100, 63.5], [124, 59.5], [149, 55], [162, 49]], Y)[0] - 2; return [X, Y, -R * Math.sqrt(Math.max(.05, 1 - (X / (R + 6)) ** 2)) - 1.5 - off]; } }; };
+    const backBadge = wear => { const by = wear.quiver || wear.beam, x = by ? 21 : 0, y = by ? 118 : 120, r = by ? 20 : 21.5; return { x, y, r, at: (dx, dy, off) => { const X = x + dx, Y = y + dy, R = key([[84, 65.5], [100, 63.5], [124, 59.5], [149, 55], [162, 49]], Y)[0] - 2; return [X, Y, -R * Math.sqrt(Math.max(.05, 1 - (X / (R + 6)) ** 2)) - 1.5 - off]; } }; };
     // A round thing along a path: P its points, R [across, deep] at each, axis across: A.
     const sweeper = ({ grid, vs, near }) => (name, P, R, o) => { const n = P.length, c = near ? o.c || 8 : o.c2 || 5, v = vs(P);
             const fr = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], t = norm(b.map((x, k) => x - a[k])), ref = o.A || [1, 0, 0], k = dot(ref, t), A = norm(ref.map((x, m) => x - t[m] * k)); return { p, A, B: cross(t, A) }; });
-            grid({ name, chart: o.chart, w: o.w || 30, h: o.h || 60, k: o.k || 1, cols: c, v, keep: near || n < 4 || o.keep, closed: true, flip: true, noocc: true, bone: o.bone, bones: o.bones, borrow: o.borrow, mirror: o.mirror, gate: o.gate || 'none', seat: 'own', shine: o.shine || 0,
+            grid({ name, chart: o.chart, w: o.w || 30, h: o.h || 60, k: o.k || 1, cols: c, v, keep: near || n < 4 || o.keep, closed: true, flip: true, noocc: true, bone: o.bone, bones: o.bones, borrow: o.borrow, rigid: o.rigid, mirror: o.mirror, gate: o.gate || 'none', seat: o.seat || 'own', shine: o.shine || 0,
                 at: (u, j) => { const { p, A, B } = fr[j], a = u * 2 * PI, [r, d] = [R[j]].flat().length > 1 ? R[j] : [R[j], R[j]]; return [0, 1, 2].map(i => p[i] + r * A[i] * Math.cos(a) + d * B[i] * Math.sin(a)); },
                 uv: o.uv ? (u, j) => o.uv(u, v[j]) : undefined, src: (u, j) => o.src(Math.cos(u * 2 * PI), v[j], j) }); };
     // ---------- the pony ----------
     // Measured on the horseman's card, which is drawn smaller: H makes his rider as big as the men
     // on foot. y up, z towards his nose; both sides are the same, so half of him is painted.
-    const H = 1.12, LIFT = 22, SEAT = [133 + LIFT * H, -18];   // how high the rider sits, and how far back
+    const H = 1.12, LIFT = 22, SEAT = [133 + LIFT * H, -18], CART = { SEAT: [190, -215], AXLE: -230, R: 84 };   // how high the rider sits, and how far back; where the driver of a chariot stands, its axle behind the pony and the radius of its wheels
     // LIFT: his legs are that much longer than on the card, or there would be no room for a knee.
     const TRUNK = [[109, 118, .5, .5], [107, 118, 14, 15], [102, 119, 30, 32], [93, 120, 42, 44], [76, 122, 50, 52], [45, 121, 50.5, 54], [5, 121, 49, 55], [-35, 123, 49.5, 55], [-66, 126, 47.5, 54.5], [-86, 128, 41, 47], [-97, 129, 28, 34], [-101, 129, 13, 16], [-103, 129, .5, .5]];
     const NECK = [[250, 108, 16, 18], [240, 106, 24, 26], [225, 101, 28, 30], [205, 90, 29, 33], [180, 83, 32, 37], [155, 77, 37, 42], [128, 70, 35, 43]];
@@ -193,37 +217,44 @@
         B: { root: -64, knee: [57, -83], fetlock: -76.5, toe: -52, R: [[140, -66, 18, 8, 'leg', 118], [128, -67, 28, 15.5, 'leg', 107], [112, -69, 30, 20.5, 'leg', 93], [95, -72.5, 25.5, 20, 'leg', 79], [79, -77.5, 20.5, 17.8, 'leg', 66], [66, -82, 17.6, 16.4, 'leg', 56], [50, -82, 15.8, 15.2, 'shin', 45], [42, -79.5, 15.6, 14.9, 'shin', 40], [35, -77.5, 19.5, 18, 'shin', 35], [21, -76.5, 24, 21.5, 'foot', 20], [19.5, -76, 21.5, 19.5, 'foot', 18.5], [11, -75, 23, 21, 'foot', 11], [1.5, -74.5, 24.5, 22.5, 'foot', 1.5], [0, -74.5, 22.5, 20.5, 'foot', 0]] } };
     // how wide he is at a height and a place along him, trunk or neck
     const flank = (y, z) => { const [cy, hy, hx] = key([...TRUNK].reverse(), z), n = NECK[0][0] > y ? key([...NECK].reverse(), y) : null, e = (c, r, w, v) => w * Math.sqrt(Math.max(0, 1 - ((v - c) / r) ** 2)); return Math.max(e(cy, hy, hx, y), n ? e(n[0], n[1], n[2], z) : 0); };
-    function pony({ grid, ball, lin, vs, N, near, far }) {
+    // Other coats are other cards, drawn alike; only the head sits elsewhere (card.head, bake.py).
+    const COATS = { palomino: 'scout_cavalry', night: 'heavy_cavalry', sand: 'e.scout_cavalry', white: 'e.horse_carriage' };
+    function pony(kit, wear) {
+        const { grid, ball, lin, vs, N, near, far } = kit, card = COATS[wear.coat], hue = n => card ? n + '.' + wear.coat : n, face = card ? card + '.head:L' : 'equites:L';
         const sweep = sweeper({ grid, vs, near }), big = p => p.map(x => x * H), half = o => grid({ gate: 'card', seat: 'own', mirror: true, ...o, at: (u, j) => big(o.at(u, j)) });
         // the trunk, the neck, and the head on it
-        half({ name: 'trunk', w: 240, h: 185, k: .75, cols: near ? 12 : 6, v: lin(near ? 8 : 6), keep: true, bone: 'horse', at: (u, j) => { const r = TRUNK[Math.round(u * 12)], [s, c] = sup(j / (near ? 8 : 6) * PI, 2.2); return [r[3] * s, r[1] + r[2] * c, r[0]]; } });
-        half({ name: 'neck', w: 120, h: 130, k: .75, cols: N(7, 4), v: vs(NECK.map(r => [r[0], r[1]])), bone: 'poll', at: (u, j) => { const [y, z, d, w] = NECK[j]; return [w * Math.sin(u * PI), y, z + d * Math.cos(u * PI)]; } });
+        half({ name: 'trunk', chart: hue('trunk'), w: 240, h: 185, k: .75, cols: near ? 12 : 6, v: lin(near ? 8 : 6), keep: true, bone: 'horse', at: (u, j) => { const r = TRUNK[Math.round(u * 12)], [s, c] = sup(j / (near ? 8 : 6) * PI, 2.2); return [r[3] * s, r[1] + r[2] * c, r[0]]; } });
+        half({ name: 'neck', chart: hue('neck'), w: 120, h: 130, k: .75, cols: N(7, 4), v: vs(NECK.map(r => [r[0], r[1]])), bone: 'poll', at: (u, j) => { const [y, z, d, w] = NECK[j]; return [w * Math.sin(u * PI), y, z + d * Math.cos(u * PI)]; } });
         const A = [112, 240], B = [166, 172], along = (r, a) => { const c = r[1] * Math.cos(a); return [lerp(A[0], B[0], r[0]) + c * .783, lerp(A[1], B[1], r[0]) + c * .622]; };
         // His eyes look forward as well as sideways, so the side of the card goes some way round to the front.
         const look = a => key([[0, .5], [.35, .72], [.98, 1.34], [2, 2.05], [PI, 2.72]], a)[0];
-        half({ name: 'muzzle', w: 110, h: 122, k: 1.35, cols: N(9, 6), v: vs(HEAD.map(r => along(r, 0))), keep: true, bone: 'poll', at: (u, j) => { const [z, y] = along(HEAD[j], u * PI); return [HEAD[j][2] * Math.sin(u * PI), y, z]; }, src: (u, j) => { const [z, y] = along([HEAD[j][0], Math.max(HEAD[j][1] - 1.5, 0)], look(u * PI)); return ['equites:L', -z, y]; } });
-        for (const s of [1]) sweep('lug', [[21, 250, 112], [23, 262, 111], [25, 274, 109], [27, 288, 105]].map(big), [[10, 7], [11, 6.5], [8, 5], [.8, .8]].map(big), { chart: 'lug', w: 26, h: 44, c: 6, c2: 4, k: 1, A: [1, 0, 0], keep: true, bone: 'poll', mirror: true, gate: 'card', src: (q, t) => ['equites:L', -122 - 6 * t + q * lerp(9, 2, t), lerp(248, 271, t)] });
+        half({ name: 'muzzle', chart: hue('muzzle'), w: 110, h: 122, k: 1.35, cols: N(9, 6), v: vs(HEAD.map(r => along(r, 0))), keep: true, bone: 'poll', at: (u, j) => { const [z, y] = along(HEAD[j], u * PI); return [HEAD[j][2] * Math.sin(u * PI), y, z]; }, src: (u, j) => { const [z, y] = along([HEAD[j][0], Math.max(HEAD[j][1] - 1.5, 0)], look(u * PI)); return [face, -z, y]; } });
+        for (const s of [1]) sweep('lug', [[21, 250, 112], [23, 262, 111], [25, 274, 109], [27, 288, 105]].map(big), [[10, 7], [11, 6.5], [8, 5], [.8, .8]].map(big), { chart: hue('lug'), w: 26, h: 44, c: 6, c2: 4, k: 1, A: [1, 0, 0], keep: true, bone: 'poll', mirror: true, gate: 'card', src: (q, t) => [face, -122 - 6 * t + q * lerp(9, 2, t), lerp(248, 271, t)] });
         // mane and tail: thick locks
         const M = [[152, 233], [146, 251], [131, 266], [112, 272], [94, 264], [78, 245], [66, 221], [57, 197], [52, 180]];
-        sweep('mane', M.map(([z, y]) => [0, y * H, z * H]), [[3, 2], [11, 7], [17, 10], [20, 12], [22, 14], [24, 16], [25, 15], [21, 11], [8, 4]].map(big), { chart: 'mane', w: 90, h: 170, c: 8, c2: 6, bone: 'poll', src: () => ['equites:L', -80, 240] });
+        sweep('mane', M.slice(0, wear.bard ? 4 : 9).map(([z, y]) => [0, y * H, z * H]), [[3, 2], [11, 7], [17, 10], [20, 12], [22, 14], [24, 16], [25, 15], [21, 11], [8, 4]].slice(0, wear.bard ? 4 : 9).map(big), { chart: hue('mane'), w: 90, h: 170, c: 8, c2: 6, bone: 'poll', src: () => ['equites:L', -80, 240] });
         const T = [[-90, 158], [-103, 167], [-120, 162], [-133, 144], [-136, 118], [-129, 91], [-124, 70], [-130, 54], [-141, 49]];
-        sweep('tail', T.map(([z, y]) => [0, y * H, z * H]), [[8, 7], [15, 11], [21, 14.5], [25, 15], [26, 15], [24, 15], [19, 13], [12, 10], [2, 2]].map(big), { chart: 'tail', w: 90, h: 170, c: 8, c2: 6, keep: true, bone: 'tail', src: () => ['equites:L', 120, 120] });
+        sweep('tail', T.map(([z, y]) => [0, y * H, z * H]), [[8, 7], [15, 11], [21, 14.5], [25, 15], [26, 15], [24, 15], [19, 13], [12, 10], [2, 2]].map(big), { chart: hue('tail'), w: 90, h: 170, c: 8, c2: 6, keep: true, bone: 'tail', src: () => ['equites:L', 120, 120] });
         // four legs, white at the fetlock, and in each knee a ball that shows when it bends
         for (const k of ['F', 'B']) { const { R, knee } = LEGS[k], v = vs(R.map(r => [r[0], r[1]])), kv = lerp(v[5], v[6], .5), r = k === 'F' ? 15.6 : 15.9;
-            grid({ name: 'leg' + k, long: true, w: 150, h: 134, k: .9, cols: N(10, 6), v, closed: true, mirror: true, bone: 'leg' + k + 'L', bones: (u, j) => R[j][4] + k + 'L', gate: 'card', seat: 'own', at: (u, j) => { const a = (u * 2 - 1) * PI, [y, z, d, w] = R[j]; return big([30 - 5 * smooth((y - 80) / 45) + w * Math.sin(a), y, z + d * Math.cos(a)]); } });
-            if (!far) grid({ name: 'joint' + k, chart: 'leg' + k, borrow: true, long: true, w: 10, h: 10, cols: N(8, 6), v: lin(4), keep: true, closed: true, mirror: true, bone: 'leg' + k + 'L', gate: 'card', seat: 'own', noocc: true, at: (u, j) => { const a = (u * 2 - 1) * PI, e = j / 4 * PI; return big([30 + r * .96 * Math.sin(e) * Math.sin(a), knee[0] + r * Math.cos(e), knee[1] + r * Math.sin(e) * Math.cos(a)]); }, uv: u => [u, kv], src: () => ['equites:L', -80, 95] }); }
+            grid({ name: 'leg' + k, chart: hue('leg' + k), long: true, w: 150, h: 134, k: .9, cols: N(10, 6), v, closed: true, mirror: true, bone: 'leg' + k + 'L', bones: (u, j) => R[j][4] + k + 'L', gate: 'card', seat: 'own', at: (u, j) => { const a = (u * 2 - 1) * PI, [y, z, d, w] = R[j]; return big([30 - 5 * smooth((y - 80) / 45) + w * Math.sin(a), y, z + d * Math.cos(a)]); } });
+            if (!far) grid({ name: 'joint' + k, chart: hue('leg' + k), borrow: true, long: true, w: 10, h: 10, cols: N(8, 6), v: lin(4), keep: true, closed: true, mirror: true, bone: 'leg' + k + 'L', gate: 'card', seat: 'own', noocc: true, at: (u, j) => { const a = (u * 2 - 1) * PI, e = j / 4 * PI; return big([30 + r * .96 * Math.sin(e) * Math.sin(a), knee[0] + r * Math.cos(e), knee[1] + r * Math.sin(e) * Math.cos(a)]); }, uv: u => [u, kv], src: () => ['equites:L', -80, 95] }); }
         // the saddlecloth with its fringe, the breast strap with a gilt boss, the reins
         const C = [0, 22, 44, 66, 84, 97];
-        half({ name: 'saddle', w: 140, h: 128, k: 1.1, cols: N(8, 4), v: vs([...C.map(a => [a * .95]), [102], [119]]), keep: true, noocc: true, bone: 'horse', gate: 'none', seat: 'auto', at: (u, j) => { const z = lerp(50, -67, u), [cy, hy, hx] = key([...TRUNK].reverse(), z); if (j < 6) { const [s, c] = sup(C[j] * D, 2.2); return [(hx + 3.2) * s, cy + (hy + 3.2) * c, z]; } return [hx + (j === 6 ? 4.6 : 7), j === 6 ? 112 : 94, z]; } });
+        if (wear.saddle !== false) half({ name: 'saddle', chart: wear.saddle || 'saddle', w: 140, h: 128, k: 1.1, cols: N(8, 4), v: vs([...C.map(a => [a * .95]), [102], [119]]), keep: true, noocc: true, bone: 'horse', gate: 'none', seat: 'auto', at: (u, j) => { const z = lerp(50, -67, u), [cy, hy, hx] = key([...TRUNK].reverse(), z); if (j < 6) { const [s, c] = sup(C[j] * D, 2.2); return [(hx + 3.2) * s, cy + (hy + 3.2) * c, z]; } return [hx + (j === 6 ? 4.6 : 7), j === 6 ? 112 : 94, z]; } });
         const band = [[-9, -1], [-7.5, 3], [0, 4.6], [7.5, 3], [9, -1]];
-        half({ name: 'strap', w: 84, h: 22, k: 1.2, cols: N(7, 4), v: [0, .1, .5, .9, 1], keep: true, noocc: true, bone: 'horse', shine: .8, at: (u, j) => { const a = u * PI / 2, z = 48 + 60.5 * Math.cos(a), y = lerp(110, 148, u) - band[j][0], x = u === 0 ? 0 : flank(y, Math.min(z, 105)); return [x + band[j][1] * Math.sin(a), y, z + band[j][1] * Math.cos(a) * .8]; } });
-        ball('phalera', big([0, 109, 108]), [0, -.05, 1], 14 * H, { bone: 'horse', deep: .5, big: true, noocc: true });
-        for (const s of [-1, 1]) sweep('rein' + s, [[27 * s, 172, 142], [37 * s, 160, 118], [40 * s, 158, 92], [37 * s, 172, 64], [30 * s + 6, 192, 46], [30, 211, 34]].map(big), Array(6).fill(2.6 * H), { chart: 'rein', w: 18, h: 90, c: 5, c2: 3, keep: near, bone: 'horse', bones: (u, j) => ['poll', 'poll', 'poll', 'horse', 'body', 'body'][j], src: (q, t) => ['equites:L', lerp(-116, -76, t) , lerp(154, 157, t) + q * 2.4] });
+        if (wear.strap !== false) half({ name: 'strap', chart: wear.strap || 'strap', w: 84, h: 22, k: 1.2, cols: N(7, 4), v: [0, .1, .5, .9, 1], keep: true, noocc: true, bone: 'horse', shine: .8, seat: wear.strap ? 'auto' : 'own', at: (u, j) => { const a = u * PI / 2, z = 48 + 60.5 * Math.cos(a), y = lerp(110, 148, u) - band[j][0], x = u === 0 ? 0 : flank(y, Math.min(z, 105)); return [x + band[j][1] * Math.sin(a), y, z + band[j][1] * Math.cos(a) * .8]; } });
+        if (wear.bard) root.CardWear.bard(kit, { half, big, flank, NECK, HEAD, along, N });
+        if (wear.strap !== false) ball('phalera', big([0, 109, 108]), [0, -.05, 1], 14 * H, { bone: 'horse', deep: .5, big: true, noocc: true });
+        for (const s of [-1, 1]) sweep('rein' + s, [[27 * s, 172, 142], [37 * s, 160, 118], [40 * s, 158, 92], ...(wear.cart ? [[43 * s, 178, 30], [32 * s + 8, 214, -70], [34, 246, -146]] : [[37 * s, 172, 64], [30 * s + 6, 192, 46], [30, 211, 34]])].map(big), Array(6).fill(2.6 * H), { chart: 'rein', w: 18, h: 90, c: 5, c2: 3, keep: near, bone: 'horse', bones: (u, j) => ['poll', 'poll', 'poll', 'horse', 'body', 'body'][j], src: (q, t) => ['equites:L', lerp(-116, -76, t) , lerp(154, 157, t) + q * 2.4] });
         // the rider's bare knees, between his skirt and his boots
-        for (const s of [1]) sweep('knee', [[44, 58, 0], [59, 51, 6], [71, 40, 12], [77, 26, 14]].map(p => [p[0], p[1] + SEAT[0] - LIFT * H, p[2] + SEAT[1] + 18]), [15, 16.5, 16.8, 16], { chart: 'knee', w: 60, h: 40, c: 7, c2: 5, A: [0, 0, 1], keep: true, bone: 'horse', mirror: true, src: () => ['archer:L', -30, 192] });
+        if (wear.cart) root.CardWear.cart(kit, { half, big, sweep, CART, TRUNK, LIFT, H });
+        else for (const s of [1]) sweep('knee', [[44, 58, 0], [59, 51, 6], [71, 40, 12], [77, 26, 14]].map(p => [p[0], p[1] + SEAT[0] - LIFT * H, p[2] + SEAT[1] + 18]), [15, 16.5, 16.8, 16], { chart: 'knee', w: 60, h: 40, c: 7, c2: 5, A: [0, 0, 1], keep: true, bone: 'horse', mirror: true, src: () => ['archer:L', -30, 192] });
     }
     // The rider is a man on foot, lifted into the saddle, his boots at the pony's sides.
-    function mount(list) {
+    const seatOf = wear => !wear.mount ? [0, 0] : wear.cart ? CART.SEAT : SEAT;
+    function mount(list, wear) {
+        const SEAT = seatOf(wear);
         for (const g of list) {
             if (/^foot/.test(g.bone)) { const s = g.bone === 'footR' ? -1 : 1; g.P = g.P.map(p => [77 * s + (p[0] - 41 * s) * .66 + p[2] * .17 * s, (p[1] < 41 ? p[1] : 41 + (p[1] - 41) * .12) * 1.26 + 109 + LIFT * H, p[2] * .71 + 14]); g.bone = 'horse'; }
             else { g.P = g.P.map(p => [p[0], p[1] + SEAT[0], p[2] + SEAT[1]]); g.down = (g.down || 0) - SEAT[0]; g.back = -SEAT[1]; }
@@ -240,7 +271,7 @@
     // and move in till they meet the trunk; the shield moves with them.
     const SLIM = [[40, .80], [90, .79], [125, .81], [148, .85], [175, .88]], MAN = { shoulder: [46, 149, 4], hand: [70.3, 105.3, 6.5], neck: 168, foot: 29.5, shield: [-12, 0, -12], cape: 12, wide: .84 };
     const LIMB = [[-3, .80], [20, .76], [36, .74], [48, .82], [75, .86]];       // along the arm: sleeve, wrist, hand
-    const slim = (wear, y) => key(SLIM, y)[0] * (wear.cap ? .95 : 1);
+    const slim = (wear, y) => key(SLIM, y)[0] * (bare(wear) || wear.nemes ? .95 : 1);
     MAN.shift = (at, wear) => { const k = slim(wear, at[1]) - 1; return [at[0] * k, 0, at[2] * k]; };
     MAN.trim = (g, wear) => {
         const by = d => ({ P: g.P.map(p => [p[0] + d[0], p[1] + d[1], p[2] + d[2]]), NN: g.NN }), side = /L$/.test(g.bone) ? 1 : -1;
@@ -248,8 +279,9 @@
         if (/^foot[LR]$/.test(g.bone)) return { NN: g.NN, P: g.P.map(p => [MAN.foot * side + (p[0] - 41 * side) * .76, p[1], p[2] * .81]) };
         if (g.bone === 'shield') return by(MAN.shield);
         if (g.bone !== 'body') return g;
-        if (g.name === 'medal') return by(MAN.shift([0, wear.scarf ? CHEST : VEST, badgeZ(wear, 0)], wear));
-        if (/^(quiver|stem|flight)/.test(g.name)) { const d = MAN.shift(MAN.back(wear), wear); return by(wear.cape ? [d[0] + 12, 0, d[2] + 8] : d); }       // over a cape it hung in the air
+        if (g.rigid) return by(MAN.shift(g.rigid, wear));
+        if (g.name === 'medal') return by(MAN.shift([0, chestOf(wear), badgeZ(wear, 0)], wear));
+        if (/^(quiver|stem|flight|beam|binding)/.test(g.name)) { const d = MAN.shift(MAN.back(wear), wear); return by(wear.cape ? [d[0] + (wear.beam ? 0 : 12), 0, d[2] + 8] : d); }       // over a cape it hung in the air
         if (g.name === 'backring') return by(MAN.shift(MAN.back(wear), wear));
         if (/^(buckle|clasp)/.test(g.name)) return by(MAN.shift([0, 1, 2].map(i => g.P.reduce((n, p) => n + p[i], 0) / g.P.length), wear));
         const K = g.P.map(p => slim(wear, p[1]));
@@ -258,14 +290,14 @@
     MAN.back = wear => { const b = backBadge(wear); return b.at(0, 0, 0); };
     const TRIM = [[44, 1.14, .80], [62, 1.06, .72], [84, .95, .62], [104, .89, .64], [124, .88, .64], [146, .91, .59], [170, .92, .68]], STUB = [[-3, .76], [20, .78], [33, .74], [38, .62], [48, .60], [58, .88], [75, .90]];
     const lower = y => y < 44 ? y : 44 + (y - 44) * .9;
-    RIDER.trim = (P, NN, bone) => {
+    RIDER.trim = (P, NN, bone, seat = SEAT) => {
         const M = [], side = bone === 'armR' ? -1 : 1, limb = /^arm/.test(bone);
         const Q = P.map((p, i) => {
-            const y = p[1] - SEAT[0], z = p[2] - SEAT[1];
-            if (!limb) { const [kx, kz] = key(TRIM, y); if (NN) M.push(norm([NN[i][0] / kx, NN[i][1] / .9, NN[i][2] / kz])); return [p[0] * kx, lower(y) + SEAT[0], z * kz + SEAT[1]]; }
+            const y = p[1] - seat[0], z = p[2] - seat[1];
+            if (!limb) { const [kx, kz] = key(TRIM, y); if (NN) M.push(norm([NN[i][0] / kx, NN[i][1] / .9, NN[i][2] / kz])); return [p[0] * kx, lower(y) + seat[0], z * kz + seat[1]]; }
             if (NN) M.push(NN[i]);
             const r = [p[0] * side - ARM.s[0], y - ARM.s[1], z - ARM.s[2]], t = dot(r, ARM.d), k = key(STUB, t)[0], q = r.map((v, m) => RIDER.shoulder[m] + ARM.d[m] * t * 1.12 + (v - ARM.d[m] * t) * k);
-            return [q[0] * side, q[1] + SEAT[0], q[2] - 9 * Math.sin(PI * cl(t / 66)) + SEAT[1]];
+            return [q[0] * side, q[1] + seat[0], q[2] - 9 * Math.sin(PI * cl(t / 66)) + seat[1]];
         });
         return { P: Q, NN: M };
     };
@@ -284,25 +316,27 @@
         const wood = { chart: 'wood', w: 34, h: 150, k: .9, src: (s, t) => ['legionary:G', -92 + 5.5 * s, lerp(106, 34, t)] };
         const steel = { chart: 'steel', w: 40, h: 60, k: .8, shine: 1, src: (s, t) => ['legionary:F', lerp(-88, -107, t) + 9 * s * .93, lerp(70, 20, t) - 9 * s * .36] };
         if (wear.held === 'sword') {
-            const R = [[131, 9, 5], [135, 11.4, 5.8], [160, 12.4, 5.8], [181, 12.8, 5.6], [206, .4, .4]];
-            sweep('blade', up(R), R.map(r => [r[1], r[2]]), { chart: 'blade', w: 30, h: 72, c: 4, c2: 4, k: 1.2, keep: true, shine: 1, bone: 'held', src: along('warrior:F', [-89, 62.5], [-117.2, 6.5], [[0, 8.8], [.1, 9.8], [.66, 10.2], [.93, 2.6], [1, .2]]) });
+            const bronze = wear.blade === 'blade.bronze', R = [[131, 9, 5], [135, 11.4, 5.8], [160, 12.4, 5.8], [181, 12.8, 5.6], [206, .4, .4]];
+            sweep('blade', up(R), R.map(r => [r[1], r[2]]), { chart: wear.blade || 'blade', w: 30, h: 72, c: 4, c2: 4, k: 1.2, keep: true, shine: 1, bone: 'held', src: bronze ? along('e.warrior:F', [-72, 80], [-116, 14], [[0, 10], [.12, 12], [.66, 12], [.93, 3], [1, .2]]) : along('warrior:F', [-89, 62.5], [-117.2, 6.5], [[0, 8.8], [.1, 9.8], [.66, 10.2], [.93, 2.6], [1, .2]]) });
             ring('guard', 129, 15.5, 6, 'held'); ball('pommel', [X, 82, Z], [0, -1, 0], 8.5, { bone: 'held', big: true, noocc: true }); }
         if (wear.held === 'lance') {
             sweep('wood', up([[4, 0], [6, 0], [120, 0], [246, 0]]), [2, 6.4, 6.4, 6], { ...wood, bone: 'pilum', keep: near });
             sweep('ferrule', up([[240, 0], [241, 0], [250, 0], [259, 0], [260, 0]]), [7, 9.4, 8.4, 9.4, 6], { chart: 'gold', w: 145, h: 26, c: 7, c2: 5, keep: true, shine: 1, bone: 'pilum', uv: (u, v) => [u * .4, .25 + v * .3], src: () => ['legionary:F', 36, 90] });
-            sweep('lancehead', up([[258, 0], [262, 0], [276, 0], [330, 0]]), [[5, 5], [9, 6], [15, 7], [.4, .4]], { chart: 'blade', w: 30, h: 72, c: 4, c2: 4, k: 1.2, keep: true, shine: 1, bone: 'pilum', src: along('warrior:F', [-89, 62.5], [-117.2, 6.5], [[0, 8.8], [.1, 9.8], [.66, 10.2], [.93, 2.6], [1, .2]]) }); }
+            sweep('lancehead', up([[258, 0], [262, 0], [276, 0], [330, 0]]), [[5, 5], [9, 6], [15, 7], [.4, .4]], { chart: wear.tip || 'blade', w: 30, h: 72, c: 4, c2: 4, k: 1.2, keep: true, shine: 1, bone: 'pilum', src: wear.tip ? along('e.scout_cavalry:F', [-60, 242], [-60, 281], [[0, 9], [.12, 10.5], [.4, 8], [.93, 1.6], [1, .2]]) : along('warrior:F', [-89, 62.5], [-117.2, 6.5], [[0, 8.8], [.1, 9.8], [.66, 10.2], [.93, 2.6], [1, .2]]) });
+            if (wear.tuft) sweep('tuft', up([[212, 0], [213, 0], [222, 0], [241, 0], [243, 0]]), [6, 14, 13, 8.4, 5], { chart: 'tuft', w: 60, h: 34, k: 1.2, c: 9, c2: 5, keep: true, bone: 'pilum', seat: 'seat', src: along('heavy_cavalry:F', [-54, 218], [-54, 238], [[0, 9], [1, 5.5]]) }); }
         if (wear.held === 'club') {
             const R = [[82, 7.5], [84, 10], [104, 10.5], [134, 11.5], [146, 15.5], [160, 23.5], [176, 28], [190, 26.5], [201, 19], [207, 9], [208.5, .5]];
             sweep('club', up(R), R.map(r => r[1]), { chart: 'club', w: 74, h: 126, c: 10, c2: 7, bone: 'held', src: along('militia:R', [2, 83], [106, 49], [[0, 8], [.42, 9.5], [.52, 13], [.66, 22], [.80, 25], [.90, 21], [1, 6]]) });
             for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 152 + 45 * ((i * .618 + .2) % 1), r = key([[146, 15.5], [160, 23.5], [176, 28], [190, 26.5], [201, 19]], y)[0], e = (y - 178) / 34; ball('stud' + i, [X + r * .96 * Math.sin(a), y, Z + r * .96 * Math.cos(a)], [Math.sin(a), e, Math.cos(a)], 7, { chart: 'nail', from: ['militia:R', 91.5, 68.5, 9, 9], bone: 'held', deep: .7, noocc: true }); } }
         // Bows. The string is two pieces from the tips to the hand that draws it.
         if (/^bow/.test(wear.held)) {
-            const gilt = wear.held === 'bow.gilt', L = -X, k = gilt ? .78 : 1, y0 = gilt ? 134 : 105, B = gilt
-                ? [[302, 71.7, .6], [286, 71.7, 6], [281, 72.7, 6.8], [269, 74.3, 4.6], [243, 86, 7], [219, 95.5, 8.6], [196, 95.5, 9], [178, 92.5, 9.6], [163, 91, 7.6], [134, 91, 7.4], [106, 92, 8], [98, 93.7, 9.6], [73, 99, 9], [46, 94.3, 8], [23, 84.3, 5], [16, 82.7, 6.8], [0, 82.7, .6]]
+            const nile = wear.held === 'bow.nile', gilt = nile || wear.held === 'bow.gilt', L = -X, k = nile ? .73 : gilt ? .78 : 1, y0 = nile ? 152 : gilt ? 134 : 105, B = nile
+                ? [[331, 82, .6], [326, 83, 6.5], [316, 80, 6], [300, 84, 5.5], [288, 95, 6.5], [272, 106, 7.5], [258, 114, 8], [246, 117.5, 10], [222, 115.5, 10], [214, 110, 8.5], [196, 103, 8.5], [176, 101, 8], [152, 103, 7.4], [130, 104, 8], [112, 110, 8.5], [104, 117, 9.5], [78, 115, 9.5], [60, 107, 7], [40, 95, 5.5], [28, 87, 6], [18, 88, 6.5], [10, 94, 6], [8, 94, .6]]
+                : gilt ? [[302, 71.7, .6], [286, 71.7, 6], [281, 72.7, 6.8], [269, 74.3, 4.6], [243, 86, 7], [219, 95.5, 8.6], [196, 95.5, 9], [178, 92.5, 9.6], [163, 91, 7.6], [134, 91, 7.4], [106, 92, 8], [98, 93.7, 9.6], [73, 99, 9], [46, 94.3, 8], [23, 84.3, 5], [16, 82.7, 6.8], [0, 82.7, .6]]
                 : [[211, 76, 1], [207, 76.4, 6.4], [198, 73.6, 6], [178.5, 78.7, 7.6], [161, 85, 9], [143.5, 87.5, 9.4], [125, 85.7, 8.6], [105, 84, 7.2], [74, 81.4, 8.8], [56, 82.5, 9], [36, 78.7, 7.6], [15, 70.6, 4.6], [8, 68.9, 6.6], [2.5, 68.9, 1]];
-            const M = B[gilt ? 9 : 7][1], P = B.map(b => [L, GRIP + (b[0] - y0) * k, Z + (b[1] - M) * k]), who = gilt ? 'elite_archer:F' : 'archer:F';
-            sweep(wear.held, P, B.map(b => [b[2] * k * .95, b[2] * k * .82]), { chart: wear.held, w: gilt ? 24 : 22, h: gilt ? 300 : 208, c: 7, c2: 4, k: gilt ? .9 : 1, shine: gilt ? .7 : 0, bone: 'bow', A: [0, 0, 1], src: (s, t, j) => [who, B[j][1] + s * B[j][2] * .66, cl(B[j][0], gilt ? 3 : 4, gilt ? 297 : 207)] });
-            const tip = gilt ? [3, 14] : [2, 11], S0 = P[tip[0]], S1 = P[tip[1]], mid = [L, GRIP, (S0[2] + S1[2]) / 2 - 3];
+            const M = B[nile ? 12 : gilt ? 9 : 7][1], P = B.map(b => [L, GRIP + (b[0] - y0) * k, Z + (b[1] - M) * k]), who = nile ? 'e.elite_archer:F' : gilt ? 'elite_archer:F' : 'archer:F';
+            sweep(wear.held, P, B.map(b => [b[2] * k * .95, b[2] * k * .82]), { chart: wear.held, w: gilt ? 24 : 22, h: gilt ? 300 : 208, c: 7, c2: 4, k: gilt ? .9 : 1, shine: gilt ? .7 : 0, bone: 'bow', A: [0, 0, 1], src: (s, t, j) => [who, B[j][1] + s * B[j][2] * .66, cl(B[j][0], nile ? 11 : gilt ? 3 : 4, nile ? 328 : gilt ? 297 : 207)] });
+            const tip = nile ? [3, 19] : gilt ? [3, 14] : [2, 11], S0 = P[tip[0]], S1 = P[tip[1]], mid = [L, GRIP, (S0[2] + S1[2]) / 2 - 3];
             for (const [i, p] of [S0, S1].entries()) sweep('string' + i, [[p[0], p[1], p[2] - 3], mid], [1.3, 1.3], { chart: 'fletch', w: 16, h: 34, c: 3, c2: 3, k: 1.2, bone: 'bow', borrow: true, bones: (u, j) => j ? 'nock' : 'bow', uv: () => [.5, .45], src: () => ['archer:B', 41.8, 178] });
             arrow(mid); }
         function arrow(m, l = 96) { const [x, y, z] = m;
@@ -318,9 +352,9 @@
                 sweep('rope' + s, [at(62 * s, 5, 36), at(0, 11, -8)], [2.3, 2.3], { chart: 'rope', w: 12, h: 66, c: 4, c2: 3, k: 1.1, keep: true, bone: 'held', bones: (u, j) => j ? 'nock' : 'held', src: along('crossbowman:F', [-41, 109.5], [12, 136], 2.3) }); }
             arrow(at(0, 13, -8), 104); }
         // the quiver on the back, a bundle of arrows in it
-        if (wear.quiver) { const gilt = wear.quiver === 'quiver.gilt', off = wear.cape ? -10 : 0, a = [wear.cape ? -38 : -18, 74, -76 + off], b = [wear.cape ? -72 : -58, 158, -78 + off], d = norm(b.map((x, i) => x - a[i])), pt = (s, o = [0, 0, 0]) => a.map((x, i) => x + d[i] * s + o[i]), L = Math.hypot(...b.map((x, i) => x - a[i])), side = norm(cross(d, [0, 0, 1])), out = cross(side, d);
+        if (wear.quiver) { const own = { 'quiver.teal': ['e.crossbowman:B', [-28, 100], [-70, 184], 24], 'quiver.lotus': ['e.elite_archer:B', [-33, 134], [-66, 226], 26] }[wear.quiver], gilt = wear.quiver !== 'quiver', off = wear.cape ? -10 : 0, a = [wear.cape ? -38 : -18, 74, -76 + off], b = [wear.cape ? -72 : -58, 158, -78 + off], d = norm(b.map((x, i) => x - a[i])), pt = (s, o = [0, 0, 0]) => a.map((x, i) => x + d[i] * s + o[i]), L = Math.hypot(...b.map((x, i) => x - a[i])), side = norm(cross(d, [0, 0, 1])), out = cross(side, d);
             const S0 = [[-3, 1], [-2, 11], [2, 15], [6, 16.6], [16, 16.8], [18, 15.8], [L - 18, 18], [L - 16, 19.4], [L, 19.8], [L + .5, 17], [L - 5, 14]], v = [0, .01, .03, .06, .17, .19, .80, .82, .985, 1, 1];
-            sweep(wear.quiver, S0.map(r => pt(r[0])), S0.map(r => r[1]), { chart: wear.quiver, w: 108, h: 100, c: 10, c2: 6, A: side, shine: gilt ? .8 : .5, bone: 'body', src: (s, t, j) => along(gilt ? 'elite_archer:B' : 'archer:B', ...(gilt ? [[29, 74], [59.5, 170]] : [[-15, 69], [19, 151]]), [[0, 14], [.05, 17.5], [1, gilt ? 23 : 22.5]])(s * .97, v[j]) });
+            sweep(wear.quiver, S0.map(r => pt(r[0])), S0.map(r => r[1]), { chart: wear.quiver, w: 108, h: 100, c: 10, c2: 6, A: side, shine: gilt ? .8 : .5, bone: 'body', src: own ? (s, t, j) => along(own[0], own[1], own[2], [[0, own[3] * .7], [.06, own[3] * .84], [1, own[3]]])(s * .95, v[j]) : (s, t, j) => along(gilt ? 'elite_archer:B' : 'archer:B', ...(gilt ? [[29, 74], [59.5, 170]] : [[-15, 69], [19, 151]]), [[0, 14], [.05, 17.5], [1, gilt ? 23 : 22.5]])(s * .97, v[j]) });
             for (let i = 0; i < (near ? 6 : 4); i++) { const w = i * 2.4, r = [3, 9, 11, 10, 11, 8][i], o = side.map((x, k) => x * r * Math.cos(w) + out[k] * r * .8 * Math.sin(w)), lean = o.map(x => x * .45), p = s => pt(s, o.map((x, k) => x + lean[k] * (s - L) / 40)), h = [0, 5, -3, 3, -5, 1][i];
                 if (near) sweep('stem' + i, [p(L - 4), p(L + 14 + h)], [2, 2], { ...wood, c: 4, bone: 'body' });
                 sweep('flight' + i, [p(L + 10 + h), p(L + 16 + h), p(L + 34 + h), p(L + 42 + h)], [[1.6, 1.4], [7, 2.8], [7.4, 2.8], [1.4, 1]], { chart: gilt ? 'fletch.gilt' : 'fletch', w: 16, h: 34, k: 1.2, c: 5, c2: 4, keep: true, A: side.map((x, k) => x * Math.cos(w * .7) + out[k] * Math.sin(w * .7)), bone: 'body', src: gilt ? (s, t) => along('elite_archer:B', [59.5, 182], [70, 211], [[0, 1.5], [.25, 6], [.7, 6.4], [1, 1.5]])(s, t) : fletch }); } }
@@ -330,7 +364,7 @@
     const cape = (q, wide) => { const cols = q > .8 ? 9 : q > .4 ? 6 : 4, rows = q > .8 ? 6 : q > .4 ? 5 : 3, P = [], T = [], H = [], I = [], n = (cols + 1) * (rows + 1); for (const b of [0, 1]) for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const u = 1 - i / cols * 2, c = j / rows, p = capeAt(u, c, wide); P.push([p[0], p[1], p[2] + (b ? 1.6 : 0)]); T.push([i / cols, c]); H.push(c); }
         for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, d = a + cols + 1, e = d + 1; I.push([a, d, b], [b, d, e], [a + n, b + n, d + n], [b + n, e + n, d + n]); } return { P, T, H, I, inner: n }; };
     const capeSurface = (x, y, wide = 1) => { let c = (CAPE.y - y) / CAPE.L; const u = x / wide / lerp(50, 78, Math.pow(cl(c), .7)); return { p: capeAt(u, c, wide), c }; };
-    root.CardFigure = { S, H, SEAT, LEGS, HEADED, RIDER, MAN, build, cape, capeSurface, CAPE, CHEST, CAPEBADGE, BADGE_R, CAPE_R, PIL, SH, norm, cross, WHO, VEST, backBadge, badgeZ };
+    root.CardFigure = { S, H, SEAT, CART, seatOf, LEGS, HEADED, RIDER, MAN, bare, chestOf, build, cape, capeSurface, CAPE, CHEST, CAPEBADGE, BADGE_R, CAPE_R, PIL, SH, norm, cross, WHO, VEST, backBadge, badgeZ };
     // One sheet for a whole people: shelves, tallest first. tools/figures/export.cjs lays it out
     // once and writes down where everything went (figuresheets.js).
     root.CardFigure.layout = (who, W = 2048, D = 1.4) => {

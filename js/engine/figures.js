@@ -12,6 +12,11 @@
     const F = CardFigure, S = F.S, PI = Math.PI, WHO = F.WHO, made = new Map();
     const E = window.EngineFigures = {};
     // Which figure draws this unit, or null: then it is one of the old models.
+    // The cloth of a people in its own colour. The Egyptians' is gold, and so is half of what they
+    // wear: yellow stripes beside golden ones are no stripes. So theirs is dyed as on their cards,
+    // the badge keeps the player's colour, and so does the cloth where two seats share a people.
+    E.DYES = { egyptian: [0xffd700, 0x18686f] };
+    E.dye = (civ, color) => E.DYES[civ] && E.DYES[civ][0] === color ? E.DYES[civ][1] : color;
     E.of = (civ, unit) => E.off ? null : WHO[civ + '/' + unit] ? civ + '/' + unit : null;
 
     // ---- the meshes ------------------------------------------------------------------------
@@ -39,19 +44,22 @@
     // faces. They shrink towards the neck, so nothing gapes at the collar.
     // A cap on a full head of hair takes up a quarter more room than a helmet: those heads are
     // smaller still, or the men without one had the biggest heads of all.
-    E.HEAD = .85; E.BARE = .75;
+    // Where a worker's lantern hangs, for its light: the lantern itself is part of the figure.
+    E.lantern = key => { const p = CardWear.LAMP, d = F.MAN.shift(p, WHO[key]); return [(p[0] + d[0]) * S, 85 * S, (p[2] + d[2]) * S]; };
+    // So does a headcloth, wide as it is on the shoulders.
+    E.HEAD = .85; E.BARE = .75; E.CLOTH = .79;
     // q: how fine. 1 close up, .5 at playing height, .34 on the whole map.
     const figure = (key, q) => once(key + q, () => {
         const P = [], N = [], T = [], X = [], names = [];
-        const wear = WHO[key], [sy, sz] = wear.mount ? F.SEAT : [0, 0], neck = [0, (wear.scarf ? 166 : 156) + sy, sz], k = wear.cap ? E.BARE : E.HEAD, down = wear.mount ? F.RIDER.neck - 168 : 0;
-        const fit = g => F.HEADED.includes(g.bone) ? { P: g.P.map(p => p.map((x, i) => neck[i] + (x - neck[i]) * k + (i === 1 ? down : 0))), NN: g.NN } : !wear.mount ? F.MAN.trim(g, wear) : !g.bones && /^(body|arm)/.test(g.bone) ? F.RIDER.trim(g.P, g.NN, g.bone) : g;
+        const wear = WHO[key], [sy, sz] = F.seatOf(wear), neck = [0, (wear.scarf ? 166 : 156) + sy, sz], k = F.bare(wear) ? E.BARE : wear.nemes || wear.hood ? E.CLOTH : E.HEAD, down = wear.mount ? F.RIDER.neck - 168 : 0;
+        const fit = g => F.HEADED.includes(g.bone) ? { P: g.P.map(p => p.map((x, i) => neck[i] + (x - neck[i]) * k + (i === 1 ? down : 0))), NN: g.NN } : !wear.mount ? F.MAN.trim(g, wear) : !g.bones && /^(body|arm)/.test(g.bone) ? F.RIDER.trim(g.P, g.NN, g.bone, F.seatOf(wear)) : g;
         for (const g of F.build(q, key)) { if (/^(calm\d|fight)$/.test(g.bone)) continue; const o = P.length, s = fit(g);     // one face; which, the shader says (E.face)
             P.push(...s.P); N.push(...s.NN); T.push(...g.T.map(t => onSheet(key, g.chart || g.name, t))); for (const t of g.I) X.push(t.map(i => i + o)); for (let i = 0; i < g.P.length; i++) names.push(g.bones ? g.bones[i] : g.bone === 'calm' ? 'head' : g.bone); }
         return pack(key, P, N, T, X, { names });
     });
     // The cape, with the gilt ring round the badge lying on the cloth and bending with it.
     // where the rider sits, or nothing for a man on foot
-    const seat = key => WHO[key].mount ? F.SEAT : [0, 0], drape = key => WHO[key].mount ? F.SEAT.map((x, i) => x + F.RIDER.cape[i]) : [0, F.MAN.cape], lift = (key, P) => { const [y, z] = drape(key); return P.map(p => [p[0], p[1] + y, p[2] + z]); }, wideOf = key => WHO[key].mount ? 1 : F.MAN.wide;
+    const seat = key => F.seatOf(WHO[key]), drape = key => WHO[key].mount ? seat(key).map((x, i) => x + F.RIDER.cape[i]) : [0, F.MAN.cape], lift = (key, P) => { const [y, z] = drape(key); return P.map(p => [p[0], p[1] + y, p[2] + z]); }, wideOf = key => WHO[key].mount ? 1 : F.MAN.wide;
     const cape = (key, q) => once(key + 'cape' + q, () => {
         const c = F.cape(q, wideOf(key)), P = [...c.P], T = c.T.map(t => onSheet(key, WHO[key].cape, t)), H = [...c.H], n = q > .8 ? 18 : 10, o = P.length;
         for (let j = 0; j < 3; j++) for (let i = 0; i <= n; i++) {
@@ -65,7 +73,7 @@
     // on the back of one who has none.
     const field = (key, where) => once(key + where, () => {
         const P = [], H = [], wear = WHO[key], cloth = where === 'cape', behind = where !== 'chest', b = where === 'back' && F.backBadge(wear);
-        const R = cloth ? F.CAPE_R : b ? b.r : F.BADGE_R, y0 = wear.scarf ? F.CHEST : F.VEST, n = 20, rows = cloth ? 3 : b ? 2 : 1;
+        const R = cloth ? F.CAPE_R : b ? b.r : F.BADGE_R, y0 = F.chestOf(wear), n = 20, rows = cloth ? 3 : b ? 2 : 1;
         for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
             const a = i / n * 2 * PI, r = R * j / rows, x = r * Math.sin(a), y = r * Math.cos(a);
             if (cloth) { const s = F.capeSurface(x, F.CAPEBADGE + y, wideOf(key)); P.push([s.p[0], s.p[1], s.p[2] - 1.3]); H.push(s.c); }
@@ -73,7 +81,7 @@
         }
         const X = disc(0, n, rows, behind);
         const come = F.MAN.shift(b ? F.MAN.back(wear) : [0, y0, F.badgeZ(wear, 0)], wear);
-        const Q = cloth ? lift(key, P) : !wear.mount ? P.map(p => p.map((x, i) => x + come[i])) : F.RIDER.trim(P.map(p => [p[0], p[1] + F.SEAT[0], p[2] + F.SEAT[1]]), null, 'body').P;
+        const Q = cloth ? lift(key, P) : !wear.mount ? P.map(p => p.map((x, i) => x + come[i])) : F.RIDER.trim(P.map(p => [p[0], p[1] + seat(key)[0], p[2] + seat(key)[1]]), null, 'body', seat(key)).P;
         return pack(key, Q, soft(P, X), P.map(() => [0, 0]), X, cloth ? { hang: H } : {});
     });
     EngineMesh.cardFigure = figure; EngineMesh.cardCape = cape; EngineMesh.cardField = field;
@@ -85,7 +93,7 @@
         const wear = WHO[key], up = drape(key)[0], k = S * size(key), hangs = { cloth: { y: (F.CAPE.y + up) * k } }, wide = r => 2 * r * k * 1.02, badge = (where, x, y, r, o) => part('cardField', [where], { tex: 'cloth', badgePaint: { x: x * k, y: (y + up) * k, width: wide(r) }, ...o });
         const back = F.backBadge(wear);
         return [blob, part('cardFigure', [1], { vertexBones: figure(key, 1).names, bone: null }), ...(wear.cape ? [part('cardCape', [1], hangs)] : []),
-            badge('chest', 0, (wear.scarf ? F.CHEST : F.VEST) + (wear.mount ? 3 : 0), F.BADGE_R), wear.cape ? badge('cape', 0, F.CAPEBADGE, F.CAPE_R, hangs) : badge('back', back.x + (wear.mount ? 0 : F.MAN.shift(F.MAN.back(wear), wear)[0]), back.y, back.r)];
+            badge('chest', 0, F.chestOf(wear) + (wear.mount ? 3 : 0), F.BADGE_R), wear.cape ? badge('cape', 0, F.CAPEBADGE, F.CAPE_R, hangs) : badge('back', back.x + (wear.mount ? 0 : F.MAN.shift(F.MAN.back(wear), wear)[0]), back.y, back.r)];
     };
     // The painting carries the detail, not the shape: from this view height on, half the triangles
     // look the same (compared at 9 and 14 on a screen 1440 pixels tall). On Low, sooner still.
@@ -125,15 +133,19 @@
         return m;
     };
     // o: as EngineUnits.pose has them. cape: how the cloth hangs, as units.js made it.
+    const CLUBS = { sword: 0, khopesh: 0, club: 1, axe: 1, hammer: 1 };          // how heavy it swings
     const onFoot = (key, m3, t, ph, o, cape) => {
-        const wear = WHO[key], { shoulder: SHOULDER, hand: HAND, neck: NECK } = wear.mount ? F.RIDER : FOOT, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow';
+        const wear = WHO[key], { shoulder: SHOULDER, hand: HAND, neck: NECK } = wear.mount ? F.RIDER : FOOT, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow', prays = held.startsWith('staff'), works = o.anim === 'harvest';
         const m = {}, w = wear.mount ? 0 : o.stepWeight ?? 0, g = cl(o.gait ?? 0, 0, 2) / 2, c = cl(o.charge || 0) * (wear.mount ? 1 : w), A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
         const high = w * mix(2.6, 3.8, g), wave = late => (1 - Math.cos(2 * b - late)) / 2;
         if (o.far) return { mats: m, bob: high * wave(0) * S, pitch: 0 };      // on the whole map he has no limbs
         const at = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, x, y, z) => m3.rotateAround(R, x * S, y * S, z * S), X = m3.multiply;
-        const hits = st != null && !shoots, aims = st != null && shoots;      // A: how far his guard is up
+        const hits = st != null && !shoots && !prays, aims = st != null && shoots;      // A: how far his guard is up
         // a blow: he draws back, throws his whole weight behind it and rocks back
-        const draw = !hits ? 0 : A * sm(.42, .84, st) * (1 - sm(.90, .985, st)), hit = !hits ? 0 : A * (st > .5 ? sm(.90, .99, st) : 1 - sm(.05, .40, st)), breath = Math.sin(t * 1.9 + ph) * (1 - w);
+        // At work the tool goes up, waits a breath and comes down as the chips fly: when
+        // sin(5.5 t + phase) is -1 (EngineFx.unitMotion).
+        const wq = works ? ((((t * 5.5 + ph) / (2 * PI) + .25) % 1) + 1) % 1 : 0, raised = !works ? 0 : wq < .08 ? 0 : wq < .64 ? sm(.08, .64, wq) : wq < .70 ? 1 : 1 - ((wq - .70) / .30) ** 2;
+        const draw = works ? raised : !hits ? 0 : A * sm(.42, .84, st) * (1 - sm(.90, .985, st)), hit = works ? 1 - raised : !hits ? 0 : A * (st > .5 ? sm(.90, .99, st) : 1 - sm(.05, .40, st)), breath = Math.sin(t * 1.9 + ph) * (1 - w);
         // a shot: loosed as the clock starts anew, then the next arrow, and the string comes back
         const pull = !aims ? 0 : st < .03 ? 1 - st / .03 : sm(.46, .86, st), fetch = !aims ? 0 : sm(.08, .24, st) * (1 - sm(.32, .46, st)), kick = aims && st < .10 ? A * (1 - st / .10) : 0;
         // The arms go with the feet, each forward with the foot of the other side. (The first figures
@@ -159,13 +171,22 @@
         const hold = (to, R, slide = 0, s = 1) => X(at(...to), X(R, at(-GRIP[0] * s, -GRIP[1] - slide, -GRIP[2])));
         // the line of a shot, past his chest: how far before him, how far along it, how high
         const along = (off, far, y) => [far * Math.sin(turn) - off * Math.cos(turn), y, far * Math.cos(turn) + off * Math.sin(turn)];
-        const lvl = shoots ? 0 : Math.max(A, sm(.15, .8, c)), calm = 1 - A;
+        const lvl = shoots || prays ? 0 : works ? 1 : Math.max(A, sm(.15, .8, c)), calm = 1 - A;
         if (held === 'pilum' || held === 'lance') {                              // carried upright, its point a little outwards, clear of the crest; levelled in a charge and for the thrust
             const arm = turnArm(-1, -mix((wear.mount ? 1.02 : .74) + swing, .55 - draw * .95 + hit * .75 + .06 * arms * calm, lvl), -.10 * lvl), h = on(arm);
             m.armR = X(body, arm);
             m.pilum = X(body, hold([h[0] - (1 - lvl) * 3, h[1], h[2] + (1 - lvl) * 14], X(m3.rotationY(lvl * -.03), X(m3.rotationZ(wear.mount ? 0 : .08 * (1 - lvl)), m3.rotationX(mix(.05 - swing * .5 - lean, 1.50 - lean * .8 - hit * .10, lvl)))), mix(wear.mount ? -18 : 0, 34, lvl)));
-        } else if (held === 'sword' || held === 'club') {    // hangs from the hand; goes up in a charge, over the shoulder, and comes down
-            const heavy = held === 'club' ? 1 : 0, up = 1.55 - .10 * A + draw * (.95 + .15 * heavy) - hit * .80 + .06 * arms * calm, arm = turnArm(-1, -mix(.42 + swing * 1.6, up, lvl), mix(.02, -.16, lvl));
+        } else if (prays) {                                                       // his staff walks along upright; healing, or cursing, he lifts it and the other hand
+            const bless = o.anim === 'channel' ? 1 : 0, s = Math.sin(t * 2 + ph), arm = turnArm(-1, -mix(.62 + swing * .6, 1.32 + .07 * s, bless), mix(0, -.12, bless)), h = on(arm);
+            m.armR = X(body, arm);
+            m.pilum = X(body, hold([h[0] - 2, h[1], h[2] + 10], X(m3.rotationZ(.06), m3.rotationX(mix(.04 - swing * .5 - lean, .10 + .04 * s, bless))), mix(-6, 4, bless)));
+            m.armL = X(body, turnArm(1, -mix(.20 - (.16 + .22 * g) * w * arms * 1.4, 1.55 - .08 * s, bless), mix(.02, .22, bless)));
+        } else if (held === 'sling') {                                            // hangs open from the hand; whirls beside the head and lets go with the damage
+            const [a, p] = st != null ? EngineUnits.slingAngles(st) : [0, 0], arm = turnArm(-1, mix(-(.30 + swing * 1.8), a * .95, A), mix(.03, -.10, A));
+            m.armR = X(body, arm);
+            m.held = X(body, hold(on(arm), X(m3.rotationZ(mix(.10, 0, A)), m3.rotationX(PI + mix(.25 * swing * 4 + .06 * breath - lean, p + (a > -1.3 ? 0 : .15), A)))));
+        } else if (held in CLUBS) {    // hangs from the hand; goes up in a charge, over the shoulder, and comes down
+            const heavy = CLUBS[held], up = 1.55 - .10 * A + draw * (.95 + .15 * heavy) - hit * .80 + .06 * arms * calm, arm = turnArm(-1, -mix(.42 + swing * 1.6, up, lvl), mix(.02, -.16, lvl));
             m.armR = X(body, arm);
             m.held = X(body, hold(on(arm), X(m3.rotationZ(mix(.20, -.10, lvl)), m3.rotationX(mix(2.35 - .30 * heavy + swing, .55 - draw * .95 + hit * 1.35, lvl)))));
         } else if (bow) {
@@ -194,7 +215,8 @@
         if (wear.shield) {                                    // the shield arm
             m.armL = X(body, turnArm(1, -(.42 - .05 * w * arms + guard * .22 + .02 * breath), 0));
             m.shield = X(body, X(at(-guard * 5, 6 + guard * 5, guard * 6 - 2 * w * arms), about(X(m3.rotationY(-guard * .30), m3.rotationX(-lean * .6 + .025 * w * arms)), 78 + F.MAN.shield[0], 100, 60 + F.MAN.shield[2])));
-        } else if (wear.mount) m.armL = X(body, reach(m3, 1, [38, 104, 54], SHOULDER, HAND));                  // the reins
+        } else if (prays) { /* both hands are at it, above */ }
+        else if (wear.mount) m.armL = X(body, reach(m3, 1, [38, 104, 54], SHOULDER, HAND));                  // the reins
         else if (!shoots) m.armL = X(body, turnArm(1, -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)));
         if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = (F.CAPE.z + F.MAN.cape) * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
         return { mats: m, bob, pitch: 0 };
@@ -209,19 +231,20 @@
         joints: { F: { fz: L.F.fetlock * U, toe: L.F.toe * U, front: .52, sign: 1 }, B: { fz: L.B.fetlock * U, toe: L.B.toe * U, front: .46, sign: -1 } } };
     const LIMBS = ['leg', 'shin', 'foot'].flatMap(n => ['FL', 'FR', 'BL', 'BR'].map(k => n + k));
     const onHorse = (key, m3, t, ph, o, cape) => {
-        const H = F.H, [up, back] = F.SEAT, w = o.stepWeight ?? 0, at = o.horsePhase ?? ph / (2 * PI), b = 2 * PI * at, v = o.going || 6;
+        const H = F.H, cart = WHO[key].cart, [up, back] = F.seatOf(WHO[key]), w = o.stepWeight ?? 0, at = o.horsePhase ?? ph / (2 * PI), b = 2 * PI * at, v = o.going || 6;
         const G = EngineUnits.horseStride(o.gait ?? 0, v / K), { W, T, C, L: R } = G, run = C + R, c = cl(o.charge || 0), still = 1 - w, m = {};
         G.cycle = E.cycle(v) / K; G.contact = Math.max(G.contact, .60 * W + .42 * T + .32 * C + .25 * R);     // so short a leg would hardly touch the ground
         const put = (x, y, z) => m3.translation(x * S, y * S, z * S), about = (R, y, z) => m3.rotateAround(R, 0, y * S, z * S), X = m3.multiply;
         if (cape) { cape[4] = .50 + cape[4] * .5; cape[5] = .34 + cape[5] * .4; }
         const hang = () => { if (cape) { cape[0] = (F.CAPE.y + up + F.RIDER.cape[0]) * S; cape[1] = (F.CAPE.z + back + F.RIDER.cape[1]) * S; cape[2] = F.CAPE.L * S; } };
-        if (o.far) { hang(); return { mats: cape ? { cape } : {}, bob: w * EngineUnits.horseLift(G, b)[0] * K, pitch: 0 }; }
+        if (o.far) { hang(); return { mats: cape ? { cape } : {}, bob: cart ? 0 : w * EngineUnits.horseLift(G, b)[0] * K, pitch: 0 }; }
         let bob = 0, pitch = 0;
         const one = m3.translation(0, 0, 0);
-        if (w > 0) { ({ bob, pitch } = EngineUnits.horseGait(m3, m, at, G, false, w, PONY)); bob *= K; for (const n of LIMBS) for (const i of [12, 13, 14]) m[n][i] *= K; }
+        if (w > 0) { ({ bob, pitch } = EngineUnits.horseGait(m3, m, at, G, !!cart, w, PONY)); bob *= K; for (const n of LIMBS) for (const i of [12, 13, 14]) m[n][i] *= K; }
         else for (const n of LIMBS) m[n] = one;
         // In a quick turn it goes light in front and swings round on its hind legs.
-        pitch -= .13 * (o.hop || 0); bob += 5 * S * (o.hop || 0);
+        if (!cart) { pitch -= .13 * (o.hop || 0); bob += 5 * S * (o.hop || 0); }
+        else { const r = F.CART.R * H; m.wheels = about(m3.rotationX((o.stride || 0) / (r * S)), r, F.CART.AXLE * H); }
         // The trunk rocks as a whole (pitch, which the renderer applies). The neck is low and nods at
         // a walk, is held up and still at a trot, and reaches out once a stride at a gallop.
         m.horse = one;
@@ -229,7 +252,7 @@
         m.poll = about(X(m3.rotationY(.05 * Math.sin(t * .6 + ph * 2) * still), m3.rotationX(nod)), L.up(135), 62 * H);
         m.tail = about(X(m3.rotationZ(.05 * Math.sin(t * 1.3 + ph) * still + w * (W * .09 + T * .07 + run * .04) * Math.sin(b - .8)), m3.rotationX(w * (W * .05 + T * (.20 + .04 * Math.sin(2 * b - 1)) + run * (.42 + .06 * Math.sin(b - 1))))), L.up(162), -94 * H);
         // The rider gives with the stride and leans into a canter; most of the rocking he evens out.
-        const sit = w * (T * .05 + C * .10 + R * .19) + w * run * .025 * Math.sin(b - 1.6), man = onFoot(key, m3, t, ph, { ...o, sit }, cape).mats;
+        const sit = cart ? w * (.04 + .06 * run) : w * (T * .05 + C * .10 + R * .19) + w * run * .025 * Math.sin(b - 1.6), man = onFoot(key, m3, t, ph, { ...o, sit }, cape).mats;
         const seat = X(about(X(m3.rotationZ(w * (W * .030 + T * .012) * Math.sin(b - .3)), m3.rotationX(-pitch * 1.2)), up + 55, back), put(0, up - bob / S * .45, back)), rest = put(0, -up, -back);
         for (const k in man) if (k !== 'cape') m[k] = X(seat, X(man[k], rest));
         if (cape) { hang(); m.cape = cape; }
@@ -292,12 +315,12 @@
     E.face = (key, ph) => {
         const mine = Math.floor(ph * 7.31 % 3 + 3) % 3;
         return once(key + 'face' + mine, () => {
-            const A = F.SHEETS[peopleOf(key)], bare = F.build(.34, key).find(g => g.bone === 'calm').chart.endsWith('.bare') ? '.bare' : '', R = n => A.rects[n + bare], [x, y, w, h] = R('calm');
+            const A = F.SHEETS[peopleOf(key)], bare = F.build(.34, key).find(g => g.bone === 'calm').chart.slice(4), R = n => A.rects[n + bare], [x, y, w, h] = R('calm');
             const to = n => { const r = R(n); return [(r[0] - x) / A.W, (r[1] - y) / A.H]; };
             return { at: [x / A.W, y / A.H, (x + w) / A.W, (y + h) / A.H], to: [...to(['calm', 'calm2', 'calm3'][mine]), ...to('fight')] };
         });
     };
-    E.barY = key => WHO[key].mount ? 2.95 : 2.25;
+    E.barY = key => WHO[key].cart ? 3.2 : WHO[key].mount ? 2.95 : 2.25;
 
     // ---- the painting ---------------------------------------------------------------------------
     // One picture a people, fetched when the first of them is put on the map. Until it is there, a
@@ -325,5 +348,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1532;
+    E.VERSION = 1535;
 })();

@@ -1,7 +1,7 @@
-# The cards' own painting, laid on the figures' sheet (units/roman.webp).
+# The cards' own painting, laid on the figures' sheets (units/<people>.webp).
 #
 #   node tools/figures/export.cjs <work folder>
-#   python tools/figures/bake.py <folder with the cards> <work folder> [part k n | chart,chart]
+#   python tools/figures/bake.py <folder with the cards> <work folder> <people> [part k n | chart,chart]
 #
 # The cards themselves are not in the repository. Every chart of the sheet is filled from the four
 # views of its unit's card: what no view shows is laid by hand (OWN) or filled from what lies next
@@ -9,9 +9,9 @@
 # every n-th chart, so that several can run at once; "join n" puts them together.
 import json,os,sys,numpy as np
 from PIL import Image,ImageDraw,ImageFilter
-D=sys.argv[2].rstrip('/\\')+'/'; C=sys.argv[1].rstrip('/\\')+'/'; HERE=os.path.dirname(os.path.abspath(__file__))+'/'; ARGS=sys.argv[3:]
+D=sys.argv[2].rstrip('/\\')+'/'; C=sys.argv[1].rstrip('/\\')+'/'; HERE=os.path.dirname(os.path.abspath(__file__))+'/'; PEOPLE=sys.argv[3]; ARGS=sys.argv[4:]
 GY=490.5; U=3                                                    # the card three times as fine: soft, not blocky
-J0=json.load(open(D+'fig.json')); A=J0['atlas']; W,H=A['W'],A['H']; R=A['rects']
+J0=json.load(open(D+PEOPLE+'.json')); A=J0['atlas']; W,H=A['W'],A['H']; R=A['rects']
 def card(n): return Image.open(C+n+'.png').convert('RGB')
 def fine(im): return np.asarray(im.resize((im.width*U,im.height*U),Image.BICUBIC).filter(ImageFilter.UnsharpMask(2.2,70,0)),np.float32)/255
 leg=card('Romans/ROM-05_legionary'); cha=card('Romans/ROM-04_champion'); hop=card('Greeks/GRE-05_hoplite')
@@ -63,15 +63,23 @@ def sister(a,look,brow,flat,wide):                               # the same face
 A_=sister(H_,(-4.5,4.5),3.2,.35,.88); B_=sister(H_,(-6,2.5),2.4,.75,.78)
 # each card: how many of its pixels make one of the figure's, its ground, and the middle of its four views
 CARDS={'legionary':(1.0,490.5,(259.7,543.3,834.,1132.)),'militia':(.99,477,(248,537,843,1144)),'warrior':(1.075,483,(244,535,827,1132)),'champion':(1.03,490,(243,533,821,1132)),
- 'archer':(.985,485.5,(244,533,834,1144)),'crossbowman':(.945,478,(241,533,834,1144)),'elite_archer':(1.05,496,(239,538,821,1138)),'engineer':(.91,476,(257,554,828,1130)),'equites':(.66,462,(242.5,543,839,1143))}
+ 'archer':(.985,485.5,(244,533,834,1144)),'crossbowman':(.945,478,(241,533,834,1144)),'elite_archer':(1.05,496,(239,538,821,1138)),'equites':(.66,462,(242.5,543,839,1143))}
 FILES={'legionary':'ROM-05_legionary','militia':'ROM-02_militia','warrior':'ROM-03_warrior','champion':'ROM-04_champion','archer':'ROM-06_archer','crossbowman':'ROM-07_crossbowman','elite_archer':'ROM-08_elite_archer','engineer':'ROM-12_engineer','equites':'ROM-11_equites'}
+# From here on every card in its own pixels, as output of a ruler laid on it: x from the middle of a view, y from the ground.
+for n_,f_,g_,c_ in (('worker','ROM-01_worker',490,(219.5,520,844.5,1142)),('engineer','ROM-12_engineer',480,(254.5,537.5,841.5,1127.5)),('priest','ROM-13_priest',489,(234.5,518.5,811.5,1125.5)),('scout_cavalry','ROM-09_scout_cavalry',462,(238.5,541.5,840.5,1141.5)),('heavy_cavalry','ROM-10_heavy_cavalry',470,(244,537,835,1144.5)),
+ ('e.worker','EGY-01_worker',490,(213,513,837,1143.5)),('e.militia','EGY-02_militia',482,(213.5,519.5,845.5,1139.5)),('e.warrior','EGY-03_warrior',487,(220.5,519,829,1135.5)),('e.champion','EGY-04_champion',491,(229.5,524.5,820,1132)),('e.crossbowman','EGY-06_crossbowman',480,(234,511.5,823,1128.5)),('e.elite_archer','EGY-07_elite_archer',500,(234,523.5,815,1123)),
+ ('e.slinger','EGY-08_slinger',494,(222.5,518.5,830.5,1139)),('e.scout_cavalry','EGY-09_scout_cavalry',467,(246.5,528,823,1130.5)),('e.horse_carriage','EGY-10_horse_carriage',473,(241.5,503,829.5,1134.5)),('e.engineer','EGY-11_engineer',493,(235,517,838.5,1135)),('e.priest','EGY-12_priest',493,(231,528,828,1134))): CARDS[n_]=(1.,g_,c_); FILES[n_]=f_
+# The ponies are drawn as the equites' is, so that his measures fit them all; only their heads, and the chariot's legs, stand elsewhere. How far, along and up:
+for n_,to in (('scout_cavalry',dict(eq=(1,0),head=(-1,1))),('heavy_cavalry',dict(eq=(-3,0),head=(-17,-3))),('e.scout_cavalry',dict(eq=(-2,0),head=(-11,7))),('e.horse_carriage',dict(eq=(-40,0),head=(-32,19),front=(-40.3,0),hind=(-68.4,0)))):
+    for w_,(dx,dy) in to.items(): k_,g_,c_=CARDS[n_]; CARDS[n_+'.'+w_]=(.66,g_-4-dy,(c_[0]+(5 if 'carr' in n_ else 0),c_[1]+6.5+dx,c_[2]-6.5-dx,c_[3]+(6 if 'carr' in n_ else 0))); FILES[n_+'.'+w_]=FILES[n_]
 V={'legionary:G':(fine(hop),259.7,GY,1.),'H':(H_,210.,330.,1.),'A':(A_,210.,330.,1.),'B2':(B_,210.,330.,1.),'W':(W_,210.,330.,1.)}; CUR='legionary'; _f={}
 def view_(v):
     if v in V: return V[v]
     c,w=v.split(':') if ':' in v else (CUR,v)
     if c+':'+w not in V:
-        if c not in _f: _f[c]=fine(card('Romans/'+FILES[c]))
-        k,g,cx=CARDS[c]; V[c+':'+w]=(_f[c],cx['FLRB'.index(w)],g,k)
+        f=FILES[c]
+        if f not in _f: _f[f]=fine(card(('Romans/' if f[0]=='R' else 'Egyptians/')+f))
+        k,g,cx=CARDS[c]; V[c+':'+w]=(_f[f],cx['FLRB'.index(w)],g,k)
     return V[c+':'+w]
 def take(v,x,y):
     a,cx,gy,k=view_(v); x,y=np.broadcast_arrays(np.asarray(x,np.float32),np.asarray(y,np.float32)); fx=(cx+x*k)*U-.5; fy=(gy-y*k)*U-.5; x0=np.clip(np.floor(fx).astype(int),0,a.shape[1]-2); y0=np.clip(np.floor(fy).astype(int),0,a.shape[0]-2); u=np.clip(fx-x0,0,1)[...,None]; w=np.clip(fy-y0,0,1)[...,None]
@@ -96,7 +104,7 @@ def tri(buf,pts,vals,put):
     X,Y=np.meshgrid(np.arange(x0,x1+1)+.5,np.arange(y0,y1+1)+.5); l0=((b[1]-c[1])*(X-c[0])+(c[0]-b[0])*(Y-c[1]))/den; l1=((c[1]-a[1])*(X-c[0])+(a[0]-c[0])*(Y-c[1]))/den; l2=1-l0-l1; k=(l0>=put)&(l1>=put)&(l2>=put)
     if k.any(): return (Y[k]-.5).astype(int),(X[k]-.5).astype(int),np.stack([l0[k],l1[k],l2[k]],-1)@vals
 J=J0['units'][0]; Z={}
-for n in 'FBRL':                                                   # what hides what, seen from each side
+for n in 'FBRL' if PEOPLE=='roman' else '':                        # what hides what, seen from each side: for the pieces the legionary's own views fill
     z=np.full((360,300),-1e9,np.float32); o=np.full((360,300),-1,np.int16)
     for i,g in enumerate(J['parts']):
         if g['noocc']: continue
@@ -216,6 +224,7 @@ def legs(front,cxf,back,cxb,hf=25,yk=1.0):
     return f_
 def eagle(pos,g,q,p):
     t=ip(p,[0,1],[.02,.98]); s=np.abs(q-.5)*2; yy=157+(16-157)*t; c=ip(t,[0,.4,1],[79,90.4,93]); l=54+t*8; X=c-(c-l)*s; out=take('champion:F',X,yy); r=c+(s*(q>.5))*16; m=(step(q,.49,.51)*step(yy,112,116)*step(-yy,-140,-136)*step(-s,-.40,-.32)); return out*(1-m[...,None])+take('champion:F',c+s*16,yy)*m[...,None]
+LEGION={'legionary','warrior','champion','militia','archer','crossbowman','elite_archer','equites'}
 OWN=dict(vest=vest,belt=belt,hem=hem,shirt=shirt,hair=hair,cap=cap,boot=legs('militia',-41,'militia',42),greave=legs('champion',-38,'warrior',34,22),**{'vest.archer':vestA,'vest.cross':vestX,'hem.archer':hemA,'hem.cross':hemX,'plate.br':plateB,'plate.lion':plateL,'plate.belt':plateE,'skirt.br':skirtB,
  'arm.red':sleeve('red'),'arm.cream':sleeve('cream'),'arm.bracer':sleeve('bracer'),'arm.elite':sleeve('elite'),'bowl.br':bowlB,'band.br':bandof('warrior',([0,28,45],[252,249,242]),(233,.335),5),'band.gilt':bandof('champion',([0,22,40],[256,254,247]),(236,.50),7),'band.laurel':bandof('elite_archer',([0,28,42],[258,257,249]),(249,.36),11),
  'cheek.br':cheekof('warrior',[170,195,205,220],[-35,-37,-24,-13],[-6,0,4]+[4]),'cheek.gilt':cheekof('champion',[181,205,215,229],[-41,-44,-34,-22],[-10,-3,-1,0]),'guard.br':guardB,'shield.eagle':eagle},
@@ -265,6 +274,185 @@ def hemS(pos,g,q,p):
 def knee(pos,g,q,p): return take('legionary:B',88+8*fold(q*4),84+20*p)
 OWN.update({'trunk':coat,'neck':coat,'legF':hoofs(70,[0,21,36,128],[0,20,35,106]),'legB':hoofs(-71,[0,21,35,140],[0,20,35,118]),'mane':hairs(0,0),'tail':hairs(0,0),'saddle':saddle,'strap':strap,'plate.scale':plateS,'hem.scale':hemS,'knee':knee})
 
+# ---- the workers, engineers, priests and riders, and the Egyptians. Places on their cards are in the card's own pixels.
+def cool(c): h,s,v=hsv(c); return np.maximum(step(h,150,160),step(-h,100,112))*step(s,.26,.38)*step(v,.10,.18)
+def ruddy(c): h,s,v=hsv(c); return step(-np.abs(h-2),-19,-11)*step(s,.5,.66)
+def patch(view,x0,x1,y0,y1): return lambda l,t:take(view,x0+(x1-x0)*fold(l/(x1-x0)),y0+(y1-y0)*fold(t/(y1-y0)))          # a clean piece of cloth or metal, laid on as often as it takes
+def gilt(w,l): return take('legionary:F',37.3+3.4*(1-np.cos(2*np.pi*np.clip(w,0,1)))/2,22+140*fold(l/140))*np.array([1.06,.92,.62])*(.62+.55*np.sin(np.pi*np.clip(w,.04,.96)))[...,None]
+redcloth=patch('warrior:B',-30,30,62,82); LINEN=lambda l,t:take('e.worker:B',-58+116*fold(l/116),69+6*fold(t/40)); PLEATS=patch('e.warrior:B',-70,70,50,79); CREAM=patch('priest:B',-60,40,72,108); BLUE=patch('e.militia:B',-25,45,196,205); TAN=patch('e.militia:B',-25,45,214,222); HIDE=patch('militia:B',-34,34,112,146); BROWN=patch('e.engineer:F',-48,-36,63,100); WOODY=patch('legionary:B',84,95,82,114)
+def turn_(pos): a=np.arctan2(pos[...,0],pos[...,2]); return a,np.degrees(np.abs(a)),np.where(a<0,-1.,1.)
+def mixof(m,a,b): return a*(1-m[...,None])+b*m[...,None]
+def mop(pos,g,q,p):
+    f,s,x=way(pos); X=x*58*np.sqrt(np.clip(1-p**2.2,0,1)); c=take('worker:B',s*X*.95-2,250+45*p); h,s_,v=hsv(c); return fillin(c,(v<.62)&~((h>50)&(h<170)&(s_>.22)))*.62
+def headband(pos,g,q,p):
+    a,f,s=turn_(pos); o=(p-.5)*23; dx=62*np.sin(np.radians(np.minimum(f,60))); fr=take('worker:F',25+s*dx,273-.0038*dx*dx+o); x=ip(f,[30,175],[-34,86]); sd=take('worker:L',x,ip(x,[-30,0,40,80,90],[277.5,270,250,226,220])+o); return mixof(step(f,36,48),fr,sd)
+def headcloth(pos,g,q,p):
+    a,f,s=turn_(pos); x=ip(f,[20,175],[-18,92]); c=take('e.slinger:L',x,ip(x,[-22,0,40,80,95],[299,296,289,274,266])+(p-.5)*23); return c,np.ones_like(q)
+def browgilt(pos,g,q,p):
+    return gilt(p,q*440)*(1-.30*step(-np.abs(np.abs(p-.5)-.30),-.06,-.01))[...,None]
+def browinlay(pos,g,q,p):
+    a,f,s=turn_(pos); x=-50+100*fold(a*72/100+.5); return take('e.priest:B',x,276+.0046*x*x+(p-.5)*33)
+def capLinen(view,y0,y1,wd):
+    def f_(pos,g,q,p): f,s,x=way(pos); X=x*wd*np.sqrt(np.clip(1-p**2,0,1)); return take(view,s*X,y0+(y1-y0)*p)
+    return f_
+# the striped headcloths: across beside the face, down the back
+def bars(k,l,dark=1.,light=None):
+    i=np.floor(k); e=k-i; blue=(i%2==1); c=np.where(blue[...,None],BLUE(l,e*13.4)*dark,TAN(l,e*10.5) if light is None else light(l,e)); red=blue*1.; d=np.minimum(e,1-e); return c*(1-.42*step(-d,-.11,-.02))[...,None],red
+def teals(l,e): return BLUE(l+20,e*13.4)*1.9
+def nemes_(kind):
+    dark={'teal':1.,'stripe':1.,'gold':.80,'blue':.78}[kind]
+    def f_(pos,g,q,p):
+        y=pos[...,1]; b=np.degrees(np.arctan2(pos[...,0],-pos[...,2]-4)); B=np.abs(b); side,rs=bars((y-172)/11.5+(.35 if kind=='teal' else .15),b*1.2,dark)
+        if kind=='teal': c,red=side,rs; seam=-9.
+        else:
+            back,rb=bars(b/9.5+.5+(1 if kind!='gold' else 0),y,dark,teals if kind=='blue' else None)
+            if kind=='blue': rb=np.ones_like(rb)
+            m=(B<53)*1.; c=mixof(m,side,back); red=rs*(1-m)+rb*m; seam=53.
+        c=c*(1-.55*step(-np.abs(B-seam),-2.6,-.4))[...,None]; low=step(p,.905,.925); c=mixof(low,c,gilt((p-.92)/.08,b*1.3)); return c*(1-.5*step(-np.abs(p-.912),-.012,-.002))[...,None],red*(1-low)
+    return f_
+def crown_(kind):
+    def f_(pos,g,q,p):
+        dark={'teal':1.,'stripe':1.,'gold':.80,'blue':.78}[kind]; c,red=bars((pos[...,1]-.3*pos[...,2])/12.5 if kind=='teal' else pos[...,0]/12.5+1.5,pos[...,2]+p*30,dark,teals if kind=='blue' else None); return c*(.80+.28*step(pos[...,1],240,285))[...,None],np.ones_like(red) if kind=='blue' else red
+    return f_
+def veil(pos,g,q,p):
+    b=np.degrees(np.arctan2(pos[...,0],-pos[...,2]-4)); B=np.abs(b); y=pos[...,1]; back=take('e.priest:B',b*.92,ip(y,[166,232],[181,256])); side=take('e.priest:L',ip(B,[60,118],[44,-12]),ip(y,[178,238],[207,268])); return mixof(step(B,62,80),back,side)
+def hood(pos,g,q,p):
+    x,y,z=pos[...,0],pos[...,1],pos[...,2]; h0,h1=g['hem']; b=np.arctan2(x,-(z+22)); Y=ip(y,[150,285],[199,302]); c=take('priest:B',(-52+104*fold(b*66/104+.5))*ip(Y,[262,302],[1,.42]),Y)
+    l=np.arctan2(x,y-219)*68; t=(p-h0)/(h1-h0); band=((t>0)&(t<1)); r=redcloth(l,t*20); c=np.where(band[...,None],r*(1-.35*step(np.abs(t-.5),.36,.5))[...,None],c); c=np.where((t<=0)[...,None],CREAM(l,p*40)*.62,c); return c*(1-.35*step(-t,-1.35,-1.)*(t>1))[...,None],band*1.
+# collars of coloured stones between gilt rims
+def stones(k,t,l):
+    e=k-np.floor(k); i=np.floor(k)%3; gold=e>.66; d=np.minimum(np.minimum(e,np.abs(e-.66)),1-e); c=BLUE(l,e*13)*np.choose(i.astype(int),[1.25,.95,1.55])[...,None]; c=np.where(gold[...,None],gilt((e-.66)/.34,t*30+l),c); return c*(1-.5*step(-d,-.055,-.01))[...,None],(~gold)*1.
+def collar_(rows,n):
+    def f_(pos,g,q,p):
+        a=q*2*np.pi; l=a*70; c=gilt(p*9%1,l); red=np.zeros_like(p)
+        for i,(t0,t1) in enumerate(rows):
+            t=(p-t0)/(t1-t0); s,r=stones(q*n+i*.33,t,l); m=(t>0)&(t<1); s=s*(1-.45*step(np.abs(t-.5),.38,.5))[...,None]; c=np.where(m[...,None],s,c); red=np.where(m,r,red)
+            for e in(t0,t1): c=c*(1-.45*step(-np.abs(p-e),-.022,-.004))[...,None]
+        return c*(1-.35*step(-p,-.10,0))[...,None],red
+    return f_
+# ---- trunks and hems
+def wrapof(card_,cx,wf,wb,yf,yb,fig=(91,168)):
+    def f_(pos,g,q,p): f,s,x=way(pos); y=pos[...,1]; return both(f,take(card_+':F',cx+s*x*wf,ip(y,fig,yf)),take(card_+':B',-s*x*wb,ip(y,fig,yb)))
+    return f_
+def shirt(pos,g,q,p):                                            # the opening at his throat is linen here, not wood: between a short trunk and a big head wood looks like a beard
+    c=wrapof('worker',25,44,52,(118,166),(115,163))(pos,g,q,p); h,s,v=hsv(c); m=step(-np.abs(h-31),-13,-8)*step(s,.44,.54)*(pos[...,2]>0)*step(pos[...,1],108,114); x,y=np.abs(pos[...,0]),pos[...,1]; m=(m>0)|((h>25)&(s<.5)&(v>.55)); m=np.asarray(Image.fromarray((m*255*(pos[...,2]>0)*(x<46)).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.2)),np.float32)/255
+    l=np.arctan2(pos[...,0],pos[...,2])*62; v_=(y-128)*.62-x; c=mixof(m,c,redcloth(l,y)); return mixof(step(v_,-.8,.8)*(pos[...,2]>0),c,LINEN(l,y)*.96)*(1-.45*step(-np.abs(v_),-3.4,-.6)*(pos[...,2]>0)*(y>126))[...,None]
+def linen(pos,g,q,p): return LINEN(np.arctan2(pos[...,0],pos[...,2])*62,pos[...,1]),np.zeros_like(p)
+def tunicS(pos,g,q,p):
+    x,y=pos[...,0],pos[...,1]; f,s,_=way(pos); c=wrapof('e.slinger',18,50,52,(130,194),(130,190))(pos,g,q,p); return c
+def hemof(card_,x0,x1,y0,y1,fig=(43.5,80)):
+    def f_(pos,g,q,p): l=np.arctan2(pos[...,0],pos[...,2])*70; w=x1-x0; return take(card_+':B',x0+w*fold(l/w+.5),ip(pos[...,1],fig,(y0,y1)))
+    return f_
+def hemlinen(pos,g,q,p):
+    l=np.arctan2(pos[...,0],pos[...,2])*70; c=take('e.engineer:B',18+56*fold(l/56),ip(pos[...,1],[43.5,80],[35,74])); return c,np.zeros_like(p)
+def hemkilt(pos,g,q,p):
+    l=np.arctan2(pos[...,0],pos[...,2])*70; return PLEATS(l,pos[...,1]-46)*1.02,np.zeros_like(p)
+def hemscout(pos,g,q,p):
+    y=pos[...,1]; l=np.arctan2(pos[...,0],pos[...,2])*70; c=LINEN(l,y)*1.05; r=np.maximum((np.abs(y-49.5)<1.9),(np.abs(y-55.5)<1.3)); return np.where(r[...,None],redcloth(l,y)*1.1,c),r*1.
+def apron(pos,g,q,p):
+    f,s,x=way(pos); y=pos[...,1]; fr=take('engineer:F',4+s*x*44,ip(y,[86,160],[82,143])); m=step(f,58,66); return mixof(m,fr,HIDE(f*s*1.1,y)*.95),np.zeros_like(p)
+def hemapron(pos,g,q,p):
+    f,s,x=way(pos); y=pos[...,1]; l=s*f*1.22; r=redcloth(l,y)*(1-.3*step(-y,-50,-44))[...,None]; st=np.abs(y-51)<2.6; r=np.where(st[...,None],CREAM(l,y)*1.02,r); lea=BROWN(l,y*1.0)*1.05; lea=lea*(1-.40*step(-np.abs(f-56),-2.5,-.5)-.25*step(-y,-47,-44.5))[...,None]; m=(f<57)*1.
+    return mixof(m,r,lea),(1-m)*(~st)
+def aprone(pos,g,q,p):
+    f,s,x=way(pos); y=pos[...,1]; c=take('e.militia:F',22+s*(8+x*32),ip(y,[91,150],[113,150])); c=mixof(step(f,86,94),c,take('e.militia:B',-s*(6+x*42),ip(y,[91,150],[112,150]))); return c*1.05,np.zeros_like(p)
+def gscale(pos,g,q,p):
+    a=np.arctan2(pos[...,0],pos[...,2]); s=scale(a*62.0,pos[...,1]+3,16.2,12.)[...,0]/.735; return np.stack([.97*s+.02,.60*s**1.15,.14*s**1.5],-1),np.zeros_like(p)
+def robeT(pos,g,q,p):
+    x,y=pos[...,0],pos[...,1]; f,s,_=way(pos); yc=24+(y-21)*1.03; fr=take('priest:F',17+np.where(x>0,x*.74,x),np.maximum(yc,30.5))
+    h_,s_,v_=hsv(fr); bad=(step(-np.abs(h_-27),-7,-4)*step(s_,.50,.58)*step(v_,.55,.62)*(yc>62)*(yc<148)); fr=np.where((bad>.5)[...,None],CREAM(x,y)*.92,fr)
+    return mixof(step(f,40,52),fr,take('priest:B',20-np.abs(-x*1.02-20),np.maximum(yc+2,33)))
+def robeL(pos,g,q,p):
+    l=np.arctan2(pos[...,0],pos[...,2])*70; return take('e.priest:B',-41+82*fold(l/82+.5),ip(pos[...,1],[21,48,60,120,170],[29,60,66,118,134]))
+def quilt(pos,g,q,p):
+    a=np.arctan2(pos[...,0],pos[...,2]); l=a*60; return take('e.crossbowman:B',-6+61*fold(l/61+.2),ip(pos[...,1],[91,168],[118,172])),np.zeros_like(p)
+def furcollar(pos,g,q,p):
+    f,s,x=way(pos); return take('heavy_cavalry:B',s*x*43,ip(np.clip((p-.06)/.80,0,1),[0,.2,1],[197,190,164]))*1.03,np.zeros_like(p)
+def rolls(pos,g,q,p):
+    f,s,x=way(pos); return take('priest:B',s*x*66,ip(np.clip((p-.06)/.84,0,1),[0,1],[206,150]))*1.02
+def mantle(pos,g,q,p):
+    f,s,x=way(pos); X=s*x*82; lo=121+.0052*X*X; t=np.clip((p-.06)/.86,0,1); return take('e.warrior:B',X,184+(lo-184)*t)*1.02
+# ---- arms
+def cab(pos,g,q,p):                                            # the sun of its back, once behind and once on either side
+    y=pos[...,1]/H_S; l=(q-.5)*520; c=patch('e.horse_carriage:B',-40,-27,74,82.5)(l*.66,y*.66)
+    for m_ in(-131,0,131): dx=(l-m_)*.66; c=mixof(step(-np.abs(dx),-41,-39.5),c,take('e.horse_carriage:B',dx,ip(y,[99,212],[74,128.5])))
+    return c
+def domegilt(pos,g,q,p): f,s,x=way(pos); return take('e.horse_carriage:B',s*x*24*np.sqrt(np.clip(1-p**2,0,1)),244.5+13*p)
+def bareskin(pos,g,q,p): a=2*np.pi*q; y=81+26*fold(p*2.05+.98); lo=ip(y,[79,85,95,105,118],[74,69,66,66,70]); hi=ip(y,[79,85,95,105,118],[88,93,96,95,88]); return take('legionary:B',(lo+hi)/2+(hi-lo)/2*np.sin(a),y)
+def sleeve2(kind):
+    def f_(pos,g,q,p):
+        w0,w1=g['hem']; l=q*165; wood=bareskin(pos,g,q,p); red=np.zeros_like(p); cloth=LINEN(l,p*90)*(1-.10*np.sin(q*2*np.pi*2)**2)[...,None]; ln=lambda x,w:(1-.45*step(-np.abs(p-x),-w,-w*.2))[...,None]
+        def bandat(c,red,a,b,mid='gem'):
+            t=(p-a)/(b-a); m=(t>0)&(t<1); g_=gilt(np.where(t<.3,t/.3,np.where(t>.7,(t-.7)/.3,.5)),l); core=(t>.28)&(t<.72)
+            if mid=='gem': s_,r_=stones(q*13,t,l)
+            elif mid=='seat': s_,r_=BLUE(l,t*13)*1.2,np.ones_like(p)
+            elif mid=='hide': s_,r_=HIDE(l,t*20)*.9,np.zeros_like(p)
+            else: s_,r_=g_,np.zeros_like(p)
+            u=np.where(core[...,None],s_,g_); u=u*(1-.4*step(-np.abs(t-.28),-.05,-.01)*(mid!='gold')-.4*step(-np.abs(t-.72),-.05,-.01)*(mid!='gold'))[...,None]
+            c=np.where(m[...,None],u,c)*ln(a,.022)*(1-.35*step(-(p-b),-.10,0)*(p>=b))[...,None]; return c,np.where(m&core,r_,red)
+        if kind in('linen','cuff','gilt','scout','nile'):
+            c=np.where((p<w1)[...,None],cloth,wood*(1-.45*step(-p,-w1-.06,-w1))[...,None]); c=np.where(((p>w0-.075)&(p<w1))[...,None],cloth*1.05*ln(w0-.075,.018),c)
+            if kind=='nile': c,red=bandat(c,red,w1-.02,w1+.22,'hide')
+            if kind=='cuff': c,red=bandat(c,red,w0-.10,w1+.03)
+            if kind=='gilt': c,red=bandat(c,red,w0-.11,w1+.12)
+            if kind=='scout':
+                for x_ in(w0-.13,w0-.055): m=np.abs(p-x_)<.017; c=np.where(m[...,None],redcloth(l,p*90)*1.1,c); red=np.where(m,1.,red)
+        elif kind=='band': c,red=bandat(wood,red,.30,.56,'hide')
+        elif kind=='bare': c,red=bandat(wood,red,.24,.40,'seat'); c,red=bandat(c,red,w1+.02,w1+.12,'gold')
+        else:                                                      # the wide sleeves of the priests: w0 where the border begins, w1 where the hand comes out
+            t=(p-w0)/(w1-w0); fo=.90+.13*np.sin(q*2*np.pi*7+p*9); c=(LINEN if kind=='robe' else CREAM)(l,p*110)*fo[...,None]
+            if kind=='robe': c,red=bandat(c,red,w0+.02,w1-.055)
+            else: m=(p>w0+.10)&(p<w1-.05); c=np.where(m[...,None],redcloth(l,p*90)*(.80+.25*np.sin(q*2*np.pi*6)[...,None]**2),c); red=np.where(m,1.,red); m2=(p>w1-.09)&(p<w1-.045); c=np.where(m2[...,None],gilt((p-w1+.09)/.045,l),c)*ln(w0+.10,.02); red=np.where(m2,0.,red)
+            c=np.where((p>w1-.045)[...,None],c*.40,c); red=np.where(p>w1-.045,red*0,red); c=np.where((p>w1)[...,None],wood*(1-.55*step(-p,-w1-.09,-w1))[...,None],c)
+        return c,red
+    return f_
+def faceof(view,lo): # an old man's: the same face, its brows gone white
+    def f_(pos,g,q,p):
+        x,y=pos[...,0],pos[...,1]; c=take(view,x,y); v=c.max(-1); m=step(-v,-.56,-.40)*step(y,lo,lo+2.5)*step(-np.abs(x),-45,-42); m=np.asarray(Image.fromarray((np.clip(m,0,1)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)),np.float32)/255; return mixof(m,c,np.stack([.88*np.ones_like(v),.87*np.ones_like(v),.87*np.ones_like(v)],-1)*(.78+.55*np.clip(v,0,.45))[...,None])
+    return f_
+# ---- ponies in other coats
+def coatof(card_,spot,ref=1.):
+    def f_(pos,g,q,p):
+        x,y,z=-pos[...,2]/H_S,pos[...,1]/H_S,pos[...,2]/H_S; x0,x1,y0,y1=spot; c=take(card_,x0+(x1-x0)*fold(x/(x1-x0)),y0+(y1-y0)*fold(y/(y1-y0))); m=np.median(c,(0,1)); c=c*.6+m*.4; tr=g['name']=='trunk'
+        return c*(1-.30*step(-y,-92,-70)*tr+.05*step(y,130,165)*tr)[...,None]
+    return f_
+def hoofsof(card_,front,rows,high,zc):
+    base=hoofs(zc,rows,high)
+    def f_(pos,g,q,p):
+        y=ip(pos[...,1]/H_S,rows,high); a=(q*2-1)*np.pi; hz=ip(y,[0,18,20,24,36,45,60,80,100],[20,18,19,18,16,14.5,15,17,19]); hw=ip(y,[0,18,20,24,36,45,60,80,100],[18,16,17,16,14.5,13.5,14,15,15]); y=np.clip(y,1.5,84)
+        side=take(card_+front+':L',-zc-np.cos(a)*hz,y); e=card_+('.eq' if front!='.front' and front!='.hind' else front); f=take(e+':F',29+np.sin(a)*hw,np.clip(y,1.5,70)); r=take(e+':B',30-np.sin(a)*hw,np.clip(y,1.5,70)); m=step(np.abs(np.cos(a)),.45,.80)[...,None]
+        return side*(1-m)+np.where((np.cos(a)>0)[...,None],f,r)*m
+    return f_
+def hairsof(card_,light,k=1.):
+    def f_(pos,g,q,p):
+        x,y=-pos[...,2]/H_S,pos[...,1]/H_S; c=take(card_+('.head' if g['name']=='mane' else '.eq')+':L',x,y); h,s,v=hsv(c); ok=(v>.60)&(s<.47) if light else (v<.42); return fillin(c,ok)*(np.array([1.06,.98,.82]) if light else 1.)
+    return f_
+def saddleof(card_,xs,yf,yt):
+    def f_(pos,g,q,p):
+        x,y=-pos[...,2]/H_S,pos[...,1]/H_S; x=np.where(x<8.5,17-x,x); X=ip(x,[8.5,67],xs); Y=np.where(y<112,ip(y,[94,112],yf),ip(y,[112,171],yt)); return take(card_+':L',X,Y)
+    return f_
+def strapof(card_,a,b,h):
+    d=np.array(b,np.float32)-np.array(a,np.float32); n=np.array([-d[1],d[0]])/np.hypot(*d)
+    return lambda pos,g,q,p:take(card_+':L',a[0]+d[0]*q-n[0]*(p-.5)*2*h,a[1]+d[1]*q-n[1]*(p-.5)*2*h)
+def lames(pos,g,q,p):
+    V=g['hem']; c=steel(q*110,p*100)*1.02; e=np.minimum(np.abs(q-.045),99); l=q*110
+    for i in(1,3,5,7): t=(p-V[i]+.075)/.07; m=(t>0)&(t<1); c=np.where(m[...,None],gilt(t,l),c)*(1-.45*step(-np.abs(t),-.35,-.05))[...,None]
+    m=q<.085; c=np.where(m[...,None],gilt(q/.085,p*100),c)*(1-.45*step(-np.abs(q-.09),-.012,-.002))[...,None]
+    for i in(1,3,5,7):
+        for x_ in(.32,.60,.86): d=np.hypot((q-x_)*150,(p-V[i]+.15)*104); c=np.where((d<4.2)[...,None],take('legionary:F',88+9.5*np.clip((q-x_)*150/4.2,-1,1),95-14*np.clip((p-V[i]+.15)*104/4.2,-1,1)),c)
+    return c
+def chamfron(pos,g,q,p): x=pos[...,0]/H_S; return take('heavy_cavalry:F',np.sign(x+1e-6)*np.minimum(np.abs(x)*.62,21*np.ones_like(x)),164-52*p)
+def breastplate(pos,g,q,p):
+    x=ip(q,[0,1],[-76,-33]); return take('heavy_cavalry:L',x,ip(q,[0,1],[94,126])*(1-p)+ip(q,[0,.6,1],[51,74,98])*p)
+OWN2={'cab':cab,'dome.gilt':domegilt,'mop':mop,'headband':headband,'headcloth':headcloth,'brow.gilt':browgilt,'brow.inlay':browinlay,'cap.linen':capLinen('e.worker:B',258,306,50),'veil.top':capLinen('e.priest:B',303,331,50),**{'nemes.'+k:nemes_(k) for k in('teal','blue','gold','stripe')},**{'crown.'+k:crown_(k) for k in('teal','blue','gold','stripe')},'veil':veil,'hood':hood,
+ 'collar':collar_([(.17,.84)],40),'collar.broad':collar_([(.12,.42),(.53,.88)],44),'vest.worker':shirt,'hem.worker':hemof('worker',-70,30,44,88),'tunic':linen,'tunic.scout':linen,'hem.tri':hemof('e.worker',-50,72,40,78),'hem.scout':hemscout,'hem.linen':hemlinen,'hem.kilt':hemkilt,
+ 'vest.stud':wrapof('e.militia',22,42,48,(113,163),(112,152)),'hem.stud':hemof('e.militia',-66,70,43,86),'scale.gold':gscale,'tunic.sash':tunicS,'hem.slinger':hemof('e.slinger',-16,58,41,74),'vest.quilt':quilt,'hem.quilt':hemof('e.crossbowman',-68,66,42,92),'apron':apron,'hem.apron':hemapron,'apron.egypt':aprone,
+ 'robe.toga':robeT,'robe.lotus':robeL,'scarf.toga':rolls,'scarf.linen':mantle,'scarf.fur':furcollar,**{'arm.'+k:sleeve2(k) for k in('linen','nile','cuff','gilt','scout','band','bare','robe','toga')},'calm.old':faceof('H',231),'calm2.old':faceof('A',231),'calm3.old':faceof('B2',231),'fight.old':faceof('W',231),
+ 'saddle.scout':saddleof('scout_cavalry.eq',[12,75],[91,117],[120,172]),'saddle.heavy':saddleof('heavy_cavalry.eq',[27,88],[74,92],[94,148]),'saddle.sun':saddleof('e.scout_cavalry.eq',[17,91],[72,89],[90,180]),'strap.inlay':strapof('e.scout_cavalry',(-72,80),(-26,107),8.5),'bardneck':lames,'bardface':chamfron,'bardbreast':breastplate}
+for n_,c_,spot,light in (('palomino','scout_cavalry',(76,90,112,160),True),('night','heavy_cavalry',(72,86,60,92),False),('sand','e.scout_cavalry',(-104,-86,64,92),True),('white','e.horse_carriage',(-95,-73,50,72),True)):
+    w_=n_=='white'; OWN2.update({'trunk.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot),'neck.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot),'mane.'+n_:hairsof(c_,light),'tail.'+n_:hairsof(c_,light),'legF.'+n_:hoofsof(c_,'.front' if w_ else '.eq',[0,21,36,128],[0,20,35,96],70),'legB.'+n_:hoofsof(c_,'.hind' if w_ else '.eq',[0,21,35,140],[0,20,35,96],-71)})
+NEW={g['chart']:1. for u in J0['units'] for g in u['parts'] if g['chart'] not in OWN and g['chart'] not in('calm','calm2','calm3','fight','nose','inside','crestend','ear','curl','feather','wood','steel','planks','boss','gold') and u['card'] not in LEGION}
+NEW.update({k:1. for k in OWN2}); OWN.update(OWN2)
 # ---- where two parts meet the painter drew a dark line: every point asks what stands close above it
 def cloud(g):
     P=np.asarray(g['P'],np.float32); o=[np.zeros((0,3),np.float32)]
@@ -274,7 +462,7 @@ def cloud(g):
 CL=None
 FACES=('calm','calm2','calm3','fight'); HEAD={'head',*FACES}; SEES={'head':HEAD,**{f:HEAD for f in FACES},'body':{'body','head'},'armR':{'body'},'footR':{'body'},'shield':{'shield'},'horse':{'horse','body'},'poll':{'poll','horse'},'tail':{'horse'}}
 def close(g,pos,nor,hit):
-    L=[c for m,ch,b,c in CL if b in SEES.get(g['bone'],()) and ch!=g['chart'] and not (g['bone'] in FACES and b in FACES) and m not in('under','inside','guardin','nose') and not (g['name']=='shield' and m=='planks')]
+    L=[c for m,ch,b,c in CL if b in SEES.get(g['bone'],()) and ch!=g['chart'] and not (g['bone'] in FACES and b in FACES) and m not in('under','inside','guardin','nose','lining','hoodline') and not m.startswith('leaf') and not (g['name']=='shield' and m=='planks')]
     o=np.zeros(hit.shape,np.float32)
     if not L: return o
     h2=hit[::2,::2]; P=pos[::2,::2][h2]; N=nor[::2,::2][h2]; N=N/(np.linalg.norm(N,axis=-1,keepdims=True)+1e-6); P=P+N*.3; Q=np.concatenate(L).astype(np.float32); Q=Q[((Q>P.min(0)-11)&(Q<P.max(0)+11)).all(1)]; out=np.zeros(len(P),np.float32)
@@ -285,11 +473,11 @@ def close(g,pos,nor,hit):
     m=np.zeros(h2.shape,np.float32); m[h2]=np.clip(out/np.pi*1.25,0,1); f,_=pull(m[...,None]*h2[...,None],h2.astype(np.float32)); m=np.asarray(Image.fromarray(f[...,0].astype(np.float32)).resize((hit.shape[1],hit.shape[0]),Image.BILINEAR)); o=np.where(hit,m,0).astype(np.float32); return o
 sheet=np.zeros((H,W,4),np.float32); have=np.zeros((H,W),np.float32)
 PART=(int(ARGS[1]),int(ARGS[2])) if ARGS[:1]==['part'] else None; JOIN=int(ARGS[1]) if ARGS[:1]==['join'] else 0; ONLY=set(ARGS[0].split(',')) if ARGS and not PART and not JOIN else None; done=set(); seen=[]
-if ONLY: old=np.asarray(Image.open(D+'atlas.png'),np.float32)/255; sheet[:]=old; have[:]=1
+if ONLY: old=np.asarray(Image.open(D+PEOPLE+'.png'),np.float32)/255; sheet[:]=old; have[:]=1
 for k in range(JOIN):
-    z=np.load(D+f'part{k}.npz'); q=z['have']>0; sheet[q]=z['sheet'][q].astype(np.float32)/65535; have=np.maximum(have,z['have'])
+    z=np.load(D+PEOPLE+f'{k}.npz'); q=z['have']>0; sheet[q]=z['sheet'][q].astype(np.float32)/65535; have=np.maximum(have,z['have'])
 for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
-    n=g['chart']; CUR=unit['card']
+    n=g['chart']; CUR=unit['card'] if PEOPLE=='roman' and unit['card'] in LEGION else 'legionary'
     if g['copy'] or n in done or (ONLY and n not in ONLY): continue
     done.add(n); seen.append(n)
     if PART and len(seen)%PART[1]!=PART[0]: continue
@@ -313,6 +501,7 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
             col=take(m,src[q][:,0],src[q][:,1]); c[q]=col; a[q]=G(*hsv(col))
     else:
         nor/=np.linalg.norm(nor,axis=-1,keepdims=True)+1e-6; tot=np.zeros((h,w),np.float32); best=np.zeros((h,w,3),np.float32)
+        assert PEOPLE=='roman',n+' has no painter'
         for side,low in ((1,1.),(-1,.06)):                         # its own side first, the other one where that is hidden
             for m in 'FBRL':
                 M=np.array([side,1,1]); p=pos*M; nn=nor*M; dt=nn@np.array(DIR[m],np.float32); sx,dep=AX[m](p); z,o=Z[m]; me=[k for k,q in enumerate(J['parts']) if q['chart']==n]
@@ -333,7 +522,10 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
         q=np.stack([np.convolve(r,k,'same') for r in wr])[:,w:2*w]; m3=np.stack([np.stack([np.convolve(cr[y,:,z]*wr[y],k,'same') for z in range(3)],-1) for y in range(h)])[:,w:2*w]
         rw=np.clip(q/.6,0,1); rc=m3/np.maximum(q,1e-6)[...,None]; c=c*a[...,None]+rc*((1-a)*rw)[...,None]; aa=a+(1-a)*rw; c=c/np.maximum(aa,1e-6)[...,None]; a=aa
     c,_=pull(c*a[...,None],a)
-    if n in OWN: c=OWN[n](pos,g,*np.meshgrid((np.arange(w)+.5)/w,(np.arange(h)+.5)/h))
+    told=None                                                      # whose colour it is, if the painter knows better than a look at it
+    if n in OWN:
+        c=OWN[n](pos,g,*np.meshgrid((np.arange(w)+.5)/w,(np.arange(h)+.5)/h))
+        if isinstance(c,tuple): c,told=c; told=told*np.ones((h,w),np.float32)
     if n=='gold': q,p=np.meshgrid((np.arange(w)+.5)/w,(np.arange(h)+.5)/h); c=take('F',36+5.6*(1-np.cos(2*np.pi*p))/2,22+140*q); av=np.median(c,1,keepdims=True); c=av+np.clip(c-av,-.10,.06)*.5; w_=1-np.abs(2*np.abs(p-.06)%2-1) if False else np.abs(((p-.04+.5)%1)-.5)*2; k_=np.interp(w_,[0,.10,.26,.40,.54,1],[1.16,1.08,.88,.58,.36,.28])[...,None]; c=c/np.maximum(np.median(c,(0,1)),.01)*np.array([.97,.62,.155])*k_*np.array([1.,1.,1.])+np.array([.0,.75,1.0])*np.clip(k_-1,0,1)
     if n=='boss': q,p=np.meshgrid((np.arange(w)+.5)/w*2-1,(np.arange(h)+.5)/h*2-1); r=np.maximum(1,np.hypot(q,p)/.96); c=take('F',88+10*q/r,95-15*p/r)
     if n=='planks': q,p=np.meshgrid((np.arange(w)+.5)/w*2-1,(np.arange(h)+.5)/h); c=take('B',-84.5-12.5*q,66-44*np.abs(2*p-1)); c*=1.25
@@ -347,17 +539,22 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
         if n=='skirt': red=np.maximum(red,step(-v,-.42,-.30))
         red=np.asarray(Image.fromarray((red*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255
     else: red=np.zeros((h,w),np.float32)
+    if n in NEW:                                                   # the later pieces: red on the Romans' cards, teal and blue on the Egyptians'
+        if told is not None: red=told
+        elif g['seat']=='auto': red=(cool if PEOPLE=='egyptian' else ruddy)(c); red=np.asarray(Image.fromarray((red*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255
     if n=='vest.cross' or n=='hem.cross': red[:]=0
     if n in('club','nail','stock'): c=c*np.array([.80,.74,.68],np.float32)
     if n in ('cap','feather','shirt'): tn=1/np.percentile(c[...,0][hit],88)
-    tone={'cap':0,'feather':0,'shirt':0,'crest':1/.86,'crestend':1/.95,'scarf':1/.66,'skirt':1/.68,'shield':1/.72,'arm':1/.74,'arm.red':1/.74,'arm.elite':1/.74,'vest.archer':1/.62,'saddle':1/.70,'shield.eagle':1/.72}.get(n,1) or tn*1.02; t=np.clip(c[...,0]*tone,0,1); t=np.clip(t-.16*(1-t)*t*4*.6,0,1); white=np.clip((c[...,1]-.36)*.8,0,.12)
+    tone={'cap':0,'feather':0,'shirt':0,'crest':1/.86,'crestend':1/.95,'scarf':1/.66,'skirt':1/.68,'shield':1/.72,'arm':1/.74,'arm.red':1/.74,'arm.elite':1/.74,'vest.archer':1/.62,'saddle':1/.70,'shield.eagle':1/.72}.get(n,1) or tn*1.02; t=np.clip(c[...,0]*tone,0,1)
+    if n in NEW and (red>.5).any(): lum=c.max(-1); t=np.clip(lum*NEW[n]/max(np.percentile(lum[(red>.5)&hit] if ((red>.5)&hit).any() else lum,86),.2),0,1)
+    t=np.clip(t-.16*(1-t)*t*4*.6,0,1); white=np.clip((c[...,1]-.36)*.8,0,.12)
     c=np.clip(c,0,1)**.84                                          # the game's own light deepens colours; the card's are meant as they are
     col=c*(1-red)[...,None]+(t+white)[...,None]*red[...,None]
-    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee') and not n.startswith('band'): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in FACES else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
+    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee','leaf','steel','staff','eagle','pinion') and not n.startswith('band'): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in FACES else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
     sheet[Y:Y+h,X:X+w,:3]=np.clip(col,0,1); sheet[Y:Y+h,X:X+w,3]=(.5+.5*shine)*(1-red); have[Y:Y+h,X:X+w]=1
 # ---- the cape: the champion's cloth, plain, with a gilt hem
-for kind in ('cape','cape.line','cape.laurel'):
-  if JOIN or (ONLY and kind not in ONLY) or (PART and PART[0]!=0): continue
+for kind in ('cape','cape.line','cape.laurel','cape.plain','cape.ermine','cape.lotus','cape.nile'):
+  if kind not in R or JOIN or (ONLY and kind not in ONLY) or (PART and PART[0]!=0): continue
   X,Y,w,h=R[kind]; f=fine(cha); u,vv=np.meshgrid(np.linspace(0,1,w),np.linspace(0,1,h)); cx=1132.5
   def tk(x,y): return f[np.clip((GY-y)*U,0,f.shape[0]-1).astype(int),np.clip((cx+x)*U,0,f.shape[1]-1).astype(int)]
   cl=tk(-50+u*106,np.where(vv<.25,104-vv*20,99-(vv-.25)*58)); t=np.clip(cl[...,0]/.74,0,1)*(.62+.38*step(vv,.02,.30)); red=np.ones((h,w),np.float32); fold=lambda x:np.where((x%2)>1,2-(x%2),x%2)
@@ -368,13 +565,23 @@ for kind in ('cape','cape.line','cape.laurel'):
   if kind=='cape.laurel':
     y=148-vv*128; hw=74+np.clip(133-y,0,200)*.24; x=4+(u*2-1)*hw*.985; y=np.minimum(y,131); inner=np.abs(u*2-1)<.66; y2=np.where(inner&(y>92),92-(y-92)*.8,y); c_=take('champion:B',x,y2+(1-np.minimum(1,np.abs(x)/60))*0); hh,ss,vv_=hsv(c_); gd=step(hh,14,22)*step(vv_,.42,.6); gd=np.asarray(Image.fromarray((gd*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255
     rd=np.clip(c_[...,0]/.80,0,1)*(.70+.30*step(vv,.02,.30)); col=np.clip(c_,0,1)**.84*gd[...,None]+rd[...,None]*(1-gd)[...,None]; al=gd*.75
+  if kind=='cape.plain': col=np.repeat((t*(1-.30*step(-b,-4,-1)))[...,None],3,-1); al=np.zeros((h,w),np.float32)
+  if kind=='cape.ermine':
+    y=148-vv*128; hw=74+np.clip(133-y,0,200)*.24; x=4+(u*2-1)*hw*.985; y=np.minimum(y,131); inner=np.abs(u*2-1)<.66; y2=np.where(inner&(y>92),92-(y-92)*.8,y); c_=take('champion:B',x,y2); hh,ss,vv_=hsv(c_); gd=step(hh,14,22)*step(vv_,.42,.6); gd=np.asarray(Image.fromarray((gd*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255
+    rd=np.clip(c_[...,0]/.80,0,1)*(.70+.30*step(vv,.02,.30)); col=np.clip(c_,0,1)**.84*gd[...,None]+rd[...,None]*(1-gd)[...,None]; al=gd*.75
+    fur=(b<14)|(e<11); l_=np.where(b<14,u*150,b); w_=np.where(b<14,b/14,e/11); fr_=take('heavy_cavalry:B',-34+68*fold(l_/68),194-28*w_); edge=np.minimum(np.where(b<14,14-b,99),np.where(e<11,11-e,99)); edge=np.where((b<14)&(e<11),np.maximum(14-b,11-e),edge)
+    col=np.where(fur[...,None],np.clip(fr_*1.04,0,1)**.84*(.62+.38*step(edge,0,2.5))[...,None],col*(1-.35*step(-np.minimum(b-14,e-11),-5,0)*~fur)[...,None]); al=np.where(fur,.5,al)
+  if kind in('cape.lotus','cape.nile'):
+    if kind=='cape.lotus': y=150-vv*112.5; hw=74+(150-y)*.41; c_=take('e.champion:B',1+(u*2-1)*hw*.985,y)
+    else: y=176-vv*138.5; hw=78+(176-y)*.27; c_=take('e.elite_archer:B',4+np.abs(u*2-1)*hw*.985,y)
+    rd=cool(c_); rd=np.asarray(Image.fromarray((rd*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255; lum=c_.max(-1); tt=np.clip(lum/np.percentile(lum[rd>.5],86),0,1)*(.70+.30*step(vv,.02,.25)); col=np.clip(c_*1.05,0,1)**.84*(1-rd)[...,None]+tt[...,None]*rd[...,None]; al=(1-rd)*.75
   sheet[Y:Y+h,X:X+w,:3]=np.clip(col,0,1); sheet[Y:Y+h,X:X+w,3]=al; have[Y:Y+h,X:X+w]=1
-if PART: np.savez(D+f'part{PART[0]}.npz',sheet=(np.clip(sheet,0,1)*65535).astype(np.uint16),have=have); sys.exit()
+if PART: np.savez(D+PEOPLE+f'{PART[0]}.npz',sheet=(np.clip(sheet,0,1)*65535).astype(np.uint16),have=have); sys.exit()
 # the gaps between: the nearest colour, so nothing foreign creeps in when seen small
 for _ in range(6):
     for ax,s in ((0,1),(0,-1),(1,1),(1,-1)): q=np.roll(have,s,ax); r=np.roll(sheet,s,ax); k=(have==0)&(q>0); sheet[k]=r[k]; have[k]=1
-im=Image.fromarray((np.clip(sheet,0,1)*255+.5).astype(np.uint8),'RGBA'); im.save(D+'atlas.png'); im.convert('RGB').save(D+'atlas_rgb.png'); Image.fromarray((sheet[...,3]*255).astype(np.uint8)).save(D+'atlas_a.png')
+im=Image.fromarray((np.clip(sheet,0,1)*255+.5).astype(np.uint8),'RGBA'); im.save(D+PEOPLE+'.png'); im.convert('RGB').save(D+PEOPLE+'_rgb.png'); Image.fromarray((sheet[...,3]*255).astype(np.uint8)).save(D+PEOPLE+'_a.png')
 W_=HERE+'../../units/'
 # The cards are painted for paper, with harder shadows and lights than anything on the map has: softened by a third.
-o=np.asarray(im).copy(); c=o[...,:3].astype(np.float32)/255; o[...,:3]=np.round((c*.65+np.sqrt(c)*.72*.35)*255); o[...,3]=np.round((1+2*(o[...,3].astype(np.float32)/255))*85); Image.fromarray(o).save(W_+'roman.webp',quality=90,exact=True,method=6)
-print('sheet',os.path.getsize(W_+'roman.webp')//1024,'KB')
+o=np.asarray(im).copy(); c=o[...,:3].astype(np.float32)/255; o[...,:3]=np.round((c*.65+np.sqrt(c)*.72*.35)*255); o[...,3]=np.round((1+2*(o[...,3].astype(np.float32)/255))*85); Image.fromarray(o).save(W_+PEOPLE+'.webp',quality=90,exact=True,method=6)
+print(PEOPLE,os.path.getsize(W_+PEOPLE+'.webp')//1024,'KB')

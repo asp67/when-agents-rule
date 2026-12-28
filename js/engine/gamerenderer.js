@@ -2589,7 +2589,7 @@
                 : (EngineUnits.META[unit.unitType] ? unit.unitType : 'infantry');
             // Seat-true (review #12): the civilization's colour, or the seat's when two
             // seats share a civilization (js/identity.js).
-            const tint = this._tintOf(window.WarIdentity ? WarIdentity.color(unit.owner, unit.civilization, unit.seat, unit.color) : unit.color);
+            const color = window.WarIdentity ? WarIdentity.color(unit.owner, unit.civilization, unit.seat, unit.color) : unit.color, tint = this._tintOf(color);
             const bdef = (typeof getTeamBadge === 'function') ? getTeamBadge(unit.seat) : null;
             const badge = this._badgeTints(unit.seat, tint);
             // Military metal follows the definition's tier. Workers and militia stay
@@ -2607,13 +2607,13 @@
             if(!this._unitModels) this._unitModels=new Map();
             if(!this._unitModels.has(modelKey)) this._unitModels.set(modelKey,this._unitModel(EngineUnits.parts(engineType,options)));
             const model=this._unitModels.get(modelKey);
+            const previous=refresh ? unit._engine : null;
+            const figure = window.EngineFigures?.of(options.civ, options.unit) || null, cloth = figure ? this._tintOf(EngineFigures.dye(unit.civilization, color)) : tint;
             const makeEntries=(list,skin)=>list.map(p=>({
                 buf:p.buf,tex:p.palette?this._unitPalette().tex:p.badgePaint?this._flagTexture(unit.seat,tint,true):this._figureSheet(p.texName)||this.tex[p.texName],
-                tint:p.badgePaint?this.WHITE:(p.accent?badge[p.accent]:(p.team?tint:this.WHITE)),
+                tint:p.badgePaint?this.WHITE:(p.accent?badge[p.accent]:(p.team?cloth:this.WHITE)),
                 base:M().identity(),bone:p.bone,blend:p.blend,model:M().identity(),skin
             }));
-            const previous=refresh ? unit._engine : null;
-            const figure = window.EngineFigures?.of(options.civ, options.unit) || null;
             unit._engine = Object.assign(this._unitRig(model), { type: engineType, figure, entries: makeEntries(model.skin,true),
                 toolAge:options.age, phase:previous?.phase ?? (this.units.length * 1.37) % 6.28,
                 far: () => makeEntries(this._unitFarModel(modelKey, engineType),false),
@@ -4570,7 +4570,7 @@
                 if(ue.lampLights)ue.lampLights.fill(0);
                 if(u.type==='worker'&&ue.type==='worker'&&this.graphicsQuality==='cinematic'&&lampFade>0&&!(u._fade!=null&&u._fade<1)){
                     if(!this._workerLampModel)this._workerLampModel=EngineUnits.batches(EngineUnits.workerLantern()).map(p=>({buf:GLCore.createMeshBuffers(this.gl,p.mesh),texName:p.tex,flame:p.blend,tint:p.blend?[1,.66,.18]:p.tex==='white'?[1,.91,.70]:this.WHITE}));
-                    const [lx,ly,lz]=EngineUnits.WORKER_LANTERN_POSITION;
+                    const [lx,ly,lz]=ue.figure?(ue.lampAt||=EngineFigures.lantern(ue.figure)):EngineUnits.WORKER_LANTERN_POSITION;
                     const x=world[0]*lx+world[8]*lz+world[12],y=world[5]*ly+world[13],z=world[2]*lx+world[10]*lz+world[14];
                     const visible=!this._fow()||this._fow().isPositionVisible(x,z);
                     const strength=visible?1.1*EngineRenderer.LANTERN_LIGHT*lampNight*lampFade*(1+.04*Math.sin(ambientTime*7+ue.phase)):0;
@@ -4584,7 +4584,7 @@
                     // From where units are their far models: only its light, the glow on the
                     // ground and around the flame, which is what is seen of it from there.
                     const lampNear=this._halfH<=EngineRenderer.MID_UNIT_HALF_H, lampFar=this._halfH>EngineRenderer.FAR_UNIT_HALF_H;
-                    if(!lampFar)for(const part of this._workerLampModel){
+                    if(!lampFar&&!ue.figure)for(const part of this._workerLampModel){
                         if(!lampNear&&!part.flame&&part.texName!=='iron')continue;
                         const e={...part,tex:this.tex[part.texName],model:world,localLights:workerLights,noShadow:!lampNear};
                         // Flame uses the unlit pass, so it cannot turn blue in night light.

@@ -1,4 +1,4 @@
-// The units drawn after their cards (js/engine/figures.js, figureshapes.js, figuresheets.js).
+// The units drawn after their cards (js/engine/figures.js, figureshapes.js, figurewear.js, figuresheets.js).
 // Pictures only, so what is held here is what an eye would trip over: a hole in a shape, a piece
 // without its painting, a bone nobody moves, and the walk. At the game's double speed the first
 // walk took seven steps a second and threw the head about; the measure of the new one is below.
@@ -8,27 +8,34 @@ const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.joi
 
 const index = read('index.html'), at = n => index.indexOf('js/engine/' + n + '.js?');
 const scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
-for (const f of ['math3d', 'mesh', 'units', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f }); Object.assign(scope, scope.window); }
+for (const f of ['math3d', 'mesh', 'units', 'figurewear', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f }); Object.assign(scope, scope.window); }
 const { CardFigure: F, EngineFigures: E, EngineUnits: U } = scope, KEYS = Object.keys(F.WHO), FINE = [1, .5, .34];
 const finite = a => a.every(Number.isFinite), foot = KEYS.filter(k => !F.WHO[k].mount), mounted = KEYS.filter(k => F.WHO[k].mount);
 
 test('the page loads the shapes, the sheet and the figures in that order, after the units', () => {
-    assert.ok(at('units') > 0 && at('units') < at('figureshapes') && at('figureshapes') < at('figuresheets') && at('figuresheets') < at('figures') && at('figures') < at('gamerenderer'));
+    assert.ok(at('units') > 0 && at('units') < at('figurewear') && at('figurewear') < at('figureshapes') && at('figureshapes') < at('figuresheets') && at('figuresheets') < at('figures') && at('figures') < at('gamerenderer'));
 });
 
-test('seven Roman foot soldiers and a horseman have a figure; trebuchets and the other peoples keep their models', () => {
-    assert.equal(foot.length, 7); assert.deepEqual(mounted, ['roman/equites']);
+// A people is drawn after its cards or it is not: a mix of two styles in one army looks like a mistake.
+const PEOPLES = ['roman', 'egyptian'], sheetOf = key => F.SHEETS[key.split('/')[0]];
+test('every unit the Romans and the Egyptians can train has a figure, but the trebuchet; the other peoples keep their models', () => {
+    const rules = {}; vm.createContext(rules);
+    vm.runInContext(['units', 'civilizations', 'buildings'].map(f => read('js/' + f + '.js')).join('\n') + '\n;this.trained = civ => [...new Set(Object.values(BUILDING_DEFS).filter(b => !BUILDING_TRAIN_TIERS[b.id]).flatMap(b => b.trainOptions || []).concat(Object.keys(BUILDING_TRAIN_TIERS).flatMap(b => ["stone", "neolithic", "bronze", "iron"].flatMap(age => getTrainOptionsForBuilding(b, age, civ)))))];', rules);
+    const have = civ => KEYS.filter(k => k.startsWith(civ + '/')).map(k => k.split('/')[1]).sort();
+    for (const civ of PEOPLES) assert.deepEqual(have(civ), Array.from(rules.trained(civ)).filter(u => u !== 'trebuchet').sort(), civ);
+    assert.deepEqual(mounted.slice().sort(), ['egyptian/horse_carriage', 'egyptian/scout_cavalry', 'roman/equites', 'roman/heavy_cavalry', 'roman/scout_cavalry']); assert.equal(KEYS.length, foot.length + 5);
     assert.equal(E.of('roman', 'legionary'), 'roman/legionary');
-    for (const [civ, unit] of [['roman', 'trebuchet'], ['roman', 'worker'], ['greek', 'archer']]) assert.equal(E.of(civ, unit), null, civ + ' ' + unit);
+    for (const [civ, unit] of [['roman', 'trebuchet'], ['egyptian', 'trebuchet'], ['egyptian', 'legionary'], ['greek', 'archer'], ['viking', 'worker']]) assert.equal(E.of(civ, unit), null, civ + ' ' + unit);
 });
 
 test('every piece has its place on the sheet, no hole in its shape, and fewer triangles further away', () => {
-    const { W, H, rects } = F.SHEETS.roman;
-    for (const [n, [x, y, w, h]] of Object.entries(rects)) assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= W && y + h <= H, n);
-    const all = Object.entries(rects);
-    for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const [a, [x, y, w, h]] = all[i], [b, [u, v, s, t]] = all[j]; assert.ok(x >= u + s || u >= x + w || y >= v + t || v >= y + h, a + ' lies on ' + b); }
+    for (const p of PEOPLES) {
+        const { W, H, rects } = F.SHEETS[p], all = Object.entries(rects);
+        for (const [n, [x, y, w, h]] of all) assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= W && y + h <= H, p + ' ' + n);
+        for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const [a, [x, y, w, h]] = all[i], [b, [u, v, s, t]] = all[j]; assert.ok(x >= u + s || u >= x + w || y >= v + t || v >= y + h, a + ' lies on ' + b); }
+    }
     for (const key of KEYS) {
-        let before = Infinity;
+        const { rects } = sheetOf(key); let before = Infinity;
         for (const q of FINE) {
             let tris = 0;
             for (const g of F.build(q, key)) {
@@ -43,10 +50,12 @@ test('every piece has its place on the sheet, no hole in its shape, and fewer tr
 });
 
 test('the painting is there, as large as the sheet says, and light enough to fetch', () => {
-    const b = fs.readFileSync(path.join(root, 'units/roman.webp')); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP');
-    assert.ok(b.length > 2e5 && b.length < 1e6, b.length + ' bytes');
-    const x = b.indexOf('VP8X'); assert.ok(x > 0, 'with an alpha channel');
-    assert.deepEqual([1 + b.readUIntLE(x + 12, 3), 1 + b.readUIntLE(x + 15, 3)], [F.SHEETS.roman.W, F.SHEETS.roman.H]);
+    for (const p of PEOPLES) {
+        const b = fs.readFileSync(path.join(root, 'units/' + p + '.webp')); assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP');
+        assert.ok(b.length > 2e5 && b.length < 1.3e6, p + ': ' + b.length + ' bytes');
+        const x = b.indexOf('VP8X'); assert.ok(x > 0, 'with an alpha channel');
+        assert.deepEqual([1 + b.readUIntLE(x + 12, 3), 1 + b.readUIntLE(x + 15, 3)], [F.SHEETS[p].W, F.SHEETS[p].H]);
+    }
     assert.match(read('serve.cjs'), /'\.webp': 'image\/webp'/);
 });
 
@@ -69,7 +78,7 @@ test('every bone of a figure is moved, in every pose', () => {
 // at 273 pixels of the card a second. A man covers 6 units a second at 1x and 12 at 2x.
 test('at double speed a figure takes fewer than four steps a second, and its head sails along', () => {
     const track = (key, v, gait) => {       // two seconds of the head's height and side, in the card's pixels
-        const mount = F.WHO[key].mount, out = [], up = mount ? F.SEAT[0] : 0, S = F.S * E.size(key);
+        const mount = F.WHO[key].mount, out = [], up = F.seatOf(F.WHO[key])[0], S = F.S * E.size(key);
         for (let i = 0; i < 240; i++) {
             const s = i / 120, r = pose(key, 'walk', s, { stepWeight: 1, gait, going: v, beat: v * s * 2 * Math.PI / E.stride(v), horsePhase: v * s / E.cycle(v) }), m = r.mats.head, y = 230 + up;
             out.push([(m[4] * y * S + m[12]) / S, (m[5] * y * S + m[13] + r.bob) / S]);
@@ -103,10 +112,10 @@ test('each arm swings with the foot of the other side', () => {
 // under it, and nothing comes apart at a joint.
 test('a pony bends its knees, and keeps its hooves on the ground and its legs in one piece', () => {
     const L = F.LEGS, H = F.H, angle = m => Math.atan2(m[6], m[5]);
-    for (const [gait, going, bend] of [[0, 3, 20], [1, 6, 45], [2, 12.6, 55], [3, 25.2, 65]]) {
+    for (const key of ['roman/equites', 'egyptian/horse_carriage']) for (const [gait, going, bend] of [[0, 3, 20], [1, 6, 45], [2, 12.6, 55], [3, 25.2, 65]]) {
         const most = { F: 0, B: 0 }; let low = 9, down = 0;
         for (let i = 0; i < 48; i++) {
-            const r = pose('roman/equites', 'walk', 0, { stepWeight: 1, gait, going, horsePhase: i / 48 }), rock = m => { const c = Math.cos(r.pitch || 0), s = Math.sin(r.pitch || 0), R = U.ROCK_Y / F.S; return ([x, y, z]) => [x, R + (y - R) * c - z * s, (y - R) * s + z * c]; };
+            const r = pose(key, 'walk', 0, { stepWeight: 1, gait, going, horsePhase: i / 48 }), rock = m => { const c = Math.cos(r.pitch || 0), s = Math.sin(r.pitch || 0), R = U.ROCK_Y / F.S; return ([x, y, z]) => [x, R + (y - R) * c - z * s, (y - R) * s + z * c]; };
             let standing = 0;
             for (const k of ['F', 'B']) for (const side of ['L', 'R']) {
                 const J = L[k], n = k + side, joint = [0, J.knee[0] * H, J.knee[1] * H], ankle = [0, L.FETLOCK * H, J.fetlock * H], at = (b, p) => placed(r.mats[b + n], p, r);
@@ -122,11 +131,28 @@ test('a pony bends its knees, and keeps its hooves on the ground and its legs in
     }
 });
 
+test('the wheels of a chariot roll over the ground, and its cab does not rock', () => {
+    const key = 'egyptian/horse_carriage', r = F.CART.R * F.H * F.S, go = stride => pose(key, 'walk', 0, { stepWeight: 1, gait: 2, going: 12.6, stride, horsePhase: stride / E.cycle(12.6) });
+    const turned = d => { const a = go(0).mats.wheels, b = go(d).mats.wheels; return Math.atan2(a[5] * b[6] - a[6] * b[5], a[5] * b[5] + a[6] * b[6]); };
+    assert.ok(Math.abs(turned(.3) - .3 / r) < 1e-6, 'as far round as along: ' + turned(.3));
+    for (const d of [0, .4, 1.1, 2.3]) { const { bob, pitch } = go(d); assert.ok(!bob && !pitch, 'at ' + d + ': ' + bob + ', ' + pitch); }
+});
+
+// Yellow stripes beside golden ones are no stripes: in their own colour the Egyptians' cloth is
+// dyed as on their cards. Two Egyptian seats still tell each other apart by the seats' colours.
+test('the cloth takes the colour of its seat, but the Egyptians in their own colour wear teal beside their gold', () => {
+    const G = read('js/engine/gamerenderer.js'), rules = {}; vm.createContext(rules); vm.runInContext(read('js/civilizations.js') + ';this.C = CIVILIZATIONS;', rules);
+    const gold = rules.C.egyptian.color; assert.equal(E.DYES.egyptian[0], gold, 'the colour the rules give them');
+    const [r, g, b] = [16, 8, 0].map(s => E.dye('egyptian', gold) >> s & 255); assert.ok(b > 2 * r && g > 2 * r, 'teal');
+    for (const [civ, color] of [['egyptian', 0x2979ff], ['egyptian', 0xffd600], ['roman', rules.C.roman.color], ['roman', gold], ['greek', gold]]) assert.equal(E.dye(civ, color), color, civ);
+    assert.match(G, /cloth = figure \? this\._tintOf\(EngineFigures\.dye\(/); assert.match(G, /badgePaint\?this\._flagTexture\(unit\.seat,tint,true\)/, 'the badge keeps the seat its colour');
+});
+
 // An army that wears one face is eerie. Each man has one of three, always the same, and all of them
 // the same grim one in a fight. Nothing of it happens in one picture.
 test('three friendly faces, one to a man, and one for a fight', () => {
     for (const key of KEYS) {
-        const seen = new Map(), { W, H, rects } = F.SHEETS.roman, bare = F.WHO[key].cap ? '.bare' : '';
+        const seen = new Map(), { W, H, rects } = sheetOf(key), bare = F.build(1, key).find(g => /^calm/.test(g.chart)).chart.slice(4);
         for (let i = 0; i < 60; i++) { const f = E.face(key, i * 1.37 % 6.28); seen.set(f, (seen.get(f) || 0) + 1); }        // the phases the game hands out
         assert.equal(seen.size, 3, key); for (const n of seen.values()) assert.ok(n >= 12, key + ': one face on ' + n + ' of 60');
         const place = (f, i) => [f.at[0] + f.to[i], f.at[1] + f.to[i + 1]].map((x, j) => Math.round(x * [W, H][j]));
@@ -172,10 +198,10 @@ test('a man on foot is as tall as the old models, helmet to helmet, and no head 
     const room = key => {
         const P = F.build(1, key).filter(g => (g.bone === 'head' || g.bone === 'calm') && !/crest|feather/.test(g.name)).flatMap(g => g.P), wide = (L, i) => Math.max(...L.map(p => p[i])) - Math.min(...L.map(p => p[i]));
         let v = 0; for (let y = 150; y < 330; y += 4) { const L = P.filter(p => Math.abs(p[1] - y) < 8); if (L.length > 3) v += wide(L, 0) * wide(L, 2); }
-        return v * (F.WHO[key].cap ? E.BARE : E.HEAD) ** 3;
+        return v * (F.bare(F.WHO[key]) ? E.BARE : E.HEAD) ** 3;
     };
-    const least = Math.min(...foot.filter(k => !F.WHO[k].cap).map(room));
-    for (const key of foot.filter(k => F.WHO[k].cap)) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of the smallest helmet');
+    const least = Math.min(...foot.filter(k => !F.bare(F.WHO[k])).map(room));
+    for (const key of foot.filter(k => F.bare(F.WHO[k]))) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of the smallest helmet');
 });
 
 // The build of the men on the channel's thumbnails: a trunk about as wide as the face, not a barrel.
@@ -203,7 +229,7 @@ test('the pilum carried on the march stays clear of the crest', () => {
 });
 
 test('a rider is no foot soldier on a horse: a flatter trunk and thinner arms', () => {
-    const deep = key => { const [a, b] = span(key, n => n === 'body', 2); return (b - a) / E.size(key); };
+    const deep = key => { const m = mesh(key), end = (F.seatOf(F.WHO[key])[1] + 80) * F.S, z = m.names.flatMap((n, j) => n === 'body' && m.positions[j * 3 + 2] < end ? [m.positions[j * 3 + 2]] : []); return Math.max(...z) - Math.min(...z); };     // without the reins in his hands
     const z = F.build(1, 'roman/legionary').filter(g => g.bone === 'body').flatMap(g => g.P.map(p => p[2])), card = (Math.max(...z) - Math.min(...z)) * F.S;     // the trunk as on the card
     for (const key of mounted) assert.ok(deep(key) < .85 * card, key + ': ' + deep(key).toFixed(2) + ' of ' + card.toFixed(2));
 });

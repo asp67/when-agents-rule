@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1535: all Romans and all Egyptians after their cards (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only. Every unit
+that the Romans (13) and the Egyptians (11) can train now has a figure after its character card; the trebuchets keep
+their models, and so do the other peoples.
+
+- **New for the Romans:** worker, engineer, priest, scout cavalry and heavy cavalry.
+- **New for the Egyptians:** worker, militia, warrior, champion, slinger, crossbowman, elite archer, engineer, priest,
+  scout cavalry and the chariot, whose wheels roll as far as it drives.
+- **The Egyptians' cloth is teal** when they play in their own colour. That colour is gold, and half of what they wear
+  is gold already, so yellow cloth hid the stripes. The badge on chest and back stays yellow. When two players both
+  have the Egyptians, the cloth takes the colour of the seat, as with everyone else.
+- The figures look the same in every age. The old workers and militia changed their tools with it.
+
 ## Build 1534: arms and boots to match the slimmer trunk (28 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only: arms and

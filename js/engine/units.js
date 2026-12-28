@@ -1281,7 +1281,7 @@
     // keeps a pose leaves it out and gets matrices of its own.
     EngineUnits.pose = (type, anim, t, phase = 0, opts = {}) => {
         const m3 = opts.m3 || M();
-        if (opts.figure) return EngineFigures.pose(opts.figure, m3, t, phase, opts, EngineUnits.capeMatrix(type, opts.cape));
+        if (opts.figure) { opts.anim = anim; return EngineFigures.pose(opts.figure, m3, t, phase, opts, EngineUnits.capeMatrix(type, opts.cape)); }
         const P = PIVOTS[type] || {};
         const mats = {};
         let bob = 0, pitch = 0;      // pitch: how far a galloping horse rocks, about ROCK_Y
