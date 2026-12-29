@@ -29,7 +29,7 @@ put('eagle',T,(166.6,291,257.4,331),k=2,gilt=True); put('lion',T,(195.8,356.4,23
 put('ball',T,(307.4,209.2,319,220.8),k=2,gilt=True); put('dome',T,(200,215,227,239),k=1.8); put('pot',H,(390.4,271.6,420.6,289)); put('leaf',H,(400,258.4,408,270.6)); put('spear',B,(97,378,108.4,401.4),k=1.8); put('straw',B,(306.4,400.4,333.6,435.6),k=1.8)
 # the archery range, the stable, the tower
 put('target',A,(95.6,358.6,162.4,428.4),twin='l',k=1.6); put('fletch',A,(326.6,366.4,337,385.6),seat=(-22,18),k=1.6); put('banner5',A,(206.4,303.6,252.4,355),seat=(-22,22),gilt=True); put('panel',A,(1121,335,1190,410))
-put('horse',S,(180,321,226,371.5),k=1.8,cutout=('dark',18)); put('horse2',S,(237,321,287,371.5),k=1.8,cutout=('dark',18)); put('dark',S,(227,318.4,236,330)); put('half',S,(172.8,373.4,287.6,431.6),k=1.4); put('lintel2',S,(153.8,297.8,310.6,315.2)); put('hay',S,(1540,349,1562,375),k=1.6); put('saddle',S,(339.4,369.6,382.8,407.6),seat=(-22,18),gilt=True,k=1.6,line=[.2,.06,.93,.06,.95,.4,.84,.74,.63,.86,.44,.78,.34,.45,.3,.3]); put('water',S,(93,399.8,115,403.8),k=2)
+put('dark',S,(227,318.4,236,330)); put('half',S,(172.8,373.4,287.6,431.6),k=1.4); put('lintel2',S,(153.8,297.8,310.6,315.2)); put('hay',S,(1540,349,1562,375),k=1.6); put('saddle',S,(339.4,369.6,382.8,407.6),seat=(-22,18),gilt=True,k=1.6,line=[.2,.06,.93,.06,.95,.4,.84,.74,.63,.86,.44,.78,.34,.45,.3,.3]); put('water',S,(93,399.8,115,403.8),k=2)
 for n,a in dict(vous0=(174.4,404,186.6,397.8,189.6,409,180.4,413.4),vous1=(189.4,397,204.2,397,202.2,408.6,191.2,408.6),vous2=(207.4,397.6,219.4,403.8,213.2,413.6,204.6,409)).items(): put(n,W,a,k=2)
 put('pennant',W,(199.4,162.6,279.4,191.6),seat=(-22,20),gilt=True,k=1.6,cutout=('card',16))
 # the academy, the temple, the colosseum
@@ -44,4 +44,6 @@ put('rag2',X,(823,392,875,398,875,454,824,446),k=2.2,seat=(-22,20),gilt=True); p
 # the Bronze Age
 put('inner',X,(1212,1956,1262,1980),k=2.2); put('horsehead',X,(1181,2537,1224,2578),k=2.6,line=[0.28,0.073,0.33,0.126,0.4,0.042,0.51,0.105,0.7,0.22,0.825,0.393,0.9,0.576,0.94,0.785,0.935,0.901,0.84,0.869,0.8,0.974,0.4,0.974,0.43,0.838,0.5,0.597,0.42,0.628,0.3,0.691,0.21,0.806,0.15,0.827,0.05,0.785,0.03,0.681,0.11,0.565,0.19,0.366,0.25,0.251,0.31,0.199]); put('trough2',X,(1265,2685,1326,2696,1325,2716.6,1266,2707.6),k=2.2); put('shield2',X,(1228.4,1076.4,1257.6,1117.6),k=2.6,w=90,h=104,twin='l',seat=(-22,18),gilt=True); put('target3',X,(1198.4,1980.4,1239,2025.4),k=2.4); put('shelf',X,(1198.4,2288,1255,2326),k=2.2); 
 # what is painted (paint.py)
-MADE={**FIRST,**{n:getattr(paint,n) for n in ('scutum','dial','rollend','paper','marble','bronze','bust','stud','coal')}}
+MADE={**FIRST,**{n:getattr(paint,n) for n in ('scutum','dial','rollend','paper','marble','bronze','bust','stud','coal','vault')}}
+# The horses in the stables: the front of those the riders have, in these coats (cut.py takes their painting from units/<people>.webp).
+COATS=('','palomino')

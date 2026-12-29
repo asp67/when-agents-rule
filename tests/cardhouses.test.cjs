@@ -6,7 +6,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const index = read('index.html'), at = n => index.indexOf('js/engine/' + n + '.js?');
-const FILES = ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'fx', 'housesheets', 'cardhouses', 'cardearly', 'cardromans'];
+const FILES = ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'fx', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans'];
 const scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
 for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js']) vm.runInContext(read(f), scope, { filename: f });
 for (const f of FILES) vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f });
@@ -15,7 +15,7 @@ const AGES = ['stone', 'neolithic', 'bronze', 'iron'], ROMAN = { stone: ['house'
 const extent = (P, k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } return [lo, hi]; };
 
 test('the page loads the sheets, the kit and the peoples after the buildings, and the sheets are there', () => {
-    const order = ['mesh', 'buildings', 'housesheets', 'cardhouses', 'cardearly', 'cardromans'].map(at);
+    const order = ['mesh', 'buildings', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans'].map(at);
     for (let i = 0; i < order.length; i++) assert.ok(order[i] > 0 && (!i || order[i] > order[i - 1]), 'script ' + i);
     for (const p of PEOPLES) { const b = fs.readFileSync(path.join(root, 'buildings', p + '.webp')); assert.equal(b.toString('latin1', 8, 12), 'WEBP'); assert.ok(b.length < 700e3, p + ': ' + b.length); }
     // A new picture under an old number would stay in the browser's cache.
@@ -58,6 +58,29 @@ test('no triangle reaches from one painting into the next', () => {
         for (let i = 0; i < I.length; i += 3) { const q = [0, 1, 2].map(k => [U[2 * I[i + k]] * W, U[2 * I[i + k] + 1] * h]), m = [0, 1].map(k => (q[0][k] + q[1][k] + q[2][k]) / 3), home = parts.find(([, r]) => m[0] >= r[0] && m[0] <= r[0] + r[2] && m[1] >= r[1] && m[1] <= r[1] + r[3]);
             assert.ok(home, key + ': a triangle beside every painting'); const [name, r] = home; for (const p of q) assert.ok(p[0] > r[0] - 1.01 && p[0] < r[0] + r[2] + 1.01 && p[1] > r[1] - 1.01 && p[1] < r[1] + r[3] + 1.01, key + ': over the edge of ' + name); }
     }
+});
+
+// A horse cut out of the card looked like one, and stood in the middle of the dark (asp67, 29 December 2026): it is the riders' own now.
+test('the horses in the stables are solid, the riders\' own, and look out over the half door', () => {
+    const count = (key, part) => { const { W, H: h, at } = S.roman, r = at[part], { positions: P, uvs: U } = H.get(key).solid, out = []; for (let i = 0; i < U.length / 2; i++) { const x = U[2 * i] * W, y = U[2 * i + 1] * h; if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) out.push(P.slice(3 * i, 3 * i + 3)); } return out; };
+    for (const [key, coats] of [['roman/stable/neolithic', ['']], ['roman/stable/iron', ['', '.palomino']]]) for (const coat of coats) {
+        const head = count(key, 'horse.muzzle' + coat), neck = count(key, 'horse.neck' + coat); assert.ok(head.length > 100 && neck.length > 20, key + coat);
+        const size = k => { const v = head.map(p => p[k]); return Math.max(...v) - Math.min(...v); }; assert.ok(size(2) > size(0) * .8, key + coat + ': a head is as deep as it is wide');
+        const front = Math.max(...head.map(p => p[2])), back = Math.min(...count(key, 'horse.trunk' + coat).map(p => p[2])), wall = Math.min(...count(key, 'stall').map(p => p[2])); assert.ok(front - back > size(2) * 1.5, key + coat + ': a body behind it'); assert.ok(wall < back + .75, key + coat + ': room for it in the stall');
+    }
+});
+
+// By day the arches were flat black holes, and those round the sand were painted on a wall they did not fit (asp67, 29 December 2026).
+test('behind every arch of the colosseum lies a passage, and the wall round the sand has arches of its own', () => {
+    const { W, H: h, at } = S.roman, r = at.vault, { positions: P, uvs: U, indices: I } = H.get('roman/colosseum/iron').glass, k = 2.6 / 55; assert.ok(U.length > 0);
+    for (let i = 0; i < U.length; i += 2) assert.ok(U[i] * W >= r[0] && U[i] * W <= r[0] + r[2] && U[i + 1] * h >= r[1] && U[i + 1] * h <= r[1] + r[3], 'a pane without its passage');
+    const seen = new Set(), inner = new Set(); for (let i = 0; i < I.length; i += 3) { const c = [0, 1, 2].map(a => (P[3 * I[i] + a] + P[3 * I[i + 1] + a] + P[3 * I[i + 2] + a]) / 3), way = Math.round(Math.atan2(c[0], c[2]) / (Math.PI / 8)) & 15; (Math.hypot(c[0], c[2]) < 90 * k * 1.1 ? inner : seen).add(way); }
+    assert.equal(inner.size, 16); assert.equal(seen.size, 16);
+});
+
+// Painted for paper, the cards are too bright and too hard for the land: buildings and figures are softened alike, or they stand in two lights.
+test('the buildings\' sheet is softened as the figures\' is', () => {
+    const soft = /c\*\.65\+np\.sqrt\(c\)\*\.72\*\.35/; assert.match(read('tools/figures/bake.py'), soft); assert.match(read('tools/buildings/cut.py'), soft);
 });
 
 // The shadow shape is simpler, not another: an open rim round the court of the town center drew a line of light into its shadow.

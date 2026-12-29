@@ -85,3 +85,16 @@ def stud(*_,w=96,h=84):
 # Coals with the fire still in them.
 def coal(*_,w=64,h=48):
     n=_soft(8,91,w,h)+_soft(4,92,w,h)*.5; g=np.clip(1-np.abs(n)*7,0,1)**1.5; c=_ramp(.30+n*.6,[(18,13,12),(48,38,34),(92,80,72)]); return _own(c*(1-g[...,None])+np.array([.98,.42,.08])*g[...,None])
+# What one sees through an arch by day: a passage in the shade, light on its foot, a smaller arch at its back leading on. (A flat
+# dark brown behind each arch was a row of black holes; asp67, 29 December 2026.)
+def vault(made,np_,look,card,w=104,h=120):
+    c=made['course'][0]; ch,cw=c.shape[:2]; y,x=np.mgrid[0:h,0:w]; row=y//15; o=c[np.clip(((y%15)*ch/15).astype(int),0,ch-1),(x*1.9+row*37).astype(int)%cw]; t=(y+.5)/h; e=(x+.5)/w*2-1
+    lum=o.mean(-1,keepdims=True); o=lum+(o-lum)*.72; shade=(.24+.50*t**1.25)*(1-.38*np.abs(e)**3); hw,sp,rise=.50,.56,.19
+    top=sp-rise*np.sqrt(np.clip(1-(e/hw)**2,0,1)); d=np.where(t>sp,np.abs(e)-hw,np.where(np.abs(e)<hw,(top-t)*1.9,9)); near=np.hypot(e/hw,np.clip(sp-t,0,1)/rise); ring_=(t<=sp)&(near>1)&(near<1.22)|(t>sp)&(np.abs(e)>hw)&(np.abs(e)<hw*1.2); inside=(t<=sp)&(near<=1)|(t>sp)&(np.abs(e)<=hw)
+    out=o*shade[...,None]; out=np.where(ring_[...,None],np.array([.93,.72,.48])*(shade*.98)[...,None]*(1+_soft(4,3,w,h)*.12)[...,None],out); q=np.clip((t-.36)/.64,0,1)[...,None]; out=np.where(inside[...,None],np.array([.055,.032,.018])*(1-q)+np.array([.27,.17,.095])*q,out)
+    im=Image.fromarray((np.clip(out,0,1)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.8)); return _own(np.asarray(im,np.float32)/255)
+# Boards inside a stable, darker the farther in: its back wall, and its sides (left: the back, right: the door).
+def stall(made,np_,look,card,w=120,h=100,side=False):
+    c=made['planks'][0]; ph,pw=c.shape[:2]; y,x=np.mgrid[0:h,0:w]; k=x//pw; u=x%pw; u=np.where(k%2==1,pw-1-u,u); o=c[(y*ph/h).astype(int),u]; t=(y+.5)/h; e=(x+.5)/w
+    return _own(o*((.34+.62*e**1.6)*(.82+.23*t) if side else (.32+.36*t)*(1-.30*np.abs(2*e-1)**2))[...,None])
+def stallside(*a): return stall(*a,w=90,side=True)

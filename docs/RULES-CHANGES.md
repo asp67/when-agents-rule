@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1551: solid horses in the stables, passages behind the arches (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **The horses in the stables are solid.** They were cut out of the card, and one stood in the middle of the dark with
+  nothing behind it. They are the riders' own horses now, front, neck and body, in stalls of boards with room for them.
+  The Roman stable of the Iron Age has two, the byre of the New Stone Age one.
+- **The arches of the colosseum are no longer black by day.** Behind each lies a passage in the shade with a smaller arch
+  at its back; by night they glow as before. The wall round the sand had arches painted on it that did not fit its
+  shape; it has sixteen real ones now, and the sand reaches under them.
+- **Buildings and figures stand in the same light.** The cards are painted for paper, too bright and too hard for the
+  land. The figures' painting was softened for that, the buildings' was not. It is now, by the same formula, with a little
+  less brightness and colour on top.
+
 ## Build 1550: beards without a grin (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

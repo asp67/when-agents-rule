@@ -746,7 +746,8 @@
                 base = 0.005 + 0.95*mix(vec3(dot(base, vec3(0.299,0.587,0.114))), base, 0.88);
                 shine = clamp(t.a*3.0 - 2.0, 0.0, 1.0)*0.55;
                 if (uMaterial > 9.24) {      // a building after its card (js/engine/cardhouses.js); its rubble under soot
-                    base = min(vec3(1.0), base*1.16);
+                    base = min(vec3(1.0), base*1.06);
+                    base = mix(vec3(dot(base, vec3(0.299,0.587,0.114))), base, 0.94);
                     base = mix(base, mix(base, dot(base, vec3(0.299,0.587,0.114))*vec3(1.0,0.93,0.85), 0.42)*0.66, clamp((uMaterial - 9.252)*36.0, 0.0, 1.0));
                 }
             }
@@ -1001,7 +1002,7 @@
             // than a trace, or the evening's light is on everything but them.
             if (painted) light = mix(light, vec3(dot(light, vec3(0.299,0.587,0.114))), 0.08*(1.0 - uNight));
             // Large plastered walls in the shade took all of the sky's blue: warmer there, by day.
-            if (painted && uMaterial > 9.24) light = mix(light, dot(light, vec3(0.299,0.587,0.114))*vec3(1.10,1.0,0.84), 0.60*(1.0 - uNight));
+            if (painted && uMaterial > 9.24) light = mix(light, dot(light, vec3(0.299,0.587,0.114))*vec3(1.10,1.0,0.84), 0.45*(1.0 - uNight));
             vec3 col = albedo*light + uSky*uSky*wetSand*0.07;
             // Sky light along an edge turned away from the eye, on things that stand:
             // it is what lifts a figure off the ground at night.
@@ -1064,7 +1065,7 @@
                 float lamp = smoothstep(0.12, 0.62, uNight)*awake;
                 float flame = 0.92 + 0.06*sin(uTime*5.1 + room.x*3.0) + 0.04*sin(uTime*8.7 + room.y*5.0);
                 if (uMaterial > 10.5 && uMaterial < 11.5) col = mix(col, vec3(1.75,0.86,0.30)*(0.80 + 0.20*flame), lamp*0.80);
-                else col = mix(col, vec3(3.1,1.25,0.27)*(1.0 + 0.8*uPane)*(0.70 + 0.50*waveField(vWorld.xy*2.3 + vWorld.zy*1.9).x)*flame, lamp);
+                else col = mix(col, (uMaterial > 11.5 ? 0.45 + 1.1*dot(t.rgb, vec3(0.299,0.587,0.114)) : 1.0)*vec3(3.1,1.25,0.27)*(1.0 + 0.8*uPane)*(0.70 + 0.50*waveField(vWorld.xy*2.3 + vWorld.zy*1.9).x)*flame, lamp);
             }
             if (water > 0.01) {
                 // World coordinates keep offshore and coastal waves continuous.

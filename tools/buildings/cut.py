@@ -76,6 +76,15 @@ def outline(c,kind,most):
     h,w=c.shape[:2]; return [round(float(v),3) for i in keep for v in ((P[i][1]-1.5)/w,(P[i][0]-1.5)/h)]
 P=spec.PARTS; made={n:cut(p) for n,p in P.items()}
 for n,f in getattr(spec,'MADE',{}).items(): made[n]=f(made,np,look,card)
+# The horses that stand in the stables are the riders' own (CardFigure, K.steed): their painting comes from the figures' sheet, smaller,
+# and darker towards the stall. It is softened already.
+READY=set()
+if getattr(spec,'COATS',None):
+    q=open(ROOT+'js/engine/figuresheets.js',encoding='utf8').read().split('    '+PEOPLE+': ')[1].split('\n')[0].rstrip(','); q=json.loads(q)['rects']; im=Image.open(ROOT+'units/'+PEOPLE+'.webp').convert('RGBA')
+    for coat in spec.COATS:
+        for n,k in (('trunk',.35),('neck',.62),('muzzle',.72),('lug',.8),('mane',.5)):
+            m='.'.join(filter(None,(n,coat))); x,y,w,h=q[m]; t=np.asarray(im.crop((x,y,x+w,y+h)).resize((round(w*k),round(h*k)),Image.LANCZOS),np.float32)/255; v=(np.arange(t.shape[0])+.5)/t.shape[0]; d=np.full_like(v,.62) if n=='trunk' else 1-.38*np.clip((v-.35)/.65,0,1) if n=='neck' else np.ones_like(v)
+            made['horse.'+m]=(t[...,:3]*d[:,None,None],t[...,3]); READY.add('horse.'+m)
 # lay them out, the tallest first
 W=spec.WIDTH; order=sorted(made,key=lambda n:(-made[n][0].shape[0],n)); x=y=row=0; R={}
 for n in order:
@@ -86,7 +95,10 @@ H=64
 while H<y+row: H*=2
 sheet=np.zeros((H,W,4),np.float32); sheet[...,3]=2/3; sheet[...,:3]=.5
 for n,(x,y,w,h) in R.items():
-    c,a=made[n]; t=np.dstack([c,a]); sheet[y-PAD:y+h+PAD,x-PAD:x+w+PAD]=np.pad(t,((PAD,PAD),(PAD,PAD),(0,0)),'edge')
+    c,a=made[n]
+    # The cards are painted for paper: softened by a third, as the figures are (tools/figures/bake.py), or a wall stands in another light than who walks before it.
+    if n not in READY: c=np.clip(c,0,1); c=c*.65+np.sqrt(c)*.72*.35
+    t=np.dstack([c,a]); sheet[y-PAD:y+h+PAD,x-PAD:x+w+PAD]=np.pad(t,((PAD,PAD),(PAD,PAD),(0,0)),'edge')
 os.makedirs(ROOT+'buildings',exist_ok=True); Image.fromarray((np.clip(sheet,0,1)*255+.5).astype(np.uint8),'RGBA').save(ROOT+'buildings/'+PEOPLE+'.webp',quality=90,method=6,alpha_quality=90,exact=True)
 f=ROOT+'js/engine/housesheets.js'; head='// Written by tools/buildings/cut.py: where the parts of each people\'s buildings lie on its sheet.\n(function () {\n    window.CardHouseSheets = '
 old=json.loads(open(f,encoding='utf8').read().split('window.CardHouseSheets = ')[1].rsplit(';\n})();',1)[0]) if os.path.exists(f) else {}
