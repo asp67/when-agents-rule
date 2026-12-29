@@ -1192,7 +1192,8 @@
     // The ground, the open sea and the grass by themselves (build 1520): the same two shaders with
     // everything that is not theirs settled beforehand -- no leaves, fire, fog, bones or half-built
     // walls. Nothing is left in them that throws a pixel away, so the card can drop what is hidden
-    // before it works it out. of: 'land', 'sea', 'grass'. A tuft that does not stand (worn ground,
+    // before it works it out. of: 'land', 'sea', 'grass', and since build 1563 'house' and 'figure',
+    // the buildings and the units after their cards. A tuft that does not stand (worn ground,
     // fog) is taken away as a whole where its corners are placed, not pixel by pixel.
     EngineAtmosphere.plain = of => {
         const settle = (src, list) => {
@@ -1203,13 +1204,14 @@
             }
             return src;
         };
-        const fixed = o => Object.entries(o).map(([n, v]) => `#define ${n} ${v}.0\n`).join('');
-        const grass = of === 'grass', material = { land: 1, sea: 2, grass: 0 }[of];
-        const vertex = [['uniform float uSkin;', ''], ['uGrassTime, uVegetation, uGust;', 'uGrassTime, uGust;'], ['landLift(world.xyz, FOUNDATION)', 'landLift(world.xyz)']];
+        const fixed = o => Object.entries(o).map(([n, v]) => `#define ${n} ${Number.isInteger(v) ? v + '.0' : v}\n`).join('');
+        const grass = of === 'grass', material = { land: 1, sea: 2, grass: 0, house: 9.25, figure: 9.2 }[of], card = material > 9;
+        // What stands moves with its building's plot or with its bones; the ground does neither.
+        const vertex = card ? [['uGrassTime, uVegetation, uGust;', 'uGrassTime, uGust;']] : [['uniform float uSkin;', ''], ['uGrassTime, uVegetation, uGust;', 'uGrassTime, uGust;'], ['landLift(world.xyz, FOUNDATION)', 'landLift(world.xyz)']];
         const fragment = [
             ['uUnlit, uAlpha, uTime, uNight, uMaterial, uAtmosphere,', 'uAlpha, uTime, uNight, uAtmosphere,'],
             ['uniform mediump float uVegetation;', ''], ['uniform float uMist;', ''],
-            ['uniform float uBuildHeight;', ''], ['uniform float uBump;', ''], ['uniform float uFigureFill;', '']];
+            ['uniform float uBuildHeight;', ''], ['uniform float uBump;', ''], ...(card ? [] : [['uniform float uFigureFill;', '']])];
         if (!grass) vertex.push(['uniform float uInstanced, uInstanceWorld;', 'uniform float uInstanceWorld;']);
         else {
             const wild = /if \(uVegetation > 0\.5 && uClutterFog > 0\.5\) \{[^]*?\n            \}/, worn = /if \(uVegetation > 0\.5 && vPebble < 0\.5\) \{\s*float hold[^]*?\n            \}/;
@@ -1237,8 +1239,8 @@
         const beach = of === 'land' ? '#define BEACH_SAND\n' : '';
         const common = { uVegetation: grass ? 1 : 0 };
         return {
-            vertex: fixed(grass ? { uSkin: 0, ...common } : { uSkin: 0, uInstanced: 0, ...common }) + settle(EngineAtmosphere.vertex, vertex),
-            fragment: beach + fixed({ uMaterial: material, uMist: 0, uBuildHeight: 0, uBump: 0, uFigureFill: 0, uUnlit: 0, ...common }) + settle(EngineAtmosphere.fragment, beach ? [...fragment, ['uniform sampler2D uClutterVisibility;', 'uniform sampler2D uClutterVisibility, uSand;']] : fragment)
+            vertex: fixed(card ? { uInstanced: 0, ...common } : grass ? { uSkin: 0, ...common } : { uSkin: 0, uInstanced: 0, ...common }) + settle(EngineAtmosphere.vertex, vertex),
+            fragment: beach + fixed({ uMaterial: material, uMist: 0, uBuildHeight: 0, uBump: 0, uUnlit: 0, ...(card ? {} : { uFigureFill: 0 }), ...common }) + settle(EngineAtmosphere.fragment, beach ? [...fragment, ['uniform sampler2D uClutterVisibility;', 'uniform sampler2D uClutterVisibility, uSand;']] : fragment)
         };
     };
     // Reuse the posed, single-mesh shadow caster as the moving silhouette.

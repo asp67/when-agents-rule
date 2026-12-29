@@ -23,6 +23,27 @@ test('a short program settles what is not its own, and declares none of it as we
     }
 });
 
+// Build 1563: on a weak graphics chip the buildings and units after their cards cost a fifth of the
+// frame more than the models before them, most of it for walls and limbs that others hide.
+test('the finished buildings and the units after their cards have a short program each', () => {
+    for (const [of, material] of [['house', '9.25'], ['figure', '9.2']]) {
+        const { vertex, fragment } = A.plain(of);
+        assert.ok(fragment.includes('#define uMaterial ' + material + '\n'), of);
+        for (const n of settled.filter(n => n !== 'uMaterial' && n !== 'uFigureFill')) {
+            assert.match(fragment, new RegExp('#define ' + n + ' 0\\.0'), of + ' ' + n);
+            for (const line of fragment.split('\n')) if (/^\s*uniform /.test(line)) assert.doesNotMatch(line.split('//')[0], new RegExp('\\b' + n + '\\b'), of + ' ' + n);
+        }
+        // Whatever throws a pixel away belongs to something the compiler has just been told it is not.
+        for (const m of fragment.matchAll(/^.*discard.*$/gm)) assert.match(fragment.slice(0, m.index + m[0].length).slice(-420), /uBuildHeight > 0\.0|uMaterial > 7\.1|uVegetation > 0\.5/);
+        assert.match(vertex, /uniform float uSkin;/); assert.match(fragment, /uniform float uFigureFill;/);
+    }
+    const src = read('js/engine/gamerenderer.js');
+    assert.match(src, /\['land', 'sea', 'grass', 'house', 'figure'\]\.map/);
+    // What is still being built is cut off at its height: that is the long program's work.
+    assert.match(src, /const card = o => o\.buildHeight \|\| o\.vegetation \|\| o\.mist \|\| o\.bump \|\| o\.buf\.instance \? 0 : /);
+    assert.match(src, /drawCards\(3, houses\);\s*drawCards\(4, figures\);\s*draw\(solid, 0\);/);
+});
+
 test('no blade is thrown away pixel by pixel: a tuft stands or is gone as a whole', () => {
     const { vertex, fragment } = A.plain('grass');
     assert.equal((A.fragment.match(/discard/g) || []).length - (fragment.match(/discard/g) || []).length, 2);

@@ -645,7 +645,7 @@
             const prefix = this._rolling ? '#define ROLLING_GROUND\n' : '', A = EngineAtmosphere;
             const wanted = typeof EngineTreePhotos !== 'undefined' && !/[?&]photos=0(&|$)/.test(window.location.search || '');
             let plain = [], photos = null;
-            try { plain = ['land', 'sea', 'grass'].map(m => { const src = A.plain(m); return [prefix + src.vertex, prefix + src.fragment]; }); }
+            try { plain = ['land', 'sea', 'grass', 'house', 'figure'].map(m => { const src = A.plain(m); return [prefix + src.vertex, prefix + src.fragment]; }); }
             catch (e) { console.warn('[ground] drawn with the common program:', e.message); }
             // (create says itself what is wrong with them, and does without.)
             if (wanted) try { photos = EngineTreePhotos.supported(this.gl) ? EngineTreePhotos.sources(prefix) : null; } catch (e) { photos = []; }
@@ -5899,7 +5899,7 @@
             // costs the same whether or not it changes anything. Arrays compare by
             // reference, which is safe -- the frame's lists are not changed while drawing.
             const NO_FACE = this._noFace || (this._noFace = { at: [0, 0, 0, 0], to: [0, 0, 0, 0] });
-            const U = this.prog.uniforms, NO_CLOTH = this._noCloth || (this._noCloth = [0, 0, 0, 0]);
+            const NO_CLOTH = this._noCloth || (this._noCloth = [0, 0, 0, 0]);
             const NO_LIGHTS = this._noLocalLights || (this._noLocalLights = new Float32Array(12));
             // The round shadow disc under a unit, a tree or a building is the shadow of Simple
             // lighting and of the far view. Where real shadows are cast it used to stay at 55 %
@@ -5909,9 +5909,10 @@
             const discShow = Math.max(0, 1 - this._shadowStrength * EngineRenderer.DISC_UNDER_SHADOW), disc = this.tex.shadow;
             const figureFill = this.visualStyle === 'classic' ? 0 : window.EngineAtmosphere.figureFill(atmosphere.night, this._halfH, this._theme);
             const fightFill = this.visualStyle === 'classic' ? 0 : window.EngineAtmosphere.fightFill(atmosphere.night);
-            let foundation = -1, buildHeight = 0;
-            gl.uniform1f(U.uBuildHeight, 0);
-            const draw = (list, unlit) => {
+            // prog: the long program, or the short one of what the list holds (drawCards).
+            const draw = (list, unlit, prog = this.prog) => {
+                const U = prog.uniforms;
+                let foundation, buildHeight;
                 let veg, tex, mat, tint, alpha, uvx, uvy, cloth, face, mood, lights, lit, bones, mist, instanced, bump, fill, both = false;
                 for (const obj of list) {
                     if (discShow <= 0 && obj.tex === disc) continue;
@@ -5977,10 +5978,10 @@
                     const hull = unlit && m > 9.1 && m < 9.3;
                     if (hull) {
                         gl.colorMask(false, false, false, false); gl.depthMask(true);
-                        GLCore.drawMesh(gl, this.prog, obj.buf, obj.runs);
+                        GLCore.drawMesh(gl, prog, obj.buf, obj.runs);
                         gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
                     }
-                    GLCore.drawMesh(gl, this.prog, obj.buf, obj.runs);
+                    GLCore.drawMesh(gl, prog, obj.buf, obj.runs);
                     if (hull) gl.depthFunc(gl.LESS);
                     if (!unlit && buildHeight > 0 && !two) {
                         // Only the open shell needs reverse faces. Bias them
@@ -5989,7 +5990,7 @@
                         gl.cullFace(gl.FRONT);
                         gl.enable(gl.POLYGON_OFFSET_FILL);
                         gl.polygonOffset(.5, 3);
-                        GLCore.drawMesh(gl, this.prog, obj.buf);
+                        GLCore.drawMesh(gl, prog, obj.buf);
                         gl.disable(gl.POLYGON_OFFSET_FILL);
                         gl.cullFace(gl.BACK);
                     }
@@ -6033,9 +6034,24 @@
                 gl.enable(gl.CULL_FACE);
                 gl.useProgram(this.prog);
             };
+            // Buildings and units after their cards (build 1563), the finished ones: nothing of them
+            // is thrown away pixel by pixel, so of the many walls and limbs behind each other only the
+            // front one is worked out. What is still being built stays with the long program.
+            const drawCards = (which, list) => {
+                if (!list.length) return;
+                gl.useProgram(plainProgs[which]);
+                draw(list, 0, plainProgs[which]);
+                gl.useProgram(this.prog);
+            };
             if (plainProgs) {
-                const land = [], sea = [], grass = [], solid = [];
-                for (const o of this._dl.opaque) (o === this._sea ? sea : o.material === 1 && !o.vegetation ? land : o.grassBlades ? grass : solid).push(o);
+                const land = [], sea = [], grass = [], solid = [], houses = [], figures = [];
+                const card = o => o.buildHeight || o.vegetation || o.mist || o.bump || o.buf.instance ? 0 : o.material || (o.tex && o.tex._mat);
+                for (const o of this._dl.opaque) {
+                    const m = card(o);
+                    (o === this._sea ? sea : o.material === 1 && !o.vegetation ? land : o.grassBlades ? grass : m === 9.25 ? houses : m === 9.2 ? figures : solid).push(o);
+                }
+                drawCards(3, houses);
+                drawCards(4, figures);
                 draw(solid, 0);
                 drawPhotos(false);
                 drawPlain(0, land);

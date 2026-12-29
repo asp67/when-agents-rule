@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1563: the new look costs a weak graphics chip nothing more (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- The finished buildings and the units after their cards are drawn with two short programs of their own, as the land, the sea and the grass have been since build 1520. Nothing in them throws a pixel away, so the graphics card works out only the front one of the many walls and limbs behind each other. The picture is the same.
+- Measured on an integrated graphics chip at Low, 24 buildings and 100 units in the picture, time for one frame: 24.9 ms (30.3 before this build, 25.0 with the models of build 1529), and closer in 22.4 ms (34.2 and 28.6).
+
 ## Build 1562: the Viking buildings after their cards (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
