@@ -82,15 +82,15 @@ test('at double speed a figure runs as the other units do, and a rider\'s head s
     const track = (key, v, gait) => {       // two seconds of the head's height and side, in the card's pixels
         const mount = F.WHO[key].mount, out = [], up = F.seatOf(F.WHO[key])[0], S = F.S * E.size(key);
         for (let i = 0; i < 240; i++) {
-            const s = i / 120, r = pose(key, 'walk', s, { stepWeight: 1, gait, going: v, beat: v * s * 2 * Math.PI / E.stride(v), horsePhase: v * s / E.cycle(v) }), m = r.mats.head, y = 230 + up;
+            const s = i / 120, r = pose(key, 'walk', s, { stepWeight: 1, gait, going: v, beat: v * s * 2 * Math.PI / E.stride(v), horsePhase: v * s / E.pony(gait, v)[1] }), m = r.mats.head, y = 230 + up;
             out.push([(m[4] * y * S + m[12]) / S, (m[5] * y * S + m[13] + r.bob) / S]);
         }
         const fast = j => Math.max(...out.slice(1).map((p, i) => Math.abs(p[j] - out[i][j]) * 120)), span = j => Math.max(...out.map(p => p[j])) - Math.min(...out.map(p => p[j]));
         return { side: fast(0), up: fast(1), rise: span(1) };
     };
-    assert.ok(2 * 6 / E.stride(6) < 3.4, 'a calm walk at 1x');
+    assert.ok(2 * 6 / E.stride(6) < 4.5, 'no scurrying at 1x');
     for (const v of [10, 12, 15]) for (const g of [1, 2]) assert.ok(Math.abs(E.stride(v) / U.footStride(g, v) - 1) < .06, v + ': ' + E.stride(v) + ' for ' + U.footStride(g, v));
-    for (const v of [12.6, 25.2]) assert.ok(v / E.cycle(v) < 2.3, v + ': ' + v / E.cycle(v) + ' strides a second');
+    for (const [gait, v] of [[2, 12.6], [3, 25.2]]) assert.ok(v / E.pony(gait, v)[1] < 3, v + ': ' + v / E.pony(gait, v)[1] + ' strides a second');
     for (const key of mounted) { const h = track(key, 25.2, 3), say = key + ' ' + JSON.stringify(h); assert.ok(h.up < 90 && h.side < 90 && h.rise < 12, say); }
     for (const key of foot) { const h = track(key, 12, 2); assert.ok(h.side < 90, key + ' ' + JSON.stringify(h)); }
 });
@@ -118,15 +118,27 @@ test('in a fight every face stays on the enemy, on the march on the way, at work
 const placed = (m, p, r, S = F.S) => [0, 1, 2].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + (m[12 + i] + (i === 1 ? r.bob || 0 : 0)) / S);
 
 // What the second got wrong: one foot was always on the ground, and as legs this short cannot take
-// long steps, it slid. A runner is in the air between his steps, and draws his heel up behind.
-test('running, he leaves the ground between his steps and the heel comes up behind; walking, a foot stays down', () => {
-    for (const key of ['roman/legionary', 'egyptian/militia', 'roman/worker']) for (const [gait, going, air, heel] of [[0, 6, [0, .1], [14, 28]], [1, 12, [.15, .7], [45, 75]], [2, 12, [.3, .7], [60, 90]]]) {
+// long steps, it slid. A runner is in the air between his steps, and draws his heel up behind. At 1x
+// the second's walk was left as it was, and slid all of the way (asp67, 30 December 2026).
+test('he leaves the ground between his steps and the heel comes up behind; only a slow man always has a foot down', () => {
+    for (const key of ['roman/legionary', 'egyptian/militia', 'roman/worker']) for (const [gait, going, air, heel] of [[0, 1.5, [0, 0], [14, 45]], [0, 6, [.3, .7], [30, 55]], [1, 12, [.3, .75], [45, 75]], [2, 12, [.3, .75], [60, 90]]]) {
         const Y = { L: [], R: [] }, Z = { L: [], R: [] }, heels = [], n = 120;
         for (let i = 0; i < n; i++) { const r = pose(key, 'walk', 0, { stepWeight: 1, gait, going, beat: i / n * 2 * Math.PI }); for (const [k, x] of [['L', 1], ['R', -1]]) { const p = [-34, 34].map(z => placed(r.mats['foot' + k], [41 * x, 2, z], r, F.S * E.TALL)); Y[k].push(Math.min(p[0][1], p[1][1])); heels.push(p[0][1]); Z[k].push(placed(r.mats['foot' + k], [41 * x, 20, 0], r, F.S * E.TALL)); } }
         const low = Math.min(...Y.L, ...Y.R), up = Math.max(...heels) - low, flight = Y.L.filter((y, i) => y > low + 2 && Y.R[i] > low + 2).length / n, say = key + ' gait ' + gait + ': ';
         assert.ok(low > -4, say + 'a boot ' + low.toFixed(1) + ' in the ground'); assert.ok(flight >= air[0] && flight <= air[1], say + 'in the air ' + flight.toFixed(2)); assert.ok(up > heel[0] && up < heel[1], say + 'a heel comes up ' + up.toFixed(0));
         const top = Z.L.reduce((a, p) => p[1] > a[1] ? p : a); if (gait) assert.ok(top[2] < 0, say + 'it is highest behind him, at ' + top[2].toFixed(0));
         const far = Math.max(...Z.L.map(p => Math.abs(p[2]))); assert.ok(far < 62, say + 'and no foot comes out from under him: ' + far.toFixed(0));
+    }
+});
+
+// How far what stands slides: the ground passes under him at v, and the lowest point of a boot has to go
+// back as fast. The share of the way that the boots on the ground, both together, were pushed over it.
+test('a boot that is down stands on its spot, at every speed of the game', () => {
+    for (const key of ['roman/legionary', 'greek/priest', 'yamato/worker']) for (const [gait, v] of [[0, 1.5], [0, 3], [0, 6], [0, 7.5], [1, 9], [1, 12], [2, 12], [2, 18]]) {
+        const n = 240, S = F.S * E.TALL, way = E.stride(v) / S, B = { L: [], R: [] }; let low = 9, slid = 0, down = 0;
+        for (let i = 0; i <= n; i++) { const r = pose(key, 'walk', 0, { stepWeight: 1, gait, going: v, beat: i / n * 2 * Math.PI }); for (const [k, x] of [['L', 1], ['R', -1]]) { const p = [-34, 0, 34].map(z => placed(r.mats['foot' + k], [41 * x, 2, z], r, S)); B[k].push(p); low = Math.min(low, ...p.map(q => q[1])); } }
+        for (const k of ['L', 'R']) for (let i = 0; i < n; i++) { const p = B[k][i], j = p.reduce((a, q, m) => q[1] < p[a][1] ? m : a, 0); if (p[j][1] - low < 3) { down++; slid += Math.abs(way / n + B[k][i + 1][j][2] - p[j][2]); } }
+        assert.ok(slid / way < .18, key + ' at ' + v + ': his boots slide ' + (100 * slid / way).toFixed(0) + ' % of the way'); assert.ok(down / n > .2, key + ' at ' + v + ': he hardly touches the ground');
     }
 });
 
@@ -233,8 +245,18 @@ test('a pony bends its knees, and keeps its hooves on the ground and its legs in
     }
 });
 
+// The old horses' gaits were made after pictures of real ones. The first ponies had strides of their own and kept
+// each hoof down for longer than the leg could follow: it slid, and the hind legs dragged along and came forward late.
+test('a pony goes as the old horses do: hoof after hoof at the same moment, as many strides, the hocks bent alike', () => {
+    const fold = (m, n) => (Math.atan2(m['shin' + n][6], m['shin' + n][5]) - Math.atan2(m['leg' + n][6], m['leg' + n][5])) * 180 / Math.PI, K = E.pony(0, 1)[2];
+    for (const [gait, v] of [[1, 6], [2, 12.6], [3, 25.2]]) {
+        const [G, cycle] = E.pony(gait, v), old = U.horseStride(gait, v / K); assert.ok(Math.abs(cycle / K / old.cycle - 1) < 1e-9 && G.contact <= old.contact, 'gait ' + gait + ': its own strides'); assert.ok(G.contact * G.cycle < U.REACH + 1e-9, 'gait ' + gait + ': a hoof is held down for longer than the leg reaches');
+        for (const n of ['BL', 'BR']) { let sum = 0, most = 0; for (let i = 0; i < 48; i++) { const o = { stepWeight: 1, gait, horsePhase: i / 48 }, a = fold(pose('roman/equites', 'walk', 0, { ...o, going: v }).mats, n), b = fold(U.pose('cavalry', 'walk', 0, .3, { ...o, going: v / K, charge: 0, strike: null, ride: { weight: 1, turn: 0, speed: v } }).mats, n); sum += Math.abs(a - b); most = Math.max(most, Math.abs(b)); } assert.ok(sum / 48 < .15 * most, 'gait ' + gait + ', ' + n + ': its hock is ' + (sum / 48).toFixed(0) + ' degrees from the old one, of ' + most.toFixed(0)); }
+    }
+});
+
 test('the wheels of a chariot roll over the ground, and its cab does not rock', () => {
-    const key = 'egyptian/horse_carriage', r = F.CART.R * F.H * F.S, go = stride => pose(key, 'walk', 0, { stepWeight: 1, gait: 2, going: 12.6, stride, horsePhase: stride / E.cycle(12.6) });
+    const key = 'egyptian/horse_carriage', r = F.CART.R * F.H * F.S, go = stride => pose(key, 'walk', 0, { stepWeight: 1, gait: 2, going: 12.6, stride, horsePhase: stride / E.pony(2, 12.6)[1] });
     const turned = d => { const a = go(0).mats.wheels, b = go(d).mats.wheels; return Math.atan2(a[5] * b[6] - a[6] * b[5], a[5] * b[5] + a[6] * b[6]); };
     assert.ok(Math.abs(turned(.3) - .3 / r) < 1e-6, 'as far round as along: ' + turned(.3));
     for (const d of [0, .4, 1.1, 2.3]) { const { bob, pitch } = go(d); assert.ok(!bob && !pitch, 'at ' + d + ': ' + bob + ', ' + pitch); }

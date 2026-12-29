@@ -1602,14 +1602,6 @@
     };
     // [rise, its beat, height] [hip: rest, swing, second swing] [knee: rest, fold, its beat, when it carries]
     const JOG=[.026,-2.294,.010, .150,.580,.120, .050,1.550,.087,.308], RUN=[.030,-1.459,.010, .144,.850,.120, .050,1.750,.263,.500];
-    // The same jog (g 1) and run (g 2) for one who shows no legs (figures.js): where the ankle is at that
-    // beat, before the hip and over the ground, how far the sole is tipped, and how high the body.
-    EngineUnits.footPath = (ph,g) => {
-        const e=Math.max(0,g-1), n=i => JOG[i]+(RUN[i]-JOG[i])*e, thigh=.68-KNEE, shin=KNEE-ANKLE;
-        const hip=-(n(3)+n(4)*Math.sin(ph)+n(5)*Math.sin(2*ph)), tip=hip+n(6)+n(7)*Math.max(0,Math.cos(ph+n(8)))+n(9)*Math.max(0,Math.cos(ph-2.2))**2;
-        const rise=n(0)*(1+Math.cos(2*ph+n(1)));
-        return [-thigh*Math.sin(hip)-shin*Math.sin(tip), Math.max(0,.68-ANKLE-thigh*Math.cos(hip)-shin*Math.cos(tip)+n(2)+rise-n(0)), tip, rise];
-    };
     // The walk: a mean, then cosine and sine of one stride, of two to the stride, and so on.
     const WALK={ hip:[.127,-.028,.403,.045,.089,.003,.027], knee:[.394,.336,-.015,.222,-.039,.056,.016],
         sole:[.102,.187,-.191,.087,-.128,-.024,-.040,-.028,-.034], rise:[-.011,0,0,.006,.007] };
@@ -1683,7 +1675,7 @@
     const STRIDE=[ v=>clamp(1.15+.42*v,1.25,2.5), v=>clamp(1.7+.30*v,2.5,4.6), v=>clamp(2.2+.32*v,3.8,7.4), v=>clamp(2+.30*v,4.6,10) ];
     // The part of a stride a hoof stays down.
     const DOWN=[ L=>clamp(1.15/L,.54,.64), L=>clamp(1.0/L,.22,.42), L=>clamp(1.0/L,.18,.30), L=>clamp(.95/L,.10,.21) ];
-    const REACH=.94;                       // how far a leg follows the ground, from landing to leaving
+    const REACH=EngineUnits.REACH=.94;     // how far a leg follows the ground, from landing to leaving
     // One line through the points of a swing, without a corner: at both ends it goes on as the ground does.
     const along=(keys,f,k,slope)=>{
         let i=0; while (i<keys.length-2 && f>keys[i+1][0]) i++;
@@ -1723,6 +1715,8 @@
         return true;
     };
     const easeGait = (ue,want,step) => { ue.gait=ue.gait==null ? want : ue.gait+clamp(want-ue.gait,-step,step); };
+    // How this one goes, one stride in units of ground, and how large it is beside the old horse: 1, or a pony.
+    const strideOf = ue => { if (ue.figure) return EngineFigures.pony(ue.gait||0,ue.going||0); const G=horseStride(ue.gait||0,ue.going||0); return [G,G.cycle,1]; };
     // o: moved (units this frame), dt (seconds), moving (under way, or standing), charge.
     EngineUnits.horseGo = (ue,o) => {
         const Q=EngineUnits.GAIT_AT;
@@ -1730,16 +1724,16 @@
             ue.gaitWant=EngineUnits.pickGait(ue.going,ue.gaitWant,Q.up,Q.slack);
             easeGait(ue,Math.max(ue.gaitWant,o.charge>.3 ? 3 : 0),o.dt*Q.change);
         }
-        ue.horsePhase=(ue.horsePhase ?? (ue.phase||0)/(2*Math.PI))+o.moved/(ue.figure ? EngineFigures.cycle(ue.going||0) : horseStride(ue.gait||0,ue.going||0).cycle);
+        ue.horsePhase=(ue.horsePhase ?? (ue.phase||0)/(2*Math.PI))+o.moved/strideOf(ue)[1];
     };
     // Did a hind hoof come down in this frame's stretch of ground? Then where, from the horse's
     // middle: [side, back]. The dust rises there, where the hoof stands and not where the body is.
     EngineUnits.hindFall = (ue,moved) => {
-        const G=horseStride(ue.gait||0,ue.going||0), was=ue.horsePhase-moved/(ue.figure ? EngineFigures.cycle(ue.going||0) : G.cycle);
+        const [G,cycle,K]=strideOf(ue), was=ue.horsePhase-moved/cycle;
         for (const [id,side] of [['BL',-.174],['BR',.174]]) {
             const at=ue.horsePhase-G.start[id];
             if (Math.floor(at)!==Math.floor(was-G.start[id]))
-                return [side, joints.B.toe+Math.min(G.cycle*G.contact,REACH)*joints.B.front-(at-Math.floor(at))*G.cycle];
+                return [side, (joints.B.toe+Math.min(G.cycle*G.contact,REACH)*joints.B.front)*K-(at-Math.floor(at))*cycle];
         }
         return null;
     };

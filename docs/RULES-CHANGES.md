@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1569: boots and hooves that stand on their spot (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** What changed is how the walk looks.
+
+- **On foot.** At 1x a boot was always down and slid all of the way; running at 2x it slid half of it. A boot now goes back under the body exactly as fast as the ground passes, and is lifted as soon as a leg this short reaches no farther. What is left is 3 to 5 % of the way at the game's usual speeds. At 1x a man takes 4.2 steps a second instead of 3.2 and leaves the ground for a moment between them; at 2x he takes 5.2.
+- **On horseback.** The ponies had strides of their own and kept each hoof down for almost twice as long as the leg could follow, so it slid, and the hind legs dragged behind and came forward late. They now take the strides of the old horses, which were made after studies of real ones, scaled to their size: 2.1 strides a second at 1x, 2.8 in a gallop at 2x. The dust rises where the smaller horse's hoof comes down.
+- Two tests hold it: a boot that is down does not slide at any speed of the game, and a pony's hocks bend with the old horse's.
+
 ## Build 1568: two entries in the seats' questionnaire (30 December 2026)
 
 **No rule, prompt or model-facing text of a match changed, and the rules fingerprint is the same.** The questionnaire is asked after a match; its rated questions and its version stay as they are.
