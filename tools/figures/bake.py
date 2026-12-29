@@ -456,7 +456,8 @@ def lames(pos,g,q,p):
     for i in(1,3,5,7):
         for x_ in(.32,.60,.86): d=np.hypot((q-x_)*150,(p-V[i]+.15)*104); c=np.where((d<4.2)[...,None],take('legionary:F',88+9.5*np.clip((q-x_)*150/4.2,-1,1),95-14*np.clip((p-V[i]+.15)*104/4.2,-1,1)),c)
     return c
-def chamfron(pos,g,q,p): x=pos[...,0]/H_S; return take('heavy_cavalry:F',np.sign(x+1e-6)*np.minimum(np.abs(x)*.62,21*np.ones_like(x)),164-52*p)
+def chamfron(pos,g,q,p):                                          # out to its gilt rim and no farther: behind it is the eye of the horse on the card
+    y=ip(p,[0,.25,.352,.42,.5,1],[163.6,152,146,142.3,139,117.5]); return take('heavy_cavalry:F',q*ip(y,[117,122,128,134,138,141,143.5,146,150,155,160,163.6],[8.9,9.2,9.9,10.6,11.4,13.4,19,22.6,20.4,15.6,8.2,3.2]),y)
 def breastplate(pos,g,q,p):
     x=ip(q,[0,1],[-76,-33]); return take('heavy_cavalry:L',x,ip(q,[0,1],[94,126])*(1-p)+ip(q,[0,.6,1],[51,74,98])*p)
 # ---- the tools of the earlier ages, which no card shows
@@ -649,18 +650,51 @@ def cloud(g):
     for t in g['I']:
         a,b,c=P[t]; n=int(np.ceil(max(np.linalg.norm(b-a),np.linalg.norm(c-a),np.linalg.norm(c-b))/2.2)); i,j=np.meshgrid(np.arange(n),np.arange(n)); k=i+j<n; u=(i[k]+.33)/n; v=(j[k]+.33)/n; o.append(a+u[:,None]*(b-a)+v[:,None]*(c-a)); 
     o=np.concatenate(o); q=np.unique((o/2.2).round().astype(int),axis=0,return_index=True)[1]; return o[q]
-CL=None
 FACES=('calm','calm2','calm3','fight'); HEAD={'head','jaw',*FACES}; SEES={'head':HEAD,'jaw':HEAD,**{f:HEAD for f in FACES},'body':{'body','head'},'armR':{'body'},'footR':{'body'},'shield':{'shield'},'horse':{'horse','body'},'poll':{'poll','horse'},'tail':{'horse'}}
-def close(g,pos,nor,hit):
-    L=[c for m,ch,b,c in CL if b in SEES.get(g['bone'],()) and ch!=g['chart'] and not (g['bone'] in FACES and b in FACES) and m not in('under','inside','guardin','nose','lining','hoodline') and not m.startswith('leaf') and not (g['name']=='shield' and m=='planks')]
+def close(g,pos,nor,hit,CL,left=None):
+    L=[c for m,ch,b,c in CL if b in SEES.get(g['bone'],()) and ch!=g['chart'] and not (g['bone'] in FACES and b in FACES) and m not in('under','inside','guardin','nose','lining','hoodline','jaw','tash','chin','beard') and not m.startswith('leaf') and not (g['name']=='shield' and m=='planks')]
     o=np.zeros(hit.shape,np.float32)
     if not L: return o
-    h2=hit[::2,::2]; P=pos[::2,::2][h2]; N=nor[::2,::2][h2]; N=N/(np.linalg.norm(N,axis=-1,keepdims=True)+1e-6); P=P+N*.3; Q=np.concatenate(L).astype(np.float32); Q=Q[((Q>P.min(0)-11)&(Q<P.max(0)+11)).all(1)]; out=np.zeros(len(P),np.float32)
+    h2=hit[::2,::2] if left is None else hit[::2,::2]&(np.asarray(Image.fromarray((left>.004).astype(np.uint8)*255).filter(ImageFilter.MaxFilter(5)))[::2,::2]>0)
+    if not h2.any(): return o
+    P=pos[::2,::2][h2]; N=nor[::2,::2][h2]; N=N/(np.linalg.norm(N,axis=-1,keepdims=True)+1e-6); P=P+N*.3; Q=np.concatenate(L).astype(np.float32); Q=Q[((Q>P.min(0)-11)&(Q<P.max(0)+11)).all(1)]; out=np.zeros(len(P),np.float32)
     if len(Q):
         q2=(Q*Q).sum(1)
         for a in range(0,len(P),4000):
             p=P[a:a+4000].astype(np.float32); n=N[a:a+4000].astype(np.float32); d2=np.maximum((p*p).sum(1)[:,None]+q2-2*p@Q.T,.01); up=np.maximum(n@Q.T-(p*n).sum(1)[:,None],0); out[a:a+4000]=np.where(d2<121,up/np.sqrt(d2)*4.8/(d2+3),0).sum(1)
     m=np.zeros(h2.shape,np.float32); m[h2]=np.clip(out/np.pi*1.25,0,1); f,_=pull(m[...,None]*h2[...,None],h2.astype(np.float32)); m=np.asarray(Image.fromarray(f[...,0].astype(np.float32)).resize((hit.shape[1],hit.shape[0]),Image.BILINEAR)); o=np.where(hit,m,0).astype(np.float32); return o
+# Several men wear the same painting, but not the same things beside it: only the shadow that all of them
+# have is painted. (The militia had the shadow of the worker's broad collar on his sleeves.)
+CLOUDS={}
+def beside(u):
+    L=[]
+    for q in u['parts']:
+        k=(q['name'],len(q['P']),hash(np.asarray(q['P'],np.float32).tobytes()))
+        if k not in CLOUDS: CLOUDS[k]=cloud(q)
+        L.append((q['name'],q['chart'],q['bone'],CLOUDS[k]))
+    return L
+def lay(g,h,w,T):
+    P=np.asarray(g['P']); N=np.asarray(g['N']); pos=np.zeros((h,w,3),np.float32); nor=np.zeros((h,w,3),np.float32); hit=np.zeros((h,w),bool)
+    for t in g['I']:
+        r=tri(hit,T[t],np.concatenate([P[t],N[t]],1),-.02)
+        if r is None: continue
+        y,x,q=r; pos[y,x]=q[:,:3]; nor[y,x]=q[:,3:6]; hit[y,x]=True
+    return pos,nor,hit
+def shared(n,g,h,w):
+    ao=None; been=set(); T=np.asarray(g['T'])*[w,h]
+    for u in J0['units']:
+        for q in u['parts']:
+            if q['chart']!=n or q['copy'] or len(q['P'])!=len(g['P']) or q['I']!=g['I']: continue
+            P=np.asarray(q['P'],np.float32); o=P.mean(0); near=[]
+            for m in u['parts']:
+                if m['bone'] not in SEES.get(q['bone'],()) or m['chart']==n: continue
+                M=np.asarray(m['P'],np.float32); 
+                if len(M) and (M.min(0)<P.max(0)+11).all() and (M.max(0)>P.min(0)-11).all(): near.append((m['name'],tuple((M.mean(0)-o).round(1))))
+            k=(tuple((P[::7]-o).round(1).ravel()),tuple(sorted(near)))
+            if k in been: continue
+            been.add(k); a=close(q,*lay(q,h,w,T),beside(u),ao); ao=a if ao is None else np.minimum(ao,a)
+            if not ao.any(): return ao
+    return ao
 sheet=np.zeros((H,W,4),np.float32); have=np.zeros((H,W),np.float32)
 PART=(int(ARGS[1]),int(ARGS[2])) if ARGS[:1]==['part'] else None; JOIN=int(ARGS[1]) if ARGS[:1]==['join'] else 0; ONLY=set(ARGS[0].split(',')) if ARGS and not PART and not JOIN else None; done=set(); seen=[]
 if ONLY: old=np.asarray(Image.open(D+PEOPLE+'.png'),np.float32)/255; sheet[:]=old; have[:]=1
@@ -671,8 +705,7 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
     if g['copy'] or n in done or (ONLY and n not in ONLY): continue
     done.add(n); seen.append(n)
     if PART and len(seen)%PART[1]!=PART[0]: continue
-    if J is not unit: J=unit; CL=None
-    if CL is None: CL=[(q['name'],q['chart'],q['bone'],cloud(q)) for q in J['parts']]
+    J=unit
     X,Y,w,h=R[n]; T=np.asarray(g['T'])*[w,h]; P=np.asarray(g['P']); N=np.asarray(g['N']); c=np.zeros((h,w,3),np.float32); a=np.zeros((h,w),np.float32)
     pos=np.zeros((h,w,3),np.float32); nor=np.zeros((h,w,3),np.float32); hit=np.zeros((h,w),bool); src=np.zeros((h,w,2),np.float32); vw=np.zeros((h,w),np.int8); E=bool(g['X'])
     names=sorted({x[0] for x in g['X']}) if E else []; X2=np.asarray([x[1:] for x in g['X']],np.float32) if E else None
@@ -747,7 +780,7 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
     c=np.clip(c,0,1)**.84                                          # the game's own light deepens colours; the card's are meant as they are
     col=c*(1-red)[...,None]+(t+white)[...,None]*red[...,None]
     if n.startswith('hem'): k=step(((np.arange(h)+.5)/h)[:,None]*np.ones((h,w),np.float32),.685,.715)[...,None]; c=c*(1-k)+np.array([.17,.115,.08],np.float32)*k; red=red*(1-k[...,0])      # turned in below: there the card shows what is behind him
-    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee','leaf','steel','staff','eagle','pinion') and not n.startswith(('band','cap.')+CLEAR): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in FACES else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
+    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee','leaf','steel','staff','eagle','pinion') and not n.startswith(('band','cap.','beard')+CLEAR): ao=shared(n,g,h,w); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n.split('.')[0] in FACES else .40 if n.startswith(('nemes','veil')) else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
     sheet[Y:Y+h,X:X+w,:3]=np.clip(col,0,1); sheet[Y:Y+h,X:X+w,3]=(.5+.5*shine)*(1-red); have[Y:Y+h,X:X+w]=1
 # ---- the cape: the champion's cloth, plain, with a gilt hem
 for kind in ('cape','cape.line','cape.laurel','cape.plain','cape.ermine','cape.lotus','cape.nile',*CAPES):

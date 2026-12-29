@@ -6,6 +6,21 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1546: ears, clean faces, and weapons out of the grass (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
+
+- **Swords, axes, clubs and hammers point ahead and a little up**, held at the belt with the forearm bent, as the old
+  models held them. They had hung from the hand into the grass.
+- **The crossbow is carried as before the new figures:** in the right hand, its nose ahead, the other arm free. To shoot he takes it
+  in both hands, as he did.
+- **Everybody has ears, at the height of his eyes.** The Egyptians under a headcloth had none, the Vikings under iron had
+  theirs hidden in the hair, and all the others at the height of the mouth.
+- **No more dark smudges beside faces and beards.** Men who share a painting shared its shadows too: the militia had the shadow
+  of the worker's collar on his sleeves. Only a shadow that every wearer of a painting has is painted now, and none round a beard.
+- **War horses look out past their face plate.** It had half an eye painted on it and covered half of the real one.
+- The Vikings' shoulders no longer come through their furs.
+
 ## Build 1545: eyes on the enemy, heads that go with the run (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:

@@ -216,7 +216,8 @@
     W.bard = (k, { half, big, flank, NECK, HEAD, along, N }) => {
         const up = [...NECK].reverse(), R = [[246, 0], [225, 4], [223, 0], [204, 4], [202, 0], [181, 4], [179, 0], [157, 4.5]];
         const V = k.vs(R.map(r => [r[0], r[1]])); half({ name: 'bardneck', hem: V, w: 130, h: 104, k: 1, cols: N(8, 5), v: V, keep: true, bone: 'poll', gate: 'none', shine: 1, at: (u, j) => { const [y, off] = R[j], [z, d, w] = key(up, y), a = lerp(58, 180, u) * D; return [(w + 3 + off) * Math.sin(a), y, z + (d + 3 + off) * Math.cos(a)]; } });
-        const F = [[-.12, 34], [.05, 58], [.22, 62], [.40, 50], [.58, 40], [.76, 28]];
+        // the face plate narrows between the eyes, as on the card: the pony looks out past it with its own
+        const F = [[-.12, 30], [0, 54], [.10, 64], [.19, 62], [.25, 43], [.32, 31], [.50, 28], [.76, 27]];
         half({ name: 'bardface', w: 60, h: 90, k: 1.4, cols: N(6, 4), v: k.vs(F.map(r => [r[0] * 87, 0])), keep: true, bone: 'poll', gate: 'none', shine: 1, noocc: true, at: (u, j) => { const [t, wide] = F[j], [d, w] = key(HEAD, t), a = u * wide * D, [z, y] = along([t, d + 3.4], a); return [(w + 3.4) * Math.sin(a), y, z]; } });
         const B = [0, .06, .5, .94, 1];
         half({ name: 'bardbreast', w: 130, h: 60, k: 1.2, cols: N(8, 5), v: B, keep: true, noocc: true, bone: 'horse', gate: 'none', shine: 1, at: (u, j) => { const a = u * 88 * D, y = lerp(lerp(132, 160, u), lerp(74, 126, u ** .8), B[j]), z = 45 + 64 * Math.sqrt(Math.max(.1, 1 - ((y - 119) / 60) ** 2)) * Math.cos(a), off = [0, 4.5, 5.5, 4.5, 0][j]; return [u === 0 ? 0 : flank(y, Math.min(z, 105)) + off * Math.sin(a), y, z + off * Math.cos(a)]; } }); };

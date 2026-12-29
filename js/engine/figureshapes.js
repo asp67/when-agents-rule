@@ -160,13 +160,18 @@
             ball('knob', [0, 287, -1], [0, 1, 0], 13, { deep: .55, big: true });
             for (const s of [-1, 1]) { if (!near) break; tube('rib' + s, t => { const e = lerp(12, 172, t) * D; return [9 * s, 228 + 59.5 * Math.sin(e), -1 + 59.5 * Math.cos(e)]; }, 2.4, 12, { m: 3, mid: [0, 228, -1], noocc: true }); } }
         }
+        // ---------- ears ----------
+        // Their top is level with the eyes, the lobe with the foot of the nose (they had sat at the mouth:
+        // asp67, 29 December 2026). Under a headcloth they lie before its edge, as a pharaoh wears it.
+        const EAR = (c, r) => ball('ear', c, [1, 0, .15], r, { chart: 'ear', from: ['archer:L', -3, 194, 12, 14], deep: .55, mirror: true, big: true });
+        if (wear.nemes) EAR([51, 211, 19], 13.5);
         // ---------- hair, and a soft cap ----------
         if (wear.hair) { const lock = wear.locks ? '.' + wear.locks : '', low = wear.hair === 'low', bush = low && wear.flips, R = bush ? [[234, 54, 0], [217, 61, 0], [202, 64, 0], [186, 64, 0], [172, 57, 1], [162, 39, 3], [159, 6, 6]] : low ? [[216, 53, 0], [202, 60, 0], [186, 62, 0], [173, 55, 1], [164, 38, 3], [161, 6, 6]] : HEADFORM.HAIR, a0 = low ? 92 : 94;
             grid({ name: 'hair', chart: 'hair' + lock, w: 250, h: 74, k: 1, cols: N(24, 10), v: vs(R), bone: 'head', gate: 'none', seat: 'own', at: (u, j) => { const from = low && !bush ? a0 : lerp(bush ? 86 : 98, bush ? 60 : 66, smooth((R[j][0] - 198) / 14)), a = lerp(from, 360 - from, u) * D, e = smooth(Math.min(u, 1 - u) * 5), r = lerp(bush ? Math.min(58, R[j][1]) : low ? 52 : 57, R[j][1], e) * (1 + (near ? .11 : .03) * (Math.abs(Math.sin(u * PI * 7 + j * 1.57)) - .6) * e); return [r * Math.sin(a), lerp(Math.max(R[j][0], 206), R[j][0], smooth(Math.min(u, 1 - u) * 4.5)), r * Math.cos(a) + R[j][2]]; } });
             const SKIN = near ? [251, 236, 220, 204, 189, 179.5, 172, 166.5] : [251, 220, 189, 172, 166.5];
             grid({ name: 'skin', w: 130, h: 60, k: 1, cols: N(18, 10), v: vs(SKIN.map(y => [y])), keep: true, bone: 'head', gate: 'none', seat: 'own', at: (u, j) => { const a = lerp(62, 298, u) * D, y = SKIN[j], f = headR(y), k = lerp(.97, 1.03, smooth(Math.min(u, 1 - u) * 17)) * lerp(1, .84, smooth((Math.min(u, 1 - u) - .17) * 12)); const [s, c] = side(a); return [f[0] * k * s, y, (c > 0 ? f[1] : 50) * k * c]; }, src: (u, j) => ['archer:L', -38, 192] });
-            ball('ear', low ? [54, 192, -17] : [57, 194, -1], [1, 0, .15], low ? 12.5 : 14.5, { chart: 'ear', from: ['archer:L', -3, 194, 12, 14], deep: .55, mirror: true, big: true });
-            if (!low) ball('curl', [54, 224, 15], [1, .1, .3], 17, { chart: 'curl' + lock, from: ['archer:L', -15, 224, 15, 16], deep: .75, mirror: true, big: true }); }
+            EAR(bush ? [61, 210, -1] : low ? [54, 207, -17] : [57, 210, -3], low && !bush ? 12.5 : 14.5);
+            if (!low) ball('curl', wear.helmet && !wear.helmet.soft ? [52, 229, 19] : [54, 236, 18], [1, .1, .3], wear.helmet && !wear.helmet.soft ? 12 : 15, { chart: 'curl' + lock, from: ['archer:L', -15, 224, 15, 16], deep: .75, mirror: true, big: true }); }
         if (wear.cap) { const R = [[230, .36, 52, 53, 0], [232, .36, 65, 66, -2], [237, .36, 70, 71, -3], [243, .36, 68.5, 69.5, -4], [244.5, .36, 65.5, 66.5, -4], [252.5, .34, 72, 75, -8], [262.5, .30, 74, 78, -11], [275.5, .23, 63, 67, -13], [286.5, .13, 41, 44, -12], [292.5, .05, 20, 22, -10], [294, 0, .5, .5, -9]];
             grid({ name: 'cap', chart: wear.cap === true ? 'cap' : wear.cap, hem: [vs(R.map(r => [r[0], r[2]]))[1], vs(R.map(r => [r[0], r[2]]))[4]], w: 330, h: 120, k: 1, cols: N(20, 10), v: vs(R.map(r => [r[0], r[2]])), closed: true, flip: true, bone: 'head', gate: 'none', seat: wear.cap === true ? 'seat' : 'auto', at: (u, j) => { const a = (u * 2 - 1) * PI, r = R[j], z = r[3] * Math.cos(a); return [r[2] * Math.sin(a), r[0] + r[1] * z, z + r[4]]; } });
             // the feather: a leaf that lies back over the cap

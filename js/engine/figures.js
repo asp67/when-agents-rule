@@ -149,6 +149,7 @@
         const up = turnTo(m3, n, u), fore = m3.multiply(turnTo(m3, u, f), up); if (e > 1) for (const [m, w] of [[up, u], [fore, f]]) for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m[4 * c + r] += (e - 1) * n[c] * w[r];
         return [put(up, s, from), put(fore, s.map((x, i) => x + n[i] * a), E_)];
     };
+    E.TIPUP = 1.28;        // a weapon at rest: 90 degrees (1.57) is straight ahead, less is tip up
     const REST = .95;      // how much of his reach a hanging or lifted arm takes: the elbow is lightly bent
     // o: as EngineUnits.pose has them. cape: how the cloth hangs, as units.js made it.
     // The shot, about the line from him to his target: how far he turns his side to it, how far to the right of it
@@ -218,6 +219,8 @@
         const swing = mix(.08, .17, jog) * w * arms + .02 * breath, on = (m, s = -1) => [0, 1, 2].map(i => mix([SHOULDER[0] * s, SHOULDER[1], SHOULDER[2]][i], m[i] * s * HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2] + m[12 + i] / S, REST));
         const arm_ = (s, to, pole = [.5 * s, -.6, -.8], roll) => { const [up, fore] = limb(m3, s, to, pole, MADE, roll), n = s > 0 ? 'L' : 'R'; m['arm' + n] = X(body, up); m['fore' + n] = X(body, fore); };
         const turnArm = (s, a, out) => about(X(m3.rotationZ(out), m3.rotationX(a)), SHOULDER[0] * s, SHOULDER[1], SHOULDER[2]);
+        const freeArm = guard => -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath);      // the left one, with nothing in its hand
+        const atBelt = (h, k) => [h[0], h[1] + 15 * k, h[2] + 13 * k];
         const hold = (to, R, slide = 0, s = 1) => X(at(...to), X(R, at(-GRIP[0] * s, -GRIP[1] - slide, -GRIP[2])));
         // the line of a shot, past his chest: how far before him, how far along it, how high
         const along = (off, far, y) => [far * Math.sin(turn) - off * Math.cos(turn), y, far * Math.cos(turn) + off * Math.sin(turn)];
@@ -244,10 +247,13 @@
             arm_(-1, right); arm_(1, left);
             m.sickle = X(body, hold(right, X(back, X(m3.rotationY(mix(-.95, .75, cut)), X(m3.rotationX(.26 - .3 * over), flat)))));
             m.sheaf = X(body, hold(left, X(back, X(m3.rotationZ(-.32 - .25 * cut), m3.rotationX(.45 - .25 * cut))), 0, -1));
-        } else if (held in CLUBS) {    // hangs from the hand; goes up in a charge, over the shoulder, and comes down
+        } else if (held in CLUBS) {
+            // Carried as the old models did: at the belt, the forearm bent, the tip ahead and a little up. Hanging
+            // from the hand of a man with legs this short it was dragged through the grass (asp67, 29 December
+            // 2026). In a charge it goes up, over the shoulder, and comes down.
             const heavy = CLUBS[held], up = 1.55 - .10 * A + draw * (.95 + .15 * heavy) - hit * .80 + .06 * arms * calm, arm = turnArm(-1, -mix(.42 + swing * 1.6, up, lvl), mix(.02, -.16, lvl));
-            arm_(-1, on(arm));
-            m.held = X(body, hold(on(arm), X(m3.rotationZ(mix(.20, -.10, lvl)), m3.rotationX(mix(2.35 - .30 * heavy + swing, .55 - draw * .95 + hit * 1.35, lvl)))));
+            const h = atBelt(on(arm), 1 - lvl); arm_(-1, h);
+            m.held = X(body, hold(h, X(m3.rotationZ(mix(.12, -.10, lvl)), m3.rotationX(mix(E.TIPUP - lean + swing * .5, .55 - draw * .95 + hit * 1.35, lvl)))));
         } else if (bow) {
             // At rest the bow stands in the left hand beside him, turned in, so that the string is on the
             // inner side of the arm and not in it. To shoot he turns his side to the
@@ -263,26 +269,24 @@
             const hang = turnArm(-1, -.18 - swing * 2.4 - .5 * g * w * (.4 + .6 * arms), .03);
             arm_(-1, N.map((x, i) => mix(mix(x, [-56, 178, -15][i], fetch), on(hang)[i], aims ? calm : 1)), [mix(-.5, -1, A), mix(-.6, .1, A), mix(-.8, -.5, A)], [-4 * pull * A, 4 * pull * A, 20 * pull * A]);      // drawing, the shoulder comes round and the elbow goes back
         } else if (held === 'crossbow') {
-            // Carried low and ready in both hands, as on the card's last view: the butt at his right hip, the nose
-            // forward to his left and a little down, the bow lying nearly flat. (It lay straight across the belly
-            // on its side, the bow upright: "The way the units carry the crossbow is odd", asp67, 29 December 2026.)
-            // Its nose sways with the steps, so that each hand goes with the foot of the other side.
-            // To shoot it comes up level, to span it the nose goes down.
-            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(48, 56, load), mix(40, 22, load) - 5 * kick, mix(152, 112, load)).map((x, i) => mix([-28, 88 + breath, 67 + 2 * w * arms][i], x, A));
-            const lie = hold(grip, X(m3.rotationY(mix(1.12 + .11 * w * arms, turn, A)), X(m3.rotationX(mix(.26, .85 * load - .05 * kick, A)), m3.rotationZ(-.50 * calm)))); m.held = X(body, lie);
+            // Carried as the old model did: in the right hand at the belt, the nose straight ahead and a little up,
+            // the other arm free to swing. (In both hands, across the belly or low and slanting, it looked odd:
+            // asp67, 29 December 2026.) To shoot he takes it in both and it comes up level; to span it the nose goes down.
+            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(48, 56, load), mix(40, 22, load) - 5 * kick, mix(152, 112, load)).map((x, i) => mix([-68, 114 + breath, 50 + 5 * w * arms][i], x, A));
+            const lie = hold(grip, X(m3.rotationY(mix(-.10, turn, A)), m3.rotationX(mix(-.16 - lean + swing * .3, .85 * load - .05 * kick, A)))); m.held = X(body, lie);
             const p = (y, z) => [0, 1, 2].map(i => lie[i] * GRIP[0] + lie[4 + i] * (GRIP[1] + y) + lie[8 + i] * (GRIP[2] + z) + lie[12 + i] / S), shot = aims && st < .56 ? A * (1 - (st < .30 ? 0 : haul)) : 0;
             m.nock = X(m.held, at(0, 0, 34 * shot)); m.arrow = !aims || st > .60 || st < .02 ? m.held : m3.scaling(0, 0, 0);
             const back = p(-13, -14), string = p(11, mix(30, -8, haul)), grab = sm(.3, .7, load);
             arm_(-1, back.map((x, i) => mix(p(-13, -22)[i], mix(x, string[i], grab), A)), [-.8, -.6, -.5]);
-            arm_(1, p(-14, 24).map((x, i) => mix(p(-14, 42)[i], x, A)), [.6, -1, 0]);
+            arm_(1, p(-14, 24).map((x, i) => mix(on(turnArm(1, freeArm(0), .02), 1)[i], x, A)), [mix(.5, .6, A), mix(-.6, -1, A), mix(-.8, 0, A)]);
         }
         // The tools he has not in hand are there all the same, shrunk away in it.
         if (held === 'axe') { const none = m3.scaling(0, 0, 0), at0 = p => X(at(...p), none); if (reaps) m.held = X(body, at0(on(turnArm(-1, -1, 0)))); else { m.sickle = X(m.foreR, at0([-HAND[0], HAND[1], HAND[2]])); m.sheaf = X(body, at0([HAND[0], HAND[1], HAND[2]])); } }
         const guard = lvl * .8;
         // Who throws his axe has none in that hand till he has fetched the next; one more hangs from the other.
         if (held === 'throwaxe') {
-            const arm = turnArm(1, -(.30 - (.16 + .22 * g) * w * arms * 1.6 + guard * .55 + .02 * breath), mix(.02, .10, guard)), h = on(arm, 1);
-            m.sheaf = X(body, hold(h, X(m3.rotationZ(-.16), m3.rotationX(2.25 - .5 * guard - swing)), 0, -1));
+            const arm = turnArm(1, -(.30 - (.16 + .22 * g) * w * arms * 1.6 + guard * .55 + .02 * breath), mix(.02, .10, guard)), h = atBelt(on(arm, 1), 1 - guard);
+            m.sheaf = X(body, hold(h, X(m3.rotationZ(-.16), m3.rotationX(mix(E.TIPUP - lean, 1.1, guard) - swing * .5)), 0, -1));
             if (hits && A > .5 && st < .40) m.held = X(m.held, m3.scaling(0, 0, 0)); }
         if (reaps) { /* both hands are at it, above */ }
         else if (wear.shield) {                               // the shield arm
@@ -291,7 +295,7 @@
         } else if (prays) { /* both hands are at it, above */ }
         else if (wear.mount) {      // the reins: his hand stays over the pony's neck, whatever the rest of him does
             const l = Math.max(0, lean), p = into([38 + 4 * l, 104 - 14 * l, 54 + 40 * l]); arm_(1, p); m.rein = X(body, at(p[0] - 38, p[1] - 104, p[2] - 54)); }
-        else if (!shoots) arm_(1, on(turnArm(1, -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)), 1));
+        else if (!shoots) arm_(1, on(turnArm(1, freeArm(guard), mix(.02, .10, guard)), 1));
         if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = (F.CAPE.z + F.MAN.cape) * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
         return { mats: m, bob, pitch: 0 };
     };
@@ -424,5 +428,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1545;
+    E.VERSION = 1546;
 })();

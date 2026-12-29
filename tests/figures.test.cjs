@@ -445,17 +445,6 @@ test('the head is a block with round corners, no pear: straight sides, a flat ch
     const kit = F.build(1, 'egyptian/engineer'), tash = kit.find(g => g.name === 'tash'), calm = kit.find(g => g.name === 'calm'), top = Math.max(...calm.P.map(p => p[1])), lip = Math.max(...calm.P.filter(p => Math.abs(p[1] - top + 63) < 1 && Math.abs(p[0]) < 12).map(p => p[2])), z = tash.P.filter(p => Math.abs(p[0]) < 12).map(p => p[2]); assert.ok(Math.min(...z) < lip + 2 && Math.max(...z) > lip + 2);
 });
 
-// ---- while asp67 watched build 1540 (29 December 2026, build 1541) ----
-test('a crossbow is carried low and ready: its nose forward and a little down, the bow nearly flat, both hands at it', () => {
-    for (const key of ['roman/crossbowman', 'egyptian/crossbowman']) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, beat: .8 }], ['walk', { stepWeight: 1, gait: 2, beat: 2.4 }]]) {
-        const m = poseOf(key, anim, o), M = m.held, k = F.S * E.size(key), dir = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, nose = dir([M[8], M[9], M[10]]), across = dir([M[0], M[1], M[2]]), what = key + ' ' + anim + ' ' + (o.gait || 0);
-        const aside = Math.atan2(nose[0], nose[2]) * 180 / Math.PI; assert.ok(aside > 30 && aside < 80, what + ': ' + aside.toFixed(0) + ' degrees to his left'); assert.ok(nose[1] < -.1 && nose[1] > -.6, what + ': the nose ' + nose[1].toFixed(2));
-        assert.ok(Math.abs(across[1]) < .62, what + ': the bow is ' + (Math.asin(Math.abs(across[1])) * 180 / Math.PI).toFixed(0) + ' degrees from flat');
-        const G = [F.PIL[0] * k, 105 * k, F.PIL[1] * k], d = [M[8], M[9], M[10]];
-        for (const [arm, s] of [['foreR', -1], ['foreL', 1]]) { const h = moved(m[arm], [F.MAN.hand[0] * s * k, F.MAN.hand[1] * k, F.MAN.hand[2] * k]), g = moved(M, G), v = h.map((x, i) => x - g[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], off = Math.hypot(...v.map((x, i) => x - d[i] * t)) / k; assert.ok(off < 26, what + ': ' + arm + ' is ' + off.toFixed(0) + ' from the stock'); }
-    }
-});
-
 test('the face is painted a tenth smaller than on the card, and the nose goes with it', () => {
     assert.equal(F.PAINT, .9); const L = F.build(1, 'roman/worker'), nose = L.find(g => g.name === 'nose'), wide = Math.max(...nose.P.map(p => p[0])) - Math.min(...nose.P.map(p => p[0]));
     assert.ok(wide > 16.6 && wide < 17.8, 'the nose is ' + wide.toFixed(1) + ' wide, it was 19.2');
@@ -464,6 +453,46 @@ test('the face is painted a tenth smaller than on the card, and the nose goes wi
 // ---- the other five peoples (29 December 2026, build 1542) ----
 const BIG = F.S * E.TALL;      // the men on foot are drawn that much larger
 const inHand = (m, s, key) => moved(m['fore' + (s > 0 ? 'L' : 'R')], [F.MAN.hand[0] * s, F.MAN.hand[1], F.MAN.hand[2]].map(x => x * BIG)).map(x => x / BIG), into = (M, p) => { const d = p.map((x, i) => x * BIG - M[12 + i]); return [0, 1, 2].map(i => (M[4 * i] * d[0] + M[4 * i + 1] * d[1] + M[4 * i + 2] * d[2]) / BIG); };
+// As the old model carried it (asp67, 29 December 2026: "Maybe a pose more like that of the old unit").
+test('a crossbow is carried in the right hand at the belt, the nose straight ahead and a little up, the other arm swinging', () => {
+    for (const key of KEYS.filter(k => F.WHO[k].held === 'crossbow')) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, going: 6 }]]) { const swing = [];
+        for (const beat of [0, .8, 1.6, 2.4, 3.2, 4, 4.8, 5.6]) { const m = poseOf(key, anim, { ...o, beat }), nose = [m.held[8], m.held[9], m.held[10]], side = Math.atan2(nose[0], nose[2]) * 180 / Math.PI, up = Math.asin(nose[1] / Math.hypot(...nose)) * 180 / Math.PI, what = key + ' ' + anim + ' ' + beat;
+            assert.ok(Math.abs(side) < 14, what + ': ' + side.toFixed(0) + ' degrees to the side'); assert.ok(up > 2 && up < 20, what + ': ' + up.toFixed(0) + ' degrees up'); assert.ok(Math.abs(m.held[1]) < .12, what + ': the bow lies flat');
+            const stock = moved(m.held, [F.PIL[0], 105 - 13, F.PIL[1] - 22].map(x => x * BIG)).map(x => x / BIG), gap = s => Math.hypot(...inHand(m, s, key).map((x, i) => x - stock[i])); assert.ok(gap(-1) < 9, what + ': his right hand is ' + gap(-1).toFixed(0) + ' from it'); assert.ok(gap(1) > 60, what + ': the left hand is free'); swing.push(inHand(m, 1, key)[2]); }
+        if (anim === 'walk') assert.ok(Math.max(...swing) - Math.min(...swing) > 6, key + ': the left arm swings'); }
+});
+
+// Hanging from the hand, a blade was dragged through the grass (asp67, 29 December 2026).
+test('swords, axes, clubs and hammers point ahead and a little up, at rest, walking and running, high over the grass', () => {
+    for (const key of KEYS.filter(k => /^(sword|khopesh|katana|axe|waraxe|throwaxe|club|macuahuitl|hammer)$/.test(F.WHO[k].held) && !F.WHO[k].mount)) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, going: 6 }], ['walk', { stepWeight: 1, gait: 2, going: 12 }]]) for (const beat of [0, 1.6, 3.2, 4.8]) for (const bone of F.WHO[key].held === 'throwaxe' ? ['held', 'sheaf'] : ['held']) {
+        const m = poseOf(key, anim, { ...o, beat })[bone], up = Math.asin(m[5] / Math.hypot(m[4], m[5], m[6])) * 180 / Math.PI, what = key + ' ' + bone + ' ' + anim + (o.gait || '') + ' ' + beat;
+        assert.ok(m[6] > .8, what + ' points ahead'); assert.ok(up > 0 && up < 32, what + ': ' + up.toFixed(0) + ' degrees up');
+        const low = Math.min(...mesh(key).names.flatMap((n, i) => n === bone ? [moved(m, [0, 1, 2].map(a => mesh(key).positions[3 * i + a]))[1] / BIG] : [])); assert.ok(low > 60, what + ': its lowest point is only ' + low.toFixed(0) + ' up'); }
+});
+
+// Top level with the eye, lobe with the foot of the nose (asp67, 29 December 2026, with a photograph).
+test('who shows his cheeks has ears, and they sit between eye and nose', () => {
+    for (const key of KEYS) { const wear = F.WHO[key]; if (wear.hood || wear.hat?.form === 'jaguar') continue;
+        const G = F.build(1, key), at = n => G.find(g => g.name === n)?.P, ear = at('ear'), nose = at('nose'); if (!ear) { assert.ok(wear.helmet && !wear.hair, key + ' has no ear'); continue; }
+        const mid = l => l.reduce((a, p) => a + p[1], 0) / l.length, foot = Math.min(...nose.map(p => p[1])), low = Math.min(...ear.map(p => p[1])), high = Math.max(...ear.map(p => p[1]));
+        assert.ok(low > foot - 8 && low < foot + 9, key + ': the lobe ' + low.toFixed(0) + ', the foot of the nose ' + foot.toFixed(0)); assert.ok(high > mid(nose) + 6 && high < foot + 36, key + ': its top ' + (high - foot).toFixed(0) + ' over the foot of the nose'); }
+});
+
+test('no shoulder comes through a fur', () => {
+    for (const key of KEYS.filter(k => /^fur/.test(F.WHO[k].mantle))) { const M = mesh(key), k = F.S * E.size(key);
+        for (const beat of [0, 1.6, 3.2, 4.8]) { const m = poseOf(key, 'walk', { stepWeight: 1, going: 6, beat, horsePhase: beat / 6.28 }), V = M.names.map((n, i) => moved(m[n] || m.body, [0, 1, 2].map(a => M.positions[3 * i + a])).map(x => x / k)), sleeve = [], fur = [];
+            for (let i = 0; i < M.indices.length; i += 3) { const t = [0, 1, 2].map(a => M.indices[i + a]), n = M.names[t[0]]; if (/^arm/.test(n)) sleeve.push(t.map(a => V[a])); else if (/^(scarf|body)$/.test(n)) fur.push(t.map(a => V[a])); }
+            const top = (T, x, z) => { let y = -1e9; for (const [a, b, c] of T) { if (Math.min(a[0], b[0], c[0]) > x || Math.max(a[0], b[0], c[0]) < x || Math.min(a[2], b[2], c[2]) > z || Math.max(a[2], b[2], c[2]) < z) continue; const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-9) continue; const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d; if (u < 0 || v < 0 || u + v > 1) continue; y = Math.max(y, u * a[1] + v * b[1] + (1 - u - v) * c[1]); } return y; };
+            for (const s of [-1, 1]) for (let x = 40; x <= 64; x += 6) for (let z = -16; z <= 24; z += 8) { const a = top(sleeve, s * x, z), b = top(fur, s * x, z); assert.ok(a < b + 1 || a > b + 30, key + ' at ' + [s * x, z, beat] + ': ' + (a - b).toFixed(1)); } } }
+});
+
+// The plate had the eye of the card's horse on it, beside the horse's own (asp67, 29 December 2026).
+test('a war horse looks past its face plate with its own eyes', () => {
+    for (const key of KEYS.filter(k => F.WHO[k].bard)) { const G = F.build(1, key), plate = G.find(g => g.name === 'bardface'), head = G.find(g => g.name === 'muzzle'), n = g => g.P.map((p, i) => ({ p, t: g.T[i] }));
+        const eye = n(head).filter(v => v.t[1] > .42 && v.t[1] < .62), y0 = Math.min(...eye.map(v => v.p[1])), side = Math.max(...eye.filter(v => v.t[0] < .24).map(v => Math.abs(v.p[0])));      // painted at .19 to .42 of the way round, .44 to .59 of the way down
+        assert.ok(eye.length > 6 && y0 > 0); const waist = n(plate).filter(v => v.t[1] > .5 && v.t[1] < .75); assert.ok(waist.length > 6, key); for (const v of waist) assert.ok(Math.abs(v.p[0]) < side * 1.02, key + ': the plate is ' + Math.abs(v.p[0]).toFixed(0) + ' wide at the eye, which begins at ' + side.toFixed(0)); }
+});
+
 test('an arm has an elbow: lightly bent as it hangs, all but straight at the bow, folded at the string; and it hangs together', () => {
     const d = F.norm(F.MAN.hand.map((x, i) => x - F.MAN.shoulder[i])), way = (M, s) => F.norm([0, 1, 2].map(i => M[i] * d[0] * s + M[4 + i] * d[1] + M[8 + i] * d[2]));
     const bend = (m, s) => { const n = s > 0 ? 'L' : 'R', a = way(m['arm' + n], s), b = way(m['fore' + n], s); return Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI; };
