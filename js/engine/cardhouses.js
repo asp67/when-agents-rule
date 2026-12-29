@@ -173,7 +173,7 @@
         K.plain = !!plain; K.shade = (at, x0, x1, y0, y1, lean = 0) => { if (!plain) return; const p = (x, y) => at(x, y, -(y - y0) * lean), q = [p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1)]; K.quad(...q, 'rock'); K.quad(q[1], q[0], q[3], q[2], 'rock'); };
         if (plain) { const { beam, turned, block, quad, log, tube } = K, nothing = () => {}; K.wall = (a, b, c, d, part) => quad(a, b, c, d, part); K.steed = K.stall = K.caps = K.arch = K.plate = K.cut = K.window = K.pane = K.leaves = K.under = nothing; K.cone = (x, z, r0, y0, r1, y1, n, rows, o = {}) => turned(x, z, [[r0, y0, 0], [r1, y1, 1]], 12, 'tile0', o); const box = (at, a, b, c, d, z) => quad(at(a, c, z), at(b, c, z), at(b, d, z), at(a, d, z), 'jamb1'); K.bay = (at, w, y0, y1, ow, oh, sill, d, part, o = {}) => { if (!o.through) return box(at, -w / 2, w / 2, y0, y1, -d - 2); const e = y0 + sill + oh * .9; box(at, -w / 2, -ow / 2, y0, y1, 0); box(at, ow / 2, w / 2, y0, y1, 0); box(at, -ow / 2, ow / 2, e, y1, 0); }; K.roll = nothing; K.weave = (x, z, R, h, o = {}) => turned(x, z, [[R, o.y || 0, 0], [o.R1 ?? R, (o.y || 0) + h, 1]], 12, 'rock', {});
             K.tiles = (a, b, c, d) => { const n = norm(cross(sub(b, a), sub(mix(d, c, .5), a))), up = v => add(v, n, 5); quad(up(a), up(b), up(c), up(d), 'tile0'); quad(a, b, c, d, 'tile0'); quad(d, c, b, a, 'tile0'); };
-            K.beam = (p, q, w, h, part, o) => { if (Math.max(w, h) * f > 6) beam(p, q, w, h, part, { ...o, ends: false }); }; K.turned = (x, z, rings, n, part, o) => { if (Math.max(...rings.map(r => r[0])) * f > 6) turned(x, z, rings, n > 12 ? 8 : 5, part, o); };
+            K.beam = (p, q, w, h, part, o) => { if (Math.max(w, h) * f > 6) beam(p, q, w, h, part, { ...o, ends: false }); }; K.turned = (x, z, rings, n, part, o) => { if (Math.max(...rings.map(r => r[0])) * f > 6) turned(x, z, rings, o?.shade || (n > 12 ? 8 : 5), part, o); };
             K.log = (p, q, r, r1 = r, o) => { if (r * f > 3.4) log(p, q, r, r1, { ...o, n: 4, ends: false }); }; K.rope = nothing; K.rock = (x, y, z, a, b, c) => { if (a * f > 14) block(x - a, x + a, 0, y + b, z - c, z + c, 'rock', { in: a * .3 }); }; K.stake = (x, z, h, r, o = {}) => tube([x, 0, z], [0, 1, 0], [[r, 0, 0], [r, h, .6], [0, h + (o.tip || r * 2.4), 1]], 4, 'tip');
             K.fringe = (at, n, t0, t1, part, o = {}) => { const m = Math.min(n, 8), l = o.lift ?? 4; for (let i = 0; i < m; i++) { if (o.skip && o.skip(i / m, (i + 1) / m)) continue; quad(at(i / m, t0, l), at((i + 1) / m, t0, l), at((i + 1) / m, t1, 0), at(i / m, t1, 0), 'rock'); } }; K.furrows = nothing;
             K.quoins = (x, z, sx, sz, y0, y1, o = {}) => { const a = (o.a || 30) * .8, out = o.out ?? 2, l = (o.lean || 0) / 2; block(sx > 0 ? x - a : x - out + l, sx > 0 ? x + out - l : x + a, y0, y1, sz > 0 ? z - a : z - out + l, sz > 0 ? z + out - l : z + a, 'q0', { top: false }); }; }
@@ -194,7 +194,7 @@
     // flag and badge keep the player's colour, and so does the paint where two seats share a people.
     H.DYES = { egyptian: [0xffd700, 0x3257b4] };
     H.dye = (civ, color) => H.DYES[civ] && H.DYES[civ][0] === color ? H.DYES[civ][1] : color;
-    H.VERSION = 1556;
+    H.VERSION = 1558;
     H.add = (key, f, build, o = {}) => { H.DESIGNS[key] = { f, build, o }; };
     // What stands in the yards (jars, a stall, a rack of spears), in the house card's pixels: people/+name. H.YARDS says what stands where.
     H.prop = (key, build) => { H.PROPS[key] = { f: 1, build, o: {} }; };

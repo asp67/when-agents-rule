@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1558: the Maya buildings after their cards, and sun on the seats of the Colosseum (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **The Maya's 29 buildings are drawn after their cards**, in all four ages (they keep no stable): round houses under
+  straw, then step pyramids with a stair between two red runners, sun faces in a ring of leaves, stepped frets in the
+  seat's colour and the feathered serpents of El Castillo. Maize grows on their fields and in pots in the yards.
+- **The seats of the Colosseum lay in shade where the sun should reach them.** The simpler shape that casts its shadow
+  had coarser steps, which stood over the fine ones. A new test looks for this on every building.
+
 ## Build 1557: the obelisks are laid in stone (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
