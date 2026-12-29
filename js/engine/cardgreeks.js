@@ -1,35 +1,18 @@
 // The Greeks' buildings after their cards (tools/buildings/greek.py says where each part was cut from).
 (function () {
-    const add = window.CardHouse.add, V = Math.PI, Y = window.CardEarly, UP = [0, 1, 0], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), flip = (s, q) => s > 0 ? q : [q[1], q[0], q[3], q[2]];
-    const FOUR = [[0, 1], [1, 0], [0, -1], [-1, 0]], SIDES = (x0, x1, z0, z1) => ({ f: [[x0, z1], [x1, z1]], r: [[x1, z1], [x1, z0]], b: [[x1, z0], [x0, z0]], l: [[x0, z0], [x0, z1]] });
-    // The meander, side by side at its own proportions, by whole hooks and never mirrored: a key that turns round is no key.
-    const strip = (K, a, b, c, d, part = 'key') => { if (K.plain) return; const r = K.at(part), n = Math.max(1, Math.round(4 * far(a, b) / (far(a, d) * r[4] / r[5]))); for (let i = 0; i < n; i += 4) { const m = Math.min(4, n - i); K.quad(mix(a, b, i / n), mix(a, b, (i + m) / n), mix(d, c, (i + m) / n), mix(d, c, i / n), part, [[0, 1], [m / 4, 1], [m / 4, 0], [0, 0]]); } };
-    const keys = (K, x0, x1, y0, y1, z0, z1, part, sides = 'fblr') => { const S = SIDES(x0, x1, z0, z1); for (const s of sides) { const [a, b] = S[s]; strip(K, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], part); } };
-    // A course of stones, each with its own painting. w: how long one is; top: what lies on it.
-    const row = (K, x0, x1, y0, y1, z0, z1, parts, o = {}) => { const S = SIDES(x0, x1, z0, z1); for (const s of o.sides || 'fblr') { const [a, b] = S[s], n = K.plain ? 1 : Math.max(1, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) / (o.w || 40))), t = Array.from({ length: n + 1 }, (_, i) => i && i < n ? (i + (K.rnd() - .5) * .34) / n : i / n), P = (k, y) => [a[0] + (b[0] - a[0]) * k, y, a[1] + (b[1] - a[1]) * k]; for (let i = 0; i < n; i++) K.quad(P(t[i], y0), P(t[i + 1], y0), P(t[i + 1], y1), P(t[i], y1), K.pick(parts)); } if (o.top) K.top(x0, x1, y1, z0, z1, o.top); };
-    const BASE = ['base0', 'base1', 'base2', 'base3'];
-    // A flight of steps before z0: from the ground up, each [half its width, how high it ends, how far out it reaches].
-    const steps = (K, z0, l, part = 'step', top = 'top') => { let y = 0; for (const [w, h, z] of l) { K.walls(-w, w, y, h, z0, z, part, { sides: 'flr' }); K.top(-w, w, h, z0, z, top); y = h; } };
+    const add = window.CardHouse.add, Y = window.CardEarly, { V, UP, mix, far, flip, FOUR, BASE, RIM, strip, keys, row, steps, both, stick, disc, size, WRAP, TAILS, POINT, ped, eye, slit, SLOT, heap, nose, finial, straw, rack, trough, wheat, frame, lean, hall, straws, pole, stool, body } = window.CardParts;
     // A fluted column from y0 to y1, r thick at its foot: a plinth if it has one, a round foot, a cushion and a slab on top; neck: a gilt ring.
     const col = (K, x, z, y0, y1, r, o = {}) => { const n = o.n || 10, q = r * .84, p = o.plinth || 0, st = o.stone || 'top', f = o.foot === null ? 0 : (o.high || .55) * r, c = r * .55, s = r * (o.slab ?? .42), a = y0 + p, b = y1 - s - c, k = o.neck ? r * .24 : 0, w = r * 1.42, e = r * (o.wide || 1.36);
         if (p) K.block(x - w, x + w, y0, a, z - w, z + w, st); if (f) K.turned(x, z, [[r * 1.28, a, 0], [r * 1.36, a + f * .55, .55], [r * 1.06, a + f, 1]], n, o.foot || st, { times: 2 });
         K.turned(x, z, [[r, a + f, 0], [q, b - k, 1]], n, o.flute || 'flute', { times: 2, span: [0, 1], tile: true }); if (k) K.turned(x, z, [[q * 1.12, b - k, .1], [q * 1.16, b, .9]], n, o.neck === true ? 'gold' : o.neck, { times: 2 }); if (o.ring) K.turned(x, z, [[r * 1.14, a + f, .1], [r * 1.12, a + f + r * .22, .9], [r * .9, a + f + r * .24, .95]], n, 'gold', { times: 2 });
         K.turned(x, z, [[q * 1.02, b, 0], [r * 1.32, y1 - s, 1]], n, o.cup || st, { times: 2 }); if (s) { K.block(x - e, x + e, y1 - s, y1, z - e, z + e, st, { top: false }); K.under(x - e, x + e, y1 - s, z - e, z + e, st); } };
-    // Two sides of one cloth or leaf.
-    const both = (K, a, b, c, d, part, uv = [[0, 1], [1, 1], [1, 0], [0, 0]]) => { K.quad(a, b, c, d, part, uv); K.quad(b, a, d, c, part, [uv[1], uv[0], uv[3], uv[2]]); };
-    // A thin round stick that wears one spot of a picture: the handle of a jar, a stem.
-    const stick = (K, p, q, w, part, [u, v, U, W] = [.03, .03, .1, .1]) => { const d = q.map((e, i) => e - p[i]), s = Math.abs(d[1]) > Math.hypot(d[0], d[2]) ? [1, 0, 0] : UP, a = [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]], l = Math.hypot(...a) || 1, A = a.map(e => e / l * w / 2), b = [A[1] * d[2] - A[2] * d[1], A[2] * d[0] - A[0] * d[2], A[0] * d[1] - A[1] * d[0]], m = Math.hypot(...b) || 1, B = b.map(e => e / m * w / 2), at = (e, i, j) => e.map((c, k) => c + A[k] * i + B[k] * j), uv = [[u, W], [U, W], [U, v], [u, v]]; for (const [i, j, I, J] of [[1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1], [-1, -1, 1, -1]]) K.quad(at(p, i, j), at(p, I, J), at(q, I, J), at(q, i, j), part, uv); };
-    const disc = (K, x, y, z, r, part, n = 10, m = .46) => K.face(Array.from({ length: n }, (_, i) => { const a = 2 * V * i / n; return [x + Math.sin(a) * r, y, z + Math.cos(a) * r]; }), part, Array.from({ length: n }, (_, i) => { const a = 2 * V * i / n; return [.5 + Math.sin(a) * m, .5 + Math.cos(a) * m]; }));
     // An olive bush: stems that lean apart, leaves in pairs along them.
     const olive = (K, x, y, z, h, n = 6) => { if (K.plain) return; for (let i = 0; i < n; i++) { const a = i * 2.4 + .5, lean = i ? .30 + (i % 3) * .13 : .04, l = h * (i ? .78 + K.rnd() * .2 : 1), d = [Math.sin(a) * Math.sin(lean), Math.cos(lean), Math.cos(a) * Math.sin(lean)], P = t => [x + d[0] * l * t, y + d[1] * l * t, z + d[2] * l * t]; stick(K, P(0), P(.86), h * .035, 'leaf', [.44, .70, .56, .95]);
         for (const [t, s, e] of [[.34, 1, .30], [.40, -1, .30], [.60, 1, .30], [.66, -1, .29], [.80, 0, .30]]) { const o = P(t), b = a + V / 2 + (t > .5 ? .7 : 0), g = [Math.sin(b) * s * .8 + d[0], s ? .62 : 1, Math.cos(b) * s * .8 + d[2]], k = Math.hypot(...g), u = g.map(v => v / k * h * e), w = [Math.cos(b + (s ? 0 : .8)) * h * .062, h * .012, -Math.sin(b + (s ? 0 : .8)) * h * .062], m = o.map((v, j) => v + u[j] * .52), tip = o.map((v, j) => v + u[j]), L = m.map((v, j) => v + w[j]), R = m.map((v, j) => v - w[j]), U = [[.5, .98], [.9, .5], [.5, .02], [.1, .5]]; K.face([o, R, tip, L], 'leaf', U); K.face([o, L, tip, R], 'leaf', [U[0], U[3], U[2], U[1]]); } } };
-    const size = (l, s, y) => l.map(([r, h, v]) => [r * s, y + h * s, v]), WRAP = { times: 1, span: [0, 1], tile: true };
     // A jar for an olive bush, orange or cream, a branch painted on it.
     const pot = (K, x, y, z, s, o = {}) => { K.turned(x, z, size([[16, 0, 0], [23, 13, .18], [26, 29, .45], [22.5, 45, .70], [16.6, 53, .84], [20, 58, .92], [20, 63, 1]], s, y), 10, o.part || 'pot', WRAP); disc(K, x, y + 61 * s, z, 19 * s, o.bush === 0 ? 'dark' : 'soil', 10, .3); if (o.bush !== 0) olive(K, x, y + 58 * s, z, (o.bush || 62) * s, o.n); };
     // An amphora on a foot, two handles from its neck to its shoulders.
     const amphora = (K, x, y, z, s, o = {}) => { const p = o.part || 'clay', c = Math.cos(o.turn || 0), q = Math.sin(o.turn || 0), h = (r, e) => [x + r * c * s, y + e * s, z - r * q * s]; K.turned(x, z, size([[9, 0, 0], [12.6, 6, .12], [18.4, 23, .44], [16, 35, .66], [8, 43, .82], [7.4, 49, .90], [10.6, 53, .95], [10.6, 57, 1]], s, y), 10, p, WRAP); disc(K, x, y + 56 * s, z, 9.6 * s, 'dark', 10, .3); for (const i of [-1, 1]) for (const [a, b] of [[[8, 49], [17.6, 47.6]], [[17.4, 48.6], [20, 41]], [[20, 42], [16.4, 33]]]) stick(K, h(i * a[0], a[1]), h(i * b[0], b[1]), 4 * s, p); };
-    // What hangs from a gilt rod: the banner with the sun, the wide one with its fringe.
-    const TAILS = [[0, 0], [1, 0], [1, 1], [.5, .84], [0, 1]], POINT = [[0, 0], [1, 0], [1, .82], [.5, 1], [0, .82]];
     const flag = (K, at, x, y, w, h, z, part = 'banner', o = {}) => { K.plate(at, x, y, w, h, z, 1.5, part, part === 'banner' ? TAILS : part === 'banner2' ? POINT : K.rect); const r = o.r || w * .13, k = o.k || .68, a = at(x - w * k, y + h, z + 2), b = at(x + w * k, y + h, z + 2); K.beam(a, b, r, r, 'gold', { ends: false }); for (const p of [a, b]) K.ball(p[0], p[1], p[2], r * .95); };
     // Cloth of the seat's colour stretched between two posts, the key along it. p, q: [x, z] as seen from outside; y1: its upper edge, at p and at q.
     const valance = (K, p, q, y0, y1, o = {}) => { const [a, b] = Array.isArray(y1) ? y1 : [y1, y1], l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l], P = (e, y, k) => [e[0] + n[0] * k, y, e[1] + n[1] * k], h = o.h || Math.min(a, b) - y0, s = y0 + h * .14, t = y0 + h * .62; both(K, P(p, y0, 0), P(q, y0, 0), P(q, b, 0), P(p, a, 0), 'band'); strip(K, P(p, s, .7), P(q, s, .7), P(q, t, .7), P(p, t, .7)); strip(K, P(q, s, -.7), P(p, s, -.7), P(p, t, -.7), P(q, t, -.7)); };
@@ -38,23 +21,9 @@
     const sun = (K, at, x, y, r, z, d = 2.4, half) => { if (!K.plain) K.plate(at, x, y - r, 2 * r, 2 * r, z, d, 'sun', half ? RISING : STAR, { belly: 2.2 }); };
     // A wreath of two gilt branches, w across: the second is the first turned round, seen from behind.
     const wreath = (K, at, x, y, w, h, z, gap = 0) => { if (K.plain) return; const L = (u, v, k) => at(x + u, v, k), R = (u, v, k) => at(x - u, v, 2 * z + 2.4 - k); for (const f of [L, R]) K.cut(f, w * .25 + gap, y, w * .5, h, z, 2.4, 'sprig', { two: true, grain: true }); };
-    // A gable's front: its field, and the stone that runs up both sides of it. w: half its width at y; s: which way it looks.
-    const ped = (K, x, w, y, top, z, s, part, o = {}) => { const t = o.t || 10, d = o.d || 9, q = z + s * d / 2; K.face([[x - w * s, y, z], [x + w * s, y, z], [x, top, z]], part, o.uv || [[0, 1], [1, 1], [.5, 0]]); for (const e of [-1, 1]) K.beam([x + e * (w + (o.out ?? 4)), y + t * .3, q], [x - e, top + t * .3, q], d, t, o.stone || 'slab', { end: 'slab' }); };
     // Windows: with shutters and four panes; a small one in a frame of stone; a slit.
     const shut = (K, at, x, y, s = 1) => { K.plate(at, x, y, 33 * s, 36 * s, .4, 1.4, 'window', K.rect); for (const i of [-1, 1]) { for (const v of [5, 20.4]) K.pane(at, x + i * 7.4 * s, y + v * s, 10.6 * s, 11.4 * s, 2); K.plate(at, x + i * 26.4 * s, y - 1.6 * s, 20 * s, 39 * s, .4, 4, 'shutter', K.rect); } K.plate(at, x, y + 36.6 * s, 47 * s, 9.6 * s, .4, 6, 'sill', K.rect); K.plate(at, x, y - 11 * s, 47 * s, 9.6 * s, .4, 8, 'sill', K.rect); };
-    const eye = (K, at, x, y, s = 1) => { K.plate(at, x, y, 27 * s, 31 * s, .4, 3, 'slit', K.rect); K.pane(at, x, y + 7.4 * s, 12.6 * s, 17 * s, 3.8); }, slit = (K, at, x, y, z = .4, w = 11, h = 25) => { K.plate(at, x, y, w, h, z, 1.4, 'slit2', K.arched(.2, 4)); K.pane(at, x, y + h * .16, w * .52, h * .68, z + 1.8, .2); };
-    const SLOT = (K, at, x, y, w, h, z = .5) => { K.plate(at, x, y - 2, w + 4, h + 4, z, 1, 'jamb1', K.rect); K.pane(at, x, y, w, h, z + 1.4); };
-    // A heap of hay, s times as large: three shaggy courses. Laid round smooth, it looked like a balloon.
-    const heap = (K, x, y, z, s) => { const at = K.around(x, z, [[43, y], [45, y + 14 * s], [40, y + 36 * s], [26, y + 54 * s], [5, y + 64 * s]].map(([r, h]) => [r * s, h])); K.turned(x, z, [[40 * s, y, 0], [30 * s, y + 46 * s, 1]], 10, 'hay2', { times: 5 }); for (const [t0, t1] of [[.02, .46], [.34, .74], [.64, 1]]) K.fringe(at, 20, t0, t1, 'hay', { times: 5, teeth: 2, lift: 5, jag: .09, top: 1 }); };
-    // The ridge's last tile, wider than the others and closed with a round end. s: which way it looks.
-    const nose = (K, x, y, z, s, r, l = 20, part = 'cap0', head = 'capEnd') => K.tube([x, y, z - s * l], [0, 0, s], [[r, 0, 0], [r * 1.04, l, 1]], 10, part, { times: 2, head });
-    // A ball on a round foot, gilt.
-    const finial = (K, x, y, z, r) => { K.turned(x, z, [[r * 1.3, y, .1], [r * 1.2, y + r * .36, .5], [r * .5, y + r * .6, .9]], 8, 'gold'); K.ball(x, y + r * 1.5, z, r); };
 
-    // A man of straw on a block, four spears in a rack, a trough of stone with water in it.
-    const straw = (K, x, y, z) => { K.block(x - 19, x + 19, y, y + 13, z - 15, z + 15, 'beam1', { top: 'beam1' }); K.beam([x, y + 12, z], [x, y + 36, z], 10, 10, 'post', { ends: false }); K.turned(x, z, size([[0, 31, 0], [11.4, 33, .06], [14.4, 44, .34], [12.4, 52, .5], [14.6, 62, .7], [11, 71, .94], [0, 72, 1]], 1, y), 9, 'straw', { times: 3 }); K.turned(x, z, size([[6, 70, 0], [9.4, 75, .3], [9, 82, .7], [5, 87, .95], [0, 88, 1]], 1, y), 8, 'straw', { times: 2 }); K.beam([x - 23, y + 60, z], [x + 23, y + 60, z], 11, 11, 'straw', { end: 'straw' }); };
-    const rack = (K, x, z, y = 0) => { for (const h of [5, 46]) for (const k of [-11, 11]) K.beam([x - 20, y + h, z + k], [x + 19, y + h, z + k], 5, 9, 'beam0'); for (const e of [-17, 16]) for (const k of [-11, 11]) K.beam([x + e, y, z + k], [x + e, y + 60, z + k * .3], 6.4, 6.4, 'post'); for (const [e, h] of [[-10, 64], [0, 104], [10, 90]]) { K.beam([x + e, y + 4, z + 3], [x + e, y + h, z - 2], 5, 5, 'post', { ends: false }); K.turned(x + e, z - 2, [[2.4, y + h - 2, .02], [6.4, y + h + 9, .3], [0, y + h + 28, 1]], 4, 'spear', { span: [.3, .7] }); } };
-    const trough = (K, x0, x1, z0, z1) => { K.block(x0, x1, 0, 34, z0, z1, 'stone2', { in: -2, top: 'top' }); K.quad([x0 + 6, 34.6, z1 - 6], [x1 - 6, 34.6, z1 - 6], [x1 - 6, 34.6, z0 + 6], [x0 + 6, 34.6, z0 + 6], 'water'); };
 
     // GRE-B02: two white cubes, stairs up to the terrace, an awning on round beams.
     add('greek/house/iron', .9, K => {
@@ -216,13 +185,7 @@
     // rings: [forward, up, how thick towards the back, towards the belly, sideways, where on the painting].
     const griffin = (K, x, y, z, s, yaw) => {
         if (K.plain) return K.block(x - 12 * s, x + 12 * s, y, y + 30 * s, z - 12 * s, z + 12 * s, 'rock', { in: 4 * s });
-        const c = Math.cos(yaw), q = Math.sin(yaw), at = (u, v, w) => [x + (u * c - w * q) * s, y + v * s, z + (u * q + w * c) * s], turn = (u, v, w) => { const l = Math.hypot(u, v, w) || 1; return [(u * c - w * q) / l, v / l, (u * q + w * c) / l]; };
-        const sweep = (R, n, off, part, tilt = 0) => { const ring = R.map(([u, v, d, b, e], i) => { const a = R[Math.max(0, i - 1)], z = R[Math.min(R.length - 1, i + 1)], l = Math.hypot(z[0] - a[0], z[1] - a[1]), t = [(z[0] - a[0]) / l, (z[1] - a[1]) / l]; return Array.from({ length: n + 1 }, (_, k) => { const f = k * 2 * V / n, C = Math.cos(f), S = Math.sin(f), r = C > 0 ? d : b; return [u + t[1] * C * r, v - t[0] * C * r, off + S * e + tilt * i]; }); });
-            const N = ring.map((r, i) => r.slice(0, n).map((p, k) => { const a = ring[Math.max(0, i - 1)][k], b = ring[Math.min(R.length - 1, i + 1)][k], o = r[(k + n - 1) % n], m = r[(k + 1) % n], g = b.map((v, h) => v - a[h]), f = m.map((v, h) => v - o[h]), l = [g[1] * f[2] - g[2] * f[1], g[2] * f[0] - g[0] * f[2], g[0] * f[1] - g[1] * f[0]], w = [p[0] - R[i][0], p[1] - R[i][1], p[2] - off - tilt * i], y = l[0] * w[0] + l[1] * w[1] + l[2] * w[2] < 0 ? -1 : 1; return turn(l[0] * y, l[1] * y, l[2] * y); }));
-            const v = k => { const t = 2 * k / n; return t > 1 ? 2 - t : t; }; for (let i = 0; i < R.length - 1; i++) for (let k = 0; k < n; k++) { const m = (k + 1) % n; K.quad(at(...ring[i][k]), at(...ring[i + 1][k]), at(...ring[i + 1][k + 1]), at(...ring[i][k + 1]), part, [[R[i][5], v(k)], [R[i + 1][5], v(k)], [R[i + 1][5], v(k + 1)], [R[i][5], v(k + 1)]], [N[i][k], N[i + 1][k], N[i + 1][m], N[i][m]]); } };
-        // What is rolled up, r round (u, v), from w0 to w1 across: a spiral on either face.
-        const roll = (u, v, r, w0, w1, n) => { const p = (k, w, g = 1) => at(u + Math.cos(k * 2 * V / n) * r * g, v + Math.sin(k * 2 * V / n) * r * g, w), o = k => turn(Math.cos(k * 2 * V / n), Math.sin(k * 2 * V / n), 0), L = Array.from({ length: n }, (_, k) => k), uv = k => [.5 + Math.cos(k * 2 * V / n) * .46, .5 - Math.sin(k * 2 * V / n) * .46];
-            for (const k of L) K.quad(p(k, w1), p(k, w0), p(k + 1, w0), p(k + 1, w1), 'griffin', [[.93, .3], [.99, .3], [.99, .5], [.93, .5]], [o(k), o(k), o(k + 1), o(k + 1)]); K.face(L.map(k => p(k, w1)), 'curl', L.map(uv)); K.face(L.map(k => p(-k, w0)), 'curl', L.map(k => uv(-k))); };
+        const { at, sweep, roll } = body(K, x, y, z, s, yaw);
         sweep([[27.8, 23.8, .3, .4, .3, 0], [28.2, 26.6, 1.5, 1.6, 1.3, .035], [26.2, 29.4, 2.6, 4, 2.7, .095], [22.8, 31.8, 4.6, 6, 5.2, .150], [18, 32.8, 6.4, 6.8, 6.6, .210], [12.8, 31, 6.6, 6.4, 6.6, .275], [9.6, 26, 6, 6.6, 6.5, .345], [8.4, 20.4, 6.6, 7.2, 7.2, .430], [7, 14.6, 8, 8.6, 8.4, .530], [2.4, 10.6, 8.2, 8.2, 8.6, .620], [-7, 8.9, 7.2, 7.4, 7.4, .780], [-19, 7.8, 5.6, 6.6, 5.6, .960], [-24.5, 7, .3, .3, .3, 1]], 10, 0, 'griffin');
         for (const w of [-1, 1]) { roll(-15, 9, 8.6, w > 0 ? 4 : -9.6, w > 0 ? 9.6 : -4, 11); sweep([[6.4, 16.6, .3, .3, .3, .88], [7.4, 13, 3.4, 3.6, 2.6, .9], [9.6, 8.4, 4, 3.6, 3.2, .925], [14, 5.4, 3, 2.8, 2.9, .95], [22, 4.4, 2.4, 2.4, 2.8, .99]], 6, w * 7.2, 'griffin'); roll(23, 4, 4, w * 7.2 - 3.4, w * 7.2 + 3.4, 8);
             // its wing stands off the shoulder and leans outwards
@@ -242,8 +205,6 @@
         wreath(K, K.on([0, 0, z1 + 2], [1, 0, 0]), 0, 192, 76, 33, 1, 1); for (const s of [-1, 1]) { K.block(s * 115 - 27, s * 115 + 27, 199, 204, a - 22, a + 4, 'gold'); griffin(K, s * 114, 204, a - 9, 1.06, s > 0 ? 0 : V); K.block(s * 126 - 12, s * 126 + 12, 194, 199, b - 2, b + 14, 'gold'); palmette(K, s * 126, 198, b + 6, 27); } K.lamp(-1, 0, 0, 0);
     });
 
-    // Sheaves of wheat standing in rows, gap apart, s times their size, their foot at y.
-    const wheat = (K, rows, n, gap, s, y, part = 'wheat') => { for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const x = (r - (rows - 1) / 2) * gap + (K.rnd() - .5) * 5, z = 112 - i * 224 / (n - 1) + (K.rnd() - .5) * 5, k = s * (.9 + K.rnd() * .24), a = .5 + K.rnd() * .5; for (const t of [a, a + V / 2]) K.cut(K.on([x, 0, z], [Math.cos(t), 0, Math.sin(t)]), 0, y, 34 * k, 42 * k * (part === 'wheat' ? 1 : 1.2), 0, 0, part, { two: true, normal: [0, .96, .28] }); } };
 
     // GRE-B06: stone posts with the key round them, rails on a low kerb, a gate with a gilt flower. The field under it is js/engine/buildings.js's own.
     add('greek/farm/iron', 1.28, K => {
@@ -256,20 +217,6 @@
     });
 
     // --- GRE-A, the Bronze Age: tiles over plaster and timber, the first columns, the key in the seat's colour ---
-    // A window in a frame of wood or stone, w by h.
-    const frame = (K, at, x, y, w, h, part = 'beam1') => { K.plate(at, x, y, w, h, .4, .4, 'dark', K.rect); K.pane(at, x, y, w - 2, h - 2, 1.4); for (const s of [-1, 1]) K.beam(at(x + s * (w / 2 + 3), y - 4, 2), at(x + s * (w / 2 + 3), y + h + 4, 2), 7, 6, part, { ends: false }); K.beam(at(x - w / 2 - 9, y - 4, 3), at(x + w / 2 + 9, y - 4, 3), 9, 7, part, { end: part }); K.beam(at(x - w / 2 - 9, y + h + 4, 3), at(x + w / 2 + 9, y + h + 4, 3), 9, 8, part, { end: part }); };
-    // A roof on one slope before a wall: x0 to x1, its eave at y0 and z1, up to y1 at z0.
-    const lean = (K, x0, x1, z0, z1, y0, y1, T) => { K.tiles([x0, y0, z1], [x1, y0, z1], [x1, y1, z0], [x0, y1, z0], T); K.wall([x0, y1 - 1, z0], [x1, y1 - 1, z0], [x1, y0 - 1, z1], [x0, y0 - 1, z1], 'planks', 1.8); };
-    // A hall under a gable of tiles, open in front. w, d: half its width and depth; floor: how high its base of stone is; skin: boards, or none where its sides are open; stone: its gable has a frame of stone.
-    const hall = (K, o) => {
-        const { w, d, eave, top } = o, y = o.floor || 0, v = o.over ?? 18, zi = o.back ?? 7 - d, I = w - 5, zf = o.wallTo ?? d - 12, part = o.stone ? 'slab' : 'beam1', skin = (a, b, c, e) => K.wall(a, b, c, e, 'planks', 2);
-        if (y) { row(K, -w - 11, w + 11, 0, y * .52, -d - 11, d + 12, BASE, { top: 'top' }); row(K, -w - 6, w + 6, y * .52, y, -d - 6, d + 7, BASE, { top: 'top' }); } else { K.walls(-w - 6, w + 6, 0, 9, -d - 6, d + 4, 'beam2'); K.top(-w - 6, w + 6, 9, -d - 6, d + 4, 'deckTop', 2); }
-        K.wall([-I, y, zi], [I, y, zi], [I, eave + 4, zi], [-I, eave + 4, zi], 'inner', 1.8); skin([w, y, -d], [-w, y, -d], [-w, eave, -d], [w, eave, -d]);
-        if (o.skin !== false) for (const s of [-1, 1]) { const q = (x, a, b) => [[s * x, y, a], [s * x, y, b], [s * x, eave + 2, b], [s * x, eave + 2, a]]; skin(...flip(s, q(w, zf, -d))); K.wall(...flip(-s, q(I, zf, zi)), 'inner', 1.8); K.beam([s * (w - 2), y, zf], [s * (w - 2), eave, zf], 13, 11, 'post', { ends: false }); }
-        K.gableWall(w, eave - 2, eave + 10, top - 5, d + 5, 1, 'planks'); K.gableWall(w, eave - 2, eave + 10, top - 5, 2 - d, 1, 'planks'); K.gableWall(w, eave - 2, eave + 10, top - 5, -d, -1, 'planks');
-        K.gable(-w - v, w + v, -d - v + 4, d + v + 4, eave, top, { w: 25, l: 22, cap: { r: 9.6, l: 26 }, vergeCap: { r: 7.6, l: 26 } }); nose(K, 0, top + 3, d + v + 8, 1, 13, 22, 'cap0', o.nose || 'logEnd'); nose(K, 0, top + 3, -d - v, -1, 13, 22);
-        for (const s of [-1, 1]) { K.beam([s * (w + v - 8), eave - 4, -d - 8], [s * (w + v - 8), eave - 4, d + 12], 9, 11, 'beam1'); for (const z of [d + 13, -d - 8]) K.beam([s * (w + v - 7), eave - 4, z], [s * 3, top - 8, z], 11, 14, z > 0 ? part : 'beam1', { ends: false }); }
-    };
     // The beam over the front, of timber or stone, a key on a white board in its middle or at its ends.
     const front = (K, w, y0, y1, z, part, board) => { K.beam([-w, (y0 + y1) / 2, z], [w, (y0 + y1) / 2, z], 26, y1 - y0, part, { end: part === 'slab' ? 'slab' : 'beam0' }); for (const [a, b, key] of board) { const h = (y1 - y0) * .84, m = (y0 + y1) / 2; K.block(a, b, m - h / 2, m + h / 2, z + 12, z + 15, 'plaster2', { top: 'plaster2' }); strip(K, [a + 2.6, m - h * .36, z + 15.5], [b - 2.6, m - h * .36, z + 15.5], [b - 2.6, m + h * .36, z + 15.5], [a + 2.6, m + h * .36, z + 15.5], key || 'key2'); } };
 
@@ -307,8 +254,6 @@
         flag(K, K.on([0, 0, d + 20], [1, 0, 0]), -4, eave - 66, 52, 72, 0, 'banner2', { r: 7, k: .72 }); straw(K, -44, 0, d + 32); rack(K, 38, d - 44, 9); K.lamp(1, w - 4, 104, d + 11);
     });
 
-    // A roof of thatch, square with round corners, in two layers; a knot of straw on it. L: [half its width, height] from the eave up.
-    const straws = (K, L, o = {}) => { const round = K.around(0, 0, L), roof = (u, t, h) => { const p = round(u, t, h), q = Math.hypot(p[0], p[2]) || 1, k = 1 + (((Math.abs(p[0] / q) ** 4 + Math.abs(p[2] / q) ** 4) ** -.25) - 1) * (1 - .8 * Math.max(0, t)); return [p[0] * k, p[1], p[2] * k]; }, r = L[0][0] * .8, y = L[0][1] + 5, top = L[L.length - 1]; for (const [i, t0, t1] of [[1, 0, .62], [0, .46, 1]]) K.fringe(roof, o.n || 24, t0, t1, 'thatch' + i, { times: 8, teeth: 2, lift: 7, jag: .08 }); K.face([[-r, y, -r], [r, y, -r], [r, y, r], [-r, y, r]], 'dark', [[0, 0], [1, 0], [1, 1], [0, 1]]); K.rope([0, top[1], 0], UP, top[0] - 2, 12, { t: 5, n: 8, times: 6 }); };
     add('greek/tower/bronze', 1.25, K => {
         const g = 128, S = FOUR.map(([x, z]) => K.on([x * 60, 0, z * 60], [z, 0, -x])); row(K, -88, 88, 0, 32, -88, 88, BASE, { top: 'top', w: 36 }); row(K, -80, 80, 32, 64, -80, 80, BASE, { top: 'top', w: 36 }); K.walls(-59, 59, 64, g, -59, 59, 'plaster'); K.walls(-60, 60, 64, 86, -60, 60, 'band'); keys(K, -60.6, 60.6, 64.4, 85.6, -60.6, 60.6, 'key');
         for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { K.beam([x * 64, 63, z * 64], [x * 60, g, z * 60], 19, 19, 'post', { ends: false }); K.beam([x * 60, g + 14, z * 60], [x * 56, 222, z * 56], 18, 18, 'post', { ends: false }); K.rope([x * 57.6, 185, z * 57.6], UP, 12.6, 15, { t: 3, n: 8 }); }
@@ -350,7 +295,6 @@
     add('greek/farm/bronze', 1.28, K => { K.furrows(140, 4, 14, { base: 9 }); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const t = -136 + i * 34; K.rock(t, 0, s * 141, 19, 17, 12, i, 'soil'); K.rock(s * 141, 0, t, 12, 17, 19, i, 'soil'); } wheat(K, 4, 6, 70, 1.62, 16, 'sheaf'); });
 
     // --- GRE-A, the Neolithic: thatch over plaster and boards; the town's house has its first two columns ---
-    const pole = (K, a, b, r, y) => { K.log(a, b, r, r * .96, { n: 7 }); for (const t of y || [.12, .88]) K.rope(mix(a, b, t), b.map((v, i) => v - a[i]), r, r * 1.3, { t: 3, n: 7 }); };
     add('greek/house/neolithic', 1.12, K => { Y.hut(K, { wall: 'plaster', roof: [[120, 86], [103, 116], [78, 146], [49, 168], [21, 183]], rows: 3, rocks: 0, tuft: false, stud: 7.4, log: 9 }); K.rope([0, 162, 0], UP, 65, 6, { t: 2, n: 16, times: 22 }); K.turned(0, 0, [[19, 184, 0], [22, 190, .3], [14, 198, .8], [0, 199, 1]], 10, 'straw', { times: 5 }); });
     add('greek/town_center/neolithic', 1.75, K => {
         const R = 126, z = R + 30; Y.hut(K, { R, wall: 'plaster', roof: [[156, 92], [136, 122], [108, 150], [74, 174], [38, 190]], rows: 3, n: 36, hole: 38, dw: 40, dh: 104, post: 6, out: 26, rocks: 0, tuft: false, stud: 9, lintel: false }); K.rope([0, 176, 0], UP, 77, 6, { t: 2, n: 18, times: 26 });
@@ -363,8 +307,6 @@
     add('greek/archery_range/neolithic', 1.35, K => {
         Y.hall(K, { w: 90, d: 96, eave: 100, top: 172, over: 22, wall: 'logs', dw: 25, dh: 84, dx: -10 }); const F = K.on([0, 0, 96], [1, 0, 0]); K.plate(F, -10, 40, 48, 52, 19, 1.4, 'weft', K.rect); pole(K, [-54, 93, 118], [34, 93, 118], 6.4, [.14, .86]);
         Y.basket(K, -84, 132, 17, 34, null); for (let i = 0; i < 6; i++) { const a = i * 1.05; K.arrow([-84 + Math.cos(a) * 4, 12, 132 + Math.sin(a) * 4], [-84 + Math.cos(a) * 12, 66 + i * 5 % 9, 132 + Math.sin(a) * 11], 15); } Y.target(K, [92, 62, 134], 40, 'target2'); });
-    // A stool on three legs.
-    const stool = (K, x, z, r, h, t) => { K.turned(x, z, [[r * .94, h - 11, 0], [r, h - 8, .3], [r, h, 1]], 9, 'stump', { times: 3 }); const c = Array.from({ length: 9 }, (_, i) => t - i * 2 * V / 9); K.face(c.map(a => [x + Math.cos(a) * r, h, z + Math.sin(a) * r]), 'stumpTop', c.map(a => [.5 + Math.cos(a) * .46, .34 + Math.sin(a) * .29])); for (let i = 0; i < 3; i++) { const a = t + i * 2 * V / 3; K.log([x + Math.sin(a) * r * .74, 0, z + Math.cos(a) * r * .74], [x + Math.sin(a) * r * .5, h - 9, z + Math.cos(a) * r * .5], 5.4, 4.8, { ends: false, n: 6 }); } };
     add('greek/academy/neolithic', 1.55, K => {
         const c = -48, y = 122; for (const x of [-1, 1]) for (const z of [-1, 1]) { const a = [x * 100, 0, c + z * 82], b = [x * 82, y + 8, c + z * 66]; K.log(a, b, 12, 10, { ends: false, n: 8 }); for (const t of [.2, .84]) K.rope(mix(a, b, t), b.map((v, i) => v - a[i]), 12 - 2 * t, 18, { t: 4.2, n: 8 }); K.log(mix(a, b, .72), [x * 44, y + 4, c + z * 62], 5, 4.6, { ends: false }); }
         for (const z of [-66, 66]) K.log([-96, y, c + z], [96, y, c + z], 7, 6.6); for (const x of [-82, 82]) K.log([x, y + 7, c - 80], [x, y + 7, c + 80], 7, 6.6);
@@ -381,7 +323,7 @@
 
     // --- what stands in their yards: the first two ages' things, then their own ---
     Y.props('greek');
-    const prop = (name, build) => window.CardHouse.prop('greek/+' + name, build), RIM = Array.from({ length: 16 }, (_, i) => { const a = -V / 2 + V * i / 8; return [.5 + Math.cos(a) * .5, .5 + Math.sin(a) * .5]; });
+    const prop = (name, build) => window.CardHouse.prop('greek/+' + name, build);
     prop('pots', K => { amphora(K, 0, 0, 0, .92, { turn: .5 }); amphora(K, 36, 0, 12, .74, { part: 'pot', turn: -.4 }); });
     prop('olives', K => { pot(K, 0, 0, 0, .80, { bush: 62 }); pot(K, 42, 0, 14, .60, { part: 'clay', bush: 54 }); });
     prop('bench', K => { K.block(-36, 36, 21, 28, -12, 12, 'marble'); K.under(-36, 36, 21, -12, 12, 'marble'); for (const s of [-1, 1]) K.block(s * 24 - 6, s * 24 + 6, 0, 21, -9, 9, 'base1', { top: false, in: .8 }); K.quad([-20, 28.4, 10], [14, 28.4, 10], [14, 28.4, -10], [-20, 28.4, -10], 'band'); });

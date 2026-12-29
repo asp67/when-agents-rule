@@ -6,7 +6,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const index = read('index.html'), at = n => index.indexOf('js/engine/' + n + '.js?');
-const FILES = ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'fx', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans', 'cardgreeks'];
+const FILES = ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'fx', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardparts', 'cardromans', 'cardgreeks'];
 const scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
 for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js']) vm.runInContext(read(f), scope, { filename: f });
 for (const f of FILES) vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f });
@@ -16,7 +16,7 @@ const wonder = key => { const [p, type] = key.split('/'); return WONDER[p] === t
 const extent = (P, k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } return [lo, hi]; };
 
 test('the page loads the sheets, the kit and the peoples after the buildings, and the sheets are there', () => {
-    const order = ['mesh', 'buildings', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans', 'cardgreeks'].map(at);
+    const order = ['mesh', 'buildings', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardparts', 'cardromans', 'cardgreeks'].map(at);
     for (let i = 0; i < order.length; i++) assert.ok(order[i] > 0 && (!i || order[i] > order[i - 1]), 'script ' + i);
     for (const p of PEOPLES) { const b = fs.readFileSync(path.join(root, 'buildings', p + '.webp')); assert.equal(b.toString('latin1', 8, 12), 'WEBP'); assert.ok(b.length < 700e3, p + ': ' + b.length); }
     // A new picture under an old number would stay in the browser's cache.

@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1555: the pieces of the buildings that every people uses (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- What the Greeks' buildings are put together from and other peoples need too (courses of stone, halls, thatch, hay,
+  racks, the smooth body of a figure) moved into a file of its own, `js/engine/cardparts.js`. No building looks different.
+
 ## Build 1554: what falls stands in the light of the hour (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
