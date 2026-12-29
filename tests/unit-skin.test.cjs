@@ -258,6 +258,8 @@ test('a remembered unit, a far one and a fallen one', () => {
     r.units = [];
     frame();
     assert.ok(r._dl.blended.length === ghost.entries.length && r._dl.blended.every(e => e.bones === ghost.entries[0].bones && e.alpha < 1));
+    // It falls in the light it stood in: unlit, it shone at night (b1554).
+    assert.ok(r._dl.blended.every(e => e.lit && e.figure));
 });
 
 test('a unit\'s bones are sent to the card once, whatever the number of its batches', () => {

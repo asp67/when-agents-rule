@@ -5093,7 +5093,7 @@
                     const soot = Math.min(1, b.t / 1.35);
                     for (const piece of b.pieces) {
                         const model = fm.multiply(b.world, EngineFx.collapseMatrix(piece, b.t, piece.m));
-                        if (fade < 1) dl.blended.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint: piece.entry.tint, alpha: fade, model });
+                        if (fade < 1) dl.blended.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint: piece.entry.tint, alpha: fade, model, lit: true });
                         else {
                             let tint = piece.entry.tint;
                             const sheet = piece.entry.tex && piece.entry.tex._mat === 9.25;
@@ -5125,7 +5125,9 @@
                     // A collapsing site must not suddenly acquire its missing roof.
                     const buildHeight = e.buildHeight ? A[5]*e.buildHeight + A[13] : 0;
                     if (e.buildHeight && buildHeight <= 0) continue;
-                    dl.blended.push({ buf: e.buf, tex: e.tex, tint: e.tint, alpha: 1 - k,
+                    // In the light of the hour, like everything round it: unlit, a white house
+                    // coming down at dusk shone as if it were noon (b1554).
+                    dl.blended.push({ lit: true, figure: g.kind === 'unit', buf: e.buf, tex: e.tex, tint: e.tint, alpha: 1 - k,
                         model: fm.multiply(A, e.model), bones: e.bones || null, buildHeight, face: e.face, mood: e.mood });
                 }
             }

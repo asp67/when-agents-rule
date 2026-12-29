@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1554: what falls stands in the light of the hour (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **A house that sank into the ground, and a soldier who fell, were drawn without the light of the scene.** At dusk and
+  by night a white house shone as if it were noon while it came down. It showed on the Low setting, and on the others
+  when more than four buildings fell at once. Both take the sun, the shadow and the evening like everything round them.
+
 ## Build 1553: the griffins of the Acropolis have faces and feathers (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
