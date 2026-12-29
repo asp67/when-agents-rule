@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1553: the griffins of the Acropolis have faces and feathers (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **The two griffins on the roof of the Acropolis were plain gold.** They have a beak, an eye, feathers down the neck,
+  wings of single feathers and rolled-up haunches and paws now, as on the card.
+- **The horse in the gable of the Greek stable has its face back.** Half of it had been lost in the cutting. The laurel
+  in the gables has real leaves, and the owl of the academy no longer hides its head under the stone.
+
 ## Build 1552: the Greek buildings after their cards, fires that burn on the temples (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

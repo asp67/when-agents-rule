@@ -81,25 +81,63 @@ def leaf(*_,w=30,h=56):
     y,x=np.mgrid[0:h,0:w]; u=(x+.5)/w*2-1; v=(y+.5)/h; t=.46+.20*(u<0)-.34*np.exp(-(u/.10)**2)+.16*(1-v)+_soft(5,91,w,h)*.16; return _own(_ramp(t,[(44,58,20),(92,112,44),(140,158,78),(186,198,122)]))
 # The Bronze Age's pediment: pale plaster, a branch in the seat's colour to either side of where the sun is.
 def pedb(*_,w=236,h=80): c=CREAM*(.985+_soft(16,95,w,h)*.12+_soft(4,96,w,h)*.06)[...,None]; m=_mask(w,h,lambda d,k:[_branch(d,(),k,w*.5+s*w*.235,h*.64,w*.27,.10*-1,s,n=5,leaf=.30) for s in (-1,1)]); return _over(np.clip(c,0,1).astype(np.float32),np.full((h,w),2/3,np.float32),m,_blue(w,h,.55,97,.10),SEAT)
+# The gold of whole figures, deeper than that of rails and hems: they stand in the sun.
+GRIF=[(92,44,6),(160,88,10),(216,140,22),(244,186,50),(255,226,130)]
 # Half a wreath of gilt laurel, its foot at the bottom left; and a palmette. Their outlines are walked round by cut.py.
-def sprig(*_,w=60,h=92):
-    q=lambda t:(5+(w-26)*np.sin(t*1.75),h-7-(h-18)*(1-np.cos(t*1.75))/(1-np.cos(1.75)))
-    def f(d,k):
-        d.line([(a*k,b*k) for a,b in (q(i/14) for i in range(15))],fill=255,width=int(4.4*k))
-        for i in range(7):
-            t=(i+.35)/6.6; p=q(t); n=q(min(1,t+.02)); a=np.arctan2(n[1]-p[1],n[0]-p[0])
-            for s in ((-1,1) if i<6 else (0,)): L=19-i*.7; g=a+s*.62; e=(np.cos(g)*L,np.sin(g)*L); m=(-e[1]*.27,e[0]*.27); d.polygon([((p[0]+e[0]*v+m[0]*b)*k,(p[1]+e[1]*v+m[1]*b)*k) for v,b in ((0,.25),(.3,.95),(.6,.9),(1,0),(.6,-.9),(.3,-.95),(0,-.25))],fill=255)
-    m=_mask(w,h,f); g=_gilt(m,.62,1.3,1.6)*m[...,None]+np.array([.30,.16,.03])*(1-m[...,None]); return g.astype(np.float32),np.ones((h,w),np.float32),(m>.45,36)
+def sprig(*_,w=88,h=88):
+    y,x=np.mgrid[0:h,0:w]; x=(x+.5)/w; y=(y+.5)/h; t=np.full((h,w),.0,np.float32); M=np.zeros((h,w),bool); E=_curve([(.03,.93),(.46,.94),(.96,.62),(.50,.17)],200)
+    def leaf(a,g,L,r,lum):
+        nonlocal t,M; b=(a[0]+np.cos(g)*L,a[1]+np.sin(g)*L); u,d=_seg(x,y,a,b); c=np.clip(u,0,1); half=r*np.sin(np.pi*c**.80)**.75; on=(u>0)&(u<1)&(np.abs(d)<half); q=np.where(on,d/np.maximum(half,1e-4),0)
+        t=np.where(on,lum+.24*np.sqrt(np.clip(1-q*q,0,1))+.15*q*np.sign(np.cos(g)+.01)-.50*np.clip((np.abs(q)-.66)/.34,0,1)-.30*np.exp(-(q/.13)**2)+.10*c,t); M|=on
+    d=np.stack([np.hypot(x-a,y-b) for a,b in E]).min(0); on=d<.026; t=np.where(on,.62-.35*d/.026,t); M|=on
+    for i in range(6):
+        k=int(18+i*31); a=E[k]; n=E[min(199,k+4)]; g=np.arctan2(n[1]-a[1],n[0]-a[0])
+        for s,o in ((1,.60),(-1,.72)): leaf(a,g+s*o,.255-.012*i,.062,.50)
+    leaf(E[190],np.arctan2(*(E[199]-E[190])[::-1]),.22,.060,.56); return _ramp(t+_soft(4,97,w,h)*.05,GRIF),np.ones((h,w),np.float32),(M,40)
 def palm(*_,w=104,h=96):
     c0=(w/2,h*.80); L=[(0,.74,.135),(.42,.66,.115),(-.42,.66,.115),(.86,.56,.10),(-.86,.56,.10)]; t=np.zeros((h,w),np.float32); M=np.zeros((h,w),np.float32); y,x=np.mgrid[0:h,0:w]
-    for a,l,b in L[::-1]: X=(x+.5-c0[0]); Y=(c0[1]-y-.5); u=(X*np.sin(a)+Y*np.cos(a))/(l*h); v=(X*np.cos(a)-Y*np.sin(a))/(b*h); half=np.clip(.36+.75*u,0,1)*np.sqrt(np.clip(1-np.clip((u-.72)/.28,0,1)**2,0,1)); on=(u>.05)&(u<1)&(np.abs(v)<half); s=np.where(on,v/np.maximum(half,.01),0); t=np.where(on,.50+.36*np.sqrt(np.clip(1-s*s,0,1))-.20*s+.08*u,t); M=np.maximum(M,on)
+    for a,l,b in L[::-1]: X=(x+.5-c0[0]); Y=(c0[1]-y-.5); u=(X*np.sin(a)+Y*np.cos(a))/(l*h); v=(X*np.cos(a)-Y*np.sin(a))/(b*h); half=np.clip(.36+.75*u,0,1)*np.sqrt(np.clip(1-np.clip((u-.72)/.28,0,1)**2,0,1)); on=(u>.05)&(u<1)&(np.abs(v)<half); s=np.where(on,v/np.maximum(half,.01),0); t=np.where(on,.44+.36*np.sqrt(np.clip(1-s*s,0,1))-.22*s+.06*u-.30*np.clip((np.abs(s)-.80)/.20,0,1),t); M=np.maximum(M,on)
     for s in (-1,1): X=(x+.5-w/2)*s-w*.335; Y=(y+.5)-h*.70; r=np.hypot(X,Y)/(w*.135); q=(r*1.5-np.arctan2(Y,X)/(2*np.pi))%1; on=r<1; t=np.where(on,.38+.46*np.clip(np.minimum(q,1-q)*3.2,0,1)-.08*(X+Y)/(w*.135),t); M=np.maximum(M,on)
-    b=(np.abs(x+.5-w/2)<w*.36)&(y>h*.80)&(y<h*.985); t=np.where(b,.62-.30*((y-h*.80)/(h*.18)-.3),t); M=np.maximum(M,b); return _ramp(t+_soft(5,99,w,h)*.05,GOLD),np.ones((h,w),np.float32),(M>.5,34)
-# A griffin's wing, its feathers one over the other.
-def wing(*_,w=88,h=84):
-    t=np.full((h,w),.1,np.float32); M=np.zeros((h,w),bool); y,x=np.mgrid[0:h,0:w]; c0=(w*.16,h*.80)
-    for i in range(6): a=.16+i*.215; l=(.98-.09*i)*h*.80; X=x+.5-c0[0]-i*w*.028; Y=c0[1]-y-.5+i*h*.012; u=(X*np.sin(a)+Y*np.cos(a))/l; v=(X*np.cos(a)-Y*np.sin(a))/(h*.115); half=np.clip(.55+.8*u,0,1)*np.sqrt(np.clip(1-np.clip((u-.80)/.20,0,1)**2,0,1)); on=(u>-.05)&(u<1)&(np.abs(v)<half); s=np.where(on,v/np.maximum(half,.01),0); t=np.where(on,.46+.40*np.sqrt(np.clip(1-s*s,0,1))-.26*s-.16*np.exp(-(s/.09)**2),t); M|=on
-    return _ramp(t+_soft(4,101,w,h)*.05,GOLD),np.ones((h,w),np.float32),(M,24)
+    b=(np.abs(x+.5-w/2)<w*.36)&(y>h*.80)&(y<h*.985); t=np.where(b,.62-.30*((y-h*.80)/(h*.18)-.3),t); M=np.maximum(M,b); return _ramp(t+_soft(5,99,w,h)*.05,GRIF),np.ones((h,w),np.float32),(M>.5,34)
+# The griffins. A line on them is dark in its groove and light beside it.
+def _seg(x,y,a,b): dx,dy=b[0]-a[0],b[1]-a[1]; L=np.hypot(dx,dy); u=((x-a[0])*dx+(y-a[1])*dy)/L/L; return u,((x-a[0])*-dy+(y-a[1])*dx)/L
+def _curve(p,n=40): t=np.linspace(0,1,n)[:,None]; p=[np.array(q,float) for q in p]; return ((1-t)**3*p[0]+3*(1-t)**2*t*p[1]+3*(1-t)*t*t*p[2]+t**3*p[3])
+def _smooth(p): p=np.array([p[0],*p,p[-1]],float); u=np.linspace(0,1,8,endpoint=False)[:,None]; return np.vstack([.5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u**3) for a,b,c,d in zip(p,p[1:],p[2:],p[3:])]+[p[-1:]])
+def _groove(t,w,h,pts,r=1.5,deep=.42):
+    m=_mask(w,h,lambda d,k:d.line([(a*w*k,b*h*k) for a,b in _smooth(pts)],fill=255,width=max(1,int(r*k)),joint='curve')); e=_blur(m,.7); return t-deep*e+deep*.42*np.clip(_roll(e,2,1)-e,0,1)
+# Beak, face, neck, breast and body, laid out flat: from the beak's tip at the left to the rump, from the back (above) to the belly; both sides wear it.
+def griffin(*_,w=264,h=84):
+    y,x=np.mgrid[0:h,0:w]; u=(x+.5)/w; v=(y+.5)/h; t=.70-.30*v+_soft(9,111,w,h)*.10+_soft(3,112,w,h)*.05
+    # feathers down the neck, each lapping over the next; they end on the breast
+    n,rows=6,9; f=np.clip((u-.265)/.03,0,1)*np.clip((.62+.05*np.sin(v*9)-u)/.07,0,1); k=np.full((h,w),0.,np.float32)
+    for r in range(rows,-1,-1):
+        for c in range(-1,n+1):
+            cu=.262+r*.040; cv=(c+.5+(r%2)*.5)/n; X=(u-cu)/.062; Y=(v-cv)/(.60/n); q=np.where(X>0,X*X+Y*Y,Y*Y*1.15); on=(q<1)&(X>-.45); k=np.where(on,.68+.20*np.clip(X,-.4,1)-.52*np.clip((q-.55)/.45,0,1)**1.5-.12*np.exp(-(Y/.12)**2),k)
+    t=t*(1-f)+(k*(1.06-.30*v))*f
+    def g(pts,r=1.6,deep=.42):
+        nonlocal t; t=_groove(t,w,h,pts,r*1.45,deep*1.12)
+    # the beak, its corner and nostril; the brow and the eye under it; the cheek
+    g([(0,.60),(.05,.60),(.10,.645),(.150,.70)],2.2,.62); g([(.104,.0),(.098,.22),(.112,.44),(.104,.60)],1.8,.5); g([(.060,.33),(.078,.31)],3.2,.6)
+    g([(.128,.25),(.155,.195),(.198,.20),(.228,.29)],1.9,.50); e=np.hypot((u-.170)/.036,(v-.43)/.125); t=np.where(e<1.25,t-.30*np.clip(1.25-e,0,.5)*2,t); t=np.where(e<.86,.86-.2*e,t); t=np.where(np.hypot((u-.165)/.019,(v-.435)/.074)<1,.0,t); t=np.where(np.hypot((u-.159)/.006,(v-.395)/.022)<1,1,t)
+    g([(.246,.10),(.262,.34),(.258,.62),(.232,.84),(.19,.95)],2.2,.5)
+    # breast, shoulder, ribs, flank
+    g([(.585,.98),(.625,.80),(.640,.60)],1.8,.34); g([(.655,.22),(.690,.42),(.690,.70),(.660,.92)],2.0,.42)
+    for i in range(4): g([(.735+i*.040,.36+i*.015),(.752+i*.040,.55),(.744+i*.040,.76)],1.4,.24)
+    g([(.905,.18),(.885,.45),(.900,.78)],2.0,.38); return _own(_ramp(t,GRIF))
+# What is rolled up: the haunch and the paws.
+def curl(*_,w=72):
+    y,x=np.mgrid[0:w,0:w]; X=(x+.5)/w*2-1; Y=(y+.5)/w*2-1; r=np.hypot(X,Y); q=(r*2.35-np.arctan2(Y,X)/(2*np.pi)+.1)%1; e=np.minimum(q,1-q)*2; t=.18+.62*np.clip(e*1.7,0,1)**.8-.14*(X*.4+Y); t=np.where(r<.17,.80-.25*Y,t); t=np.where(r>.90,.30,t); return _own(_ramp(t+_soft(4,113,w,w)*.05,GRIF))
+# A griffin's wing, its bow to the left: long feathers, short ones over their roots, over both the strong front edge.
+def wing(*_,w=132,h=132):
+    y,x=np.mgrid[0:h,0:w]; x=(x+.5)/w; y=(y+.5)/h; t=np.full((h,w),.05,np.float32); M=np.zeros((h,w),bool); E=_curve([(.13,.90),(.10,.52),(.20,.20),(.90,.06)],160); at=lambda s:E[int(round(s*159))]
+    def feather(a,b,r,lum):
+        nonlocal t,M; u,d=_seg(x,y,a,b); L=np.hypot(b[0]-a[0],b[1]-a[1]); d=d+.10*L*np.sin(np.clip(u,0,1)*np.pi); half=r*np.clip(.62+.7*u,0,1)*np.sqrt(np.clip(1-np.clip((u-.80)/.20,0,1)**2,0,1)); on=(u>-.05)&(u<1)&(np.abs(d)<half); q=np.where(on,d/np.maximum(half,1e-4),0)
+        t=np.where(on,lum+.26*np.sqrt(np.clip(1-q*q,0,1))+.16*q-.46*np.clip((np.abs(q)-.72)/.28,0,1)-.16*np.exp(-(q/.10)**2)+.06*u,t); M|=on
+    T=[(.985,.135),(.985,.275),(.955,.415),(.895,.55),(.81,.675),(.70,.79),(.565,.895),(.42,.965)]; n=len(T)
+    for i in range(n-1,-1,-1): feather(at(.95-.86*i/(n-1)),T[i],.088,.44)
+    for i in range(6,-1,-1): a=at(.90-.80*i/6); b=np.array(T[int(round(i*(n-1)/6))]); feather(a,a+(b-a)*(.50 if i else .42),.074,.54)
+    D=np.stack([np.hypot(x-a,y-b) for a,b in E]); k=D.argmin(0); d=D.min(0); r=.072*(1-.42*k/159); on=d<r; side=((x-E[k,0])*.45+(y-E[k,1])*.75)/r; t=np.where(on,.66+.30*np.sqrt(np.clip(1-(d/r)**2,0,1))-.24*side-.42*np.clip((d/r-.74)/.26,0,1),t); M|=on
+    return _ramp(t+_soft(4,101,w,h)*.05,GRIF),np.ones((h,w),np.float32),(M,24)
 # Banners in the seat's colour. banner: a sun, a strip of the key, a gilt hem cut to two points; banner2: gilt at its sides, a fringe below; cloth: plain, a broad key and tassels.
 def _cloth(w,h,seed,g=.72,folds=2.4,deep=.10): y,x=np.mgrid[0:h,0:w]; u=(x+.5)/w; v=(y+.5)/h; c=_blue(w,h,g,seed,.08); return c*(1+deep*np.sin(u*2*np.pi*folds+v*1.3+seed)*(.35+.65*v)+.05*np.sin(u*2*np.pi*folds*2.3+v*2)-.14*np.clip(.06-v,0,1)/.06)[...,None],u,v
 def _strip(c,a,y0,y1,n,x0=0):

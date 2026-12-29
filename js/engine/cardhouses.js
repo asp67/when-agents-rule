@@ -189,7 +189,7 @@
     // The parts of such a building, as EngineBuildings.parts gives them.
     H.parts = (people, type, age) => { const key = people + '/' + type + '/' + age, d = H.DESIGNS[key], m = window.M3D.identity(), out = [{ kind: 'cardHouse', args: [key], tex: 'house:' + people, m, blend: false, team: true, tint: null, visualOnly: false, lamps: H.get(key).lamps, fires: H.get(key).fires, cast: { kind: 'cardShade', args: [key], m }, key: 'cardHouse:' + key }];
         if (H.get(key).glass.indices.length) out.push({ kind: 'cardGlass', args: [key], tex: d.o.pane === 'hall' ? 'house:' + people : 'white', m, blend: false, team: false, tint: d.o.panes || [.15, .13, .11], visualOnly: true, key: 'cardGlass:' + key, pane: d.o.pane || 'glass', cast: false }); return out; };
-    H.VERSION = 1552;
+    H.VERSION = 1553;
     H.add = (key, f, build, o = {}) => { H.DESIGNS[key] = { f, build, o }; };
     // What stands in the yards (jars, a stall, a rack of spears), in the house card's pixels: people/+name. H.YARDS says what stands where.
     H.prop = (key, build) => { H.PROPS[key] = { f: 1, build, o: {} }; };
