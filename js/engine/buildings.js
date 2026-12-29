@@ -3884,6 +3884,9 @@
 
     // Locate a facade surface beside the doorway, ignoring ground and roof slopes.
     EngineBuildings.lampMount = (parts,side=-1) => {
+        // A building after its card says itself where its lamps hang.
+        const own=parts.find(p=>p.lamps);
+        if(own)return own.lamps[side]?{...own.lamps[side],painted:true}:null;
         const obstacles=parts.filter(p=>['rooftile','neutralRoof','thatch','turf','leather'].includes(p.tex)
             || (p.visualOnly&&p.tint&&Math.max(...p.tint)<.35)).map(p=>{
             const mesh=window.EngineMesh[p.kind](...p.args),m=p.m,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -3924,7 +3927,7 @@
         const parts=[];
         if(type==='farm'||type==='trebuchet'||type==='trebuchet_advanced')return {parts};
         const early=['stone','neolithic'].includes(age);
-        const mount=early?null:standalone?{x:side*1.8,y:1.74,z:8.2}:EngineBuildings.lampMount(buildingParts||EngineBuildings.parts(type,{age,civ}),side);
+        const mount=early?null:standalone?{x:side*1.8,y:1.74,z:8.2,painted:(buildingParts||[]).some(p=>p.lamps)}:EngineBuildings.lampMount(buildingParts||EngineBuildings.parts(type,{age,civ}),side);
         if(!early&&!mount)return {parts};
         const x=early?side*1.65:mount.x,z=early?foot.ez+.45:mount.z+.32;
         if(early){
@@ -3955,7 +3958,18 @@
             part(parts,'box',[.045,.48,.045],tex,{x:x+dx,y:2,z:z+dz});
         // Prism arguments are ridge length, eave depth and rise. Cover all four posts.
         part(parts,'prism',[.61,.58,.20],civ==='yamato'?'wood':'gold',{x,y:2.23,z});
+        // Beside painted walls a lamp is of dark bronze: bare iron shines as blue as the sky.
+        if(mount.painted)for(const p of parts)p.tint=[.62,.44,.25];
         return finish(1.98);
+    };
+
+    // After its card, where there is a design for it (js/engine/cardhouses.js). A farm keeps its field.
+    const built = EngineBuildings.parts;
+    EngineBuildings.parts = (type, opts) => {
+        const o = opts || {}, C = window.CardHouse;
+        if (!C || C.off || !C.has(o.civ, type, o.age)) return built(type, opts);
+        const parts = C.parts(o.civ, type, o.age);
+        return type === 'farm' && (o.age || 'iron') === 'iron' ? [...built(type, opts).filter(p => /^field_/.test(p.tex)), ...parts] : parts;
     };
 
     EngineBuildings.TYPES = Object.keys(builders);

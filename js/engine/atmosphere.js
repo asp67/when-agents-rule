@@ -745,6 +745,10 @@
                 base = t.rgb * mix(uTint*1.14 + 0.02, vec3(1.0), clamp(t.a*3.0 - 1.0, 0.0, 1.0)) * vInst.rgb;
                 base = 0.005 + 0.95*mix(vec3(dot(base, vec3(0.299,0.587,0.114))), base, 0.88);
                 shine = clamp(t.a*3.0 - 2.0, 0.0, 1.0)*0.55;
+                if (uMaterial > 9.24) {      // a building after its card (js/engine/cardhouses.js); its rubble under soot
+                    base = min(vec3(1.0), base*1.16);
+                    base = mix(base, mix(base, dot(base, vec3(0.299,0.587,0.114))*vec3(1.0,0.93,0.85), 0.42)*0.66, clamp((uMaterial - 9.252)*36.0, 0.0, 1.0));
+                }
             }
             // A felled tree's cut faces (b1363, EngineRenderer._cutFace): discs in the bark's own
             // batch, so a chunk of forest draws no more, told apart by a V below -1. Pale wood
@@ -996,6 +1000,8 @@
             // Shade is a cool, dim copy of the light elsewhere; it would turn painted gilt green. No more
             // than a trace, or the evening's light is on everything but them.
             if (painted) light = mix(light, vec3(dot(light, vec3(0.299,0.587,0.114))), 0.08*(1.0 - uNight));
+            // Large plastered walls in the shade took all of the sky's blue: warmer there, by day.
+            if (painted && uMaterial > 9.24) light = mix(light, dot(light, vec3(0.299,0.587,0.114))*vec3(1.10,1.0,0.84), 0.60*(1.0 - uNight));
             vec3 col = albedo*light + uSky*uSky*wetSand*0.07;
             // Sky light along an edge turned away from the eye, on things that stand:
             // it is what lifts a figure off the ground at night.

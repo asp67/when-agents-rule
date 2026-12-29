@@ -549,7 +549,7 @@
                     outerX = Math.max(outerX, wx);
                     rearZ = Math.min(rearZ, depth);
                     frontZ = Math.max(frontZ, depth);
-                    if (wy < .32 && Math.abs(m[12]) <= .9) front = Math.max(front, depth);
+                    if (wy < .32 && Math.abs(m[12]) <= .9 && (p.kind !== 'cardHouse' || wx < .8)) front = Math.max(front, depth);
                     if (p.visualOnly) continue;
                     // A palm canopy extends the lot and scaffold, but the hearth,
                     // pots and banner belong beside the walls on the ground.
@@ -2644,6 +2644,14 @@
             return sheets.get(name);
         }
 
+        // The same for the buildings after their cards (js/engine/cardhouses.js).
+        _houseSheet(name) {
+            if (!name || !name.startsWith('house:')) return null;
+            const sheets = this._figureSheets || (this._figureSheets = new Map());
+            if (!sheets.has(name)) sheets.set(name, EngineFigures.sheet(this.gl, name.slice(6), 'buildings', CardHouse.VERSION));
+            return sheets.get(name);
+        }
+
         // Keep only reduced geometry on the CPU until each view uploads it.
         _unitModel(parts, separateFar=true) {
             const built = EngineUnits.skinned(parts);
@@ -3010,8 +3018,10 @@
                 out.push(Object.assign(GLCore.createShadowBuffers(this.gl, shape), { mesh }));
                 group = []; count = 0;
             };
-            for (const p of parts) {
-                if (p.blend) continue;
+            for (const q of parts) {
+                // A building after its card brings a plainer shape for its shadow.
+                const p = q.cast === undefined ? q : q.cast;
+                if (!p || p.blend) continue;
                 const gen = EngineMesh[p.kind];
                 if (!gen) continue;
                 const n = gen(...p.args).positions.length / 3;
@@ -3068,7 +3078,7 @@
                 // noShadow: the batches are drawn for their materials; the shadow is the caster's.
                 const finish=g.tint || this.WHITE;
                 const color=g.team ? tint : type==='house' ? EngineBuildings.houseTint(g.texName,finish,variant) : finish;
-                const entry = { buf: g.buf, mesh: g.mesh, tex: this.tex[g.texName], tint: color,
+                const entry = { buf: g.buf, mesh: g.mesh, tex: this.tex[g.texName] || this._houseSheet(g.texName), tint: color,
                     model: world, base: m3.identity(), noShadow: true, foundation };
                 // Relief on the patterned materials, laid at their size in the world (b1329).
                 if (EngineMesh.TEX_METRES[g.texName] && entry.tex) entry.bump = entry.tex._texel;
@@ -3109,7 +3119,7 @@
                 // A house, a tower and a farm have several layouts of yard (b1201): which one
                 // is the building's place's, so a row of houses is not a row of the same yard.
                 const dressing=EngineBuildings.settlement(building.type,building.civilization,fp,variant);
-                if(type==='house')EngineBuildings.household(dressing.parts,building.civilization,building.age,variant);
+                if(type==='house'&&!parts.some(p=>p.kind==='cardHouse'))EngineBuildings.household(dressing.parts,building.civilization,building.age,variant);
                 eb.lamps=[];
                 for(const side of (building.type==='town_center'||building.isWonder?[-1,1]:[-1])){
                     const lamp=EngineBuildings.entranceLamp(building.type,building.age,building.civilization,fp,parts,side,!!building.isWonder);
@@ -3156,7 +3166,7 @@
                 // and steps. On a town centre most of the old strip was buried.
                 if (building.type !== 'farm' && !trebK) {
                     const rz = ['town_center','house','barracks','stable','archery_range','tower','academy','market','temple'].includes(building.type)
-                        ? fp.front + 1.88 : building.isWonder ? 6.8 : 5.1;
+                        || (building.isWonder && parts.some(p=>p.kind==='cardHouse')) ? fp.front + 1.88 : building.isWonder ? 6.8 : 5.1;
                     const rw = building.isWonder ? 2.2 : 1.7;
                     const entryX = type === 'temple' && building.civilization === 'viking' ? -.8 : 0;
                     eb.opaque.push({
@@ -3432,7 +3442,7 @@
             const groups = ruin ? new Map() : null;
             for (const piece of pieces) {
                 const p = piece.p;
-                piece.entry = { buf: GLCore.createMeshBuffers(this.gl, piece.mesh), tex: this.tex[p.tex] || this.tex.white, tint: p.team ? eb.teamTint : (p.tint || this.WHITE) };
+                piece.entry = { buf: GLCore.createMeshBuffers(this.gl, piece.mesh), tex: this.tex[p.tex] || this._houseSheet(p.tex) || this.tex.white, tint: p.team ? eb.teamTint : (p.tint || this.WHITE) };
                 piece.m = new Float32Array(16);
                 const m = EngineFx.seatDebris(piece);
                 if (ruin) {
@@ -3441,7 +3451,7 @@
                     const n = piece.mesh.positions.length / 3;
                     if (!group || group.vertices + n > 65535) {
                         if (group) this._mergeDebris(ruin, group, eb.world);
-                        group = { tex, tint: [0.61, 0.55, 0.49], items: [], vertices: 0 };
+                        group = { tex, tint: tex._mat === 9.25 ? eb.teamTint : [0.61, 0.55, 0.49], material: tex._mat === 9.25 ? 9.28 : 0, items: [], vertices: 0 };      // 9.28: a card building's own colours, sooty
                         groups.set(tex, group);
                     }
                     group.vertices += n;
@@ -3466,7 +3476,7 @@
 
         _mergeDebris(ruin, group, model) {
             const buf = GLCore.createMeshBuffers(this.gl, EngineMesh.mergeMeshes(group.items));
-            ruin.entries.push({ buf, model, tex: group.tex, tint: group.tint });
+            ruin.entries.push({ buf, model, tex: group.tex, tint: group.tint, material: group.material });
         }
 
         // The chunks of collapsing buildings are meshes of their own: given back when a heap
@@ -4764,11 +4774,12 @@
                         if (fade < 1) dl.blended.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint: piece.entry.tint, alpha: fade, model });
                         else {
                             let tint = piece.entry.tint;
-                            if (piece.soot) {
+                            const sheet = piece.entry.tex && piece.entry.tex._mat === 9.25;
+                            if (piece.soot && !sheet) {
                                 for (let j = 0; j < 3; j++) piece.color[j] = tint[j] + (piece.soot[j] - tint[j]) * soot;
                                 tint = piece.color;
                             }
-                            dl.opaque.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint, model });
+                            dl.opaque.push({ buf: piece.entry.buf, tex: piece.entry.tex, tint, model, material: sheet && piece.soot ? 9.25 + .03 * soot : 0 });
                         }
                     }
                 }

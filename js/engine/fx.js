@@ -800,13 +800,37 @@
         }
         return list.map(it => it.tris);
     };
+    // A building after its card is one mesh of many shapes (js/engine/cardhouses.js): tiles, stones,
+    // beams, each with its own piece of the sheet, and most of them open at the back. It is not cut.
+    // It comes apart where it was put together: shapes that lie in the same corner of it fall as one.
+    EngineFx.CRUMBLE = { shape: 1.5, cell: 1.15, most: 92 };
+    EngineFx.crumble = (tris, seed) => {
+        const shapes = [], key = o => Math.round(tris[o] * 200) + ',' + Math.round(tris[o + 1] * 200) + ',' + Math.round(tris[o + 2] * 200);
+        let now = null;
+        for (let t = 0; t < tris.length; t += 24) {
+            const keys = [key(t), key(t + 8), key(t + 16)], b = now ? now.b.slice() : [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+            for (let k = 0; k < 24; k += 8) for (let i = 0; i < 3; i++) { const v = tris[t + k + i]; if (v < b[i]) b[i] = v; if (v > b[i + 3]) b[i + 3] = v; }
+            // The next triangle belongs to the same shape while it touches it and the shape stays small.
+            if (!now || !keys.some(k => now.at.has(k)) || Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) > EngineFx.CRUMBLE.shape) {
+                now = { list: [], at: new Set(), b: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] }; shapes.push(now);
+                for (let k = 0; k < 24; k += 8) for (let i = 0; i < 3; i++) { const v = tris[t + k + i]; now.b[i] = Math.min(now.b[i], v); now.b[i + 3] = Math.max(now.b[i + 3], v); }
+            } else now.b = b;
+            now.list.push(t); for (const k of keys) now.at.add(k);
+        }
+        for (let size = EngineFx.CRUMBLE.cell; ; size *= 1.15) {
+            const cells = new Map(), off = [0, 1, 2].map(k => rnd(seed, k + 3));
+            for (const s of shapes) { const at = [0, 1, 2].map(k => Math.floor((s.b[k] + s.b[k + 3]) / 2 / size + off[k])).join(','); if (!cells.has(at)) cells.set(at, []); cells.get(at).push(s); }
+            if (cells.size > EngineFx.CRUMBLE.most) continue;
+            return [...cells.values()].map(list => { const out = []; for (const s of list) for (const t of s.list) for (let k = 0; k < 24; k++) out.push(tris[t + k]); return out; });
+        }
+    };
     // The chunks of a building and how each will fall. parts: EngineBuildings.parts();
     // meshOf(kind, args): the part's mesh. A piece: its mesh in the building's own space,
     // the part it came from, where its middle is (c), and its fall.
     EngineFx.collapse = (parts, seed, meshOf) => {
         // The carpentry's trim (b1327: caps, boards, quoins) is left out: the pieces are
         // counted, and a building of it had none left to break its walls into.
-        const solid = parts.filter(p => !p.blend && p.tex !== 'shadow' && !p.trim).map((p, i) => {
+        const solid = parts.filter(p => !p.blend && p.tex !== 'shadow' && !p.trim && p.kind !== 'cardGlass').map((p, i) => {
             const tris = EngineFx.looseTriangles(meshOf(p.kind, p.args), p.m), b = boundsOf(tris);
             return { p, i, tris, b, volume: Math.max(0.001, (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2])) };
         });
@@ -840,6 +864,7 @@
         let spare = Math.max(0, EngineFx.BREAK_MAX_PIECES - bySize.length);
         const pieces = [];
         for (const s of bySize) {
+            if (s.p.kind === 'cardHouse') { for (const tris of EngineFx.crumble(s.tris, seed)) pieces.push({ s, tris, high: boundsOf(tris)[1] >= height * 0.5 }); continue; }
             const high = s.b[1] >= height * 0.5;
             const made = EngineFx.chunks(s.tris, high ? EngineFx.CHUNK.roof : EngineFx.CHUNK.wall, 1 + Math.min(spare, high ? 12 : 16), seed + s.i * 31);
             spare -= made.length - 1;

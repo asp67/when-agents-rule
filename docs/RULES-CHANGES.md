@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1547: the Roman buildings after their cards (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
+
+- **All the Romans' buildings are new, in all four ages** (32 designs, from the hide tent to the colosseum): every tile,
+  stone and beam is a solid shape that wears its piece of the building cards' own painting. A building is one draw and one
+  more for its window panes, where it had been four or five. The trebuchets keep their models, and so do the other six
+  peoples until their own cards are built.
+- **They stand on today's plots**, so what is near what, and what a click hits, stays as it was.
+- **By night** their windows and lamps are lit as before: lamps from the Bronze Age on, torches before that.
+- **When one falls it comes apart along its own tiles, stones and beams**, and leaves a sooty heap in its own colours.
+
 ## Build 1546: ears, clean faces, and weapons out of the grass (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
