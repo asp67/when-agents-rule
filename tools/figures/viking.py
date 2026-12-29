@@ -54,3 +54,4 @@ OWN2.update({**BEARDED,'cap.wool':cap_v,'cap.roll':roll_v,'cap.leather':rib(lamb
  'fur.brown':furred(BROWNFUR),'fur.white':furred(WHITEFUR),'axehead.rune':axe_v,'raven':raven_v,'oak':oak_v,
  'saddle.knot':saddleof('v.scout_cavalry',[28,63],[61,80],[80,114]),'saddle.trapper':saddleof('v.heavy_cavalry',[18,54],[50,74],[74,116])})
 CAPES.update({'cape.knot':capewith(WOOL,(rimof('v.warrior:B',[-92,-46,0,46,92],[58,56,54,56,58],[86,80,78,80,86]),27)),'cape.braid':capewith(WOOL,(rimof('v.elite_archer:B',[-76,-38,0,38,76],[39,35,33,35,39],[78,73,69,73,78]),32))})
+AFTER['round.knot']=roundboss(.45)

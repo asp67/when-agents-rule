@@ -36,3 +36,4 @@ OWN2.update({**BEARDED,'cap.felt':lambda pos,g,q,p:FELT(q*400,p*84),'cap.ribbed'
 CAPE_ROSE=('p.warrior:B',2,122,27,27); LION=('p.champion:B',5,118,52,40); GRIFFIN=('p.elite_archer:B',60,98,32,41)
 CAPES.update({'cape.diamond':capewith(PURPLE,(strip('p.warrior:B',-88,88,47,82),27)),'cape.griffin':capewith(PURPLE,(strip('p.champion:B',-85,85,44,80),23),marks=((*LION,0,44,.52,False),('p.champion:B',72,112,17,21,50,74,.7,False),('p.champion:B',72,112,17,21,-50,74,.7,False))),
  'cape.fringe':capewith(PURPLE,(strip('p.elite_archer:B',-85,85,30,59),22),marks=((*GRIFFIN,46,60,.60,False),(*GRIFFIN,-46,60,.60,True),('p.elite_archer:B',15,94,17,17,0,38,.62,False))),'cape.rosette':capewith(PURPLE,(strip('p.cavalry:B',0,22.5,127,161),34))})
+AFTER['round.rosette']=roundboss(.41,True)

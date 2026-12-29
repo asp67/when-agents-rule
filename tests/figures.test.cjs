@@ -78,7 +78,7 @@ test('every bone of a figure is moved, in every pose', () => {
 // What the first walk got wrong at double speed: seven steps a second, a head thrown up and down
 // at 273 pixels of the card a second. A man covers 6 units a second at 1x and 12 at 2x: there he
 // runs, in the other units' own steps.
-test('at double speed a figure runs as the other units do, and its head sails along', () => {
+test('at double speed a figure runs as the other units do, and a rider\'s head sails along', () => {
     const track = (key, v, gait) => {       // two seconds of the head's height and side, in the card's pixels
         const mount = F.WHO[key].mount, out = [], up = F.seatOf(F.WHO[key])[0], S = F.S * E.size(key);
         for (let i = 0; i < 240; i++) {
@@ -91,7 +91,27 @@ test('at double speed a figure runs as the other units do, and its head sails al
     assert.ok(2 * 6 / E.stride(6) < 3.4, 'a calm walk at 1x');
     for (const v of [10, 12, 15]) for (const g of [1, 2]) assert.ok(Math.abs(E.stride(v) / U.footStride(g, v) - 1) < .06, v + ': ' + E.stride(v) + ' for ' + U.footStride(g, v));
     for (const v of [12.6, 25.2]) assert.ok(v / E.cycle(v) < 2.3, v + ': ' + v / E.cycle(v) + ' strides a second');
-    for (const key of KEYS) { const h = F.WHO[key].mount ? track(key, 25.2, 3) : track(key, 12, 2), say = key + ' ' + JSON.stringify(h); assert.ok(h.up < 90 && h.side < 90 && h.rise < (F.WHO[key].mount ? 12 : 8), say); }
+    for (const key of mounted) { const h = track(key, 25.2, 3), say = key + ' ' + JSON.stringify(h); assert.ok(h.up < 90 && h.side < 90 && h.rise < 12, say); }
+    for (const key of foot) { const h = track(key, 12, 2); assert.ok(h.side < 90, key + ' ' + JSON.stringify(h)); }
+});
+
+// The old heads were fast to the trunk. The first figures' heads made good half of what a run does to it,
+// and looked like a chicken's (asp67, 29 December 2026).
+test('at a run the head goes up and down with the man, as the old models\' did, and nods as he lands', () => {
+    const run = (y, key, v, gait) => { const up = [], nod = []; for (let i = 0; i < 64; i++) { const p = U.pose('infantry', 'walk', 1, .3, { stepWeight: 1, gait, going: v, beat: i / 32 * Math.PI, stride: 0, strike: null, charge: 0, ...(key ? { figure: key, ready: 0 } : { lean: .14 }) }), m = p.mats.head || p.mats.body; up.push(m[5] * y + m[13] + p.bob); nod.push(Math.atan2(m[9], m[10]) * 57.3); } const wave = a => Math.max(...a) - Math.min(...a); return { rise: wave(up), nod: wave(nod), low: up.indexOf(Math.min(...up)) % 32, down: nod.indexOf(Math.min(...nod)) % 32 }; };
+    for (const [v, gait] of [[12, 2], [17, 2]]) { const old = run(1.45, null, v, gait);
+        for (const key of foot) { const h = run(1.35, key, v, gait), share = h.rise / old.rise; assert.ok(share > .75 && share < 1.25, key + ': ' + share.toFixed(2) + ' of the old'); assert.ok(h.nod > 2 && h.nod < 5, key + ' nods ' + h.nod.toFixed(1)); } }
+});
+
+// "The heads are always moving left to right even when they fight, which gives them an absent appearance."
+test('in a fight every face stays on the enemy, on the march on the way, at work on the work; who stands about looks round now and then', () => {
+    const faces = (key, anim, o) => { const out = []; for (let i = 0; i < 1200; i++) { const t = i / 20, m = pose(key, anim, t, typeof o === 'function' ? o(t) : o).mats.head; out.push(Math.atan2(m[8], m[10]) * 57.3); } return out; }, wave = a => Math.max(...a) - Math.min(...a);
+    for (const key of KEYS) { const { held, mount } = F.WHO[key], shoots = held.startsWith('bow') || held === 'crossbow';
+        const war = faces(key, held.startsWith('staff') ? 'channel' : shoots ? 'shoot' : 'attack', t => ({ stepWeight: 0, ready: 1, mood: 1, strike: t / 1.5 })); assert.ok(war.every(a => Math.abs(a) < 1), key + ' looks away in a fight: ' + Math.max(...war.map(Math.abs)).toFixed(1));
+        const way = faces(key, 'walk', t => ({ stepWeight: 1, gait: 0, going: 6, beat: t * 6, horsePhase: t, ready: 0, mood: 0 })); assert.ok(wave(way) < 3, key + ' looks about on the march: ' + wave(way).toFixed(1));
+        const idle = faces(key, 'idle', { stepWeight: 0, ready: 0, mood: 0 }), mid = idle.slice().sort((a, b) => a - b)[600], away = idle.filter(a => Math.abs(a - mid) > 2).length / idle.length; assert.ok(wave(idle) > 12 && away > .05 && away < .25, key + ' looks round ' + (away * 100).toFixed(0) + ' % of his time');
+        const grim = faces(key, 'idle', { stepWeight: 0, ready: 0, mood: 1 }); assert.ok(wave(grim) < .5, key + ' looks away between two enemies');
+        if (held === 'axe' && !mount) for (const anim of ['harvest', 'farm']) assert.ok(wave(faces(key, anim, t => ({ stepWeight: 0, ready: 0, mood: 0, work: t }))) < 9, key + ' looks away from his work'); }
 });
 
 // Where a point of the shape stands in a pose, in the card's pixels.
@@ -497,13 +517,38 @@ test('a full beard is closed over a calm mouth, opens with the jaw, and an arche
     for (const key of full) {
         const m = mesh(key), k = F.S * E.size(key), type = o => poseOf(key, 'idle', o), low = r => Math.min(...m.names.flatMap((n, j) => { if (n !== 'jaw') return []; const h = moved(r.jaw, [0, 1, 2].map(i => m.positions[j * 3 + i])); return Math.abs(h[0]) < 12 * k ? [h[1] / k] : []; }));
         const calm = low(type({ mood: 0 })), grim = low(type({ mood: 1 })); assert.ok(calm - grim > 4 && calm - grim < 30, key + ': the beard goes down by ' + (calm - grim).toFixed(1));
-        const [a, b] = [type({ mood: 0 }), type({ mood: 0 })]; for (let i = 0; i < 16; i++) assert.ok(Math.abs(a.jaw[i] - a.head[i]) < 1e-6 && a.jaw[i] === b.jaw[i], key + ' is at rest');
+        const [a, b] = [type({ mood: 0 }), type({ mood: 0 })]; for (let i = 0; i < 16; i++) assert.equal(a.jaw[i], b.jaw[i], key + ' is at rest');
+        // calm, the beard is closed at the mouth; only its lower end lies forward, on the scarf (the mesh as it is drawn)
+        { const k = F.S * E.size(key), M = scope.EngineMesh.cardFigure(key, 1), moved = M.names.flatMap((n, v) => n === 'jaw' ? [[M.positions[v * 3 + 1] / k, Math.hypot(...[0, 1, 2].map(i => [0, 1, 2].reduce((t, j) => t + (a.jaw[j * 4 + i] - a.head[j * 4 + i]) * M.positions[v * 3 + j], a.jaw[12 + i] - a.head[12 + i]))) / k]] : []), high = Math.max(...moved.map(q => q[0]));
+          for (const [y, d] of moved) assert.ok(d < (y > high - 6 ? 2 : 8), key + ': the closed beard is ' + d.toFixed(2) + ' off, ' + (high - y).toFixed(0) + ' below its edge'); }
     }
     for (const key of ['greek/elite_archer', 'persian/elite_archer', 'viking/elite_archer']) { const m = poseOf(key, 'attack', { strike: .9, ready: 1, mood: 1 }), way = M => Math.atan2(M[8], M[10]) * 180 / Math.PI; assert.ok(mesh(key).names.includes('scarf')); assert.ok(Math.abs(way(m.scarf) - way(m.head)) < 15, key + ': the scarf goes round with the head'); assert.ok(Math.abs(way(m.body)) > 60); }
 });
 
 // Whether a man has a full beard was worked out from his whole shape, and a "no" was not remembered: 2.6 ms
 // for every shaven man in every frame, found by the frame cost and by nothing else.
+// One red corner on a dark beard is seen across the field: under soft caps the Persians' scarf came through. Measured
+// on the mesh as it is drawn, from the height the game looks from; every man carries his head a little differently.
+test('no scarf comes through a full beard, however he carries his head', () => {
+    let men = 0; const cs = Math.cos(.3), sn = Math.sin(.3);
+    for (const key of KEYS) { const wear = F.WHO[key], M = scope.EngineMesh.cardFigure(key, 1), k = F.S * E.size(key); if (!wear.scarf || !M.names.includes('jaw')) continue; men++;
+        for (const [anim, ph, o] of [...[.05, .2, .35, .6].map(ph => ['idle', ph, {}]), ['walk', .2, { stepWeight: 1, gait: 2, going: 12, beat: 1 }], ['attack', .2, { mood: 1, ready: 1, strike: .5 }]]) {
+            const m = U.pose(wear.mount ? 'cavalry' : 'infantry', anim, 1, ph, { figure: key, stepWeight: 0, gait: 0, going: 0, charge: 0, strike: null, ready: 0, mood: 0, beat: 0, horsePhase: 0, ...o }).mats, T = [];
+            const at = i => { const Q = m[M.names[i]] || m.body, p = M.positions, [x, y, z] = [0, 1, 2].map(j => (Q[j] * p[i * 3] + Q[4 + j] * p[i * 3 + 1] + Q[8 + j] * p[i * 3 + 2] + Q[12 + j]) / k); return [x, y * cs - z * sn, y * sn + z * cs]; };
+            for (let i = 0; i < M.indices.length; i += 3) { const n = M.names[M.indices[i]]; if (!/^(body|scarf|jaw)$/.test(n)) continue; const [a, b, c] = [0, 1, 2].map(j => at(M.indices[i + j])); if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 1e-9 && Math.min(a[0], b[0], c[0]) < 10 && Math.max(a[0], b[0], c[0]) > -10) T.push([n === 'jaw', a, b, c]); }
+            for (let x = -10; x <= 10; x += 2) { const near = T.filter(([, a, b, c]) => Math.min(a[0], b[0], c[0]) <= x && Math.max(a[0], b[0], c[0]) >= x); for (let y = 110; y <= 170; y += 1.5) { let beard = -1e9, cloth = -1e9;
+                for (const [jaw, a, b, c] of near) { const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]), u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue; const z = u * a[2] + v * b[2] + w * c[2]; if (jaw) beard = Math.max(beard, z); else cloth = Math.max(cloth, z); }
+                assert.ok(beard < -1e8 || cloth < beard + .25 || cloth > beard + 16, key + ' ' + anim + ' ' + ph + ': the scarf stands ' + (cloth - beard).toFixed(1) + ' before the beard at ' + x + ',' + y); } } } }
+    assert.ok(men > 10, men + ' men');
+});
+
+// The riders' beards were hung on a hinge as high as their saddle above the right one, and came off their faces in a fight.
+test('in a fight a beard goes down with the jaw and stays on the face, on a horse as on foot', () => {
+    for (const key of KEYS) { const M = scope.EngineMesh.cardFigure(key, 1), k = F.S * E.size(key), r = pose(key, 'attack', 1, { mood: 1, ready: 1, strike: .5 }).mats; if (!M.names.includes('jaw')) continue;
+        const off = M.names.flatMap((n, v) => n === 'jaw' ? [Math.hypot(...[0, 1, 2].map(i => [0, 1, 2].reduce((t, j) => t + (r.jaw[j * 4 + i] - r.head[j * 4 + i]) * M.positions[v * 3 + j], r.jaw[12 + i] - r.head[12 + i]))) / k] : []);
+        assert.ok(Math.max(...off) > 6 && Math.max(...off) < 34 && Math.min(...off) < 15, key + ': the beard moves ' + Math.min(...off).toFixed(1) + ' to ' + Math.max(...off).toFixed(1)); }
+});
+
 test('a pose builds no shape: once a figure is made, it only moves', () => {
     const real = F.build; let built = 0;
     for (const key of KEYS) { mesh(key); poseOf(key, 'attack', { strike: .5, ready: 1, mood: 1 }); }

@@ -158,7 +158,13 @@
     E.SHOT = { turn: 1.7, palm: 12, cant: .10, off: 57, far: 99, y: 174, pull: 95 };
     const CLUBS = { sword: 0, khopesh: 0, katana: 0, throwaxe: 0, club: 1, macuahuitl: 1, axe: 1, waraxe: 1, hammer: 1 };          // how heavy it swings
     const full = key => once(key + 'full', () => F.build(.34, key).some(g => g.bone === 'jaw'));      // who has a beard that closes over his mouth
-    E.JAW = 12 * PI / 180; E.FAN = .5; E.AIM = 0; E.LEAN = 14;      // the beard goes down and out over the scarf, not into it; farther where he turns his shoulder to the enemy
+    E.JAW = 12 * PI / 180; E.OUT = [.06, .15]; E.EDGE = 18; E.FAN = .5; E.AIM = 0; E.LEAN = 14; E.LATE = .45; E.NOD = .028;      // OUT: calm, it lies on his scarf; under a soft cap the head sits lower in it. EDGE: so far over the hinge the beard's upper edge stays where it is. In a fight the beard goes down and out over the scarf, not into it; farther where he turns his shoulder to the enemy
+    // Who stands about looks to a side now and then: a quick turn of the head, a moment there, and back. Every
+    // 11 to 17 seconds, each at his own time. In between he holds his head still.
+    E.glance = (t, ph) => {
+        const own = Math.abs(Math.sin(ph * 12.9)), a = t / (11 + 6 * own) + own * 7, n = Math.floor(a), s = a - n;
+        return sm(0, .035, s) * (1 - sm(.13, .175, s)) * (Math.sin(n * 2.4 + ph * 5) > 0 ? 1 : -1);
+    };
     const onFoot = (key, m3, t, ph, o, cape) => {
         const wear = WHO[key], MADE = wear.mount ? F.RIDER : FOOT, { shoulder: SHOULDER, hand: HAND, neck: NECK } = MADE, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow', prays = held.startsWith('staff'), works = o.anim === 'harvest', reaps = o.anim === 'farm' && held === 'axe';
         const m = {}, w = wear.mount ? 0 : o.stepWeight ?? 0, gait = cl(o.gait ?? 0, 0, 2), g = gait / 2, jog = Math.min(1, gait), c = cl(o.charge || 0) * (wear.mount ? 1 : w), A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
@@ -179,20 +185,25 @@
         // feet are, so that at no gait they can fall out of step. From side to side he hardly moves: leaning over the
         // foot he stands on, on legs as short as these, was the waddle of a dwarf (asp67, build 1533).
         const fR = foot(b), fL = foot(b + PI), sway = Math.sin(b), arms = w > 0 ? cl((fL[0] - fR[0]) / (2 * w * mix(21, mix(32, 39, cl(gait - 1)), jog)), -1, 1) : 0, turn = bow ? E.SHOT.turn : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = reaps ? mix(-.30, .26, cut) : mix(.028, .06, jog) * w * arms + draw * .20 - hit * .16 + side, lean = reaps ? .56 + .05 * cut - .06 * over : w * mix(.03, .17, g) + c * .12 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
-        // The trunk rides on one shallow wave a step; the head, heavy and on no neck, comes after
-        // it and makes good most of it: it floats.
+        // The trunk rides on one shallow wave a step. At a walk the head, heavy and on no neck, makes good
+        // some of it. At a run it goes up and down with the trunk, a moment later, and nods as he lands:
+        // the old models' heads were fast to the trunk. Held still over a running body it was
+        // a chicken's (asp67, 29 December 2026).
         // A quick turn is a hop on the spot, and the eyes are there before the body is.
         const hop = 7 * (o.hop || 0), ahead = cl(o.turn || 0, -1, 1) * .5;
         const bob = (rise(0) + hit * 2 + hop) * S, sq = 1 + .010 * breath - .007 * w * Math.cos(2 * b);
         const body = m.body = X(at(0, 0, hit * 10 - draw * 6 - kick * 3), X(about(X(m3.rotationY(yaw), X(m3.rotationZ(roll), m3.rotationX(lean))), 0, 42, 0), about(m3.scaling(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)), 0, 42, 0)));
         // a place beside him, as his leaning body has it
         const into = p => { const b = body, d = p.map((x, i) => x - b[12 + i] / S); return [0, 1, 2].map(i => b[4 * i] * d[0] + b[4 * i + 1] * d[1] + b[4 * i + 2] * d[2]); };
-        // Everybody carries his head in his own way, and now and then looks to a side; not in a fight.
-        const look = (1 - A) * (1 - c);
-        m.head = X(body, X(at(-Math.sin(turn) * E.LEAN * A * (aims ? 1 : 0), -mix(.62, .85, jog) * rise(mix(.7, .25, jog)), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : reaps ? .62 : .66)))), 0, NECK, 0)));
+        // Everybody carries his head in his own way. In a fight he has eyes for his enemy and nothing else, and
+        // his head goes with the blow; on the march he looks where he goes, at work at his work. Only who
+        // stands about looks round.
+        const look = (1 - A) * (1 - c), idle = look * (1 - cl(o.stepWeight ?? 0)) * (1 - cl(o.mood || 0)) * (works || reaps ? 0 : 1);
+        const with_ = -mix(.62, 0, jog) * rise(.7) + jog * (rise(E.LATE) - rise(0)), nod = w * jog * E.NOD * Math.cos(2 * b - 2.5) + A * (hits ? .08 * hit - .05 * draw : 0);
+        m.head = X(body, X(at(-Math.sin(turn) * E.LEAN * A * (aims ? 1 : 0), with_, 0), about(X(m3.rotationY(ahead - yaw * mix(.85, 1, A) + look * .06 * Math.sin(ph * 5.1) + idle * .30 * E.glance(t, ph)), X(m3.rotationZ(-roll * .70 + idle * .014 * Math.sin(t * .95 + ph) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(nod + look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : reaps ? .62 : .66)))), 0, NECK, 0)));
         if (scarfed(key)) m.scarf = X(body, X(at(-Math.sin(turn) * E.LEAN * A * (aims ? 1 : 0), 0, 0), m3.rotationY(aims ? -side * .92 : 0)));
         // As he grows grim he opens his mouth, and the beard goes down with his jaw.
-        if (full(key)) { const [sy, sz] = F.seatOf(wear), k = F.bare(wear) ? E.BARE : wear.nemes || wear.hood ? E.CLOTH : E.HEAD, ny = (wear.scarf ? 166 : 156) + sy; grim = cl(o.mood || 0), drop = m3.rotationX(E.JAW * grim); for (let i = 0; i < 12; i += 4) drop[i + 2] -= (E.FAN + E.AIM * Math.abs(side)) * grim * drop[i + 1]; m.jaw = X(m.head, about(drop, 0, ny + (185 - ny) * k + (wear.mount ? F.RIDER.neck - 168 : 0), sz - 20 * k)); }
+        if (full(key)) { const k = F.bare(wear) ? E.BARE : wear.nemes || wear.hood ? E.CLOTH : E.HEAD, ny = wear.scarf ? 166 : 156; grim = cl(o.mood || 0), drop = m3.rotationX(E.JAW * grim), out = wear.scarf ? E.OUT[wear.soft ? 1 : 0] * (1 - grim) : 0; for (let i = 0; i < 12; i += 4) drop[i + 2] -= (out + (E.FAN + E.AIM * Math.abs(side)) * grim) * drop[i + 1]; drop[14] += out * E.EDGE * S; m.jaw = X(m.head, about(drop, 0, ny + (185 - ny) * k + (wear.mount ? F.RIDER.neck - 168 : 0), -20 * k)); }
         if (!wear.mount) for (const [k, s, [z, y, tip]] of [['footR', -1, fR], ['footL', 1, fL]]) {
             // Walking he rolls over toe and heel; jogging the boot turns at the ankle, and whole of it leaves
             // the ground: long as it is for such steps, its toe would be dragged along.
@@ -318,7 +329,7 @@
         // gallop he lies over the neck and comes out of the saddle, as the old riders did (until build 1540
         // he sat there all but upright; asp67, 29 December 2026), and into a bend he leans with his pony.
         const sit = cart ? w * (.04 + .06 * run) : w * (W * .02 + T * .10 + C * .36 + R * .60) + w * run * .035 * Math.sin(b - 1.6), man = onFoot(key, m3, t, ph, { ...o, sit }, cape).mats;
-        const seat = X(about(X(m3.rotationZ(w * (W * .030 + T * .012) * Math.sin(b - .3) - (cart ? 0 : .20) * turn), m3.rotationX(-pitch * 1.2)), up + 55, back), put(0, up - bob / S * .45 + (cart ? 0 : 5 * w * R), back)), rest = put(0, -up, -back);
+        const seat = X(about(X(m3.rotationZ(w * (W * .030 + T * .012) * Math.sin(b - .3) - (cart ? 0 : .20) * turn), m3.rotationX(-pitch * 1.2)), up + 55, back), put(0, up - bob / S * .15 + (cart ? 0 : 5 * w * R), back)), rest = put(0, -up, -back);
         for (const k in man) if (k !== 'cape') m[k] = X(seat, X(man[k], rest));
         if (cape) { hang(); m.cape = cape; }
         return { mats: m, bob, pitch };
@@ -413,5 +424,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1543;
+    E.VERSION = 1545;
 })();

@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1545: eyes on the enemy, heads that go with the run (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
+
+- **In a fight every face stays on its enemy**, and the head goes with the blow. The heads swayed and looked about without
+  end before, archers past their target. On the march a man looks where he goes, at work at his work; only who stands
+  about looks to a side now and then.
+- **At a run the head goes up and down with the man**, as the old models' heads did, and nods as he lands. It was held
+  half still before, like a chicken's. Riders go up and down with their horses more, too.
+- **Round shields**: the ring round the boss is even on the Vikings' and the Persians' shields, and the Yamato petals
+  stand in the middle. The rings were drawn as the card shows them from the side.
+- **No scarf shows through a beard** any more (Persians, the Greek priest and champion), and in a fight the beards of
+  riders stay on their faces.
+
 ## Build 1544: the parrot's wings sit behind his head (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only: the open wings of

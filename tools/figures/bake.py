@@ -532,6 +532,13 @@ cards_('v','VIK',worker=(1,486,255.5,1145),militia=(2,481,257,1145),warrior=(3,4
 cards_('m','MAY',worker=(1,491,249,1131.5),militia=(2,488,247,1134),warrior=(3,492,249,1135.5),champion=(4,488,247,1138),scout=(5,497,249,1131),jaguar_warrior=(6,497,247,1137),archer=(7,491,240,1134.5),crossbowman=(8,484,234,1136),elite_archer=(9,497,247,1129),plumed_archer=(10,492,247,1137.5),engineer=(11,482,243,1140),priest=(12,497,255,1133.5))
 cards_('y','YAM',worker=(1,489,239,1142),militia=(2,479,239,1141),warrior=(3,486,239,1129.5),champion=(4,489,237,1131),samurai=(5,500,257,1130.5),archer=(6,490,236,1125),crossbowman=(7,481,233,1136),elite_archer=(8,499,256,1125),scout_cavalry=(9,464,248,1137.5),cavalry=(10,463,252,1135.5),heavy_cavalry=(11,472,251,1134),engineer=(12,475,254,1128.5),priest=(13,496,241,1138.5))
 SEATS=cool if PEOPLE!='roman' else ruddy; CAPES={}; CLEAR=()        # CLEAR: charts of a people that take no shadow from what lies against them
+def roundboss(out,mirror=False):                                  # a boss stands out of its shield and hides one side of the ring it sits in: the ring's clean right side goes all the way round. out: how far it reaches. mirror: the right half of the shield also makes the left one
+    def f_(c):
+        h,w=c.shape[:2]; X,Y=np.meshgrid(((np.arange(w)+.5)/w-.5)/.49,((np.arange(h)+.5)/h-.5)/.49)
+        def at_(x,y): px,py=np.clip((x*.49+.5)*w-.5,0,w-1.01),np.clip((y*.49+.5)*h-.5,0,h-1.01); i,j=px.astype(int),py.astype(int); u,v=(px-i)[...,None],(py-j)[...,None]; return (c[j,i]*(1-u)+c[j,i+1]*u)*(1-v)+(c[j+1,i]*(1-u)+c[j+1,i+1]*u)*v
+        r=np.hypot(X,Y); a=np.radians(40)*np.sin(np.arctan2(Y,X)); k=step(-r,-out-.02,-out+.01)[...,None]
+        return (at_(np.abs(X),Y) if mirror else c)*(1-k)+at_(r*np.cos(a),r*np.sin(a))*k,None
+    return f_
 SKIN=None; AFTER={}                                               # how their skin differs from the legionary's; what is done to a chart that comes straight from the card
 def tanned(c):                                                    # only what is skin: neither the white of an eye nor a brow
     h,s,v=hsv(c); return c if SKIN is None else mixof(step(-np.abs(h-26),-22,-14)*step(s,.30,.46)*step(v,.26,.42),c,c*np.array(SKIN))
