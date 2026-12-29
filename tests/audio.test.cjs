@@ -494,3 +494,23 @@ test('a building falling in a full battle is heard, and takes the place of the q
     assert.equal(h.sound.voices.has(quietest),false,'the quietest hit made room');
     assert.equal(h.sound.diagnostics.yielded,2);
 });
+
+// The foreground of a flat camera (asp67, 29 December 2026: "fighting sounds are not playing in
+// explore civilization"): loudness went by the middle of the picture, which a flat view puts far behind a fight.
+test('with a flat camera a fight before the viewer is heard; the usual view is as it was',()=>{
+    const {sound:s,game}=harness(),r=game.renderer,at=(x,z)=>s.spatial({x,z}).gain;
+    r._halfH=26;r._yaw=0;
+    const usual=[[0,0],[0,20],[0,40],[0,60],[20,10],[0,-30]], was=usual.map(p=>at(...p));
+    r._pitch=Math.atan(.5);assert.deepEqual(usual.map(p=>at(...p)),was,'the usual tilt hears as before');
+    r._pitch=1.2;assert.deepEqual(usual.map(p=>at(...p)),was,'and so does a steeper one');
+    assert.equal(at(0,60),0);
+    r._pitch=5*Math.PI/180;
+    assert.ok(at(0,60)>.9&&at(0,90)>.9,'between the viewer and the middle of the picture it is near');
+    assert.equal(at(0,-30),was[5],'behind the middle nothing changes');
+    assert.ok(at(60,60)===0&&at(0,190)===0,'far to the side and behind the viewer it is not heard');
+    assert.equal(s.spatial({nature:true,x:0,z:60}).gain,0,'the birds keep the place they were given');
+    r._yaw=Math.PI/2;assert.ok(at(60,0)>.9&&at(0,60)===0,'toward the viewer turns with the camera');
+    r._pitch=undefined;r._yaw=0;assert.deepEqual(usual.map(p=>at(...p)),was,'a renderer without a tilt is the usual view');
+    // No step on the way down.
+    let last=0;for(let d=26;d>=5;d-=.5){r._pitch=d*Math.PI/180;const g=at(0,45);assert.ok(g>=last-1e-9&&g-last<.12,d+' degrees: '+g);last=g;}
+});

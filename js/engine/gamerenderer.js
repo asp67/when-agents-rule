@@ -3418,7 +3418,7 @@
                 const offY = trebK ? 0.35 * trebK : 0;   // a trebuchet stands raised on its wheels
                 // A house, a tower and a farm have several layouts of yard (b1201): which one
                 // is the building's place's, so a row of houses is not a row of the same yard.
-                const dressing=EngineBuildings.settlement(building.type,building.civilization,fp,variant);
+                const dressing=EngineBuildings.settlement(building.type,building.civilization,fp,variant,building.age);
                 if(type==='house'&&!parts.some(p=>p.kind==='cardHouse'))EngineBuildings.household(dressing.parts,building.civilization,building.age,variant);
                 eb.lamps=[];
                 for(const side of (building.type==='town_center'||building.isWonder?[-1,1]:[-1])){
@@ -3438,9 +3438,9 @@
                 const dressed=modelKey?dressing.parts.map(p=>p.blend?Object.assign({},p,{blend:false}):p):null;
                 eb.details=modelKey
                     ? this._buildingBatches(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed)
-                        .map(g=>({buf:g.buf,mesh:g.mesh,tex:this.tex[g.texName],tint:g.tint||this.WHITE,model:world,noShadow:true}))
-                    : dressing.parts.map(p=>({buf:this._buf(p.kind,p.args),tex:this.tex[p.tex],
-                        tint:p.tint||this.WHITE,model:m3.multiply(world,p.m)}));
+                        .map(g=>({buf:g.buf,mesh:g.mesh,tex:this.tex[g.texName]||this._houseSheet(g.texName),tint:g.team?tint:g.tint||this.WHITE,model:world,noShadow:true}))
+                    : dressing.parts.map(p=>({buf:this._buf(p.kind,p.args),tex:this.tex[p.tex]||this._houseSheet(p.tex),
+                        tint:p.team?tint:p.tint||this.WHITE,model:m3.multiply(world,p.m)}));
                 // ...and it casts as one shape, like the building: its batches each have their own
                 // tint, so merging them saved little, and each was drawn again for its shadow.
                 eb.detailCasters=modelKey?this._buildingCaster(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed).map(buf=>({buf,mesh:buf.mesh,model:world})):null;
@@ -3451,9 +3451,11 @@
                 if(building.type!=='farm')eb.wear={buf:this._buf('disc',[1,18]),tex:this.tex.mote,
                     tint:this._theme==='winter'?[.38,.36,.31]:[.27,.21,.135],alpha:.26,lit:true,
                     model:m3.multiply(world,m3.multiply(m3.translation(0,.025,fp.ez+.5),m3.scaling(1.45,1,2.3)))};
+                // The pole is painted from the people's own sheet too, where there is one.
+                const mast = window.CardHouse && CardHouse.mast(building.civilization, building.type, building.age), [mk, ma] = mast ? ['cardHouse', [mast]] : ['cylinder', [0.07, 0.09, 2.6, 5]];
                 eb.opaque.push({
-                    buf: this._buf('cylinder', [0.07, 0.09, 2.6, 5]), mesh: this._srcMesh('cylinder', [0.07, 0.09, 2.6, 5]), tex: this.tex.bark, tint: this.WHITE,
-                    model: m3.multiply(world, m3.translation(offX, 1.3 + offY, offZ))
+                    buf: this._buf(mk, ma), mesh: this._srcMesh(mk, ma), tex: mast ? this._houseSheet('house:' + building.civilization) : this.tex.bark, tint: mast ? tint : this.WHITE,
+                    model: m3.multiply(world, m3.translation(offX, (mast ? 0 : 1.3) + offY, offZ))
                 });
                 eb.opaque.push({
                     buf: this._buf('flag', [0.85, 0.55, 12]), mesh: this._srcMesh('flag', [0.85, 0.55, 12]), tex: this._flagTexture(building.seat,tint), tint:this.WHITE,
@@ -6202,7 +6204,7 @@
     EngineRenderer.TREE_SNOW = [.87, .92, .96];
     // Cut faces (b1363, _cutFace): end grain in the bark's batch, whose material is FOREST_BARK
     // (the wood class, 6, marked for the shader).
-    EngineRenderer.PANES = { glass: 10, paper: 11 };   // a building's windows, as materials (EngineBuildings, pane)
+    EngineRenderer.PANES = { glass: 10, paper: 11, hall: 12 };   // a building's windows, as materials (EngineBuildings, pane)
     EngineRenderer.FOREST_BARK = 6.25;
     EngineRenderer.LANTERN_POOLS = [[.045, 3.1, [1, .47, .12], .17], [.035, 1.6, [1, .47, .10], .18]];   // height, width, colour, strength
     EngineRenderer.LANTERN_LIGHT = .74;   // a worker's lantern: a fifth less light in the picture than at 1 (asp67, 23 December 2026)

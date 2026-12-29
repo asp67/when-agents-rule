@@ -60,9 +60,9 @@ test('window panes are a batch of their own and carry a material; walls and door
     assert.deepEqual([...new Set(batches.map(b => b.pane))].sort(), ['glass', undefined]);
     assert.equal(batches.filter(b => b.pane).length, 1, 'one more draw a building at most');
     assert.equal(batches.reduce((n, b) => n + b.count, 0), parts.length);
-    // The two numbers are no other material's.
-    assert.deepEqual([...Object.values(R.PANES)].sort(), [10, 11]);
-    assert.doesNotMatch(read('js/engine/gamerenderer.js'), /material: ?1[01]\b/);
+    // The three numbers are no other material's.
+    assert.deepEqual([...Object.values(R.PANES)].sort(), [10, 11, 12]);
+    assert.doesNotMatch(read('js/engine/gamerenderer.js'), /material: ?1[012]\b/);
 });
 
 test('windows light at dusk, not by day, and not in a house still being built', () => {

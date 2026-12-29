@@ -3333,6 +3333,8 @@
         const slot = FARM_SLOTS[place.slot || 0];
         // out: the way from the building, -1 on its left and +1 on its right.
         const k = { P, half, wall, front, out: place.slot ? slot[0] : right ? 1 : -1, fx: slot[0] * (foot.ex + 1.0), fz: slot[1] * foot.ez };
+        // A thing painted from its people's sheet (js/engine/cardhouses.js): all of a yard is one draw.
+        k.prop = (key, x, z, turn = 0, y = 0) => { const m3 = M(); parts.push(window.CardHouse.propPart(key, m3.multiply(m3.translation(x, y, z), m3.rotationY(turn)))); };
         let calls = 0;
         k.at = (u, v) => {
             const n = calls++;
@@ -3851,10 +3853,12 @@
         out.push(...extras);
     };
 
-    EngineBuildings.settlement = (type, civ, foot, variant = 0) => {
-        const parts=[], place=yardPlace(type, variant);
+    EngineBuildings.settlement = (type, civ, foot, variant = 0, age) => {
+        const parts=[], place=yardPlace(type, variant), kit=yardKit(parts, foot, place.yard);
+        // A people whose buildings are drawn after their cards has its yards from the same sheet, and none of them is ahead of its age.
+        const card = window.CardHouse && age && window.CardHouse.yard(civ, type, age);
         // A yard may have a fire of its own (the Persian temple's): it burns like a hearth.
-        const yardFire = YARDS[civ] ? YARDS[civ](yardKit(parts, foot, place.yard), type) : null;
+        const yardFire = card ? card(kit, type, age) : YARDS[civ] ? YARDS[civ](kit, type) : null;
         if (!['town_center','house','market'].includes(type)) return yardFire ? {parts, fire: yardFire} : {parts};
         // The hearth and the jars stand beside the left wall, a little further out and
         // forward by the layout's seed (never back: there the house hides them). In some
@@ -3862,6 +3866,11 @@
         const n1=place.seed?yardNoise(place.seed,91):0,n2=place.seed?yardNoise(place.seed,92):0,jarsRight=place.jars==='R';
         const x=-foot.ex-1.7-n1*.5,z=foot.ez*.35+n2*.5;
         const jx=jarsRight?foot.ex+1.3+n1*.6:x,jz=jarsRight?foot.ez*(.1-n2*.7)-.9:z;
+        if (card) {
+            kit.prop(civ + '/+' + (age === 'stone' ? 'baskets' : age === 'neolithic' ? 'jars' : 'pots'), jx, jz + .9);
+            kit.prop(civ + '/+hearth', x, z - .7);
+            return { parts, fire: [x, 0, z - .7] };
+        }
         const jarTint=jarColor(civ);
         for(let i=0;i<2;i++) {
             const px=jx+i*.6,pz=jz+.9+i*.2,h=i?.55:.8;
@@ -3930,6 +3939,12 @@
         const mount=early?null:standalone?{x:side*1.8,y:1.74,z:8.2,painted:(buildingParts||[]).some(p=>p.lamps)}:EngineBuildings.lampMount(buildingParts||EngineBuildings.parts(type,{age,civ}),side);
         if(!early&&!mount)return {parts};
         const x=early?side*1.65:mount.x,z=early?foot.ez+.45:mount.z+.32;
+        if (window.CardHouse && window.CardHouse.yard(civ, type, age)) {
+            const put = (name, y) => parts.push(window.CardHouse.propPart(civ + '/+' + name, M().translation(x, y, z)));
+            if (early) { put('torch', 0); return { parts, light: [x, 1.94, z], early: true }; }
+            put(standalone ? 'lampPost' : 'lantern', standalone ? 0 : mount.y);
+            return { parts, light: [x, mount.y + .24, z], early: false, mount };
+        }
         if(early){
             part(parts,'cylinder',[.18,.26,.13,8],'rock',{x,y:.065,z});
             part(parts,'cylinder',[.055,.075,1.65,6],'bark',{x,y:.9,z});

@@ -211,7 +211,7 @@ test('a building\'s layout follows from its place: always the same there, spread
 test('the renderer asks for the layout of the building\'s place and keeps one model a layout', () => {
     const src = fs.readFileSync(path.join(root, 'js/engine/gamerenderer.js'), 'utf8');
     assert.ok(src.includes('const variant=EngineBuildings.yardVariant(building.type,building.x,building.z);'));
-    assert.ok(src.includes('EngineBuildings.settlement(building.type,building.civilization,fp,variant)'));
+    assert.ok(src.includes('EngineBuildings.settlement(building.type,building.civilization,fp,variant,building.age)'));
     // Two layouts under one key would share the first one's mesh.
     assert.ok(src.includes("this._buildingBatches(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed)"));
     assert.ok(src.includes("this._buildingCaster(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed)"));

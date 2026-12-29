@@ -6,6 +6,24 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1549: the first round of repairs on the Roman buildings, and fights that are heard (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **Fights are heard with a low camera.** How loud a thing is was measured from the ground in the middle of the picture.
+  With the camera tilted flat that point lies far behind a fight in the foreground, so not one blow was heard (0 of 160 in
+  the test fight, 76 now; the rest falls to the usual limit on sounds at once). In a flat view all the ground before the
+  middle of the picture counts as near now. The usual view and steeper ones sound exactly as before.
+- **An arm with a tool or a blade hangs** as the free one does, and the wrist alone turns the tip ahead (it was held up before
+  the shoulder since build 1546).
+- **The colosseum's top row is open** and its arches are the same inside and out; one horse in each stall, not two, and a
+  smaller one in the first stable; wattle finer than its posts; doorways closed at the sides; tiles on the porches.
+- **What stands in the yards is painted** like the buildings and belongs to its age: baskets and hides first, pots and
+  spears later, shields, scrolls and an altar at the end. Rope, wattle, clay tablets, the sundial and scrolls are painted
+  anew at the size they are needed (`tools/buildings/paint.py`).
+- **Shadows** follow the building: the open rim of the town center's court drew a line of light into its shadow.
+- **Explore civilizations** places no building before its age: no stable, archery range or academy in the Stone Age.
+
 ## Build 1548: the new figures and buildings beside builds 1537 and 1538 (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** The new look (builds 1530 to

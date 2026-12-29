@@ -51,11 +51,39 @@ test('every design is a sound shape, on its plot, and its shadow is a plain one'
     }
 });
 
+// Where a painting did not go evenly round a curve, the colours of its neighbour on the sheet showed: a stripe of tiles in the hay.
+test('no triangle reaches from one painting into the next', () => {
+    for (const key of [...KEYS, ...Object.keys(H.PROPS)]) {
+        const { W, H: h, at } = S[key.split('/')[0]], parts = Object.entries(at), { uvs: U, indices: I } = H.get(key).solid;
+        for (let i = 0; i < I.length; i += 3) { const q = [0, 1, 2].map(k => [U[2 * I[i + k]] * W, U[2 * I[i + k] + 1] * h]), m = [0, 1].map(k => (q[0][k] + q[1][k] + q[2][k]) / 3), home = parts.find(([, r]) => m[0] >= r[0] && m[0] <= r[0] + r[2] && m[1] >= r[1] && m[1] <= r[1] + r[3]);
+            assert.ok(home, key + ': a triangle beside every painting'); const [name, r] = home; for (const p of q) assert.ok(p[0] > r[0] - 1.01 && p[0] < r[0] + r[2] + 1.01 && p[1] > r[1] - 1.01 && p[1] < r[1] + r[3] + 1.01, key + ': over the edge of ' + name); }
+    }
+});
+
+// The shadow shape is simpler, not another: an open rim round the court of the town center drew a line of light into its shadow.
+test('the shadow falls where the building\'s own would, without slits of light', () => {
+    const R = .1, N = 260, throws = (g, d, one) => { const G = new Uint8Array(N * N), P = g.positions, I = g.indices; for (let i = 0; i < I.length; i += 3) { const p = [0, 1, 2].map(k => [0, 1, 2].map(a => P[I[i + k] * 3 + a])), u = p[1].map((v, a) => v - p[0][a]), w = p[2].map((v, a) => v - p[0][a]);
+        if (one && (u[1] * w[2] - u[2] * w[1]) * d[0] + u[2] * w[0] - u[0] * w[2] + (u[0] * w[1] - u[1] * w[0]) * d[1] <= 0) continue; const q = p.map(v => [(v[0] - v[1] * d[0]) / R + N / 2, (v[2] - v[1] * d[1]) / R + N / 2]), A = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]); if (Math.abs(A) < 1e-9) continue;
+        const [x0, x1, y0, y1] = [0, 1].flatMap(a => [Math.max(0, Math.floor(Math.min(...q.map(v => v[a])))), Math.min(N - 1, Math.ceil(Math.max(...q.map(v => v[a]))))]), e = (a, b, x, y) => ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / A;
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!G[y * N + x] && e(q[0], q[1], x + .5, y + .5) >= -.02 && e(q[1], q[2], x + .5, y + .5) >= -.02 && e(q[2], q[0], x + .5, y + .5) >= -.02) G[y * N + x] = 1; } return G; };
+    for (const key of KEYS.filter(k => !/farm/.test(k))) for (const d of [[-.55, -.35], [-1.3, .7]]) { const a = throws(H.get(key).solid, d, false), b = throws(H.shade(key), d, true); let real = 0, miss = 0, more = 0, slit = 0;
+        for (let i = 4 * N; i < N * N - 4 * N; i++) { real += a[i]; if (a[i] && !b[i]) { miss++; if ((b[i - 4] && b[i + 4]) || (b[i - 4 * N] && b[i + 4 * N])) slit++; } if (b[i] && !a[i]) more++; }
+        const open = /tower\/(stone|neolithic)|colosseum/.test(key); assert.ok(miss < real * (open ? .19 : .1), key + ': ' + (100 * miss / real).toFixed(0) + ' % of its shadow is missing'); assert.ok(more < real * .07, key + ': ' + (100 * more / real).toFixed(0) + ' % too much'); assert.ok(slit < real * (open ? .06 : .025), key + ': slits of light, ' + (100 * slit / real).toFixed(1) + ' %'); }
+});
+
+// What stands in the yards is painted as the buildings are, and never ahead of its age (asp67, 29 December 2026).
+test('the yards hold only what is painted, sound and of its age', () => {
+    for (const [key, p] of Object.entries(H.PROPS)) { const m = H.get(key).solid, n = m.positions.length / 3; assert.ok(n > 20 && m.indices.length / 3 < 900, key + ': ' + m.indices.length / 3 + ' triangles'); assert.ok(m.positions.every(Number.isFinite) && m.normals.every(Number.isFinite), key); assert.ok(m.indices.every(i => i < n), key); const [lo, hi] = extent(m.positions, 1); assert.ok(lo > (/lantern$/.test(key) ? -.4 : -.2) && hi < 4, key + ': ' + lo + ' to ' + hi); assert.ok(p.build, key); }
+    const late = { stone: /jars|amphorae|stall|milestone|cart|pila|scuta|shields|bust|scrolls|altar|eagle|lantern|lampPost|pots|bench/, neolithic: /amphorae|stall|milestone|cart|pila|scuta|bust|scrolls|altar|eagle|lantern|lampPost/, bronze: /scuta/, iron: /roman\/\+shields/ };
+    for (const age of AGES) for (const type of ['house', 'town_center', 'barracks', 'archery_range', 'stable', 'academy', 'temple', 'tower', 'farm']) for (let v = 0; v < (B.YARD_VARIANTS?.[type] || 3); v++) { const parts = B.settlement(type, 'roman', { ex: 4, ez: 4 }, v, age).parts.filter(p => p.kind === 'cardHouse');
+        for (const p of parts) { assert.ok(H.PROPS[p.args[0]], type + ' ' + age + ': ' + p.args[0]); assert.ok(!late[age].test(p.args[0]), type + ' ' + age + ' has ' + p.args[0]); } }
+});
+
 test('the game draws them: one batch for the building, one for its panes, the seat on it, and today\'s size', () => {
     for (const key of KEYS) {
         const [civ, type, age] = key.split('/'), parts = B.parts(type, { age, civ }), body = parts.filter(p => p.kind === 'cardHouse'), panes = parts.filter(p => p.kind === 'cardGlass');
         assert.equal(body.length, 1, key); assert.ok(panes.length <= 1, key); assert.equal(body[0].tex, 'house:' + civ); assert.equal(body[0].team, true); assert.equal(body[0].cast.kind, 'cardShade');
-        assert.ok(panes.every(p => p.cast === false && p.pane === 'glass'), key + ': a pane throws no shadow');
+        assert.ok(panes.every(p => p.cast === false && p.pane === (type === 'colosseum' ? 'hall' : 'glass')), key + ': a pane throws no shadow');
         assert.equal(M.cardHouse(key), H.get(key).solid);
     }
     // A people without cards, and an age or a kind without a design, keep their models.

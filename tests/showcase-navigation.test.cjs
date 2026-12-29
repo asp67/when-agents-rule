@@ -16,6 +16,21 @@ function setup(href){
  return {scope,game,calls,events,stored};
 }
 
+// "StoneAge in Explore civilizations shows a Stable, an Archery Range and an academy" (asp67, 29 December 2026).
+test('the showcase places no building before its age, and none a people lacks',()=>{
+ const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+ const scope={console,Math,addEventListener(){},location:{search:''},document:{}};scope.window=scope;vm.createContext(scope);
+ vm.runInContext(read('js/civilizations.js')+'\n'+read('js/buildings.js')+'\nfunction Game(){}\n'+read('js/showcase.js')+'\nthis.Game=Game;this.CIV=CIVILIZATIONS;',scope,{filename:'showcase'});
+ const can=scope.Game.showcaseBuildable, late=['stable','archery_range','academy','temple'];
+ for(const civ of Object.keys(scope.CIV)){
+  for(const type of ['house','town_center','barracks','tower','farm'])assert.ok(can(civ,type,'stone'),civ+' '+type);
+  for(const type of late)assert.ok(!can(civ,type,'stone'),civ+' has a '+type+' in the Stone Age');
+  assert.ok(!can(civ,'temple','neolithic'));assert.ok(can(civ,'temple','iron'));
+  assert.equal(can(civ,'stable','iron'),civ!=='maya');
+  assert.ok(can(civ,'archery_range','neolithic')&&can(civ,'academy','neolithic'),civ);
+ }
+});
+
 test('switching civilization replaces the current showcase history entry',()=>{
  const {game,calls}=setup('http://localhost:8080/game/?full=1#view');
  game._showcaseCivilization='greek';game.loadShowcaseCivilization('egyptian');

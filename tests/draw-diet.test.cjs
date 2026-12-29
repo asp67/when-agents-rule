@@ -92,7 +92,7 @@ test('a finished building: batches for the picture, a caster for the shadow, its
     assert.match(block, /addLight\(x,y,z,strength\)/, 'the lamps are lit before the dressing is decided on');
     // The dressing casts as one shape as well (build 1185): its batches say they cast nothing, and its
     // caster goes with it only while it is drawn solid. Fading out it is see-through and casts nothing.
-    assert.match(s, /\.map\(g=>\(\{buf:g\.buf,mesh:g\.mesh,tex:this\.tex\[g\.texName\],tint:g\.tint\|\|this\.WHITE,model:world,noShadow:true\}\)\)/);
+    assert.match(s, /\.map\(g=>\(\{buf:g\.buf,mesh:g\.mesh,tex:this\.tex\[g\.texName\]\|\|this\._houseSheet\(g\.texName\),tint:g\.team\?tint:g\.tint\|\|this\.WHITE,model:world,noShadow:true\}\)\)/);
     assert.match(s, /eb\.detailCasters=modelKey\?this\._buildingCaster\(modelKey\+'\|dressing\|'\+!!building\.isWonder\+'\|'\+variant,dressed\)\.map\(buf=>\(\{buf,mesh:buf\.mesh,model:world\}\)\):null;/);
     assert.match(s, /if \(yard\) \{ for \(const p of eb\.details\) dl\.opaque\.push\(p\); for \(const en of eb\.detailCasters \|\| \[\]\) dl\.casters\.push\(en\); \}/);
 });

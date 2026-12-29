@@ -12,6 +12,15 @@ Game.showcaseAge = value => Game.SHOWCASE_AGES.includes(value) ? value : 'iron';
 Game.SHOWCASE_TIMES = Object.freeze({noon:0,dusk:150,night:360,dawn:570});
 Game.showcaseTime = value => Object.hasOwn(Game.SHOWCASE_TIMES,value) ? value : 'noon';
 
+// Only what this civilization can build (b1061: the Maya have no stable), and only from the age
+// it comes with (b1549: the Stone Age has no stable, no archery range and no academy).
+Game.showcaseBuildable = (civ,type,age) => {
+    const def=getBuildingDef(type), order=Game.SHOWCASE_AGES;
+    if(!def)return true;
+    if(def.requiresTech&&!(getCivilization(civ).techTree||{})[def.requiresTech])return false;
+    return order.indexOf(effectiveBuildingAge(civ,def))<=order.indexOf(age);
+};
+
 Game.prototype.startVisualShowcase = function (civilization, terrain, age, time) {
     if (this.gameStarted) return;
     this._showcaseCivilization=Game.showcaseCivilization(civilization);
@@ -33,9 +42,7 @@ Game.prototype.prepareVisualShowcase = function () {
     Object.assign(player.resources,{food:1600,wood:1600,stone:900,gold:700,maxPopulation:30});
     const center=player.buildings.find(b=>b.type==='town_center');
     const x=center.x,z=center.z;
-    // Only what this civilization can build (b1061): the Maya have no stable.
-    const tree=getCivilization(civ).techTree||{};
-    const canBuild=type=>{const d=getBuildingDef(type);return !d||!d.requiresTech||!!tree[d.requiresTech];};
+    const canBuild=type=>Game.showcaseBuildable(civ,type,age);
     const plan=[['house',-20,12],['house',-32,-7],['house',22,13],['house',33,-5],
         ['barracks',-24,32],['archery_range',24,32],
         ['farm',-44,21],['farm',-44,37],['tower',44,30],

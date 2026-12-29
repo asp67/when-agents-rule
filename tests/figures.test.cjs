@@ -467,7 +467,16 @@ test('swords, axes, clubs and hammers point ahead and a little up, at rest, walk
     for (const key of KEYS.filter(k => /^(sword|khopesh|katana|axe|waraxe|throwaxe|club|macuahuitl|hammer)$/.test(F.WHO[k].held) && !F.WHO[k].mount)) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, going: 6 }], ['walk', { stepWeight: 1, gait: 2, going: 12 }]]) for (const beat of [0, 1.6, 3.2, 4.8]) for (const bone of F.WHO[key].held === 'throwaxe' ? ['held', 'sheaf'] : ['held']) {
         const m = poseOf(key, anim, { ...o, beat })[bone], up = Math.asin(m[5] / Math.hypot(m[4], m[5], m[6])) * 180 / Math.PI, what = key + ' ' + bone + ' ' + anim + (o.gait || '') + ' ' + beat;
         assert.ok(m[6] > .8, what + ' points ahead'); assert.ok(up > 0 && up < 32, what + ': ' + up.toFixed(0) + ' degrees up');
-        const low = Math.min(...mesh(key).names.flatMap((n, i) => n === bone ? [moved(m, [0, 1, 2].map(a => mesh(key).positions[3 * i + a]))[1] / BIG] : [])); assert.ok(low > 60, what + ': its lowest point is only ' + low.toFixed(0) + ' up'); }
+        const low = Math.min(...mesh(key).names.flatMap((n, i) => n === bone ? [moved(m, [0, 1, 2].map(a => mesh(key).positions[3 * i + a]))[1] / BIG] : [])); assert.ok(low > 45, what + ': its lowest point is only ' + low.toFixed(0) + ' up'); }
+});
+
+// The hand held before the shoulder to keep the tip up (b1546) was "a stance that would be very exhausting" (asp67, 29 December 2026):
+// the arm hangs like the other one, and the wrist alone turns the tool.
+test('who stands with a tool or a blade lets that arm hang as he does the free one', () => {
+    for (const key of KEYS.filter(k => /^(sword|khopesh|katana|axe|waraxe|club|macuahuitl|hammer)$/.test(F.WHO[k].held) && !F.WHO[k].mount)) for (const beat of [0, 1.6, 3.2, 4.8]) {
+        const m = poseOf(key, 'idle', { beat }), [tool, free] = [-1, 1].map(s => inHand(m, s, key)), what = key + ' ' + beat + ': ';
+        assert.ok(tool[1] < 100, what + 'his hand is ' + tool[1].toFixed(0) + ' up'); assert.ok(tool[2] < 26, what + 'and ' + tool[2].toFixed(0) + ' before him');
+        if (free[1] < 100) for (const i of [0, 1, 2]) assert.ok(Math.abs(Math.abs(tool[i]) - Math.abs(free[i])) < 4, what + 'one arm hangs as the other: ' + tool.map(Math.round) + ' and ' + free.map(Math.round)); }
 });
 
 // Top level with the eye, lobe with the foot of the nose (asp67, 29 December 2026, with a photograph).

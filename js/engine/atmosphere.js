@@ -1060,9 +1060,10 @@
             if (uMaterial > 9.5 && uNight > 0.12 && uBuildHeight <= 0.0) {
                 vec2 room = vec2(vWorld.x*0.55 + vWorld.y*0.9, vWorld.z*0.55 - vWorld.y*0.7);
                 float awake = smoothstep(0.20 - 0.10*uPane, 0.32 - 0.12*uPane, waveField(room + 40.0).x + 0.16*(1.0 - uNight));
+                if (uMaterial > 11.5) awake = 1.0;      // 12: one great hall, whose arches are lit all or none
                 float lamp = smoothstep(0.12, 0.62, uNight)*awake;
                 float flame = 0.92 + 0.06*sin(uTime*5.1 + room.x*3.0) + 0.04*sin(uTime*8.7 + room.y*5.0);
-                if (uMaterial > 10.5) col = mix(col, vec3(1.75,0.86,0.30)*(0.80 + 0.20*flame), lamp*0.80);
+                if (uMaterial > 10.5 && uMaterial < 11.5) col = mix(col, vec3(1.75,0.86,0.30)*(0.80 + 0.20*flame), lamp*0.80);
                 else col = mix(col, vec3(3.1,1.25,0.27)*(1.0 + 0.8*uPane)*(0.70 + 0.50*waveField(vWorld.xy*2.3 + vWorld.zy*1.9).x)*flame, lamp);
             }
             if (water > 0.01) {

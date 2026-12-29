@@ -974,11 +974,22 @@ class WarAudio {
         if (entity?.nature==='gust'&&half>0) return {gain:Math.min(1,65/half),pan:entity.pan};
         if (![entity?.x,entity?.z,camera?.x,camera?.z,half,yaw].every(Number.isFinite) || half<=0)
             return {gain:0,pan:0,invalid:true};
-        const dx=entity.x-camera.x,dz=entity.z-camera.z;
-        const distance=Math.hypot(dx,dz), radius=Math.min(150,Math.max(45,half*1.7));
+        const dx=entity.x-camera.x,dz=entity.z-camera.z, sin=Math.sin(yaw),cos=Math.cos(yaw);
+        // How far it lies toward the viewer. With a flat camera the middle of the picture is far
+        // off, and a fight in the foreground was silent though it stood right before the viewer.
+        const toward=dx*sin+dz*cos, front=entity.nature?0:WarAudio.foreground(r._pitch)*half;
+        const distance=Math.hypot(dx*cos-dz*sin, toward>0?Math.max(0,toward-front):toward), radius=Math.min(150,Math.max(45,half*1.7));
         const gain=Math.max(0,1-distance/radius)**2 * Math.min(1,65/half);
         const pan=Math.max(-.85,Math.min(.85,(dx*Math.cos(r._yaw||0)-dz*Math.sin(r._yaw||0))/Math.max(25,half)));
         return Number.isFinite(gain)&&Number.isFinite(pan)?{gain,pan}:{gain:0,pan:0,invalid:true};
+    }
+    // The ground a flat camera shows before the middle of the picture, in half picture heights
+    // (the lens is 20 degrees high): whatever stands on it is near. None of it counts at the
+    // usual tilt and above, so nothing changes there; from 10 degrees down all of it does.
+    static foreground(pitch) {
+        if(!Number.isFinite(pitch)||pitch<=0)return 0;
+        const lens=Math.PI/18, usual=Math.atan(.5), flat=Math.max(0,Math.min(1,(usual-pitch)/(usual-lens)));
+        return flat*(Math.cos(pitch)-Math.sin(pitch)/Math.tan(pitch+lens))/Math.tan(lens);
     }
     // Simulated time per real time. A replay's speed is in the same unit.
     pace() { return this.replaySpeed() || (this.game.effectiveSimSpeed?.() ?? this.game.simSpeed ?? 1) || 1; }
@@ -1244,7 +1255,7 @@ class WarAudio {
         const at=this.game.renderer?.cameraTarget, land=this.game.terrain?.landLimit?.(at.x,at.z);
         if(!Number.isFinite(land))return null;
         const wide=Math.abs(at.x)>=Math.abs(at.z), out=Math.max(Math.abs(at.x),Math.abs(at.z),land);
-        return wide?{x:(Math.sign(at.x)||1)*out,z:at.z}:{x:at.x,z:(Math.sign(at.z)||1)*out};
+        return wide?{nature:true,x:(Math.sign(at.x)||1)*out,z:at.z}:{nature:true,x:at.x,z:(Math.sign(at.z)||1)*out};
     }
     // The two loops are long: each is made once, in idle time, when it is first wanted.
     startNature(kind) {
