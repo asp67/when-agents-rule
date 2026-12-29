@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1543: the scout's parrot in feathers (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
+
+- **The scarlet macaw of the Maya scout is painted feather by feather** and rounded, where he was put together from strips
+  of plain colour: a hooked beak, the bare white cheek with its fine lines, wings red, yellow, green and blue, a long tail.
+- **He flies like a bird**: every flight feather is a blade of its own, the tips bend up as the wing comes down, and it is
+  drawn up half closed, wrist first. On the shoulder his wings lie folded along his back.
+- **He costs less**: he is on the sheet of the Maya now and is drawn together with the scout, 3 draws where it was 10.
+
 ## Build 1542: all seven peoples after their cards, and archers with elbows (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:

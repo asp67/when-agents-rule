@@ -921,21 +921,20 @@
     // about 4.6 up, pitching into level flight with asymmetric power wingbeats, flexing
     // blue wingtips, and a spread rudder tail; at rest it glances curiously on the shoulder.
     EngineUnits.PARROT_FLIGHT = [-1.1, 4.6, 0.2];
-    // on: another shoulder than the one it was made for: { seat, side }, 1 for his other side (EngineFigures.perch).
-    EngineUnits.parrotPose = (lift, t, phase = 0, on = null) => {
+    EngineUnits.parrotPose = (lift, t, phase = 0) => {
         const m3 = M(), smooth = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };
         const k = smooth(lift);
         // Wings stay fully open & flapping down into the final ~0.34 landing approach,
         // while the body flares gently upright (0.55 -> 0) before the wings fold at touchdown.
         const wingK = smooth(lift / 0.34), pitchK = smooth(lift / 0.55);
-        const [sx, sy, sz] = EngineUnits.PARROT_SEAT, [fx, fy, fz] = EngineUnits.PARROT_FLIGHT, [hx, hy, hz] = on ? on.seat : [sx, sy, sz], out = on && on.side > 0 ? -fx : fx;
+        const [sx, sy, sz] = EngineUnits.PARROT_SEAT, [fx, fy, fz] = EngineUnits.PARROT_FLIGHT;
         const u = t * 11.2 + phase;
         const beat = Math.sin(u) + 0.22 * Math.sin(2 * u);
         const tipLag = Math.sin(u - 0.55) + 0.20 * Math.sin(2 * (u - 0.55));
         const bob = (-Math.cos(u) * 0.075 * wingK + Math.sin(t * 2.1 + phase) * 0.08 * k);
         const bank = Math.sin(t * 1.4 + phase) * 0.08 * k;
         const grow = 1 + 0.275 * k;
-        const cx = hx + (out - hx) * k, cy = hy + (fy - hy) * k + bob, cz = hz + (fz - hz) * k;
+        const cx = sx + (fx - sx) * k, cy = sy + (fy - sy) * k + bob, cz = sz + (fz - sz) * k;
         const pitch = 1.14 * pitchK + beat * 0.045 * wingK;
         const unbanked = m3.multiply(m3.translation(cx, cy, cz),
             m3.multiply(m3.rotationX(pitch), m3.multiply(m3.scaling(grow, grow, grow), m3.translation(-sx, -sy, -sz))));
@@ -992,7 +991,7 @@
         const b = builders[type];
         // Drawn after its card (build 1530): of the old model only the blob under the feet stays.
         const figure = window.EngineFigures?.of(o.civ, o.unit, o.age);
-        if (figure) { const made = EngineFigures.parts(figure, b(o)[0]); if (EngineFigures.perch(figure)) parrot(made); return made; }
+        if (figure) return EngineFigures.parts(figure, b(o)[0]);
         const parts=b ? b(o) : [];
         // The metal of its age (build 1213, asp67): a unit of the ages before iron wears
         // and carries bronze wherever its model says metal, a unit of the Iron Age iron.

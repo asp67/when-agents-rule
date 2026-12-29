@@ -5,7 +5,7 @@
 // game's units. The painting on them is the card's as well, laid on by tools/figures/bake.py;
 // how they move is in figures.js. Pictures only: no rule knows about any of this.
 (function (root) {
-    if (typeof module !== 'undefined' && typeof require !== 'undefined') { require('./figurewear.js'); require('./figurepeoples.js'); }
+    if (typeof module !== 'undefined' && typeof require !== 'undefined') { require('./figurewear.js'); require('./figurepeoples.js'); require('./figureparrot.js'); }
     const PI = Math.PI, D = PI / 180, S = .0058, lerp = (a, b, t) => a + (b - a) * t, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = t => { t = cl(t); return t * t * (3 - 2 * t); };
     const key = (list, x) => { for (let i = 1; i < list.length; i++) if (x <= list[i][0] || i === list.length - 1) { const a = list[i - 1], b = list[i], t = cl((x - a[0]) / (b[0] - a[0])); return a.slice(1).map((v, k) => lerp(v, b[k + 1], t)); } };
     const spline = (rows, m) => { const o = []; for (let i = 0; i < rows.length - 1; i++) for (let s = 0; s < m; s++) { const t = s / m, p = rows[Math.max(0, i - 1)], a = rows[i], b = rows[i + 1], c = rows[Math.min(rows.length - 1, i + 2)];
@@ -460,7 +460,7 @@
     root.CardFigure.layout = (who, W = 2048, D = 1.4) => {
         const seen = {}, L = [], pad = 5;
         const chart = (n, w, h) => { if (!seen[n]) L.push(seen[n] = { n, w: Math.ceil(w * D), h: Math.ceil(h * D) }); };
-        for (const k of who) { for (const g of build(1, k)) if (!g.borrow) chart(g.chart || g.name, g.w * (g.k || 1), g.h * (g.k || 1)); if (WHO[k].cape) chart(WHO[k].cape, 170, 126); }
+        for (const k of who) { for (const g of build(1, k)) if (!g.borrow) chart(g.chart || g.name, g.w * (g.k || 1), g.h * (g.k || 1)); if (WHO[k].cape) chart(WHO[k].cape, 170, 126); if (WHO[k].parrot) for (const g of root.CardParrot.build(1)) chart(g.chart, g.w, g.h); }
         L.sort((a, b) => b.h - a.h || b.w - a.w || (a.n < b.n ? -1 : 1)); const shelves = []; let y = pad;
         for (const c of L) { let s = shelves.find(s => s.x + c.w + pad <= W && c.h <= s.h); if (!s) { s = { y, x: pad, h: c.h }; shelves.push(s); y += c.h + pad; } c.x = s.x; c.y = s.y; s.x += c.w + pad; }
         return { W, H: Math.ceil(y / 256) * 256, rects: Object.fromEntries(L.map(c => [c.n, [c.x, c.y, c.w, c.h]])) };

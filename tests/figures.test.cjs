@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.joi
 
 const index = read('index.html'), at = n => index.indexOf('js/engine/' + n + '.js?');
 const scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
-for (const f of ['math3d', 'mesh', 'units', 'figurewear', 'figurepeoples', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f }); Object.assign(scope, scope.window); }
+for (const f of ['math3d', 'mesh', 'units', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f }); Object.assign(scope, scope.window); }
 const { CardFigure: F, EngineFigures: E, EngineUnits: U } = scope, KEYS = Object.keys(F.WHO), FINE = [1, .5, .34];
 const finite = a => a.every(Number.isFinite), foot = KEYS.filter(k => !F.WHO[k].mount), mounted = KEYS.filter(k => F.WHO[k].mount);
 
@@ -510,4 +510,40 @@ test('a pose builds no shape: once a figure is made, it only moves', () => {
     F.build = (...a) => { built++; return real(...a); };
     try { for (const key of KEYS) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1 }], ['attack', { strike: .5, ready: 1, mood: 1 }]]) poseOf(key, anim, o); } finally { F.build = real; }
     assert.equal(built, 0);
+});
+
+// ---- the scout's parrot (js/engine/figureparrot.js)
+const BIRD = scope.CardParrot, SCOUT = 'maya/scout', K = F.S * E.size(SCOUT), move = (m, p) => [0, 1, 2].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+const bird = (() => { const m = scope.EngineMesh.cardParrot(SCOUT, 1), made = BIRD.build(1).flatMap(g => g.P.map((p, i) => ({ p, bone: g.bones[i], part: g.name }))); return made.map((v, i) => ({ ...v, at: Array.from(m.positions.slice(i * 3, i * 3 + 3)) })); })();
+const flown = (lift, u) => { const M = E.parrotPose(SCOUT, lift, u / BIRD.BEAT, 0); return bird.map(v => ({ ...v, at: move(M[v.bone], v.at) })); };
+const reach = (l, a) => [Math.min(...l.map(v => v.at[a])), Math.max(...l.map(v => v.at[a]))], open = v => /^(cover|second|primary)/.test(v.part);
+
+test('the parrot is painted on the sheet of the Maya and drawn in one go with his scout', () => {
+    for (const q of FINE) for (const g of BIRD.build(q)) { assert.ok(F.SHEETS.maya.rects[g.chart], g.chart); assert.ok(finite(g.P.flat()) && finite(g.NN.flat()) && finite(g.T.flat()) && g.T.flat().every(x => x >= 0 && x <= 1), g.name + ' at ' + q); assert.ok(g.I.flat().every(i => i >= 0 && i < g.P.length), g.name); }
+    const tris = q => BIRD.build(q).reduce((n, g) => n + g.I.length, 0); assert.ok(tris(1) < 2600 && tris(.5) < 800 && tris(.34) < 300, FINE.map(tris).join(' '));
+    assert.ok(!BIRD.build(.34).some(g => /^(cover|second|primary)/.test(g.name)), 'on the whole map he sits, and has no open wings');
+    const parts = E.parts(SCOUT, {}), him = parts.find(p => p.kind === 'cardParrot'), man = parts.find(p => p.kind === 'cardFigure'); for (const k of ['tex', 'team', 'accent', 'blend']) assert.equal(him[k], man[k], k);
+    const bones = new Set([...him.vertexBones, ...man.vertexBones, 'body']); assert.ok(bones.size <= U.MAX_BONES, bones.size + ' bones');
+    assert.deepEqual([...new Set(him.vertexBones)].sort(), Object.keys(E.parrotPose(SCOUT, .5, 1, 0)).sort(), 'each of his bones is moved, and no other');
+    for (const k of KEYS) if (k !== SCOUT) assert.ok(!E.parts(k, {}).some(p => p.kind === 'cardParrot'), k);
+});
+
+test('sitting, he stands on the shoulder with his wings folded; flying, the folded ones are gone', () => {
+    const sits = flown(0, 0), man = mesh(SCOUT), toes = reach(sits.filter(v => /^toe/.test(v.part)), 1)[0], under = []; for (let i = 0; i < man.positions.length; i += 3) if (Math.hypot(man.positions[i] - 60 * K, man.positions[i + 2]) < 9 * K && man.names[i / 3] === 'armL') under.push(man.positions[i + 1]);
+    assert.ok(Math.abs(toes - Math.max(...under)) < 5 * K, 'his toes ' + (toes / K).toFixed(1) + ', the shoulder ' + (Math.max(...under) / K).toFixed(1));
+    const size = l => Math.max(...[0, 1, 2].map(a => { const [lo, hi] = reach(l, a); return hi - lo; }));
+    for (const s of [-1, 1]) assert.ok(size(sits.filter(v => open(v) && v.p[0] * s > 0)) < .02, 'the open wings are drawn in'); const fold = l => l.filter(v => v.bone === 'parrotFold'), trunk = l => l.filter(v => v.part === 'body');
+    assert.ok(size(fold(sits)) > .25); for (const u of [0, 1.5, 3, 4.5]) { const f = flown(1, u); assert.ok(size(f.filter(open)) > .4, 'spread at ' + u); for (const a of [0, 1, 2]) { const [lo, hi] = reach(fold(f), a), [b, c] = reach(trunk(f), a); assert.ok(lo > b && hi < c, 'the folded wings are inside him'); } }
+});
+
+test('the wing beats like a wing: up, down with the tip bent up, and up again with the hand hanging', () => {
+    const tip = u => { const l = flown(1, u), m = f => { const v = l.filter(f); return v.reduce((a, x) => a + x.at[1], 0) / v.length / K / BIRD.SIZE; }; b = m(v => v.part === 'body'); return { wrist: m(v => /^cover/.test(v.part) && Math.abs(v.p[0]) > 40 && Math.abs(v.p[0]) < 50) - b, tip: m(v => /^primary/.test(v.part) && Math.abs(v.p[0]) > 80) - b }; };      // from the middle of his body, in his own units
+    const top = tip(0), down = tip(1.7), low = tip(3.9), up = tip(5);
+    assert.ok(top.tip > top.wrist + 20 && top.wrist > 20, 'above him'); assert.ok(low.wrist < -15 && low.tip < low.wrist - 15, 'below him'); assert.ok(down.tip > down.wrist + 5, 'coming down, the tips bend up: ' + JSON.stringify(down)); assert.ok(up.wrist > low.wrist + 12 && up.tip < up.wrist - 30, 'going up, the hand hangs: ' + JSON.stringify(up));
+    for (const u of [0, 1, 2, 3, 4, 5, 6]) { const M = E.parrotPose(SCOUT, 1, u / BIRD.BEAT, 0), f = [0, 1, 2].map(r => M.parrotHead[8 + r]); assert.ok(Math.abs(f[1]) / Math.hypot(...f) < .12, 'his head stays level at ' + u); }
+});
+
+test('he takes off and lands without a jump', () => {
+    let last = null, worst = 0, where = ''; for (let i = 0; i <= 150; i++) { const s = i / 60, l = flown(Math.min(1, s * .9), s * BIRD.BEAT); if (last) l.forEach((v, n) => { const d = Math.hypot(...v.at.map((x, a) => x - last[n].at[a])); if (d > worst) { worst = d; where = v.part + ' at ' + s.toFixed(2); } }); last = l; }
+    assert.ok(worst < .26, worst.toFixed(3) + ' ' + where);
 });

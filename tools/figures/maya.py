@@ -1,6 +1,6 @@
 # The Maya: cotton with stepped borders, red sashes, jade, long feathers, the pelt of the jaguar.
 # Read by bake.py, whose tools it uses. Places are in the card's own pixels: x from the middle of the view, y from the ground.
-CLEAR=('plume.','plug.','jag','snout','fang','pelt.hood','feathers','jade','plaque.')
+CLEAR=('parrot.','plume.','plug.','jag','snout','fang','pelt.hood','feathers','jade','plaque.')
 SKIN=(.97,.86,.74)
 def leafy(c): h,s,v=hsv(c); return step(-np.abs(h-148),-46,-30)*step(s,.22,.36)
 SEATS=leafy
@@ -47,6 +47,44 @@ def staff_m(pos,g,q,p): return take('m.priest:L',-84+7*np.sin(2*np.pi*q),16+92*f
 def capes(f): return lambda u,vv:turned(offpaper(f(u,vv)[0],9))
 def pelted(l,t): return PELT(l,t*60)
 def plain(paint,m): return lambda l,t:paint(l,t)*m
+# ---- the scout's parrot. He is on no card: a scarlet macaw, laid on feather by feather, each with the grain of the plumes the cards show
+RED=(.86,.14,.09); YELLOW=(.98,.72,.10); GREENF=(.24,.52,.20); BLUEF=(.12,.27,.72); SKYF=(.27,.50,.86)
+def grain(u,v): L=take('m.priest:B',1.5+u*17,208+80*np.clip(v,0,1)).max(-1); return np.clip(L/.46,.35,1.5)
+def tiled(l,t,wide,step_,over=2.1):                               # small feathers in rows like tiles, the one nearer the head on top. Which row, across it, along it, and where its middle is
+    j_=np.zeros_like(l)-9; u_=np.zeros_like(l); m_=np.zeros_like(l); v_=np.zeros_like(l); free=np.ones(l.shape,bool)
+    for m in (3,2,1,0):
+        j=np.floor(t/step_)-m; x=l/wide+.5*(j%2)+.13*np.sin(j*2.1); u=2*(x-np.floor(x))-1; v=(t-j*step_)/(over*step_*(1-.42*u*u)); k=free&(v<=1); j_[k]=j[k]; u_[k]=u[k]; v_[k]=v[k]; m_[k]=((np.floor(x)+.5-.5*(j%2)-.13*np.sin(j*2.1))*wide)[k]; free&=~k
+    return j_,u_,v_,m_
+def feathered(l,t,wide,step_,colour,over=2.1):                    # colour(row, middle): what a feather is as a whole
+    j,u,v,m=tiled(l,t,wide,step_,over); c=colour(j,m); sh=.64+.42*step(v,.30,.90); sh=sh*(1-.34*step(v,.95,1.))*(1-.20*step(np.abs(u),.72,1.))*(1-.14*step(-np.abs(u),-.10,-.03)); return c*(sh*(.62+.38*grain(u,v)))[...,None]
+def thrice(f):                                                    # painted three times as fine and laid together: no steps along the feathers' edges
+    def f_(pos,g,q,p): h,w=q.shape; return sum(f(pos,g,q+a/(3*w),p+b/(3*h))[0] for a in(-1,0,1) for b in(-1,0,1))/9,0.
+    return f_
+def ramp(x,*stops):                                               # colours one after another: (from here on, colour)
+    c=np.zeros(x.shape+(3,))+np.array(stops[0][1])
+    for a,k in stops[1:]: c=np.where((x>=a)[...,None],np.array(k),c)
+    return c
+def macaw(pos,g,q,p):                                             # round him from the back over the belly; p from the tail to the neck. Red, with a light blue rump
+    c=feathered(q*96,(1-p)*78,9.6,5.4,lambda j,m:mixof(((np.abs(m/96-.5)>.31)&(j*5.4>46))*1.,ramp(j,(-99,RED)),ramp(j,(-99,SKYF)))); return c*(.84+.22*step(np.abs(q-.5)*2,.10,.60))[...,None],0.
+def covert(pos,g,q,p):                                            # the upper wing: red, then yellow tipped with green, then blue
+    t=p*66; return feathered(q*120+.5,t,9.2,7.6,lambda j,m:ramp(j*7.6,(0,RED),(14,YELLOW),(37,GREENF),(45,BLUEF)))*(.74+.28*step(p,.0,.16))[...,None],0.
+def folded(pos,g,q,p):                                            # the same wing laid together: at the end nothing but long blue feathers
+    y=p*124; a=feathered(q*58,y,10.5,8.4,lambda j,m:ramp(j*8.4,(0,RED),(24,YELLOW),(42,GREENF),(50,BLUEF))); n=4.2; x=q*n; u=2*(x-np.floor(x))-1; long=np.array(BLUEF)*((.62+.30*step(u,-1,.3))*(1-.5*step(np.abs(u),.80,1.))*(.55+.45*grain(u*.8,fold(p*1.6))))[...,None]*(1.12-.25*np.floor(x)/n)[...,None]
+    return mixof(step(y,58,61),a,long)*(.72+.34*np.sin(np.pi*np.clip(q,.04,.96)))[...,None],0.
+def longquill(rgb,tip,root):                                      # a flight feather: dark shaft, its barbs, lighter on the narrow side
+    def f_(pos,g,q,p): u=2*q-1; c=ramp(p*0,(0,rgb)); c=mixof(step(p,.55,1.),c,np.zeros_like(c)+np.array(tip)); c=mixof(step(-p,-.34,-.05),c,np.zeros_like(c)+np.array(root)); return c*((.55+.45*grain(u,.04+p*.92))*(1.06+.16*u)*(1-.45*step(-np.abs(u),-.13,-.05))*(1-.50*step(np.abs(u),.80,1.))*(.60+.40*step(p,.18,.50)))[...,None],0.
+    return f_
+def macawface(pos,g,q,p):                                         # q round the head, the middle in front; p from the crown to the throat
+    a=(q-.5)*2*np.pi; b=p*np.pi; X=np.abs(np.sin(b)*np.sin(a)); Y=np.cos(b); Z=np.sin(b)*np.cos(a)
+    def off(az,el): az,el=np.radians(az),np.radians(el); return np.degrees(np.arccos(np.clip(X*np.sin(az)*np.cos(el)+Y*np.sin(el)+Z*np.cos(az)*np.cos(el),-1,1)))
+    c=feathered(q*96,(1-Z)*30+4,7.2,4.6,lambda j,m:ramp(j*0,(0,RED)))*(.84+.24*step(Y,-.7,.4))[...,None]
+    cheek=np.maximum(1-off(56,-6)/37,1-off(36,2)/28); skin_=np.array([1.,.97,.92])*(.90+.14*step(cheek,0,.30))[...,None]
+    r=off(58,14); lines=step(-np.abs(((r-24)/6.0)%1-.5),-.13,-.05)*step(r,23,25)*step(-r,-41,-39)*step(np.sin(a*46+r),-.25,.15)*step(-Y,-.12,.0); skin_=mixof(lines*.85,skin_,np.zeros_like(c)+np.array([.66,.13,.10]))
+    c=mixof(step(cheek,.0,.05),c,skin_); eye=r
+    c=mixof(step(-eye,-19.5,-18),c,np.zeros_like(c)+np.array([.20,.13,.10])); c=mixof(step(-eye,-16.8,-15.8),c,np.zeros_like(c)+np.array([.97,.90,.55])); c=mixof(step(-eye,-11.6,-10.6),c,np.zeros_like(c)+.03); c=mixof(step(-off(52,20),-4.6,-3.4),c,np.ones_like(c)); return c,0.
+def hookbill(pos,g,q,p): k=np.abs(q-.5)*2; m=np.clip(step(p,.62,.98)+step(-k,-.30,-.14)*.9,0,1); return mixof(m,np.array([.94,.86,.70])*(.84+.16*np.sin(np.pi*p))[...,None],np.zeros(p.shape+(3,))+np.array([.13,.11,.11]))*(.88+.12*mottle(q,p,9,4,211))[...,None],0.
+def clawed(pos,g,q,p): return np.array([.21,.18,.17])*(.70+.34*np.abs(np.sin(p*21))+.22*np.cos(2*np.pi*q))[...,None],0.
+OWN2.update({'parrot.body':thrice(macaw),'parrot.cover':thrice(covert),'parrot.fold':thrice(folded),'parrot.quill':thrice(longquill(BLUEF,(.08,.16,.52),(.25,.42,.45))),'parrot.tail':thrice(longquill((.86,.14,.09),(.66,.08,.07),(.70,.10,.08))),'parrot.head':thrice(macawface),'parrot.beak':thrice(hookbill),'parrot.claw':clawed})
 OWN2.update({'hair.dark':hairof('m.scout:B',66,168,206,1.05),'curl.dark':lock('m.worker:L',82,184,12),'mop.dark':mopof('m.scout:B',168,36,62,isbrown,1.05),'cap.weave':weave_m,
  'band.step':bandround(rimof('m.worker:B',[-60,-40,0,40,60],[216,210,206.5,210,216],[255,246,241,246,255]),440),'band.reed':bandround(rimof('m.militia:B',[-60,-40,0,40,60],[211,204,200.5,204,211],[242,230,223,230,242]),440),'band.temple':bandround(rimof('m.warrior:B',[-54,-40,0,40,54],[208,204,201,204,208],[241,235,229,235,241]),440),
  'band.maize':bandround(rimof('m.scout:B',[-58,-40,0,40,58],[216,211,207.5,211,216],[246,240,235,240,246]),440),'band.field':bandround(rimof('m.archer:B',[22,40,58],[216,218,222],[252,255,262]),440),'band.gold':bandround(strip('m.elite_archer:B',28,60,227,249),440),'band.sun':bandround(rimof('m.plumed_archer:L',[-20,10,40],[237,223,202],[254,243,223]),440),

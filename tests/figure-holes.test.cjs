@@ -5,7 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..'), scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
-for (const f of ['math3d', 'mesh', 'units', 'figurewear', 'figurepeoples', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/' + f + '.js'), 'utf8'), scope, { filename: f }); Object.assign(scope, scope.window); }
+for (const f of ['math3d', 'mesh', 'units', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(fs.readFileSync(path.join(root, 'js/engine/' + f + '.js'), 'utf8'), scope, { filename: f }); Object.assign(scope, scope.window); }
 const { CardFigure: F, EngineFigures: E, EngineUnits: U } = scope, STEP = 3, W = 200, H = 170, DEEP = 8;
 // the most pixels of one piece's inside that can be seen, and which piece; `without`: pieces left out
 const through = (key, anim, o, without = null) => {

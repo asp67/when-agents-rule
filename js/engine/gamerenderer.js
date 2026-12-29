@@ -2831,7 +2831,7 @@
             const source=this._unitModels.get(modelKey);
             const model=source.cpu;
             const rest = { ...EngineUnits.pose(engineType, 'idle', 0, 0, { strike: null, stride: 0 }).mats };
-            if (model.some(p => p.bone === 'parrot') && EngineUnits.parrotPose) Object.assign(rest, EngineUnits.parrotPose(0, 0, 0, model.map(p => p.figure && EngineFigures.perch(p.figure)).find(Boolean)));
+            if (model.some(p => p.bone === 'parrot') && EngineUnits.parrotPose) Object.assign(rest, EngineUnits.parrotPose(0, 0, 0));
             // The plainly textured parts -- skin, hair, leather, iron, feathers -- share ONE
             // mesh, each part painted its texture's average colour from the palette. What
             // the seat colour tints, the badge, and the blended shadow keep their own.
@@ -4580,7 +4580,7 @@
                 if (ue.hasParrot) {
                     const want = !still && u.isMoving ? 1 : 0, lift = ue.parrotLift ?? want;
                     ue.parrotLift = want > lift ? Math.min(want, lift + udt * 0.9) : Math.max(want, lift - udt * 0.9);
-                    Object.assign(pose.mats, EngineUnits.parrotPose(ue.parrotLift, still ? 0 : tSec, ue.phase, ue.figure && EngineFigures.perch(ue.figure)));
+                    Object.assign(pose.mats, ue.figure ? EngineFigures.parrotPose(ue.figure, ue.parrotLift, still ? 0 : tSec, ue.phase) : EngineUnits.parrotPose(ue.parrotLift, still ? 0 : tSec, ue.phase));
                 }
                 const spin = pose.pitch ? fm.multiply(fm.rotationY(dir), fm.rotateAround(fm.rotationX(pose.pitch), 0, EngineUnits.ROCK_Y, 0)) : fm.rotationY(dir);
                 const world = m3.multiplyInto(ue.mWorld || (ue.mWorld = new Float32Array(16)), fm.translation(u.x, pose.bob, u.z), spin);

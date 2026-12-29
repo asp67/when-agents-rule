@@ -47,9 +47,6 @@
     // smaller still, or the men without one had the biggest heads of all.
     // Where the flame of a worker's lantern burns, on his body: the lantern itself is part of the figure.
     E.lantern = key => { const p = CardWear.LAMP, d = F.MAN.shift(p, WHO[key]), k = S * E.size(key); return [(p[0] + d[0]) * k, CardWear.FLAME * k, (p[2] + d[2]) * k]; };
-    // Where the Maya scout's parrot sits: on the shoulder of the arm that carries nothing. What it is and
-    // how it flies is in units.js; it was made for the old shoulder, one third lower down and on the other side.
-    E.perch = key => !WHO[key]?.parrot ? null : once(key + 'perch', () => { const k = S * size(key); return { seat: E.PERCH.map(x => x * k), side: 1 }; }); E.PERCH = [62, 183, -4];
     // So does a headcloth, wide as it is on the shoulders.
     E.HEAD = .782; E.BARE = .68; E.CLOTH = .727;      // 8 % smaller since build 1540
     // q: how fine. 1 close up, .5 at playing height, .34 on the whole map.
@@ -93,7 +90,14 @@
         const Q = cloth ? lift(key, P) : !wear.mount ? P.map(p => p.map((x, i) => x + come[i])) : F.RIDER.trim(P.map(p => [p[0], p[1] + seat(key)[0], p[2] + seat(key)[1]]), null, 'body', seat(key)).P;
         return pack(key, Q, soft(P, X), P.map(() => [0, 0]), X, cloth ? { hang: H } : {});
     });
-    EngineMesh.cardFigure = figure; EngineMesh.cardCape = cape; EngineMesh.cardField = field;
+    // The parrot of the Maya scout, on the same sheet and in the same draw as he (figureparrot.js).
+    const parrot = (key, q) => once(key + 'parrot' + q, () => {
+        const P = [], N = [], T = [], X = [], names = [];
+        for (const g of CardParrot.seated(q)) { const o = P.length; P.push(...g.P); N.push(...g.NN); T.push(...g.T.map(t => onSheet(key, g.chart, t))); X.push(...g.I.map(t => t.map(i => i + o))); names.push(...g.bones); }
+        return pack(key, P, N, T, X, { names });
+    });
+    E.parrotPose = (key, lift, t, phase) => CardParrot.pose(lift, t, phase, S * size(key));
+    EngineMesh.cardFigure = figure; EngineMesh.cardCape = cape; EngineMesh.cardField = field; EngineMesh.cardParrot = parrot;
 
     // ---- the parts list, as units.js makes one for every other unit --------------------------
     const flat = () => M3D.identity();
@@ -101,7 +105,7 @@
         const part = (kind, args, o) => ({ kind, args: [key, ...args], m: flat(), team: true, bone: 'body', blend: false, accent: null, key: kind + key + args, tex: 'figure:' + peopleOf(key), figure: key, ...o });
         const wear = WHO[key], up = drape(key)[0], k = S * size(key), hangs = { cloth: { y: (F.CAPE.y + up) * k } }, wide = r => 2 * r * k * 1.02, badge = (where, x, y, r, o) => part('cardField', [where], { tex: 'cloth', badgePaint: { x: x * k, y: (y + up) * k, width: wide(r) }, ...o });
         const back = F.backBadge(wear);
-        return [blob, part('cardFigure', [1], { vertexBones: figure(key, 1).names, bone: null }), ...(wear.cape ? [part('cardCape', [1], hangs)] : []),
+        return [blob, part('cardFigure', [1], { vertexBones: figure(key, 1).names, bone: null }), ...(wear.cape ? [part('cardCape', [1], hangs)] : []), ...(wear.parrot ? [part('cardParrot', [1], { vertexBones: parrot(key, 1).names, bone: null })] : []),
             badge('chest', 0, F.chestOf(wear) + (wear.mount ? 3 : 0), F.BADGE_R), wear.cape ? badge('cape', F.capeBadge(wear).x, F.capeBadge(wear).y, F.capeBadge(wear).r, hangs) : badge('back', back.x + (wear.mount ? 0 : F.MAN.shift(F.MAN.back(wear), wear)[0]), back.y, back.r)];
     };
     // The painting carries the detail, not the shape: from this view height on, half the triangles
@@ -109,7 +113,7 @@
     E.midFrom = quality => quality === 'low' ? 4 : 12;
     E.coarser = (p, far) => {
         const q = far ? .34 : .5, key = p.args[0];
-        return p.kind === 'cardFigure' ? { ...p, args: [key, q], vertexBones: figure(key, q).names, key: p.key + q } : p.kind === 'cardCape' ? { ...p, args: [key, q], key: p.key + q } : p;
+        return p.kind === 'cardFigure' ? { ...p, args: [key, q], vertexBones: figure(key, q).names, key: p.key + q } : p.kind === 'cardParrot' ? { ...p, args: [key, q], vertexBones: parrot(key, q).names, key: p.key + q } : p.kind === 'cardCape' ? { ...p, args: [key, q], key: p.key + q } : p;
     };
 
     // ---- how they walk ------------------------------------------------------------------------
@@ -409,5 +413,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1542;
+    E.VERSION = 1543;
 })();
