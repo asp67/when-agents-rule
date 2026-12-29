@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1564: heads that sit on their roofs, windows that glow evenly (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- On the Vikings' roofs the carved heads grow out of the wood: the ridge beam and the scroll of the stable, the eagles of the archery range and the academy, the small dragons of the great hall. The two lower dragons of the temple stand on the corners of its roof and look out over them, as on the card. No ground shows between their shingles any more, nor between the tiles of the other peoples' roofs.
+- Lit windows no longer flicker by night. The paper of a window of the Yamato academy lay in the very plane of its wall, and so did other parts on many buildings of all seven peoples. When a building is put together, the smaller of two such faces now moves out by a hair.
+- The fire bowl before the Roman temple stands on the step of its card, and the gilt ends under the roof of the Yamato shrine are the ends of rafters.
+
 ## Build 1563: the new look costs a weak graphics chip nothing more (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

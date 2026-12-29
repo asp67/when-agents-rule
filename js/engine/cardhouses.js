@@ -18,17 +18,17 @@
     // What a design is built with. Corners go round as seen from outside: bottom left, bottom right, top right, top left.
     // plain: the shape its shadow is cast from, without tiles, arches, stones and what lies flat on a wall.
     H.kit = (people, f, plain) => {
-        const S = window.CardHouseSheets[people], K = { f, P: [], N: [], U: [], I: [], glass: { P: [], N: [], U: [], I: [] } }; let seed = 7;
+        const S = window.CardHouseSheets[people], K = { f, P: [], N: [], U: [], I: [], F: [], glass: { P: [], N: [], U: [], I: [] } }; let seed = 7;
         const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = l => l[Math.floor(rnd() * l.length)];
         K.rnd = rnd; K.pick = pick; K.seed = n => { seed = n; }; K.at = n => { const r = S.at[n]; if (!r) throw new Error('No part "' + n + '" on the sheet of the ' + people); return r; };
         const spot = (r, u, v) => [(r[0] + .5 + u * (r[2] - 1)) / S.W, (r[1] + .5 + v * (r[3] - 1)) / S.H];      // v runs down, as in a picture
         const vertex = (o, p, n, uv) => { o.P.push(p[0] * f / UNIT, p[1] * f / UNIT, p[2] * f / UNIT); o.N.push(n[0], n[1], n[2]); o.U.push(uv[0], uv[1]); return o.P.length / 3 - 1; };
         // Any flat shape, its corners going round; uv: where each lies on the part's picture.
-        K.face = (pts, part, uv, normals, o = K) => { const r = o === K || part ? K.at(part) : null, n = normals || norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))), i = pts.map((p, k) => vertex(o, p, normals ? normals[k] : n, r ? spot(r, uv[k][0], uv[k][1]) : [.5, .5])); for (let k = 1; k < i.length - 1; k++) o.I.push(i[0], i[k], i[k + 1]); };
+        K.face = (pts, part, uv, normals, o = K) => { const r = o === K || part ? K.at(part) : null, n = normals || norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))), i = pts.map((p, k) => vertex(o, p, normals ? normals[k] : n, r ? spot(r, uv[k][0], uv[k][1]) : [.5, .5])); for (let k = 1; k < i.length - 1; k++) o.I.push(i[0], i[k], i[k + 1]); K.F.push({ o, i: i[0], n: i.length }); };
         const ALL = [[0, 1], [1, 1], [1, 0], [0, 0]]; K.quad = (a, b, c, d, part, uv = ALL, normals) => K.face([a, b, c, d], part, uv, normals);
         // A wall: the part laid beside itself at its own size, every other one mirrored, so that no seam shows.
-        K.wall = (a, b, c, d, part, big = 1) => { const r = K.at(part), w = r[4] / f * big, h = r[5] / f * big, W = (len(sub(b, a)) + len(sub(c, d))) / 2, Y = (len(sub(d, a)) + len(sub(c, b))) / 2, nx = Math.max(1, Math.round(W / w + .2)), ny = Math.max(1, Math.round(Y / h + .2)), sx = Math.min(1, W / nx / w), sy = Math.min(1, Y / ny / h);
-            const p = (u, v) => mix(mix(a, b, u), mix(d, c, u), v); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const u0 = i % 2 ? sx : 0, u1 = i % 2 ? 0 : sx, v0 = j % 2 ? 1 - sy : 1, v1 = j % 2 ? 1 : 1 - sy; K.quad(p(i / nx, j / ny), p((i + 1) / nx, j / ny), p((i + 1) / nx, (j + 1) / ny), p(i / nx, (j + 1) / ny), part, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); } };
+        K.wall = (a, b, c, d, part, big = 1) => { const r = K.at(part), w = r[4] / f * big, h = r[5] / f * big, W = (len(sub(b, a)) + len(sub(c, d))) / 2, Y = (len(sub(d, a)) + len(sub(c, b))) / 2, nx = Math.max(1, Math.round(W / w + .2)), ny = Math.max(1, Math.round(Y / h + .2)), sx = Math.min(1, W / nx / w), sy = Math.min(1, Y / ny / h), from = K.F.length;
+            const p = (u, v) => mix(mix(a, b, u), mix(d, c, u), v); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const u0 = i % 2 ? sx : 0, u1 = i % 2 ? 0 : sx, v0 = j % 2 ? 1 - sy : 1, v1 = j % 2 ? 1 : 1 - sy; K.quad(p(i / nx, j / ny), p((i + 1) / nx, j / ny), p((i + 1) / nx, (j + 1) / ny), p(i / nx, (j + 1) / ny), part, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]); } for (const q of K.F.slice(from)) q.whole = W * Y * (f / UNIT) ** 2; };
         // The four walls of a box, or of one that narrows upwards (in: by how much on every side).
         K.walls = (x0, x1, y0, y1, z0, z1, part, o = {}) => { const e = o.in || 0, A = (x, z, t) => [x + (x === x0 ? e : -e) * t, t ? y1 : y0, z + (z === z0 ? e : -e) * t], on = o.sides || 'fblr', w = o.stretch ? (a, b, c, d) => K.quad(a, b, c, d, part) : (a, b, c, d) => K.wall(a, b, c, d, part, o.big);
             if (on.includes('f')) w(A(x0, z1, 0), A(x1, z1, 0), A(x1, z1, 1), A(x0, z1, 1)); if (on.includes('r')) w(A(x1, z1, 0), A(x1, z0, 0), A(x1, z0, 1), A(x1, z1, 1));
@@ -53,7 +53,7 @@
         const CLOTH = { banner: [.085, .69], banner2: [.092, .75], banner3: [.098, .755], banner5: [.062, .665], banner7: [.035, .78] };
         const TILES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(i => 'tile' + i);
         K.tiles = (a, b, c, d, o = {}) => { const w = o.w || 25, l = o.l || 24, e = norm(sub(b, a)), W = len(sub(b, a)), up = sub(mix(d, c, .5), mix(a, b, .5)), along = add(up, e, -(up[0] * e[0] + up[1] * e[1] + up[2] * e[2])), L = len(along), g = norm(along), n = norm(cross(e, g)), rows = Math.max(1, Math.round(L / l)), cols = Math.max(1, Math.round(W / w)), rise = (o.rise ?? .26) * W / cols, lift = o.lift ?? 5, dd = sub(d, a), left = dd[0] * e[0] + dd[1] * e[1] + dd[2] * e[2], cc = sub(c, b), right = cc[0] * e[0] + cc[1] * e[1] + cc[2] * e[2];
-            const at = (s, t, h) => add(add(add(a, e, s), g, t * L), n, h), lip = .30;
+            const at = (s, t, h) => add(add(add(a, e, s), g, t * L), n, h), lip = .30; K.quad(...[a, b, c, d].map(p => add(p, n, -.4)), 'dark', [[.3, .6], [.7, .6], [.7, .4], [.3, .4]]);      // dark boards below: where the tiles are cut along a hip one would look into the house
             for (let r = 0; r < rows; r++) { const t0 = r / rows, t1 = (r + 1) / rows, l0 = left * t0, l1 = left * t1, r0 = W + right * t0, r1 = W + right * t1;
                 for (let i = 0; i < cols; i++) { const s0 = W * i / cols, s1 = W * (i + 1) / cols, lo0 = Math.max(s0, l0), lo1 = Math.min(s1, r0), up0 = Math.max(s0, l1), up1 = Math.max(up0, Math.min(s1, r1)); if (lo1 - lo0 < W / cols * .12) continue;
                     // Five triangles: an arch of two planes that rises towards its lower end, and that end. Its sides lie on the roof.
@@ -180,9 +180,24 @@
         return K;
     };
 
+    // Two faces in one plane flicker, now this one in front and now that one. Here the smaller of them (a board on its wall, a beam's
+    // end, a lit window) moves out by a hair, .0025 of the buildings' units, far less than a pixel; whoever adds a part need not think of it.
+    const HAIR = .0025, SHARE = .004;
+    const apart = K => {
+        const L = []; for (const { o, i, n, whole } of K.F) {
+            const P = o.P, s = 3 * i; let x = 0, y = 0, z = 0, ax = Infinity, ay = Infinity, az = Infinity, bx = -Infinity, by = -Infinity, bz = -Infinity;
+            for (let j = 0; j < n; j++) { const a = s + 3 * j, b = s + 3 * ((j + 1) % n), X = P[a], Y = P[a + 1], Z = P[a + 2]; x += (Y - P[b + 1]) * (Z + P[b + 2]); y += (Z - P[b + 2]) * (X + P[b]); z += (X - P[b]) * (Y + P[b + 1]); if (X < ax) ax = X; if (X > bx) bx = X; if (Y < ay) ay = Y; if (Y > by) by = Y; if (Z < az) az = Z; if (Z > bz) bz = Z; }
+            const l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-5) continue; x /= l; y /= l; z /= l; L.push({ P, s, n, x, y, z, ax, ay, az, bx, by, bz, d: x * P[s] + y * P[s + 1] + z * P[s + 2], a: whole || l / 2, lit: o !== K, k: L.length, way: ((Math.round(x * 16 + 16.13) * 34 + Math.round(y * 16 + 16.13)) * 34 + Math.round(z * 16 + 16.13)) * 4096 + 2048 }); }
+        // Do two of them share a piece of their plane? Not if a line along an edge of either has them on two sides.
+        const parted = (a, b) => { const P = a.P, Q = b.P; for (let j = 0; j < a.n; j++) { const e = a.s + 3 * j, g = a.s + 3 * ((j + 1) % a.n), X = P[g] - P[e], Y = P[g + 1] - P[e + 1], Z = P[g + 2] - P[e + 2], l = Math.sqrt(X * X + Y * Y + Z * Z); if (l < 1e-6) continue; const u = (Y * a.z - Z * a.y) / l, v = (Z * a.x - X * a.z) / l, w = (X * a.y - Y * a.x) / l; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (let i = a.s; i < a.s + 3 * a.n; i += 3) { const t = P[i] * u + P[i + 1] * v + P[i + 2] * w; if (t < a0) a0 = t; if (t > a1) a1 = t; } for (let i = b.s; i < b.s + 3 * b.n; i += 3) { const t = Q[i] * u + Q[i + 1] * v + Q[i + 2] * w; if (t < b0) b0 = t; if (t > b1) b1 = t; } if (a1 < b0 + SHARE || b1 < a0 + SHARE) return true; } return false; };
+        L.sort((a, b) => a.lit - b.lit || b.a - a.a || a.k - b.k); const cells = new Map(), slack = HAIR * 6;
+        for (const q of L) { const c = q.way + Math.floor(q.d * 50); let near = null; for (let m = c - 1; m < c + 2; m++) { const l = cells.get(m); if (l) for (const r of l) if (r.d - q.d < slack && q.d - r.d < slack && r.ax < q.bx + slack && q.ax < r.bx + slack && r.ay < q.by + slack && q.ay < r.by + slack && r.az < q.bz + slack && q.az < r.bz + slack && r.x * q.x + r.y * q.y + r.z * q.z > .99999 && !parted(q, r) && !parted(r, q)) (near = near || []).push(r.d); }
+            if (near) { let d = q.d; for (const v of near.sort((a, b) => a - b)) if (Math.abs(v - d) < HAIR * .9) d = v + HAIR; const m = d - q.d; if (m) { for (let i = q.s; i < q.s + 3 * q.n; i += 3) { q.P[i] += q.x * m; q.P[i + 1] += q.y * m; q.P[i + 2] += q.z * m; } q.d = d; } }
+            const at = q.way + Math.floor(q.d * 50), l = cells.get(at); if (l) l.push(q); else cells.set(at, [q]); } };
+
     H.DESIGNS = {}; H.PROPS = {}; H.YARDS = {}; H.made = new Map(); const design = key => H.DESIGNS[key] || H.PROPS[key];
     // people/type/age -> what is built for it: { solid, glass }, each once and for all.
-    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); if (K.lamps[1] && !K.lamps[-1]) K.lamps = { '-1': K.lamps[1] }; /* the game asks for the left one, and for a second only at a town center */ H.made.set(key, { lamps: K.lamps, fires: K.fires, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
+    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); apart(K); if (K.lamps[1] && !K.lamps[-1]) K.lamps = { '-1': K.lamps[1] }; /* the game asks for the left one, and for a second only at a town center */ H.made.set(key, { lamps: K.lamps, fires: K.fires, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
     H.shade = key => { const m = H.get(key); if (!m.shade) { const d = design(key), K = H.kit(key.split('/')[0], d.f, true); d.build(K); m.shade = { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }; } return m.shade; };
     if (window.EngineMesh) { window.EngineMesh.cardHouse = key => H.get(key).solid; window.EngineMesh.cardGlass = key => H.get(key).glass; window.EngineMesh.cardShade = H.shade; }
     H.has = (people, type, age) => !!H.DESIGNS[people + '/' + type + '/' + age];
