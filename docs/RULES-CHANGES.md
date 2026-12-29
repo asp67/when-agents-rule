@@ -6,6 +6,12 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1544: the parrot's wings sit behind his head (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only: the open wings of
+the macaw began half way down his body. They begin right behind the head now, as on a real one seen from above, and the
+outer feathers fan out along the front edge.
+
 ## Build 1543: the scout's parrot in feathers (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:

@@ -18,7 +18,7 @@
     const turnX = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]; };
     // Under the tilted bird the legs are upright; in flight they trail behind him.
     const HIP = [0, -8, -7], LEG = 13, FOOT = C.FOOT = HIP.map((x, i) => x + turnX([0, -LEG, 0], C.TILT)[i]);
-    const NECK = C.NECK = [0, 7, 30], ARM = C.ARM = [8, 6, 9], HAND = C.HAND = [25, 6, 14], TIP = C.TIP = [51, 6, 17], RUMP = C.RUMP = [0, 3, -28];
+    const NECK = C.NECK = [0, 7, 30], ARM = C.ARM = [8, 6, 22], HAND = C.HAND = [25, 6, 28], TIP = C.TIP = [51, 6, 30], RUMP = C.RUMP = [0, 3, -28];
     C.BONES = ['parrot', 'parrotHead', 'parrotFold', 'parrotArmL', 'parrotHandL', 'parrotTipL', 'parrotArmR', 'parrotHandR', 'parrotTipR', 'parrotTail', 'parrotFanL', 'parrotFanR'];
 
     // q: how fine, as for the figures. On the whole map nobody flies, and the open wings are left out.
@@ -72,13 +72,14 @@
         blade('tail', 'tail', 130, [0, 4.4, RUMP[2] + 2], 0, 88, 4.6, 'parrotTail');
         for (const s of [-1, 1]) for (const [k, x, l, a] of [[1, 2, 76, .035], [2, 3.8, 62, .075], [3, 5.2, 46, .12]]) if (!far || k < 3) blade('tail' + s * k, k === 1 ? 'tail' : 'quill', 116, [s * x, 4.4 - k * .9, RUMP[2] + 2], s * a, l, 4.4 - k * .2, k === 1 ? 'parrotTail' : s < 0 ? 'parrotFanL' : 'parrotFanR');
         if (far) return L;
-        // the open wings: a sheet of small feathers over the bones, and thirteen long ones from under it
-        const EDGE = [[2, 12, 27], [14, 16, 31], [25, 20, 32], [38, 24, 28], [50, 23, 21], [60, 18, 10]], X = near ? [2, 9, 16, 23, 30, 37, 44, 51, 58] : [2, 14, 25, 38, 51, 59], V = near ? [0, .1, .45, .8, 1] : [0, .3, 1];
+        // the open wings: a sheet of small feathers over the bones, and long ones from under it. They begin right
+        // behind the head: a quarter of the way from the beak to the rump, as on a macaw seen from above.
+        const EDGE = [[2, 26, 30], [14, 31, 33], [25, 34, 33], [38, 37, 28], [50, 36, 21], [60, 31, 10]], X = near ? [2, 9, 16, 23, 30, 37, 44, 51, 58] : [2, 14, 25, 38, 51, 59], V = near ? [0, .1, .45, .8, 1] : [0, .3, 1];
         for (const s of [-1, 1]) { const side = s < 0 ? 'L' : 'R', part = p => { const x = Math.abs(p[0]); return (x < HAND[0] ? 'parrotArm' : x < TIP[0] ? 'parrotHand' : 'parrotTip') + side; };
             for (const u of [1, -1]) net('cover' + s + u, 'cover', 120, 66, X.length - 1, V.length - 1, (i, j) => { const [z, c] = key(EDGE, X[i]), t = V[j], ragged = j === V.length - 1 ? (i % 2 ? 1.05 : .96) : 1; return [s * X[i], ARM[1] + (u > 0 ? 2.4 : -.9) * Math.sin(PI * Math.pow(t, .6)) - .3 * t, z - c * t * ragged]; }, { bone: part, up: [0, u, 0], uv: (i, j) => [(X[i] - X[0]) / (X[X.length - 1] - X[0]), V[j]] });
             const D = near ? 1 : 2;
             for (let k = 0; k < 7; k += D) { const x = 10 + k * 5.4, [z, c] = key(EDGE, x); blade('second' + s * (k + 1), 'quill', 116, [s * x, ARM[1] - .5 - .1 * k, z - c * .62], s * (.03 + k * .03), 34 + k * .6, 4.4 * (D > 1 ? 1.6 : 1), part); }
-            for (let k = 0; k < 7; k += D) { const x = 45 + k * 1.9, [z, c] = key(EDGE, x); blade('primary' + s * (k + 1), 'quill', 116, [s * x, ARM[1] - 1.2 - .12 * k, z - c * .5], s * (.30 + k * .178), [44, 50, 55, 57, 55, 50, 42][k], (4.6 - k * .12) * (D > 1 ? 1.5 : 1), part); } }
+            for (let k = 0; k < 7; k += D) { const x = 45 + k * 1.9, [z, c] = key(EDGE, x); blade('primary' + s * (k + 1), 'quill', 116, [s * x, ARM[1] - 1.2 - .12 * k, z - c * (.5 - k * .05)], s * (.30 + k * .20), [44, 50, 55, 58, 58, 55, 48][k], (4.6 - k * .12) * (D > 1 ? 1.5 : 1), part); } }
         return L;
     };
     // As the scout carries him: every point where it is while he sits, in the figures' measure.

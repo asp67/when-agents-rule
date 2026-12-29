@@ -543,6 +543,14 @@ test('the wing beats like a wing: up, down with the tip bent up, and up again wi
     for (const u of [0, 1, 2, 3, 4, 5, 6]) { const M = E.parrotPose(SCOUT, 1, u / BIRD.BEAT, 0), f = [0, 1, 2].map(r => M.parrotHead[8 + r]); assert.ok(Math.abs(f[1]) / Math.hypot(...f) < .12, 'his head stays level at ' + u); }
 });
 
+// Seen from above a macaw's wings begin right behind the head (asp67, 29 December 2026: "too far back").
+test('the open wings begin a quarter of the way from his face to his rump, and fan out along their front edge', () => {
+    const made = BIRD.build(1), z = f => made.filter(g => f.test(g.name)).flatMap(g => g.P), face = Math.max(...z(/^head$/).map(p => p[2])), rump = Math.min(...z(/^body$/).map(p => p[2])), root = Math.max(...z(/^cover/).filter(p => Math.abs(p[0]) < 10).map(p => p[2]));
+    const down = (face - root) / (face - rump); assert.ok(down > .18 && down < .32, 'they begin at ' + down.toFixed(2));
+    // A blue-and-yellow macaw spread out: its wing tip lies about 35 of these units behind the front edge.
+    const wrist = Math.max(...z(/^cover/).map(p => p[2])), tips = z(/^primary/), far = Math.max(...tips.map(p => Math.abs(p[0]))), tip = tips.find(p => Math.abs(p[0]) === far); assert.ok(wrist - tip[2] < 30, 'the outermost tip lies ' + (wrist - tip[2]).toFixed(0) + ' behind the front edge');
+});
+
 test('he takes off and lands without a jump', () => {
     let last = null, worst = 0, where = ''; for (let i = 0; i <= 150; i++) { const s = i / 60, l = flown(Math.min(1, s * .9), s * BIRD.BEAT); if (last) l.forEach((v, n) => { const d = Math.hypot(...v.at.map((x, a) => x - last[n].at[a])); if (d > worst) { worst = d; where = v.part + ' at ' + s.toFixed(2); } }); last = l; }
     assert.ok(worst < .26, worst.toFixed(3) + ' ' + where);
