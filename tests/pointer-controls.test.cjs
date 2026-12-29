@@ -1,22 +1,23 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const root=path.resolve(__dirname,'..');
 function harness(spectator=false) {
-    const calls={select:[],orders:[],inspect:[],boxes:0,hide:0,manual:0},timers=new Map();let id=0;
+    const calls={select:[],orders:[],inspect:[],looks:[],boxes:0,hide:0,manual:0},timers=new Map();let id=0;
     const noop=()=>{},listeners={};
     const canvas={style:{},clientHeight:600,addEventListener:noop,
         getBoundingClientRect:()=>({left:0,top:0,right:1000,bottom:600,width:1000,height:600})};
     const window={addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)};
     const document={getElementById:()=>null};
     const game={spectatorMode:spectator,disableActionCam:()=>calls.manual++,
-        spectatorPick:(x,y)=>calls.inspect.push([x,y]),selectUnit:u=>calls.select.push(u),
+        _clearSpectatorSelection:noop,selectUnit:u=>calls.select.push(u),selectBuilding:b=>calls.select.push(b),
         updateUnitInfo:noop,moveUnits:(x,z)=>calls.orders.push([x,z]),player:{units:[]},
-        ui:{choosePlayerFormation:(event,issue)=>issue(undefined,game.renderer.selectedUnits)}};
+        ui:{updateUnitInfo:(u,b,n)=>calls.inspect.push(u||b||n||null),choosePlayerFormation:(event,issue)=>issue(undefined,game.renderer.selectedUnits)}};
     const s={window,document,console,game,Date,TexGen:{TERRAIN_WORLD:1000,TERRAIN_LAND:417,TERRAIN_SEED:1},setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:i=>timers.delete(i)};
     vm.createContext(s);
     for(const file of ['js/engine/math3d.js','js/engine/gamerenderer.js','js/input.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8')+'\n'+(file==='js/input.js'?'this.InputManager=InputManager;':''),s);
     const r=Object.create(window.EngineRenderer.prototype),unit={owner:'player',type:'warrior',x:120,z:120};
     Object.assign(r,{canvas,renderer:{domElement:canvas},cameraTarget:{x:0,z:0},_halfH:34,_yaw:.3,_pitch:.6,_cameraMoveId:0,
-        units:[unit],selectedUnits:[],getWorldPositionFromScreen:(x,y)=>({x,z:y}),pickUnitAt:()=>unit,
+        units:[unit],selectedUnits:[],getWorldPositionFromScreen:(x,y)=>({x,z:y}),
+        pickAt:(x,y,o={})=>{calls.looks.push([x,y,o]);const h=r.under;return h&&(!o.want||o.want(h.ent,h.kind))?h:null;},under:{kind:'unit',ent:unit},
         getBuildingsAtPosition:()=>[],getUnitsAtPosition:()=>[],worldToScreen:()=>({x:120,y:120}),
         showSelectionBox:()=>calls.boxes++,hideSelectionBox:()=>calls.hide++,deselectAll:noop,
         selectMultipleUnits:units=>calls.select.push(...units),updateBuildingPreview:noop});
@@ -30,12 +31,39 @@ function harness(spectator=false) {
     };
     const touch=(points,changed=[])=>({touches:points.map(([x,y])=>({clientX:x,clientY:y})),changedTouches:changed.map(([x,y])=>({clientX:x,clientY:y})),preventDefault:noop});
     const hold=()=>{for(const [key,fn] of [...timers]){timers.delete(key);fn();}};
-    return {s,r,input,game,calls,timers,canvas,event,mouse,touch,hold};
+    return {s,r,input,game,unit,calls,timers,canvas,event,mouse,touch,hold};
 }
 test('spectator mouse drag pans without box selection; a click still inspects',()=>{
     const h=harness(true);h.mouse('Down',h.event());h.mouse('Move',h.event(160,125));h.mouse('Up',h.event(160,125));
     assert.notEqual(h.r.cameraTarget.x,0);assert.equal(h.calls.boxes,0);assert.equal(h.calls.inspect.length,0);assert.equal(h.calls.orders.length,0);
-    h.mouse('Down',h.event());h.mouse('Up',h.event(102,100));assert.deepEqual(h.calls.inspect,[[102,100]]);
+    h.mouse('Down',h.event());h.mouse('Up',h.event(102,100));assert.deepEqual(h.calls.inspect,[h.unit]);
+});
+test('who was under the pointer at the press is meant, though they have walked on by the release',()=>{
+    const h=harness(true),house={type:'house',health:9},tree={type:'wood',amount:9};
+    h.mouse('Down',h.event());h.r.under=null;h.mouse('Up',h.event());
+    assert.deepEqual(h.calls.inspect,[h.unit]);assert.equal(h.unit.selected,true);assert.equal(h.game._camFollow.kind,'units');
+    h.r.under={kind:'building',ent:house};h.mouse('Down',h.event());h.mouse('Up',h.event());
+    assert.equal(h.game.selectedBuilding,house);assert.equal(h.game._camFollow.ent,house);
+    h.r.under={kind:'node',ent:tree};h.mouse('Down',h.event());h.mouse('Up',h.event());assert.equal(h.calls.inspect.at(-1),tree);assert.equal(h.game._camFollow,null);
+    h.r.under=null;h.mouse('Down',h.event());h.mouse('Up',h.event());assert.equal(h.calls.inspect.at(-1),null,'open ground closes the card');
+    h.r.replayMode=true;const n=h.calls.looks.length,shown=h.calls.inspect.length;h.mouse('Down',h.event());h.mouse('Up',h.event());assert.equal(h.calls.looks.length,n,'the analyzer picks for itself');assert.equal(h.calls.inspect.length,shown);
+    const c=harness();c.mouse('Down',c.event());c.r.under=null;c.mouse('Up',c.event());assert.deepEqual(c.calls.select,[c.unit]);
+});
+test('a right click on a thing is about that thing, whatever ground lies behind it',()=>{
+    const h=harness(),worker={owner:'player',type:'worker',health:50},soldier={owner:'player',type:'warrior',health:50};let attacked=null,built=null;
+    h.game.player.units=[worker,soldier];h.game.attackTarget=t=>attacked=t;h.game.assignWorkersToBuilding=(w,b)=>{built=b;return null;};h.game.findResourceNodeAtPosition=()=>null;
+    const click=(kind,ent,chosen)=>{attacked=built=null;h.calls.orders.length=0;h.r.selectedUnits=chosen;h.r.under={kind,ent};h.mouse('Down',h.event(100,100,2));h.mouse('Up',h.event(100,100,2));};
+    const foe={owner:'b',type:'house',health:90,maxHealth:90,x:103,z:118};
+    click('building',foe,[soldier]);assert.equal(attacked,foe);
+    const tree={type:'wood',amount:50,x:95,z:117};
+    click('node',tree,[worker]);assert.deepEqual(h.calls.orders,[[95,117]]);
+    click('node',tree,[soldier]);assert.deepEqual(h.calls.orders,[[100,100]],'soldiers walk to the spot');
+    const mine={owner:'player',type:'house',health:40,maxHealth:90,x:103,z:118};
+    click('building',mine,[worker]);assert.equal(built,mine);
+    click('building',{...mine,health:90},[worker]);assert.equal(built,null);assert.deepEqual(h.calls.orders,[[100,100]],'nothing to mend: walk there');
+    click('building',{...mine,type:'farm',health:90},[worker]);assert.deepEqual(h.calls.orders,[[103,118]],'a field is worked');
+    h.game.fogOfWar={isPositionVisible:(x)=>x!==103};click('building',foe,[soldier]);assert.equal(attacked,null,'not in sight');assert.deepEqual(h.calls.orders,[[100,100]]);
+    h.r.isPlacingBuilding=true;const n=h.calls.looks.length;h.game.fogOfWar=null;h.game.confirmBuildingPlacement=()=>{};h.mouse('Down',h.event(100,100,2));h.mouse('Up',h.event(100,100,2));assert.equal(h.calls.looks.length,n,'a site is put on the ground');
 });
 test('campaign left drag selects the drawn group without panning',()=>{
     const h=harness();h.mouse('Down',h.event());h.mouse('Move',h.event(150,150));h.mouse('Up',h.event(150,150));

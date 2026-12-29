@@ -64,7 +64,7 @@
         const S = k.near ? [-1, -.8, -.55, -.28, 0, .28, .55, .8, 1] : [-1, -.55, 0, .55, 1];
         k.sweep('tash', S.map(s => { const e = Math.abs(s), y = 198 - 3 * e - 9 * e ** 3, x = 30 * s; return [x, y, k.faceZ(x, y) + 2.6]; }), S.map(s => { const e = Math.abs(s); return [key([[0, 3.2], [.28, 5], [.55, 4.6], [.8, 3.2], [1, .6]], e)[0], key([[0, 3], [.28, 4.4], [.8, 3], [1, .6]], e)[0]]; }), { ...hair, A: [0, 1, 0], borrow: true, c: 6, c2: 4, uv: (u, v) => [u, .2 + .5 * v] });
         // the full one: a shell round the jaw from ear to ear, under both mouths
-        if (kind === 'full') { const E = 78, top = a => key([[0, 180], [30, 176], [42, 178], [60, 192], [E, 205]], Math.abs(a))[0], low = a => key([[0, 158], [30, 162], [60, 172], [E, 184]], Math.abs(a))[0], n = k.near ? 5 : 3, V = k.near ? [[0, -1], [.06, 4], [.45, 7.5], [.92, 7], [1, 2], [.93, -7]] : [[0, -1], [.1, 5], [.95, 7], [.93, -7]];
+        if (kind === 'full') { const E = 78, top = a => key([[0, 180], [30, 177], [42, 181], [60, 194], [E, 206]], Math.abs(a))[0], low = a => key([[0, 158], [30, 163], [60, 174], [E, 186]], Math.abs(a))[0], n = k.near ? 5 : 3, V = k.near ? [[0, -1], [.06, 4], [.45, 9], [.92, 12], [1, 8], [.93, -4]] : [[0, -1], [.1, 5], [.95, 12], [.93, -4]];   // it hangs over the collar, or the collar cuts it to pieces
             k.grid({ name: 'jaw', ...hair, borrow: true, cols: k.N(16, 10), v: k.lin(n), flip: false, gate: 'none', seat: 'own', at: (u, j) => { const a = (u * 2 - 1) * E, [t, off] = V[j], y = lerp(top(a), low(a), t), [x, z] = k.headR(Math.max(y, 178)), o = off * (Math.abs(a) > E - 1 ? .1 : 1); const [s, c] = k.side(a * D); return [(x + o) * s, y, (z + o) * c]; }, uv: (u, j) => [.14 + .72 * Math.abs(u * 7 % 2 - 1), .22 + .5 * V[j][0]], src: () => ['e.champion:F', 15, 180] }); } };
     // A cloak drawn over the head: a red border round the face, and behind it a bag that hangs on the back.
     const hood = (k, chart) => { const T = k.near ? [[0, .93, 0], [.05, 1.0, 1], [.20, 1.055, -9], [.36, 1.09, -26], [.54, 1.07, -48], [.72, .92, -70], [.88, .60, -86], [1, .01, -92]] : [[0, .93, 0], [.05, 1, 1], [.20, 1.055, -9], [.45, 1.08, -40], [.72, .92, -70], [1, .01, -92]], n = T.length - 1;
@@ -80,7 +80,7 @@
     W.head = (k, w) => { const bow = w.brow;
         if (w.hood) { hood(k, w.hood); wreath(k, a => { const c = Math.cos(a); return [54.5 * Math.sin(a), 247 + 17 * c, 14 + 42 * Math.max(0, c)]; }, 8, 106, 9); }
         if (w.mop) crown(k, w.mop, 'own', .07, CAP);
-        if (w.dome) crown(k, w.dome, w.dome === 'cap.linen' || w.dome === 'veil.top' || w.dome === 'dome.gilt' ? 'own' : 'auto', 0, w.nemes ? CLOTH : CAP);
+        if (w.dome) crown(k, w.dome, w.dome === 'cap.linen' || w.dome === 'cap.plain' || w.dome === 'veil.top' || w.dome === 'dome.gilt' ? 'own' : 'auto', 0, w.nemes ? CLOTH : CAP);
         if (w.fan) fan(k, 'crest', w.fan, { c: [0, 248, -4], up: [0, 1, 0], out: [1, 0, 0], thick: [0, 0, 1], r: [52, 100], arc: 62, t: [9, 20], bone: 'head', src: (t, f) => { const q = 4 * t * (1 - t); return ['e.horse_carriage:B', lerp(lerp(-23, 23, t), lerp(-34, 32, t), f), lerp(258 + 8 * q, 263 + 18 * q, f)]; } });
         // the head of one who wears a headcloth, closed below the dome
         if (w.nemes && w.dome) k.grid({ name: 'crownlid', chart: 'inside', w: 40, h: 12, cols: k.N(14, 8), v: [0, 1], keep: true, closed: true, noocc: true, flip: false, bone: 'head', gate: 'none', seat: 'own', at: (u, j) => { const a = (u * 2 - 1) * PI, [y, l, x, z, back] = CLOTH[0], r = j ? .01 : 1; return [x * r * Math.sin(a), y + 1 + l * z * r * Math.cos(a), z * r * Math.cos(a) + back]; }, uv: () => [.5, .5], src: () => ['R', -15, 192] });
@@ -107,19 +107,22 @@
         k.tube('collarrim', t => at((t * 2 - 1) * PI, R[4]), 2.9, k.N(24, 14), { bone: 'body', closed: true, m: 4, mid: [0, 150, 0] }); };
     // Pockets with tools in them, on the front of the apron.
     const pockets = k => { const R = [[88, 62], [85, 72], [70, 75], [52, 76.5], [47.5, 72]], v = k.vs(R); k.grid({ name: 'pockets', w: 130, h: 44, k: 1.3, cols: k.N(12, 7), v, keep: true, bone: 'body', gate: 'none', seat: 'own', shine: .7, at: (u, j) => { const a = (u * 2 - 1) * 47 * D, r = R[j][1] - (Math.abs(u * 2 - 1) > .99 ? 9 : 0); return [r * Math.sin(a), R[j][0], r * Math.cos(a)]; }, src: (u, j) => ['engineer:F', 4 + (u * 2 - 1) * 46, lerp(83, 46, v[j])] }); };
-    // A beam on the back, in two leather straps.
-    const beam = (k, w) => { const a = w.cape ? [-6, 44, -100] : [32, 52, -86], b = w.cape ? [-98, 182, -92] : [-93, 174, -84], d = norm(add(b, a, -1)), A = norm(cross(d, [0, 0, 1])), at = t => a.map((x, i) => lerp(x, b[i], t));
-        k.box('beam', [a, b], [[13, 12], [13, 12]], A, { chart: 'beam', w: 110, h: 150, k: 1.1, bone: 'body', noocc: false, src: (s, t) => along('engineer:B', [-62, 60], [82, 163.4], 12.5)(s * .9, t) });
-        for (const [i, t] of [.30, .72].entries()) k.box('binding' + i, [at(t - .055), at(t + .055)], [[15, 14], [15, 14]], A, { chart: 'binding', w: 80, h: 22, k: 1.2, bone: 'body', src: (s, t2) => along('engineer:B', [-23, 95], [-9, 107], 19)(s * .8, t2) }); };
+    // A beam on the back, in two leather straps, from the hip to the shoulder as on the cards. Measured on
+    // the slim body, not on the card's: there its upper end stood in the air beside him (asp67, 29 December
+    // 2026: "engineers back asset slipped"). It ends below the helmet's guard and the headcloth.
+    const beam = (k, w) => { const a = w.cape ? [14, 45, -74] : [24, 50, -65], b = w.cape ? [-66, 159, -79] : [-53, 144, -70], d = norm(add(b, a, -1)), A = norm(cross(d, [0, 0, 1])), at = t => a.map((x, i) => lerp(x, b[i], t));
+        k.box('beam', [a, b], [[12, 11], [12, 11]], A, { chart: 'beam', w: 110, h: 150, k: 1.1, bone: 'body', noocc: false, src: (s, t) => along('engineer:B', [-62, 60], [82, 163.4], 12.5)(s * .9, t) });
+        for (const [i, t] of [.30, .72].entries()) k.box('binding' + i, [at(t - .055), at(t + .055)], [[14, 13], [14, 13]], A, { chart: 'binding', w: 80, h: 22, k: 1.2, bone: 'body', src: (s, t2) => along('engineer:B', [-23, 95], [-9, 107], 19)(s * .8, t2) }); };
     // A lantern at the belt: a foot, a roof with a ring to hang it by, four thin bars, and in the open
     // middle a candle. (Until build 1540 it was one solid painted piece, which stayed dull when the
     // light in it was lit; asp67, 29 December 2026.) FLAME: where it burns, which the renderer draws.
     W.LAMP = [60, 74, 64]; W.FLAME = 70;
-    const lamp = k => { const [x, , z] = W.LAMP, rigid = W.LAMP, turned = (name, R, h, from, half) => k.sweep(name, R.map(r => [x, r[0], z]), R.map(r => r[1]), { chart: name, w: 84, h, k: 1.3, c: 10, c2: 6, keep: true, bone: 'body', rigid, shine: .8, src: along('e.worker:L', [-14, from], [-14, from === 39 ? 46 : 97], half) });
+    // Before there was gilding it was fired clay on a cord.
+    const lamp = (k, rough) => { const [x, , z] = W.LAMP, rigid = W.LAMP, turned = (name, R, h, from, half) => k.sweep(name, R.map(r => [x, r[0], z]), R.map(r => r[1]), { chart: rough ? 'clay' : name, w: 84, h, k: 1.3, c: 10, c2: 6, keep: true, bone: 'body', rigid, shine: rough ? 0 : .8, src: along('e.worker:L', [-14, from], [-14, from === 39 ? 46 : 97], half) });
         turned('lampfoot', [[45, .5], [45.2, 14.5], [50, 15.5], [53, 14.5], [53.4, .5]], 26, 39, 17); turned('lamp', [[79.6, .5], [80, 14.5], [82, 16], [87, 14.5], [94, 7.5], [99, 4.4], [104, 3.4], [105, .5]], 44, 82, [[0, 17], [.3, 18], [.8, 9], [1, 5]]);
-        const thin = k.near ? 1.5 : 2; for (const i of [0, 1, 2, 3]) { const a = (i + .5) * PI / 2, p = y => [x + 11.6 * Math.sin(a), y, z + 11.6 * Math.cos(a)]; k.box('lampbar' + i, [p(52), p(81)], [[thin, thin], [thin, thin]], [Math.cos(a), 0, -Math.sin(a)], { chart: 'gold', borrow: true, bone: 'body', rigid, shine: 1 }); }
+        const thin = k.near ? 1.5 : 2; for (const i of [0, 1, 2, 3]) { const a = (i + .5) * PI / 2, p = y => [x + 11.6 * Math.sin(a), y, z + 11.6 * Math.cos(a)]; k.box('lampbar' + i, [p(52), p(81)], [[thin, thin], [thin, thin]], [Math.cos(a), 0, -Math.sin(a)], { chart: rough ? 'clay' : 'gold', borrow: true, bone: 'body', rigid, shine: rough ? 0 : 1 }); }
         k.sweep('candle', [[x, 52, z], [x, 53, z], [x, 63.4, z], [x, 64.2, z]], [4.4, 5, 4.6, .4], { chart: 'wax', w: 24, h: 16, c: 7, c2: 5, keep: true, bone: 'body', rigid, src: () => ['priest:B', 0, 90] });
-        const o = { bone: 'body', rigid, m: 4, mid: [x, 111, z], closed: true, noocc: true }; k.tube('lampring', t => { const a = t * 2 * PI; return [x + 7.5 * Math.sin(a), 111 + 7.5 * Math.cos(a), z]; }, 2.6, k.near ? 10 : 6, o); };
+        const o = { bone: 'body', rigid, m: 4, mid: [x, 111, z], closed: true, noocc: true }; k.tube('lampring', t => { const a = t * 2 * PI; return [x + 7.5 * Math.sin(a), 111 + 7.5 * Math.cos(a), z]; }, 2.6, k.near ? 10 : 6, rough ? { ...o, chart: 'cord', shine: 0, gate: 'none' } : o); };
     const pouch = k => { const [x, , z] = W.LAMP, rigid = W.LAMP, y = 78, R = [[-28, .5], [-26, 9], [-19, 17], [-8, 21], [3, 20.5], [6, 18.5], [2, 15]];
         k.sweep('pouch', R.map(r => [x - 6, y + r[0], z - 4]), R.map(r => [r[1], r[1] * .8]), { chart: 'pouch', w: 110, h: 40, k: 1.2, c: 10, c2: 6, keep: true, bone: 'body', rigid, src: along('e.slinger:F', [63, 66], [63, 106], [[0, 14], [.3, 24], [1, 27]]) });
         for (const [i, [a, b, c]] of [[-8, 5, 4], [7, 5, 5], [0, 7, -6], [1, 12, 2]].entries()) k.ball('stone' + i, [x - 6 + a, y + b, z - 4 + c], [0, 1, .4], 8, { chart: 'pebble', from: ['e.slinger:F', -92, 53, 12, 12], bone: 'body', rigid, noocc: true, big: true }); };
@@ -130,7 +133,7 @@
         else if (w.panel) panel(k, w.panel, 80, 41, 12.5, 20, HEM, w.panel === 'panel.elite' ? ['e.elite_archer:F', 18, 12, 18, 118, 50] : w.panel === 'panel.gold' ? ['e.champion:F', 14, 14, 21, 86, 37] : ['e.warrior:F', 21, 14, 21, 88, 40]);
         if (w.pockets) pockets(k);
         if (w.beam) beam(k, w);
-        if (w.lamp) lamp(k);
+        if (w.lamp) lamp(k, w.rough);
         if (w.pouch) pouch(k); };
     W.ROBE = ROBE;
     // The sleeve of a robe: wide at the wrist, the hand comes out of it. Like the arms in figureshapes.js.

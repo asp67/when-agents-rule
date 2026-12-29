@@ -6,6 +6,22 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1541: easier to click, and clothes that fit the age (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures and the mouse only:
+
+- **A click takes what is under it.** It used to be compared with a point on the ground, so the roof, the crown of a
+  tree or a man's head missed. Now the shapes on the screen decide, a near miss takes the nearest thing, and what counts
+  is where the button went down: a unit that walks on meanwhile is still the one. Of all the visible points of a
+  building 88 % select it in the usual view, before it was 46 %. The right button and the match analyzer do the same.
+- **Workers and militia dress by the age.** Stone Age: a hide dyed in the seat's colour, fur and a rope for a belt.
+  Neolithic: coarse cloth, still no gilding. From the Bronze Age on they are as they were. Romans and Egyptians so far.
+- **The colours of the new figures are calmer**, nearer to the buildings and the land they stand on.
+- **The faces are painted a tenth smaller** on the same heads.
+- **The crossbow is carried low and ready**, its nose forward, no longer upright across the belly.
+- **Small repairs**: the second beard on the chests of the Egyptian militia and slingers is gone, the engineer's beam and
+  the quivers lie on the back again, and no boot comes through the hem when they run.
+
 ## Build 1540: what the second test game showed (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:

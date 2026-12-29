@@ -38,8 +38,37 @@ class InputManager {
         this.isRightDragging=false;
         this.hasDragged=false;
         this.hasRightDragged=false;
+        this.pressed=null;
         this.renderer.hideSelectionBox();
         this.hideCoordFlag();
+    }
+
+    // Watching: show what was clicked, a unit, a building or a resource, and let the camera go
+    // with it. Nothing under the pointer closes the card. (b1541: this was Game.spectatorPick,
+    // which compared the pointer with the one point each thing stands on.)
+    inspect(hit) {
+        const game=this.game, ent=hit && hit.ent, unit=hit && hit.kind==='unit', building=hit && hit.kind==='building';
+        const analyzer=document.getElementById('analyzeScreen');
+        if(analyzer && analyzer.classList.contains('active')) return;   // picks for itself (anPickAt)
+        game._clearSpectatorSelection();
+        if(unit) ent.selected=true;
+        if(building) game.selectedBuilding=ent;
+        game._camFollow=unit ? {kind:'units',units:[ent]} : building ? {kind:'ent',ent} : null;
+        if(hit && !unit && !building) game.ui.updateUnitInfo(null,null,ent);
+        else game.ui.updateUnitInfo(unit ? ent : null,building ? ent : null);
+    }
+
+    // What a right click can be about, for the units chosen now: an enemy in sight; for workers
+    // something of one's own to build or mend, a field, a resource.
+    orderable(ent, kind) {
+        const chosen=this.renderer.selectedUnits || [], fog=this.game.fogOfWar;
+        const hands=chosen.filter(u=>u && u.owner==='player' && (u.type==='worker' || u.type==='engineer'));
+        if(fog && !fog.isPositionVisible(ent.x,ent.z)) return false;
+        if(kind==='node') return ent.amount>0 && hands.some(u=>u.type==='worker');
+        if(ent.owner!=='player') return ent.owner!==undefined;
+        const worn=ent.underConstruction || ent.health<ent.maxHealth;
+        if(kind==='unit') return hands.length>0 && ent.unitType==='siege' && worn;
+        return hands.length>0 && worn || ent.type==='farm' && hands.some(u=>u.type==='worker');
     }
 
     touchAction(clientX,clientY,command=false) {
@@ -78,12 +107,17 @@ class InputManager {
             this.dragEndY = y;
             this.hasDragged = false;
             this.mouseDownPos = { x: event.clientX, y: event.clientY };
+            // At the press: by the release somebody walking has walked on.
+            this.pressed = this.renderer.pickAt(event.clientX, event.clientY, { for: 'own', touch: event.fromTouch,
+                want: (ent, kind) => kind !== 'node' && ent.owner === 'player' });
         } else if (event.button === 2) { // Right click - move/attack
             // Reset left-click state so it doesn't interfere with right-click
             this.isDragging = false;
             this.isRightDragging = true;
             this.mouseDownPos = { x: event.clientX, y: event.clientY };
             this.hasRightDragged = false;
+            if (!this.renderer.isPlacingBuilding) this.pressed = this.renderer.pickAt(event.clientX, event.clientY,
+                { for: 'order', touch: event.fromTouch, want: (ent, kind) => this.orderable(ent, kind) });
         }
     }
 
@@ -205,25 +239,14 @@ class InputManager {
         if(this.isDragging || this.isRightDragging) this.onMouseMove(event);
 
         if (this.isDragging && !this.hasDragged) {
-            // Single click - select player unit or player building
-            const worldPos = this.renderer.getWorldPositionFromScreen(event.clientX, event.clientY);
-            if (worldPos) {
-                // Select the player unit CLOSEST to the click (within its clickable
-                // radius). Prioritised over buildings.
-                const unit = this.renderer.pickUnitAt(worldPos.x, worldPos.z, 'player');
-                if (unit) {
-                    this.game.selectUnit(unit);
-                } else {
-                    // Only select player-owned buildings if no units selected
-                    const buildings = this.renderer.getBuildingsAtPosition(worldPos.x, worldPos.z, 4, 'player');
-                    if (buildings.length > 0) {
-                        this.game.selectBuilding(buildings[0]);
-                    } else {
-                        // Clicked on empty ground - deselect all
-                        this.renderer.deselectAll();
-                        this.game.updateUnitInfo(null, null);
-                    }
-                }
+            // Single click - the unit or building of one's own that was under the pointer
+            const hit = this.pressed;
+            if (hit && hit.kind === 'unit') this.game.selectUnit(hit.ent);
+            else if (hit) this.game.selectBuilding(hit.ent);
+            else {
+                // Clicked on empty ground - deselect all
+                this.renderer.deselectAll();
+                this.game.updateUnitInfo(null, null);
             }
         } else if (this.isDragging && this.hasDragged) {
             // Box selection in SCREEN space: a unit is selected when its projected
@@ -272,10 +295,12 @@ class InputManager {
                 return;
             }
 
-            // Right click - move or attack
-            const worldPos = this.renderer.getWorldPositionFromScreen(event.clientX, event.clientY);
+            // Right click - move or attack. What is under the pointer is meant itself; on open
+            // ground, whatever stands close to that spot.
+            const meant = this.pressed;
+            const worldPos = meant ? { x: meant.ent.x, z: meant.ent.z } : this.renderer.getWorldPositionFromScreen(event.clientX, event.clientY);
             if (worldPos) {
-                const hit = {
+                const hit = meant ? { units: meant.kind === 'unit' ? [meant.ent] : [], buildings: meant.kind === 'building' ? [meant.ent] : [], hidden: false } : {
                     units: this.renderer.getUnitsAtPosition(worldPos.x, worldPos.z, 4),
                     buildings: this.renderer.getBuildingsAtPosition(worldPos.x, worldPos.z, 7),
                     hidden: this.game.fogOfWar && !this.game.fogOfWar.isPositionVisible(worldPos.x, worldPos.z)

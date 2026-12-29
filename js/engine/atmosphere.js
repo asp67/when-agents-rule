@@ -728,7 +728,10 @@
             vec3 base = t.rgb * uTint * vInst.rgb;
             // A painted figure (js/engine/figures.js). Its sheet's alpha says whose colour a place is:
             // a third the seat's, two thirds its own, all of it its own and polished. No brighter than it
-            // is painted: at first it was, and beside anything else on the map it looked lit by itself.
+            // is painted: at first it was, and beside anything else on the map it looked lit by itself. And
+            // a little less colourful (build 1541, asp67: "color and contrast still look a bit alien"): the
+            // cards are painted for white paper. Now their strongest colours are as strong as the other
+            // peoples' (tools' measure: 12 of 100 at noon, 16 before; houses have 14).
             float shine = uMaterial > 2.5 && uMaterial < 3.5 ? 1.0 : 0.0;
             bool painted = uMaterial > 9.1 && uMaterial < 9.3;
             if (painted) {
@@ -739,7 +742,8 @@
                     if (uMood > 0.0 && uMood < 1.0) worn = mix(worn, texture2D(uTex, vUv + uFaceTo.zw), uMood);
                     t = mix(t, worn, inside.x*inside.y);
                 }
-                base = t.rgb * mix(uTint*1.36 + 0.03, vec3(1.0), clamp(t.a*3.0 - 1.0, 0.0, 1.0)) * vInst.rgb;
+                base = t.rgb * mix(uTint*1.14 + 0.02, vec3(1.0), clamp(t.a*3.0 - 1.0, 0.0, 1.0)) * vInst.rgb;
+                base = 0.005 + 0.95*mix(vec3(dot(base, vec3(0.299,0.587,0.114))), base, 0.88);
                 shine = clamp(t.a*3.0 - 2.0, 0.0, 1.0)*0.55;
             }
             // A felled tree's cut faces (b1363, EngineRenderer._cutFace): discs in the bark's own
@@ -923,7 +927,7 @@
             // Some of the light is in its painting, so its dark side stays a little lighter than others'.
             // Only a little: lit nearly alike all round, they looked cut out of paper (build 1532).
             if (painted) n = normalize(n + vec3(0.0,0.08,0.0));
-            float sun = painted ? 0.14 + 1.0*max(dot(n,uSunDir),0.0) : max(dot(n,uSunDir),0.0);
+            float sun = painted ? 0.08 + 1.02*max(dot(n,uSunDir),0.0) : max(dot(n,uSunDir),0.0);
             vec3 legacy = base*(uAmbient + uSunColor*sun);
             // Open ground is not one flat fill (overhaul step A3): three slow waves, 40 to
             // 160 units long, make it a little lighter here and darker there, lean the
@@ -989,8 +993,9 @@
                 relief *= 1.0 - uCloudShadow * smoothstep(0.56, 0.90, cl) * (1.0-0.6*uCalm);
             }
             vec3 light = mix(uFillLow,uFillHigh,n.y*0.5+0.5)*contact + uKey*sun*relief*visibility(n)*mix(1.0,contact,0.75);
-            // Shade is a cool, dim copy of the light elsewhere; it would turn painted gilt green.
-            if (painted) light = mix(light, vec3(dot(light, vec3(0.299,0.587,0.114))), 0.20*(1.0 - uNight));
+            // Shade is a cool, dim copy of the light elsewhere; it would turn painted gilt green. No more
+            // than a trace, or the evening's light is on everything but them.
+            if (painted) light = mix(light, vec3(dot(light, vec3(0.299,0.587,0.114))), 0.08*(1.0 - uNight));
             vec3 col = albedo*light + uSky*uSky*wetSand*0.07;
             // Sky light along an edge turned away from the eye, on things that stand:
             // it is what lifts a figure off the ground at night.

@@ -3860,8 +3860,10 @@
                 this._rotateDrag={x:event.clientX,y:event.clientY};
                 event.preventDefault();
             } else if((event.button===0 && (spectator || this.panMode)) || (event.button===2 && !spectator)) {
+                // Who is under the pointer NOW: by the release somebody walking has walked on.
                 this._panDrag={x:event.clientX,y:event.clientY,ox:event.clientX,oy:event.clientY,
-                    moved:false,button:event.button,spectator};
+                    moved:false,button:event.button,spectator,
+                    hit:event.button===0 && spectator && !this.replayMode ? this.pickAt(event.clientX,event.clientY) : null};
                 event.preventDefault();
             }
             this.updatePointerCursor();
@@ -3897,9 +3899,9 @@
             const onCanvas=!event.target || event.target===this.canvas;
             if(pd && !pd.moved && Math.hypot(event.clientX-pd.ox,event.clientY-pd.oy)<5
                 && onCanvas && pd.button===0 && pd.spectator && this._spectating()
-                && game.spectatorPick) {
+                && game.inputManager) {
                 // Replay's viewport owns mouse picking, avoiding a duplicate pick.
-                if(!this.replayMode) game.spectatorPick(event.clientX,event.clientY);
+                if(!this.replayMode) game.inputManager.inspect(pd.hit);
             } else if(pd && !pd.moved && pd.button===0 && !pd.spectator && !this._spectating()
                 && onCanvas && Math.hypot(event.clientX-pd.ox,event.clientY-pd.oy)<5
                 && typeof game!=='undefined' && game && game.inputManager) {
@@ -3914,6 +3916,11 @@
             if (typeof game !== 'undefined' && game && game.spectatorMode && game.disableActionCam) game.disableActionCam();
             const factor = e.deltaY > 0 ? 1.12 : (1 / 1.12);
             this._halfH = Math.max(MIN_HALF, Math.min(maxHalf(), this._halfH * factor));
+        }
+
+        // What is under the pointer: { kind: 'unit' | 'building' | 'node', ent } or null (pick.js).
+        pickAt(clientX, clientY, options) {
+            return window.EnginePick ? window.EnginePick.at(this, clientX, clientY, options) : null;
         }
 
         // One finger pans in either mode, tap inspects/selects. A stationary
@@ -3948,7 +3955,8 @@
             if (e.touches.length === 1) {
                 const x = e.touches[0].clientX, y = e.touches[0].clientY;
                 this._pinch = null;
-                this._panDrag = { x, y, ox: x, oy: y, moved: false };
+                this._panDrag = { x, y, ox: x, oy: y, moved: false,
+                    hit: this._touchSpectator && !this.replayMode ? this.pickAt(x, y, { touch: true }) : null };
                 // A finger that stays put reads as holding the right button. Cancelled
                 // by the first real movement, so a pan never waits on the timer.
                 this._holdTimer = setTimeout(() => {
@@ -4039,8 +4047,8 @@
                 const released=e.changedTouches && e.changedTouches[0];
                 const x=released?released.clientX:(pd?pd.x:0), y=released?released.clientY:(pd?pd.y:0);
                 if (pd && !pd.moved && !wasCoord && Math.hypot(x-pd.ox,y-pd.oy)<8) {
-                    // The analyzer owns picking on its own screen -- spectatorPick
-                    // delegates to anPickAt there and returns. But anPickAt is reached
+                    // The analyzer owns picking on its own screen, through anPickAt.
+                    // But anPickAt is reached
                     // from mousedown/mouseup on #anViewport, and this handler cancels the
                     // synthetic mouse events those rely on. So a tap on the replay board
                     // fell into the gap between the two: the renderer would not pick, and
@@ -4048,8 +4056,8 @@
                     const an = document.getElementById('analyzeScreen');
                     if (an && an.classList.contains('active')) {
                         if (game.ui && game.ui.anPickAt) game.ui.anPickAt(pd.ox, pd.oy);
-                    } else if(this._spectating() && game.spectatorPick) {
-                        game.spectatorPick(x,y);
+                    } else if(this._spectating() && game.inputManager) {
+                        game.inputManager.inspect(pd.hit);
                     } else if(game.inputManager) {
                         game.inputManager.touchAction(x,y,this._touchCommandReady);
                     }

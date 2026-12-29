@@ -230,15 +230,15 @@ function selectionHarness() {
     Object.assign(r, { units: [], buildings: [], selectedUnits: [],
         canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
         worldToScreen: (x, y, z) => ({ x, y: z }) });
-    return { ...h, game };
+    const Input = vm.runInContext('(() => {' + source('js/input.js') + '\nreturn InputManager; })()', h.context);
+    return { ...h, game, inspect: hit => Input.prototype.inspect.call({ game }, hit) };
 }
 
 test('Selection focuses a unit picked through the live spectator path', () => {
     const h = selectionHarness(), r = h.renderer;
     const unit = { x: 70, z: 90, health: 100 };
     r.units = [unit];
-    h.game.aiManager.aiPlayers = [{ units: [unit], buildings: [] }];
-    h.game.spectatorPick(70, 90);
+    h.inspect({ kind: 'unit', ent: unit });
     assert.equal(unit.selected, true);
     h.ui.cameraAction('selection');
     assert.equal(r.cameraTarget.x, 70);

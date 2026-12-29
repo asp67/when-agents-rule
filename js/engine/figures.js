@@ -64,7 +64,7 @@
     const cape = (key, q) => once(key + 'cape' + q, () => {
         const c = F.cape(q, wideOf(key)), P = [...c.P], T = c.T.map(t => onSheet(key, WHO[key].cape, t)), H = [...c.H], n = q > .8 ? 18 : 10, o = P.length;
         for (let j = 0; j < 3; j++) for (let i = 0; i <= n; i++) {
-            const a = i / n * 2 * PI, r = F.CAPE_R + [-1.2, 1.6, 4.4][j], s = F.capeSurface(r * Math.sin(a), F.CAPEBADGE + r * Math.cos(a), wideOf(key));
+            const a = i / n * 2 * PI, b = F.capeBadge(WHO[key]), r = b.r + [-1.2, 1.6, 4.4][j], s = F.capeSurface(b.x + r * Math.sin(a), b.y + r * Math.cos(a), wideOf(key));
             P.push([s.p[0], s.p[1], s.p[2] - [1.4, 3.2, .4][j]]); H.push(s.c); T.push(onSheet(key, 'gold', [.05 + .9 * Math.abs(i / n * 2 % 2 - 1), [.75, .02, .4][j]]));
         }
         const X = [...c.I, ...disc(o, n, 2, true)];
@@ -73,11 +73,11 @@
     // The badge: a disc on the breast, and a round piece of the cloth on the cape, or a second disc
     // on the back of one who has none.
     const field = (key, where) => once(key + where, () => {
-        const P = [], H = [], wear = WHO[key], cloth = where === 'cape', behind = where !== 'chest', b = where === 'back' && F.backBadge(wear);
-        const R = cloth ? F.CAPE_R : b ? b.r : F.BADGE_R, y0 = F.chestOf(wear), n = 20, rows = cloth ? 3 : b ? 2 : 1;
+        const P = [], H = [], wear = WHO[key], cloth = where === 'cape', behind = where !== 'chest', b = where === 'back' && F.backBadge(wear), on = F.capeBadge(wear);
+        const R = cloth ? on.r : b ? b.r : F.BADGE_R, y0 = F.chestOf(wear), n = 20, rows = cloth ? 3 : b ? 2 : 1;
         for (let j = 0; j <= rows; j++) for (let i = 0; i <= n; i++) {
             const a = i / n * 2 * PI, r = R * j / rows, x = r * Math.sin(a), y = r * Math.cos(a);
-            if (cloth) { const s = F.capeSurface(x, F.CAPEBADGE + y, wideOf(key)); P.push([s.p[0], s.p[1], s.p[2] - 1.3]); H.push(s.c); }
+            if (cloth) { const s = F.capeSurface(on.x + x, on.y + y, wideOf(key)); P.push([s.p[0], s.p[1], s.p[2] - 1.3]); H.push(s.c); }
             else P.push(b ? b.at(x, y, 1.2) : [x, y0 + y, F.badgeZ(wear, y) + 1.5 * (1 - (r / R) ** 2)]);
         }
         const X = disc(0, n, rows, behind);
@@ -94,7 +94,7 @@
         const wear = WHO[key], up = drape(key)[0], k = S * size(key), hangs = { cloth: { y: (F.CAPE.y + up) * k } }, wide = r => 2 * r * k * 1.02, badge = (where, x, y, r, o) => part('cardField', [where], { tex: 'cloth', badgePaint: { x: x * k, y: (y + up) * k, width: wide(r) }, ...o });
         const back = F.backBadge(wear);
         return [blob, part('cardFigure', [1], { vertexBones: figure(key, 1).names, bone: null }), ...(wear.cape ? [part('cardCape', [1], hangs)] : []),
-            badge('chest', 0, F.chestOf(wear) + (wear.mount ? 3 : 0), F.BADGE_R), wear.cape ? badge('cape', 0, F.CAPEBADGE, F.CAPE_R, hangs) : badge('back', back.x + (wear.mount ? 0 : F.MAN.shift(F.MAN.back(wear), wear)[0]), back.y, back.r)];
+            badge('chest', 0, F.chestOf(wear) + (wear.mount ? 3 : 0), F.BADGE_R), wear.cape ? badge('cape', F.capeBadge(wear).x, F.capeBadge(wear).y, F.capeBadge(wear).r, hangs) : badge('back', back.x + (wear.mount ? 0 : F.MAN.shift(F.MAN.back(wear), wear)[0]), back.y, back.r)];
     };
     // The painting carries the detail, not the shape: from this view height on, half the triangles
     // look the same (compared at 9 and 14 on a screen 1440 pixels tall). On Low, sooner still.
@@ -222,14 +222,18 @@
             const hang = turnArm(-1, -.18 - swing * 2.4 - .5 * g * w * (.4 + .6 * arms), .03);
             m.armR = X(body, !aims ? hang : reach(m3, -1, N.map((x, i) => mix(mix(x, [-56, 178, -15][i], fetch), on(hang)[i], calm))));
         } else if (held === 'crossbow') {
-            // Carried on its side across the belly, in both hands; to shoot it comes up level, to span it the nose goes down.
-            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(50, 56, load), 14 - 5 * kick, mix(134, 110, load)).map((x, i) => mix([-52, 97 + breath, 66 + 2 * w * arms][i], x, A));
-            const lie = hold(grip, X(m3.rotationY(mix(1.46 + .03 * w * arms, turn, A)), X(m3.rotationX(mix(.03, .85 * load - .05 * kick, A)), m3.rotationZ(-1.02 * calm)))); m.held = X(body, lie);
+            // Carried low and ready in both hands, as on the card's last view: the butt at his right hip, the nose
+            // forward to his left and a little down, the bow lying nearly flat. (It lay straight across the belly
+            // on its side, the bow upright: "The way the units carry the crossbow is odd", asp67, 29 December 2026.)
+            // Its nose sways with the steps, so that each hand goes with the foot of the other side.
+            // To shoot it comes up level, to span it the nose goes down.
+            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(50, 56, load), 14 - 5 * kick, mix(134, 110, load)).map((x, i) => mix([-28, 88 + breath, 67 + 2 * w * arms][i], x, A));
+            const lie = hold(grip, X(m3.rotationY(mix(1.12 + .11 * w * arms, turn, A)), X(m3.rotationX(mix(.26, .85 * load - .05 * kick, A)), m3.rotationZ(-.50 * calm)))); m.held = X(body, lie);
             const p = (y, z) => [0, 1, 2].map(i => lie[i] * GRIP[0] + lie[4 + i] * (GRIP[1] + y) + lie[8 + i] * (GRIP[2] + z) + lie[12 + i] / S), shot = aims && st < .56 ? A * (1 - (st < .30 ? 0 : haul)) : 0;
             m.nock = X(m.held, at(0, 0, 34 * shot)); m.arrow = !aims || st > .60 || st < .02 ? m.held : m3.scaling(0, 0, 0);
             const back = p(-13, -14), string = p(11, mix(30, -8, haul)), grab = sm(.3, .7, load);
-            m.armR = X(body, reach(m3, -1, back.map((x, i) => mix([-55, 90, 61][i], mix(x, string[i], grab), A))));
-            m.armL = X(body, reach(m3, 1, p(-14, 24).map((x, i) => mix([32, 86, 65][i], x, A))));
+            m.armR = X(body, reach(m3, -1, back.map((x, i) => mix(p(-13, -22)[i], mix(x, string[i], grab), A))));
+            m.armL = X(body, reach(m3, 1, p(-14, 24).map((x, i) => mix(p(-14, 42)[i], x, A))));
         }
         // The tools he has not in hand are there all the same, shrunk away in it.
         if (held === 'axe') { const none = m3.scaling(0, 0, 0), at0 = p => X(at(...p), none); if (reaps) m.held = X(body, at0(on(turnArm(-1, -1, 0)))); else { m.sickle = X(m.armR, at0([-HAND[0], HAND[1], HAND[2]])); m.sheaf = X(body, at0([HAND[0], HAND[1], HAND[2]])); } }
@@ -374,5 +378,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1540;
+    E.VERSION = 1541;
 })();

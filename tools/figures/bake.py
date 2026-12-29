@@ -293,7 +293,8 @@ def browgilt(pos,g,q,p):
 def browinlay(pos,g,q,p):
     a,f,s=turn_(pos); x=-50+100*fold(a*72/100+.5); return take('e.priest:B',x,276+.0046*x*x+(p-.5)*33)
 def capLinen(view,y0,y1,wd):
-    def f_(pos,g,q,p): f,s,x=way(pos); X=x*wd*np.sqrt(np.clip(1-p**2,0,1)); return take(view,s*X,y0+(y1-y0)*p)
+    def f_(pos,g,q,p):
+        f,s,x=way(pos); X=x*wd*np.sqrt(np.clip(1-p**2,0,1)); c=take(view,s*X,y0+(y1-y0)*p); h,s_,v=hsv(c); bad=np.asarray(Image.fromarray((((v<.60)|(s_>.52))*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)),np.float32)>0; return fillin(c,~bad)      # what is not linen there is his hair, or the feather
     return f_
 # the striped headcloths: across beside the face, down the back
 def bars(k,l,dark=1.,light=None):
@@ -338,8 +339,18 @@ def shirt(pos,g,q,p):                                            # the opening a
     c=wrapof('worker',25,44,52,(118,166),(115,163))(pos,g,q,p); h,s,v=hsv(c); m=step(-np.abs(h-31),-13,-8)*step(s,.44,.54)*(pos[...,2]>0)*step(pos[...,1],108,114); x,y=np.abs(pos[...,0]),pos[...,1]; m=(m>0)|((h>25)&(s<.5)&(v>.55)); m=np.asarray(Image.fromarray((m*255*(pos[...,2]>0)*(x<46)).astype(np.uint8)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.2)),np.float32)/255
     l=np.arctan2(pos[...,0],pos[...,2])*62; v_=(y-128)*.62-x; c=mixof(m,c,redcloth(l,y)); return mixof(step(v_,-.8,.8)*(pos[...,2]>0),c,LINEN(l,y)*.96)*(1-.45*step(-np.abs(v_),-3.4,-.6)*(pos[...,2]>0)*(y>126))[...,None]
 def linen(pos,g,q,p): return LINEN(np.arctan2(pos[...,0],pos[...,2])*62,pos[...,1]),np.zeros_like(p)
+# On a card the chin and the beard lie on the chest, and the figure has both of its own: what of them got into
+# the chest's painting is a second chin under the first (asp67, 29 December 2026: "two heads / beards"). Cloth there.
+def throat(c,pos,cloth,chin,beard):                              # chin, beard: down to where they come in the painting
+    h,s,v=hsv(c); y=pos[...,1]; f,_,_=way(pos); wood=(np.abs(h-29)<14)&(s>.48)&(v>.42)&(y>chin); hair=(s<.42)&(v<.62)&((h<70)|(v<.25))&(f<20)&(y>beard)
+    m=np.asarray(Image.fromarray(((wood|hair)*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(13)).filter(ImageFilter.GaussianBlur(2)),np.float32)/255
+    return mixof(m,c,cloth)
+def vestS(pos,g,q,p):                                            # leather up to the neck
+    c=wrapof('e.militia',22,42,48,(113,163),(112,152))(pos,g,q,p); f,s,_=way(pos); y=pos[...,1]; l=np.arctan2(pos[...,0],pos[...,2])*62; plain=HIDE(l,y); plain=plain*(np.median(c[(y>100)&(y<116)],0)/np.median(plain[(y>100)&(y<116)],0))
+    return throat(mixof(step(y,VS[0],VS[1]),c,plain),pos,plain,999,VS[2])*(1-.45*step(-np.abs(f*1.08),-1.6,-.5)*(y>VS[0]))[...,None]
+VS=(127,133,116)
 def tunicS(pos,g,q,p):
-    x,y=pos[...,0],pos[...,1]; f,s,_=way(pos); c=wrapof('e.slinger',18,50,52,(130,194),(130,190))(pos,g,q,p); return c
+    x,y=pos[...,0],pos[...,1]; f,s,_=way(pos); c=wrapof('e.slinger',18,50,52,(130,194),(130,190))(pos,g,q,p); return throat(c,pos,LINEN(np.arctan2(x,pos[...,2])*62+16,y),146,128)
 def hemof(card_,x0,x1,y0,y1,fig=(43.5,80)):
     def f_(pos,g,q,p): l=np.arctan2(pos[...,0],pos[...,2])*70; w=x1-x0; return take(card_+':B',x0+w*fold(l/w+.5),ip(pos[...,1],fig,(y0,y1)))
     return f_
@@ -408,7 +419,7 @@ def sleeve2(kind):
     return f_
 def faceof(view,lo): # an old man's: the same face, its brows gone white
     def f_(pos,g,q,p):
-        x,y=pos[...,0],pos[...,1]; c=take(view,x,y); v=c.max(-1); m=step(-v,-.56,-.40)*step(y,lo,lo+2.5)*step(-np.abs(x),-45,-42); m=np.asarray(Image.fromarray((np.clip(m,0,1)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)),np.float32)/255; return mixof(m,c,np.stack([.88*np.ones_like(v),.87*np.ones_like(v),.87*np.ones_like(v)],-1)*(.78+.55*np.clip(v,0,.45))[...,None])
+        x,y=pos[...,0]/J0['paint'],206+(pos[...,1]-206)/J0['paint']; c=take(view,x,y); v=c.max(-1); m=step(-v,-.56,-.40)*step(y,lo,lo+2.5)*step(-np.abs(x),-45,-42); m=np.asarray(Image.fromarray((np.clip(m,0,1)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)),np.float32)/255; return mixof(m,c,np.stack([.88*np.ones_like(v),.87*np.ones_like(v),.87*np.ones_like(v)],-1)*(.78+.55*np.clip(v,0,.45))[...,None])
     return f_
 # ---- ponies in other coats
 def coatof(card_,spot,calm):      # calm: how much of the coat's grain is smoothed away
@@ -468,10 +479,42 @@ def straw(pos,g,q,p):                                             # stalks up to
 def greyhair(pos,g,q,p): return np.array([.66,.645,.63])*(.74+.34*np.abs(np.sin(q*2*np.pi*11+1.9*np.sin(p*9)))*(.6+.4*mottle(q,p,14,3,41))+.12*mottle(q,p,60,3,42))[...,None]
 def sole(pos,g,q,p): return np.array([.30,.19,.125])*(.78+.26*mottle(q,p,17,3,51)+.14*mottle(q,p,70,3,52))[...,None]*(1-.45*step(-np.abs(p-.17),-.05,-.02))[...,None]
 def bronze(pos,g,q,p): return np.array([1.0,.68,.30])*(.62+.34*np.abs(np.sin(q*2*np.pi+.5))+.10*mottle(q,p,11,4,61)-.10*step(-np.abs(p-.5),-.5,-.44))[...,None]
-OWN2={'bronze':bronze,'sole':sole,'greyhair':greyhair,'wax':wax,'straw':straw,'rock':rock,'flint':flakes(16,5,11,True),'flintpoint':flakes(8,6,12,False),'lash':lash,'club.plain':cudgel,
- 'cab':cab,'dome.gilt':domegilt,'mop':mop,'headband':headband,'headcloth':headcloth,'brow.gilt':browgilt,'brow.inlay':browinlay,'cap.linen':capLinen('e.worker:B',258,306,50),'veil.top':capLinen('e.priest:B',303,331,50),**{'nemes.'+k:nemes_(k) for k in('teal','blue','gold','stripe')},**{'crown.'+k:crown_(k) for k in('teal','blue','gold','stripe')},'veil':veil,'hood':hood,
+# ---- the clothes of the earlier ages: hides, coarse cloth, rope (asp67, 29 December 2026)
+def fur(q,p,rows,seed):                                           # tuft over tuft, lighter where one begins, strands down each
+    s=.5*mottle(q,p,120,9*rows//2,seed)+.3*mottle(q,p,61,5*rows//2,seed+1); k=p*rows+.55*mottle(q,p,26,3*rows,seed+2); i=np.floor(k); e=k-i; t=np.abs(((q*24+.5*(i%2))%1)-.5)*2; return (.60+.42*s+.17*(1-e)-.24*step(e+.35*t,.80,1.12)+.10*mottle(q,p,9,4,seed+3))*1.06
+def hidebrown(v,k=1.): return np.array([.56,.385,.25])*(v*k)[...,None]
+def seams(a,y,at):                                                # hides sewn together: a dark line, and light stitches across it
+    d=np.full(a.shape,9.); 
+    for a0,w in at: d=np.minimum(d,np.abs(((a-a0+180)%360)-180-w*np.sin(y*.11))*1.08)
+    return 1-.50*step(-d,-2.2,-.6),step(-d,-4.6,-3.4)*(np.abs((y/7.5)%1-.5)<.17)
+def pelt(pos,g,q,p):
+    a=np.degrees(np.arctan2(pos[...,0],pos[...,2])); y=pos[...,1]; v=fur(q,p,6,71); d,st=seams(a,y,((66,3.),(-58,4.),(152,3.),(-150,2.))); c=np.array([.72,.30,.26])*(v*d)[...,None]; return c*(1-st)[...,None]+np.array([.86,.76,.58])*st[...,None],1.-st
+def collarfur(pos,g,q,p): return np.array([.70,.52,.35])*fur(q,p,4,61)[...,None],np.zeros_like(p)
+def hemfur(pos,g,q,p): v=fur(q,p,3,81); return hidebrown(v,.96),np.zeros_like(p)
+def armfur(pos,g,q,p):
+    w0,w1=g['hem']; wood=bareskin(pos,g,q,p); e=w0-.02+.05*np.abs(((q*11)%1)-.5)*2; m=step(-(p-e),-.012,.012); c=mixof(m,wood*(1-.45*step(-(p-e),-.11,0))[...,None],hidebrown(fur(q,p*1.4,4,91)))
+    b=step(-np.abs(p-w1-.075),-.034,-.028); return mixof(b,c,twist(q*150,(p-w1-.041)/.068,.62)),np.zeros_like(p)
+def twist(l,t,k=.72):                                             # a rope: strands wound round each other
+    s=np.abs(np.sin(np.pi*(l/7.4+t*1.15))); return np.array([.80,.655,.43])*((.52+.56*s**.7)*(.55+.62*np.sin(np.pi*np.clip(t,.02,.98)))*k/.72)[...,None]
+def rope(pos,g,q,p): t=(p*2)%1; return twist(q*400+(p>.5)*3.1,t)*(1-.5*step(-np.abs(p-.5),-.05,-.01))[...,None]
+def cord(pos,g,q,p): return twist(q*145,p,.80)
+def cloth_(l,y,seed,q,p): return (.80+.10*np.sin(l*1.6)*np.sin(y*1.6)+.07*np.sin(y*1.6+1.4*np.sin(l*.21))+.13*(mottle(q,p,13,40,seed)-.5)+.07*(mottle(q,p,50,6,seed+1)-.5))      # coarse: one sees the threads, and that they are uneven
+OAT=np.array([.86,.755,.58])
+def weave(pos,g,q,p):
+    l=np.arctan2(pos[...,0],pos[...,2])*62; y=pos[...,1]; v=cloth_(l,y,101,q,p)*(1+.06*np.sin(l*.55)); c=np.array([.74,.28,.24])*v[...,None]; neck=step(y,157.5,158.5); front=(pos[...,2]>0)*(y>128); slit=np.abs(l)*front+99*(1-front); c=c*(1-.5*step(-slit,-2.4,-.6))[...,None]
+    lace=front*(np.abs(np.abs(l)-((y/6.5)%1)*6)<1.1); m=np.maximum(neck,lace*1.); return mixof(m,c,OAT*(v*1.04)[...,None])*(1-.35*step(-np.abs(y-157),-2.2,-.5))[...,None],1-m
+def hemweave(pos,g,q,p):
+    l=np.arctan2(pos[...,0],pos[...,2])*70; y=pos[...,1]; v=cloth_(l,y,111,q,p)*(1+.07*np.sin(l*.5)); r=(np.abs(y-54)<3.1)*1.; return mixof(r,OAT*v[...,None],np.array([.74,.28,.24])*v[...,None])*(1-.28*step(-np.abs(np.abs(y-54)-3.1),-1.4,-.3))[...,None],r
+def armweave(pos,g,q,p):
+    w0,w1=g['hem']; l=q*165; v=cloth_(l,p*90,121,q,p); wood=bareskin(pos,g,q,p); s=np.abs(p-w1+.075)<.028; c=np.where(s[...,None],np.array([.74,.28,.24])*v[...,None],OAT*v[...,None])*(1-.4*step(p,w1-.03,w1))[...,None]; return np.where((p<w1)[...,None],c,wood*(1-.45*step(-p,-w1-.06,-w1))[...,None]),s*1.
+def banddyed(pos,g,q,p): v=cloth_(q*430,p*34,131,q,p); return np.array([.74,.28,.24])*(v*(.62+.42*np.sin(np.pi*np.clip(p,.06,.94)))*(.86+.18*np.sin(2*np.pi*(q*17+p*.55))))[...,None],np.ones_like(p)
+def clay(pos,g,q,p): return np.array([.66,.40,.265])*(.70+.26*mottle(q,p,11,5,141)+.10*mottle(q,p,40,20,142)+.10*np.sin(p*46))[...,None]
+OWN2={'pelt':pelt,'scarf.pelt':collarfur,'hem.fur':hemfur,'arm.fur':armfur,'girdle':rope,'cord':cord,'weave':weave,'hem.weave':hemweave,'arm.weave':armweave,'band.dyed':banddyed,'clay':clay,
+ 'bronze':bronze,'sole':sole,'greyhair':greyhair,'wax':wax,'straw':straw,'rock':rock,'flint':flakes(16,5,11,True),'flintpoint':flakes(8,6,12,False),'lash':lash,'club.plain':cudgel,
+ 'cab':cab,'dome.gilt':domegilt,'mop':mop,'headband':headband,'headcloth':headcloth,'brow.gilt':browgilt,'brow.inlay':browinlay,'cap.linen':capLinen('e.worker:B',258,306,50),'cap.plain':capLinen('e.worker:B',258,306,50),      # the same cap without the shadow of the gilt disc
+ 'veil.top':capLinen('e.priest:B',303,331,50),**{'nemes.'+k:nemes_(k) for k in('teal','blue','gold','stripe')},**{'crown.'+k:crown_(k) for k in('teal','blue','gold','stripe')},'veil':veil,'hood':hood,
  'collar':collar_([(.17,.84)],40),'collar.broad':collar_([(.12,.42),(.53,.88)],44),'vest.worker':shirt,'hem.worker':hemof('worker',-70,30,44,88),'tunic':linen,'tunic.scout':linen,'hem.tri':hemof('e.worker',-50,72,40,78),'hem.scout':hemscout,'hem.linen':hemlinen,'hem.kilt':hemkilt,
- 'vest.stud':wrapof('e.militia',22,42,48,(113,163),(112,152)),'hem.stud':hemof('e.militia',-66,70,43,86),'scale.gold':gscale,'tunic.sash':tunicS,'hem.slinger':hemof('e.slinger',-16,58,41,74),'vest.quilt':quilt,'hem.quilt':hemof('e.crossbowman',-68,66,42,92),'apron':apron,'hem.apron':hemapron,'apron.egypt':aprone,
+ 'vest.stud':vestS,'hem.stud':hemof('e.militia',-66,70,43,86),'scale.gold':gscale,'tunic.sash':tunicS,'hem.slinger':hemof('e.slinger',-16,58,41,74),'vest.quilt':quilt,'hem.quilt':hemof('e.crossbowman',-68,66,42,92),'apron':apron,'hem.apron':hemapron,'apron.egypt':aprone,
  'robe.toga':robeT,'robe.lotus':robeL,'scarf.toga':rolls,'scarf.linen':mantle,'scarf.fur':furcollar,**{'arm.'+k:sleeve2(k) for k in('linen','nile','cuff','gilt','scout','band','bare','robe','toga')},'calm.old':faceof('H',231),'calm2.old':faceof('A',231),'calm3.old':faceof('B2',231),'fight.old':faceof('W',231),
  'saddle.scout':saddleof('scout_cavalry.eq',[12,75],[91,117],[120,172]),'saddle.heavy':saddleof('heavy_cavalry.eq',[27,88],[74,92],[94,148]),'saddle.sun':saddleof('e.scout_cavalry.eq',[17,91],[72,89],[90,180]),'strap.inlay':strapof('e.scout_cavalry',(-72,80),(-26,107),8.5),'bardneck':lames,'bardface':chamfron,'bardbreast':breastplate}
 for n_,c_,spot,light in (('palomino','scout_cavalry',(76,90,112,160),True),('night','heavy_cavalry',(-82,-54,46,72),False),('sand','e.scout_cavalry',(-78,-54,50,90),True),('white','e.horse_carriage',(-85,-68,28,60),True)):

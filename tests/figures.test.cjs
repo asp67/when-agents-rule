@@ -131,7 +131,15 @@ test('the axe of a worker and the club of a militiaman go with their people\'s a
         const looks = ['stone', 'neolithic', 'bronze', 'iron'].map(age => { const key = E.of(civ, unit, age); return F.build(1, key).filter(g => g.bone === 'held').map(g => g.chart || g.name).sort().join(); });
         assert.equal(new Set(looks).size, 4, civ + ' ' + unit + ': ' + looks.join(' | '));
         assert.equal(E.of(civ, unit, 'iron'), civ + '/' + unit); assert.equal(E.of(civ, unit), civ + '/' + unit, 'a unit remembered in the fog tells nothing');
-        const rest = age => F.build(1, E.of(civ, unit, age)).filter(g => g.bone !== 'held').map(g => g.name).join(); assert.equal(rest('stone'), rest('iron'), 'the man himself stays who he is');
+        // And so do their clothes (build 1541): a dyed hide, coarse cloth, and from the Bronze Age on what the card shows.
+        const wears = age => F.build(1, E.of(civ, unit, age)).filter(g => !/held|sickle/.test(g.bone)), rest = age => wears(age).map(g => g.chart || g.name).join();
+        assert.equal(rest('bronze'), rest('iron'), 'the man himself stays who he is'); assert.notEqual(rest('stone'), rest('neolithic')); assert.notEqual(rest('neolithic'), rest('iron'));
+        for (const age of ['stone', 'neolithic']) {
+            const L = wears(age), has = n => L.some(g => (g.chart || g.name) === n);
+            for (const g of L) { assert.ok(!['gold', 'boss', 'buckle', 'belt'].includes(g.chart || g.name), civ + ' ' + unit + ', ' + age + ': no gilding and no buckle yet, but ' + g.name); assert.ok(!(g.shine > 0) || g.name === 'browband', g.name + ' shines'); }
+            assert.ok(has(age === 'stone' ? 'pelt' : 'weave') && has('girdle') && has('medal') === false && has('cord'), civ + ' ' + unit + ', ' + age);
+            for (const n of ['calm', 'fight', 'nose', 'boot']) assert.ok(L.some(g => g.name === n), 'the same man: ' + n);
+        }
     }
     assert.equal(E.of('roman', 'legionary', 'bronze'), 'roman/legionary');
     assert.match(read('js/engine/gamerenderer.js'), /EngineFigures\?\.of\(options\.civ, options\.unit, options\.age\)/); assert.match(read('js/engine/units.js'), /EngineFigures\?\.of\(o\.civ, o\.unit, o\.age\)/);
@@ -309,7 +317,7 @@ test('a rider is no foot soldier on a horse: a flatter trunk and thinner arms', 
 
 // The painted figures are lit by the same sun as the rest: no lamp of their own.
 test('no painted figure shines by itself', () => {
-    const s = read('js/engine/atmosphere.js'), own = s.match(/mix\(uTint\*([\d.]+) \+ 0\.03, vec3\(([\d.]+)\)/), sun = s.match(/painted \? ([\d.]+) \+ ([\d.]+)\*max\(/);
+    const s = read('js/engine/atmosphere.js'), own = s.match(/mix\(uTint\*([\d.]+) \+ 0\.02, vec3\(([\d.]+)\)/), sun = s.match(/painted \? ([\d.]+) \+ ([\d.]+)\*max\(/);
     assert.ok(own && +own[2] <= 1 && +own[1] <= 1.4, 'no brighter than it is painted'); assert.ok(sun && +sun[1] <= .25 && +sun[1] + +sun[2] <= 1.2, 'and dark on the side away from the sun');
 });
 
@@ -413,4 +421,20 @@ test('the head is a block with round corners, no pear: straight sides, a flat ch
     assert.ok(E.HEAD < .8 && E.BARE < .71 && E.CLOTH < .74);
     // what grows on it, or lies against it, goes along: the moustache on the lip, the cheek plates outside the cheeks
     const kit = F.build(1, 'egyptian/engineer'), tash = kit.find(g => g.name === 'tash'), calm = kit.find(g => g.name === 'calm'), top = Math.max(...calm.P.map(p => p[1])), lip = Math.max(...calm.P.filter(p => Math.abs(p[1] - top + 63) < 1 && Math.abs(p[0]) < 12).map(p => p[2])), z = tash.P.filter(p => Math.abs(p[0]) < 12).map(p => p[2]); assert.ok(Math.min(...z) < lip + 2 && Math.max(...z) > lip + 2);
+});
+
+// ---- while asp67 watched build 1540 (29 December 2026, build 1541) ----
+test('a crossbow is carried low and ready: its nose forward and a little down, the bow nearly flat, both hands at it', () => {
+    for (const key of ['roman/crossbowman', 'egyptian/crossbowman']) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, beat: .8 }], ['walk', { stepWeight: 1, gait: 2, beat: 2.4 }]]) {
+        const m = poseOf(key, anim, o), M = m.held, k = F.S, dir = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, nose = dir([M[8], M[9], M[10]]), across = dir([M[0], M[1], M[2]]), what = key + ' ' + anim + ' ' + (o.gait || 0);
+        const aside = Math.atan2(nose[0], nose[2]) * 180 / Math.PI; assert.ok(aside > 30 && aside < 80, what + ': ' + aside.toFixed(0) + ' degrees to his left'); assert.ok(nose[1] < -.1 && nose[1] > -.6, what + ': the nose ' + nose[1].toFixed(2));
+        assert.ok(Math.abs(across[1]) < .62, what + ': the bow is ' + (Math.asin(Math.abs(across[1])) * 180 / Math.PI).toFixed(0) + ' degrees from flat');
+        const G = [F.PIL[0] * k, 105 * k, F.PIL[1] * k], d = [M[8], M[9], M[10]];
+        for (const [arm, s] of [['armR', -1], ['armL', 1]]) { const h = moved(m[arm], [F.MAN.hand[0] * s * k, F.MAN.hand[1] * k, F.MAN.hand[2] * k]), g = moved(M, G), v = h.map((x, i) => x - g[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], off = Math.hypot(...v.map((x, i) => x - d[i] * t)) / k; assert.ok(off < 26, what + ': ' + arm + ' is ' + off.toFixed(0) + ' from the stock'); }
+    }
+});
+
+test('the face is painted a tenth smaller than on the card, and the nose goes with it', () => {
+    assert.equal(F.PAINT, .9); const L = F.build(1, 'roman/worker'), nose = L.find(g => g.name === 'nose'), wide = Math.max(...nose.P.map(p => p[0])) - Math.min(...nose.P.map(p => p[0]));
+    assert.ok(wide > 16.6 && wide < 17.8, 'the nose is ' + wide.toFixed(1) + ' wide, it was 19.2');
 });
