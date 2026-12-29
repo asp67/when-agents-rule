@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1548: the new figures and buildings beside builds 1537 and 1538 (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** The new look (builds 1530 to
+1536 and 1539 to 1547) and the repairs of builds 1537 and 1538 are in one game now.
+
+- **After a graphics crash the figures and buildings get their paintings back** too. The files stay in memory for it,
+  about a megabyte for each people on the map, so the server is not needed.
+
 ## Build 1547: the Roman buildings after their cards (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
@@ -131,6 +139,30 @@ outer feathers fan out along the front edge.
 - **Arrows are arrows**: shaft, head and feathers, with the nose along the curve. Towers shoot them too, where a grey
   block flew before. Crossbows shoot bolts, slingers stones, axe throwers an axe that tumbles, and priests a small light.
 - **Beards begin under the mouth** and lie over the collar.
+
+## Build 1538: a replay starts at the first step, however busy the computer is (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** When the analyzer plays a
+match again, the game's own frame loop ran for a moment before the replay took over, and it plays the real time
+that has passed. On a very busy computer the world was then a few steps ahead, and the match was called diverged
+though it was not. Now only the replay moves that world. Older matches gain by it too.
+
+## Build 1537: the map comes back after a graphics crash, and nothing is asked past the round limit (28 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Both changes were written
+by Erasmo Gusmao (GitHub: ErasmoGusmao), as pull requests 7 and 6. Builds 1530 to 1536 are on a branch of their own.
+
+- **The map comes back when the browser takes the graphics card away**, for example when the driver restarts.
+  Before, the match went on but the map stayed blank until the page was reloaded. The painted textures are kept in
+  memory for it, 22 MB. Tried on a real card by ending the browser's graphics process in the middle of a match: the
+  map was back after about three seconds, and the match never stopped. After a second crash right behind the first,
+  Chrome gives no graphics back; then a notice says so and the match goes on.
+- **Nothing is sent to a model after the last round.** With two lanes and a slow sign-in, a request that was still
+  waiting when the last round closed was sent after the end. Repeats after a rate limit are held back too.
+- **"Skip closing statements" also covers a model that is defeated before the limit.** It was still asked for one.
+  With the questionnaire on, a harness seat keeps its closing message, because the questions follow it.
+- If ending the match should ever fail at the limit, it is tried three times, and then the page says so instead of
+  playing on past the limit.
 
 ## Build 1536: bigger horses on slimmer legs, and a clean shield rim (28 December 2026)
 

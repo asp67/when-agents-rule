@@ -404,7 +404,13 @@
 
     // ---- the painting ---------------------------------------------------------------------------
     // One picture a people, fetched when the first of them is put on the map. Until it is there, a
-    // moment as a rule, they are plain cloth in their seat's colour.
+    // moment as a rule, they are plain cloth in their seat's colour. The files stay in memory as they
+    // came, about a megabyte each: a graphics card that was lost gets them again without the server.
+    const FILES = new Map(), file = url => {
+        if (!FILES.has(url)) FILES.set(url, fetch(url).then(got => { if (!got.ok) throw new Error(url + ': ' + got.status); return got.blob(); })
+            .catch(e => { FILES.delete(url); throw e; }));
+        return FILES.get(url);
+    };
     E.sheet = (gl, people, folder = 'units', version = E.VERSION) => {
         const t = gl.createTexture(), set = (k, v) => gl.texParameteri(gl.TEXTURE_2D, k, v);
         t._mat = folder === 'units' ? 9.2 : 9.25;
@@ -412,9 +418,7 @@
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([150, 150, 150, 85]));
         set(gl.TEXTURE_MIN_FILTER, gl.LINEAR); set(gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); set(gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         t.ready = (async () => {
-            const got = await fetch(folder + '/' + people + '.webp?v=' + version);
-            if (!got.ok) throw new Error(folder + '/' + people + '.webp: ' + got.status);
-            const img = await createImageBitmap(await got.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+            const img = await createImageBitmap(await file(folder + '/' + people + '.webp?v=' + version), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
             if (!gl.isTexture(t)) return;
             gl.bindTexture(gl.TEXTURE_2D, t);
             const flip = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL), pre = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL);

@@ -12,7 +12,7 @@ const { createMatch, Realm } = require('../tools/bench/realm.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 
-function workerRealm() {
+function workerRealm(own = {}) {
     const blobs = new Map(), out = [], spawned = [];
     const ctx = vm.createContext({
         console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
@@ -29,6 +29,7 @@ function workerRealm() {
         // A browser worker may start workers of its own; one that ticked the game
         // would move the world between messages.
         Worker: class { constructor(url) { spawned.push(url); } terminate() {} },
+        ...own,
     });
     ctx.self = ctx;
     ctx.importScripts = (...urls) => urls.forEach(u => vm.runInContext(blobs.get(u), ctx, { filename: u }));
@@ -88,6 +89,23 @@ test('the worker certifies a recording made under the rules it runs, and draws t
     // The rules' maximum health rides with each one (b1143): the stage's own entity keeps
     // the maximum of the age it was first seen in.
     for (const e of own.units.concat(own.buildings)) assert.ok(e.maxHealth > 0 && e.health <= e.maxHealth, JSON.stringify(e));
+});
+
+// A busy computer stalls between any two lines, and the arena's start runs the game's own
+// frame loop, which plays the real time that has passed. Seen on 28 December 2026 in a full
+// test run: "input 1 is at step 0, behind the world (3)", a match called diverged that was not.
+test('however slow the computer is at the start, the replay begins at the first step', async () => {
+    const { recs, final, step } = await recording();
+    let now = 1000;
+    const read = () => (now += 200);        // a fifth of a second goes by at every look at the clock
+    const w = workerRealm({ performance: { now: read }, Date: class extends Date { static now() { return read(); } } });
+    const ready = await w.send({ type: 'init', urls: {}, recs });
+    assert.equal(ready.type, 'ready', ready.problem);
+    assert.equal(vm.runInContext('game.clock.stepNo', w.ctx), 0, 'nothing has moved the world yet');
+    const end = await w.send({ type: 'to', step });
+    assert.deepEqual([end.ok, end.problem, end.step], [true, null, step]);
+    assert.equal(vm.runInContext('game.stateHash()', w.ctx), final, 'the recorded match');
+    assert.equal(vm.runInContext("Object.hasOwn(game, 'tick')", w.ctx), false, 'and the game is its own again');
 });
 
 test('the worker refuses a recording made under other rules, and names a divergence', async () => {

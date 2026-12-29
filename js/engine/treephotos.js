@@ -340,17 +340,23 @@
     const newer = (src, fragment) => '#version 300 es\n' + (fragment ? 'precision highp float;\nout vec4 pixel_;\n#define gl_FragColor pixel_\n#define varying in\n#define texture2D texture\n'
         : '#define attribute in\n#define varying out\n#define texture2D texture\n') + src.replace(/\bpatch\b/g, 'patch_');   // (a word it keeps for itself)
 
+    // The five programs, each as [vertex, fragment]: also for whoever has them made ahead
+    // of time (the renderer, when a lost graphics card is back).
+    T.sources = prefix => [
+        [newer(prefix + vertex()), newer(prefix + T.fragment(), true)],
+        [prefix + shadowVertex(), shadowFragment],
+        [takeVertex, takeFragment],
+        [halfVertex, halfFragment],
+        [halfVertex, fillFragment]
+    ];
+
     // For a renderer: its programs, and the sheet of the land it shows. partsOf(kind, variant)
     // gives a tree's parts at the origin: [{ mesh, tex, tint, model, leaf }].
     T.create = (gl, prefix) => {
         if (!T.supported(gl)) return null;
         let prog, shadow, take, half, fill;
         try {
-            prog = GLCore.compileProgram(gl, newer(prefix + vertex()), newer(prefix + T.fragment(), true));
-            shadow = GLCore.compileProgram(gl, prefix + shadowVertex(), shadowFragment);
-            take = GLCore.compileProgram(gl, takeVertex, takeFragment);
-            half = GLCore.compileProgram(gl, halfVertex, halfFragment);
-            fill = GLCore.compileProgram(gl, halfVertex, fillFragment);
+            [prog, shadow, take, half, fill] = T.sources(prefix).map(([v, f]) => GLCore.compileProgram(gl, v, f));
         } catch (e) { console.warn('[trees] no photographs on this machine:', e.message); return null; }
         const barrel = GLCore.createMeshBuffers(gl, T.barrel());
         const quad = GLCore.createMeshBuffers(gl, { positions: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], normals: new Array(12).fill(0), uvs: new Array(8).fill(0), indices: [0, 1, 2, 0, 2, 3] });

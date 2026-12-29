@@ -111,6 +111,10 @@ async function init({ urls, recs, base = null, sha256 = null, indexAhead = false
     // a timer worker (Game.initBackgroundDriver), which here would step the world between
     // messages; it is marked as already tried, so it is never started.
     game._bgDriverTried = true;
+    // Nor its own frame loop, which the start below sets going: it plays the real time that
+    // has passed, and on a busy computer the world was some steps ahead before the replay
+    // had it, and the match was called diverged. Its own again once the frames are off.
+    game.tick = () => {};
     const units = [], buildings = [];
     const drop = (list, e) => { const i = list.indexOf(e); if (i >= 0) list.splice(i, 1); };
     let frames = 0;
@@ -146,6 +150,7 @@ async function init({ urls, recs, base = null, sha256 = null, indexAhead = false
     // The world moves only when asked: no frames drive it from here on.
     rafQueue.length = 0;
     self.requestAnimationFrame = () => 0;
+    delete game.tick;
     replay = new WarResim.Replay(game, header, inputs, ms => game.advanceSim(ms));
     fixed.add(inputs); fixed.add(header);
     if (!replay.ok) return { type: 'error', problem: replay.problem };
