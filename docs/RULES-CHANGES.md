@@ -6,6 +6,17 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1559: the Persian buildings after their cards, and lamps for the buildings that stayed dark (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **The Persians' 32 buildings are drawn after their cards**, in all four ages: tents and straw domes with a woven band,
+  then brick with stepped battlements, bands of rosettes, domes in the seat's colour and a griffin over the gate. Fires
+  burn in the temple and, taller, in the great bowl on top of the fire temple.
+- **Some buildings had no light at night.** The game lights the lamp on the left of a door, and a few buildings have only
+  one on the right or in the middle: the Greeks' archery range, Bronze Age barracks and tower, and some of the newer
+  peoples'. That one is lit now.
+
 ## Build 1558: the Maya buildings after their cards, and sun on the seats of the Colosseum (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

@@ -182,7 +182,7 @@
 
     H.DESIGNS = {}; H.PROPS = {}; H.YARDS = {}; H.made = new Map(); const design = key => H.DESIGNS[key] || H.PROPS[key];
     // people/type/age -> what is built for it: { solid, glass }, each once and for all.
-    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); H.made.set(key, { lamps: K.lamps, fires: K.fires, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
+    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); if (K.lamps[1] && !K.lamps[-1]) K.lamps = { '-1': K.lamps[1] }; /* the game asks for the left one, and for a second only at a town center */ H.made.set(key, { lamps: K.lamps, fires: K.fires, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
     H.shade = key => { const m = H.get(key); if (!m.shade) { const d = design(key), K = H.kit(key.split('/')[0], d.f, true); d.build(K); m.shade = { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }; } return m.shade; };
     if (window.EngineMesh) { window.EngineMesh.cardHouse = key => H.get(key).solid; window.EngineMesh.cardGlass = key => H.get(key).glass; window.EngineMesh.cardShade = H.shade; }
     H.has = (people, type, age) => !!H.DESIGNS[people + '/' + type + '/' + age];
@@ -194,7 +194,7 @@
     // flag and badge keep the player's colour, and so does the paint where two seats share a people.
     H.DYES = { egyptian: [0xffd700, 0x3257b4] };
     H.dye = (civ, color) => H.DYES[civ] && H.DYES[civ][0] === color ? H.DYES[civ][1] : color;
-    H.VERSION = 1558;
+    H.VERSION = 1559;
     H.add = (key, f, build, o = {}) => { H.DESIGNS[key] = { f, build, o }; };
     // What stands in the yards (jars, a stall, a rack of spears), in the house card's pixels: people/+name. H.YARDS says what stands where.
     H.prop = (key, build) => { H.PROPS[key] = { f: 1, build, o: {} }; };

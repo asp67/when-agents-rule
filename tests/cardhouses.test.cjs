@@ -7,14 +7,14 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const index = read('index.html'), at = n => index.indexOf('js/engine/' + n + '.js?');
 // A new people adds its file here, its wonder and its fires below.
-const CARDS = ['housesheets', 'cardhouses', 'cardearly', 'cardparts', 'cardromans', 'cardgreeks', 'cardegyptians', 'cardmaya'];
+const CARDS = ['housesheets', 'cardhouses', 'cardearly', 'cardparts', 'cardromans', 'cardgreeks', 'cardegyptians', 'cardmaya', 'cardpersians'];
 const FILES = ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'fx', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', ...CARDS];
 const scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
 for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js']) vm.runInContext(read(f), scope, { filename: f });
 for (const f of FILES) vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f });
 const { CardHouse: H, CardHouseSheets: S, EngineBuildings: B, EngineMesh: M, EngineFx: X } = scope, KEYS = Object.keys(H.DESIGNS), PEOPLES = [...new Set(KEYS.map(k => k.split('/')[0]))];
-const AGES = ['stone', 'neolithic', 'bronze', 'iron'], WONDER = { roman: 'colosseum', greek: 'akropolis', egyptian: 'pyramid', maya: 'el_castillo' }, OPENS = { stone: ['house', 'town_center', 'barracks', 'tower', 'farm'], neolithic: ['archery_range', 'academy', 'stable'], bronze: ['temple'], iron: [] };
-const FIRES = { 'roman/temple/iron': 2, 'greek/temple/iron': 2, 'egyptian/temple/iron': 2 };   // on no other building of the Iron Age
+const AGES = ['stone', 'neolithic', 'bronze', 'iron'], WONDER = { roman: 'colosseum', greek: 'akropolis', egyptian: 'pyramid', maya: 'el_castillo', persian: 'firetemple' }, OPENS = { stone: ['house', 'town_center', 'barracks', 'tower', 'farm'], neolithic: ['archery_range', 'academy', 'stable'], bronze: ['temple'], iron: [] };
+const FIRES = { 'roman/temple/iron': 2, 'greek/temple/iron': 2, 'egyptian/temple/iron': 2, 'persian/temple/iron': 1, 'persian/firetemple/iron': 4 };   // on no other building of the Iron Age
 const lacks = (people, type) => people === 'maya' && type === 'stable';   // no horses in their land
 const wonder = key => { const [p, type] = key.split('/'); return WONDER[p] === type; };
 const extent = (P, k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } return [lo, hi]; };
@@ -132,7 +132,7 @@ test('the game draws them: one batch for the building, one for its panes, the se
 });
 
 test('lamps hang where there is iron and glass for them: from the end of the Bronze Age on, before the wall', () => {
-    for (const key of KEYS) { const [, type, age] = key.split('/'), l = Object.values(H.get(key).lamps);
+    for (const key of KEYS) { const [, type, age] = key.split('/'), l = Object.values(H.get(key).lamps); if (l.length) assert.ok(H.get(key).lamps[-1], key + ': its one lamp hangs where the game does not light it');
         if (age === 'stone' || age === 'neolithic') assert.equal(l.length, 0, key); else if (type !== 'farm' && !wonder(key)) assert.ok(l.length >= 1 && l.length <= 2, key + ': ' + l.length);
         // A wonder's lamps stand on posts of their own before it, so it only says that it wants them.
         if (!wonder(key)) for (const p of l) assert.ok([p.x, p.y, p.z].every(Number.isFinite) && p.y > .4 && p.y < 6, key); }
@@ -153,14 +153,14 @@ test('no plain shape stands between the sun and its own building', () => {
 test('the temples\' fires are the game\'s own, each on coals in its bowl, and the shadow has none', () => {
     for (const key of KEYS.filter(k => k.endsWith('/iron'))) assert.equal(H.get(key).fires.length, FIRES[key] || 0, key);
     for (const key of KEYS) { const { fires, solid: { positions: P } } = H.get(key), body = B.parts(key.split('/')[1], { age: key.split('/')[2], civ: key.split('/')[0] }).find(p => p.kind === 'cardHouse'); assert.equal(body.fires, fires, key); if (!/temple/.test(key)) assert.equal(fires.length, 0, key);
-        for (const [x, y, z, size] of fires) { assert.ok(size > .5 && size < 2, key); let bed = 0; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - x, P[i + 2] - z) < .45 && Math.abs(P[i + 1] - y) < .3) bed++; assert.ok(bed > 20, key + ': a fire in the air'); assert.ok(y > .5 && y <= extent(P, 1)[1] + .1, key); } }
+        for (const [x, y, z, size] of fires) { assert.ok(size > .5 && size < (wonder(key) ? 6 : 2), key); let bed = 0; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - x, P[i + 2] - z) < .45 && Math.abs(P[i + 1] - y) < .3) bed++; assert.ok(bed > 20, key + ': a fire in the air'); assert.ok(y > .5 && y <= extent(P, 1)[1] + .1, key); } }
     for (const p of PEOPLES) { const { W, H: h, at } = S[p], r = at.flame; if (!r) continue; for (const key of KEYS.filter(k => k.startsWith(p + '/'))) { const U = H.get(key).solid.uvs; for (let i = 0; i < U.length; i += 2) { const x = U[i] * W, y = U[i + 1] * h; assert.ok(!(x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]), key + ': a painted flame'); } } }
 });
 
 test('a building of tiles and stones comes apart along them, and nothing of it is lost', () => {
     const area = t => { let a = 0; for (let i = 0; i < t.length; i += 24) { const u = [0, 1, 2].map(k => t[i + 8 + k] - t[i + k]), v = [0, 1, 2].map(k => t[i + 16 + k] - t[i + k]); a += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return a; };
     const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    for (const key of ['roman/house/stone', 'roman/barracks/bronze', 'roman/town_center/iron', 'roman/colosseum/iron', 'greek/academy/neolithic', 'greek/town_center/bronze', 'greek/akropolis/iron', 'egyptian/house/neolithic', 'egyptian/temple/bronze', 'egyptian/pyramid/iron', 'maya/academy/neolithic', 'maya/barracks/bronze', 'maya/el_castillo/iron']) {
+    for (const key of ['roman/house/stone', 'roman/barracks/bronze', 'roman/town_center/iron', 'roman/colosseum/iron', 'greek/academy/neolithic', 'greek/town_center/bronze', 'greek/akropolis/iron', 'egyptian/house/neolithic', 'egyptian/temple/bronze', 'egyptian/pyramid/iron', 'maya/academy/neolithic', 'maya/barracks/bronze', 'maya/el_castillo/iron', 'persian/house/stone', 'persian/town_center/bronze', 'persian/firetemple/iron']) {
         const tris = X.looseTriangles(M.cardHouse(key), ONE), lumps = X.crumble(tris, 7); assert.ok(lumps.length >= 12 && lumps.length <= X.CRUMBLE.most, key + ': ' + lumps.length);
         assert.equal(lumps.reduce((n, l) => n + l.length, 0), tris.length); assert.ok(Math.abs(lumps.reduce((n, l) => n + area(l), 0) - area(tris)) < 1e-6 * area(tris) + 1e-6);
         const [civ, type, age] = key.split('/'), run = seed => X.collapse(B.parts(type, { age, civ }), seed, (kind, args) => M[kind](...args)), a = run(9), b = run(9);
