@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1557: the obelisks are laid in stone (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- The obelisks of the pyramid and the academy, and the pyramid's door posts, each wore one stone drawn out over their
+  whole height, which looked like wood. They are laid in courses now.
+
 ## Build 1556: the Egyptian buildings after their cards (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
