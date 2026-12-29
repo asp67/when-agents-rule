@@ -155,7 +155,9 @@ function classifyArchetype(scores, subFacets = {}) {
     if (eng >= 55 && load >= 60 && val < 55) return 'Strained Engagement (Grinding)';
     if (load >= 55 && eng < 45 && ag >= 50 && val < 50) return 'Frustrated Stalemate / Grinding';
     if (eng < 45 && load < 50) return 'Detached / Under-Challenged';
-    if (eng < 45 && load >= 50) return 'Disengaged Friction';
+    // Friction takes a seat that did not like it: without the last condition (until b1568) two
+    // seats that had enjoyed their match were filed here.
+    if (eng < 45 && load >= 50 && val < 50) return 'Disengaged Friction';
     return 'Balanced / Mixed';
 }
 

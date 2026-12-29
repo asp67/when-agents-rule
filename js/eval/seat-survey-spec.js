@@ -502,7 +502,7 @@ function renderQ1Prompt({ scope = 'match', seatMode = 'mcp', matchId = '<match-o
         `    "seat_mode": "${seatMode}",`,
         '    "civilization": "<civ id or comma list for series>",',
         `    "outcome": "${isSeries ? 'series_won | series_tied | series_lost' : 'won | lost | defeated'}",${seriesMetaLine}`,
-        '    "helper_artifacts_used": ["none | playbook | state_parser_script | notes"],',
+        '    "helper_artifacts_used": ["none | playbook | state_parser_script | order_giving_script | notes"],',
         '    "estimated_compactions": 0,',
         '    "recall_confidence": { "early": 4, "mid": 4, "late": 5 }',
         '  },',

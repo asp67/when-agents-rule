@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1568: two entries in the seats' questionnaire (30 December 2026)
+
+**No rule, prompt or model-facing text of a match changed, and the rules fingerprint is the same.** The questionnaire is asked after a match; its rated questions and its version stay as they are.
+
+- "Helper artifacts used" had no entry for a script that gives orders. A seat that played more than half its turns with one could only call it a state parser. There is now `order_giving_script`.
+- The report filed a seat under "Disengaged Friction" for a heavy load and little engagement, whether it had enjoyed the match or not. It now takes a seat whose tone was negative; the others count as "Balanced / Mixed". Older answers are sorted anew when a report is made.
+
 ## Build 1567: a node that ran out, and a hoard that counted as an army (30 December 2026)
 
 **What a model reads changes, and so does the prompt: the version is now `agents-rule-v120`, and the score has a new scale, `v4.4`. Do not pool matches from before and after.** No unit behaves differently: the rules hash stays, so older matches still replay, while the harness hash moves.

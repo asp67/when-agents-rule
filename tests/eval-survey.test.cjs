@@ -478,6 +478,18 @@ test('pilot regression: minor JSON key typo repair, prose-only Q1a skip, negated
     assert.equal(scored.archetype, 'Strained Mastery / Rollercoaster');
 });
 
+test('a seat that enjoyed the match is not filed under friction', () => {
+    const type = (affective_valence) => Engine._internals.classifyArchetype({
+        engagement_flow: 40, cognitive_load: 60, agency_competence: 55, affective_valence
+    });
+    assert.equal(type(72), 'Balanced / Mixed');
+    assert.equal(type(61), 'Balanced / Mixed');
+    assert.equal(type(49), 'Frustrated Stalemate / Grinding');
+    assert.equal(Engine._internals.classifyArchetype({
+        engagement_flow: 40, cognitive_load: 52, agency_competence: 55, affective_valence: 30
+    }), 'Disengaged Friction');
+});
+
 test('MCP prompts instruct collision-safe file output while Library prompts do not; series telemetry pools multiple transcripts', () => {
     const mcpQ1 = Spec.renderQ1Prompt({ scope: 'series', seatMode: 'mcp' });
     const mcpQ2 = Spec.renderQ2Prompt({ scope: 'series', seatMode: 'mcp' });
