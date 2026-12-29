@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1560: the Yamato buildings after their cards (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **The Yamato's 32 buildings are drawn after their cards**, in all four ages: tents and round straw houses, then houses
+  on stilts and the first tiles, then swept roofs of grey tiles with gilt ends, paper windows that glow in the evening,
+  gates in the seat's colour and the two foxes before the Great Shrine. Rice stands between channels of water.
+
 ## Build 1559: the Persian buildings after their cards, and lamps for the buildings that stayed dark (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
