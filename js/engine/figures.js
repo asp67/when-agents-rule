@@ -21,7 +21,7 @@
     E.of = (civ, unit, age) => { const key = civ + '/' + unit; return E.off || !WHO[key] ? null : age && WHO[key + '@' + age] ? key + '@' + age : key; };
 
     // ---- the meshes ------------------------------------------------------------------------
-    const once = (key, make) => { let m = made.get(key); if (!m) made.set(key, m = make()); return m; };
+    const once = (key, make) => { let m = made.get(key); if (m === undefined) made.set(key, m = make()); return m; };      // a no is an answer too: asked anew each time, it cost 2.6 ms a man and frame
     const peopleOf = key => key.split('/')[0];
     const onSheet = (key, n, t) => { const A = F.SHEETS[peopleOf(key)], [x, y, w, h] = A.rects[n]; return [(x + t[0] * w) / A.W, (y + t[1] * h) / A.H]; };
     // Helmet to helmet as tall as the units they stand among: without this the men on foot were an
@@ -47,15 +47,23 @@
     // smaller still, or the men without one had the biggest heads of all.
     // Where the flame of a worker's lantern burns, on his body: the lantern itself is part of the figure.
     E.lantern = key => { const p = CardWear.LAMP, d = F.MAN.shift(p, WHO[key]), k = S * E.size(key); return [(p[0] + d[0]) * k, CardWear.FLAME * k, (p[2] + d[2]) * k]; };
+    // Where the Maya scout's parrot sits: on the shoulder of the arm that carries nothing. What it is and
+    // how it flies is in units.js; it was made for the old shoulder, one third lower down and on the other side.
+    E.perch = key => !WHO[key]?.parrot ? null : once(key + 'perch', () => { const k = S * size(key); return { seat: E.PERCH.map(x => x * k), side: 1 }; }); E.PERCH = [62, 183, -4];
     // So does a headcloth, wide as it is on the shoulders.
     E.HEAD = .782; E.BARE = .68; E.CLOTH = .727;      // 8 % smaller since build 1540
     // q: how fine. 1 close up, .5 at playing height, .34 on the whole map.
+    // An archer with beard and scarf: the scarf goes round with his head when he turns his side to the target,
+    // or the beard would sink into the wide side of it.
+    // (And what grows beside the ears stays on the skull; only the beard below goes with the jaw.)
+    const scarfed = key => /^bow/.test(WHO[key].held) && !!(WHO[key].scarf || WHO[key].mantle) && full(key);
     const figure = (key, q) => once(key + q, () => {
         const P = [], N = [], T = [], X = [], names = [];
         const wear = WHO[key], [sy, sz] = F.seatOf(wear), neck = [0, (wear.scarf ? 166 : 156) + sy, sz], k = F.bare(wear) ? E.BARE : wear.nemes || wear.hood ? E.CLOTH : E.HEAD, down = wear.mount ? F.RIDER.neck - 168 : 0;
         const fit = g => F.HEADED.includes(g.bone) ? { P: g.P.map(p => p.map((x, i) => neck[i] + (x - neck[i]) * k + (i === 1 ? down : 0))), NN: g.NN } : !wear.mount ? F.MAN.trim(g, wear) : !g.bones && /^(body|arm)/.test(g.bone) ? F.RIDER.trim(g.P, g.NN, g.bone, F.seatOf(wear)) : g;
         for (const g of F.build(q, key)) { if (/^(calm\d|fight)$/.test(g.bone)) continue; const o = P.length, s = fit(g);     // one face; which, the shader says (E.face)
-            P.push(...s.P); N.push(...s.NN); T.push(...g.T.map(t => onSheet(key, g.chart || g.name, t))); for (const t of g.I) X.push(t.map(i => i + o)); for (let i = 0; i < g.P.length; i++) names.push(g.bones ? g.bones[i] : g.bone === 'calm' ? 'head' : g.bone); }
+            const neckwear = scarfed(key) && g.bone === 'body' && /^(scarf|mantle|collar|fur|clasp|yoke|pelt)/.test(g.name);
+            P.push(...s.P); N.push(...s.NN); T.push(...g.T.map(t => onSheet(key, g.chart || g.name, t))); for (const t of g.I) X.push(t.map(i => i + o)); for (let i = 0; i < g.P.length; i++) names.push(g.bones ? g.bones[i] : g.bone === 'jaw' && g.P[i][1] > 187 && Math.abs(g.P[i][0]) > 1.1 * g.P[i][2] ? 'head' : neckwear ? 'scarf' : g.bone === 'calm' ? 'head' : F.MAN.boneOf(g, i, wear.mount ? [sy, sz] : [0, 0])); }
         return pack(key, P, N, T, X, { names });
     });
     // The cape, with the gilt ring round the badge lying on the cloth and bending with it.
@@ -124,22 +132,31 @@
         const s = Math.max(0, -Math.sin(q)), lift = s * s;
         return [reach * Math.cos(q), up * lift, -tip * Math.cos(q) * lift * 2.2];
     };
-    // An arm is a stub without an elbow: turned at the shoulder till it points at the thing it
-    // takes hold of, and if that is a little too far, it stretches and the shoulder comes along.
-    const reach = (m3, side, to, SHOULDER = FOOT.shoulder, HAND = FOOT.hand) => {
-        const s = [SHOULDER[0] * side, SHOULDER[1], SHOULDER[2]], a = F.norm([HAND[0] * side - s[0], HAND[1] - s[1], HAND[2] - s[2]]), d = to.map((x, i) => x - s[i]), b = F.norm(d), v = F.cross(a, b), c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / Math.max(.05, 1 + c), l = Math.hypot(HAND[0] - SHOULDER[0], HAND[1] - SHOULDER[1], HAND[2] - SHOULDER[2]);
-        const m = m3.translation(0, 0, 0), [x, y, z] = v;
-        m[0] = c + x * x * k; m[1] = x * y * k + z; m[2] = x * z * k - y; m[4] = x * y * k - z; m[5] = c + y * y * k; m[6] = y * z * k + x; m[8] = x * z * k + y; m[9] = y * z * k - x; m[10] = c + z * z * k;
-        const e = cl(Math.hypot(...d) / l, .9, 1.35) - 1;     // it may be a little longer or shorter than it hangs
-        for (const [i, n] of [[0, a[0]], [4, a[1]], [8, a[2]]]) for (let r = 0; r < 3; r++) m[i + r] += e * n * b[r];
-        const o = [0, 1, 2].map(i => to[i] - b[i] * l * (1 + e) - (m[i] * s[0] + m[4 + i] * s[1] + m[8 + i] * s[2]));
-        m[12] = o[0] * S; m[13] = o[1] * S; m[14] = o[2] * S;
-        return m;
+    // An arm goes from the shoulder to the place its hand is to be at, the elbow on the side of `pole`; the nearer
+    // the hand, the more it is bent. If the place is out of reach, the arm gets a little longer and the
+    // shoulder comes along. Neither sleeve nor hand twists: each turns the shortest way.
+    const turnTo = (m3, a, b) => { const v = F.cross(a, b), c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / Math.max(.05, 1 + c), [x, y, z] = v, m = m3.translation(0, 0, 0);
+        m[0] = c + x * x * k; m[1] = x * y * k + z; m[2] = x * z * k - y; m[4] = x * y * k - z; m[5] = c + y * y * k; m[6] = y * z * k + x; m[8] = x * z * k + y; m[9] = y * z * k - x; m[10] = c + z * z * k; return m; };
+    const limb = (m3, side, to, pole, { shoulder, hand, elbow: a }, roll = [0, 0, 0]) => {      // roll: how far the shoulder itself comes round
+        const s = [shoulder[0] * side, shoulder[1], shoulder[2]], rest = [hand[0] * side - s[0], hand[1] - s[1], hand[2] - s[2]], n = F.norm(rest), L = Math.hypot(...rest), b = L - a, root = s.map((x, i) => x + roll[i]), all = to.map((x, i) => x - root[i]), D = Math.max(Math.abs(a - b) + 4, Math.hypot(...all)), dir = F.norm(all), e = cl(D / L, 1, 1.3);
+        const ca = D >= L ? 1 : cl((a * a + D * D - b * b) / (2 * a * D), -1, 1), sa = Math.sqrt(1 - ca * ca), q = pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2], h = F.norm(pole.map((x, i) => x - q * dir[i])), u = dir.map((x, i) => x * ca + h[i] * sa);
+        const from = D >= L ? to.map((x, i) => x - dir[i] * L * e) : root, E_ = from.map((x, i) => x + u[i] * a * e), f = F.norm(to.map((x, i) => x - E_[i]));
+        const put = (m, pivot, at) => { for (let r = 0; r < 3; r++) m[12 + r] = (at[r] - (m[r] * pivot[0] + m[4 + r] * pivot[1] + m[8 + r] * pivot[2])) * S; return m; };
+        const up = turnTo(m3, n, u), fore = m3.multiply(turnTo(m3, u, f), up); if (e > 1) for (const [m, w] of [[up, u], [fore, f]]) for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m[4 * c + r] += (e - 1) * n[c] * w[r];
+        return [put(up, s, from), put(fore, s.map((x, i) => x + n[i] * a), E_)];
     };
+    const REST = .95;      // how much of his reach a hanging or lifted arm takes: the elbow is lightly bent
     // o: as EngineUnits.pose has them. cape: how the cloth hangs, as units.js made it.
-    const CLUBS = { sword: 0, khopesh: 0, club: 1, axe: 1, hammer: 1 };          // how heavy it swings
+    // The shot, about the line from him to his target: how far he turns his side to it, how far to the right of it
+    // the arrow lies, how far out the bow hand is and how high, how far the string comes back.
+    // The bow arm is stretched out as high as the shoulder and the other hand comes to the cheek: with the
+    // slim arms of build 1534 the bow stood before his belly (asp67, 29 December 2026, with two photographs).
+    E.SHOT = { turn: 1.7, palm: 12, cant: .10, off: 57, far: 99, y: 174, pull: 95 };
+    const CLUBS = { sword: 0, khopesh: 0, katana: 0, throwaxe: 0, club: 1, macuahuitl: 1, axe: 1, waraxe: 1, hammer: 1 };          // how heavy it swings
+    const full = key => once(key + 'full', () => F.build(.34, key).some(g => g.bone === 'jaw'));      // who has a beard that closes over his mouth
+    E.JAW = 12 * PI / 180; E.FAN = .5; E.AIM = 0; E.LEAN = 14;      // the beard goes down and out over the scarf, not into it; farther where he turns his shoulder to the enemy
     const onFoot = (key, m3, t, ph, o, cape) => {
-        const wear = WHO[key], { shoulder: SHOULDER, hand: HAND, neck: NECK } = wear.mount ? F.RIDER : FOOT, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow', prays = held.startsWith('staff'), works = o.anim === 'harvest', reaps = o.anim === 'farm' && held === 'axe';
+        const wear = WHO[key], MADE = wear.mount ? F.RIDER : FOOT, { shoulder: SHOULDER, hand: HAND, neck: NECK } = MADE, held = wear.held, bow = held.startsWith('bow'), shoots = bow || held === 'crossbow', prays = held.startsWith('staff'), works = o.anim === 'harvest', reaps = o.anim === 'farm' && held === 'axe';
         const m = {}, w = wear.mount ? 0 : o.stepWeight ?? 0, gait = cl(o.gait ?? 0, 0, 2), g = gait / 2, jog = Math.min(1, gait), c = cl(o.charge || 0) * (wear.mount ? 1 : w), A = o.ready ?? (o.strike != null ? 1 : 0), st = o.strike != null ? ((o.strike % 1) + 1) % 1 : A > .01 ? .42 : null, b = o.beat ?? ((o.stride || 0) * 1.7 + ph);
         // One foot at its beat [along, up, tip of the toes], and how high it all carries him, late or not.
         const path = q => jog > 0 ? EngineUnits.footPath(q + PI / 2, Math.max(1, gait)) : null;
@@ -157,7 +174,7 @@
         // The arms go with the feet, each forward with the foot of the other side: taken from where the
         // feet are, so that at no gait they can fall out of step. From side to side he hardly moves: leaning over the
         // foot he stands on, on legs as short as these, was the waddle of a dwarf (asp67, build 1533).
-        const fR = foot(b), fL = foot(b + PI), sway = Math.sin(b), arms = w > 0 ? cl((fL[0] - fR[0]) / (2 * w * mix(21, mix(32, 39, cl(gait - 1)), jog)), -1, 1) : 0, turn = bow ? 1.32 : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = reaps ? mix(-.30, .26, cut) : mix(.028, .06, jog) * w * arms + draw * .20 - hit * .16 + side, lean = reaps ? .56 + .05 * cut - .06 * over : w * mix(.03, .17, g) + c * .12 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
+        const fR = foot(b), fL = foot(b + PI), sway = Math.sin(b), arms = w > 0 ? cl((fL[0] - fR[0]) / (2 * w * mix(21, mix(32, 39, cl(gait - 1)), jog)), -1, 1) : 0, turn = bow ? E.SHOT.turn : 1.2, side = aims ? -turn * A : 0, roll = .006 * w * sway, yaw = reaps ? mix(-.30, .26, cut) : mix(.028, .06, jog) * w * arms + draw * .20 - hit * .16 + side, lean = reaps ? .56 + .05 * cut - .06 * over : w * mix(.03, .17, g) + c * .12 + hit * .20 - draw * .10 - kick * .05 + (o.sit || 0);
         // The trunk rides on one shallow wave a step; the head, heavy and on no neck, comes after
         // it and makes good most of it: it floats.
         // A quick turn is a hop on the spot, and the eyes are there before the body is.
@@ -168,15 +185,23 @@
         const into = p => { const b = body, d = p.map((x, i) => x - b[12 + i] / S); return [0, 1, 2].map(i => b[4 * i] * d[0] + b[4 * i + 1] * d[1] + b[4 * i + 2] * d[2]); };
         // Everybody carries his head in his own way, and now and then looks to a side; not in a fight.
         const look = (1 - A) * (1 - c);
-        m.head = X(body, X(at(0, -mix(.62, .85, jog) * rise(mix(.7, .25, jog)), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : reaps ? .62 : .66)))), 0, NECK, 0)));
+        m.head = X(body, X(at(-Math.sin(turn) * E.LEAN * A * (aims ? 1 : 0), -mix(.62, .85, jog) * rise(mix(.7, .25, jog)), 0), about(X(m3.rotationY(ahead - yaw * mix(.85, .94, A) + .05 * Math.sin(t * .7 + ph * 3) * (1 - w) + look * (.06 * Math.sin(ph * 5.1) + .24 * Math.sin(t * .6 + ph * 9) ** 3)), X(m3.rotationZ(-roll * .70 + .022 * Math.sin(t * .95 + ph) * (1 - w) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : reaps ? .62 : .66)))), 0, NECK, 0)));
+        if (scarfed(key)) m.scarf = X(body, X(at(-Math.sin(turn) * E.LEAN * A * (aims ? 1 : 0), 0, 0), m3.rotationY(aims ? -side * .92 : 0)));
+        // As he grows grim he opens his mouth, and the beard goes down with his jaw.
+        if (full(key)) { const [sy, sz] = F.seatOf(wear), k = F.bare(wear) ? E.BARE : wear.nemes || wear.hood ? E.CLOTH : E.HEAD, ny = (wear.scarf ? 166 : 156) + sy; grim = cl(o.mood || 0), drop = m3.rotationX(E.JAW * grim); for (let i = 0; i < 12; i += 4) drop[i + 2] -= (E.FAN + E.AIM * Math.abs(side)) * grim * drop[i + 1]; m.jaw = X(m.head, about(drop, 0, ny + (185 - ny) * k + (wear.mount ? F.RIDER.neck - 168 : 0), sz - 20 * k)); }
         if (!wear.mount) for (const [k, s, [z, y, tip]] of [['footR', -1, fR], ['footL', 1, fL]]) {
             // Walking he rolls over toe and heel; jogging the boot turns at the ankle, and whole of it leaves
             // the ground: long as it is for such steps, its toe would be dragged along.
             const long = mix(36, 0, jog), up = mix(9, 24, jog), dip = Math.max(0, up * Math.cos(tip) + 36 * Math.abs(Math.sin(tip)) - up) * jog;
-            m[k] = X(at(0, mix(y, dip + LIFT * y, jog) - bob / S + hop, z - s * 9 * (reaps ? 1.3 : A)), about(m3.rotationX(tip), F.MAN.foot * s, up, tip > 0 ? long : -long));
+            m[k] = X(at(0, mix(y, dip + LIFT * y, jog) - bob / S + hop, z - s * 9 * (reaps ? 1.3 : aims ? 0 : A)), about(m3.rotationX(tip), F.MAN.foot * s, up, tip > 0 ? long : -long));
+            // The hip does not turn far without the feet: to shoot he steps round with it, the foot at the bow first,
+            // and stands sideways to the target, that foot a little open to it (asp67, 29 December 2026).
+            if (aims) { const go = (1 - w) * (s > 0 ? sm(0, .6, A) : sm(.4, 1, A)), a = -turn * go, f = F.MAN.foot * s, wide = f * (1 + .12 * go);
+                m[k] = X(X(at(wide * Math.cos(a) - f, 7 * Math.sin(PI * go), -wide * Math.sin(a)), about(m3.rotationY(a * (s > 0 ? .68 : .92)), f, 0, 0)), m[k]); }
         }
         // What stands upright through his hand, brought to where the hand is and turned there.
-        const swing = mix(.08, .17, jog) * w * arms + .02 * breath, on = m => [0, 1, 2].map(i => (m[i] * -HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2]) + m[12 + i] / S);
+        const swing = mix(.08, .17, jog) * w * arms + .02 * breath, on = (m, s = -1) => [0, 1, 2].map(i => mix([SHOULDER[0] * s, SHOULDER[1], SHOULDER[2]][i], m[i] * s * HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2] + m[12 + i] / S, REST));
+        const arm_ = (s, to, pole = [.5 * s, -.6, -.8], roll) => { const [up, fore] = limb(m3, s, to, pole, MADE, roll), n = s > 0 ? 'L' : 'R'; m['arm' + n] = X(body, up); m['fore' + n] = X(body, fore); };
         const turnArm = (s, a, out) => about(X(m3.rotationZ(out), m3.rotationX(a)), SHOULDER[0] * s, SHOULDER[1], SHOULDER[2]);
         const hold = (to, R, slide = 0, s = 1) => X(at(...to), X(R, at(-GRIP[0] * s, -GRIP[1] - slide, -GRIP[2])));
         // the line of a shot, past his chest: how far before him, how far along it, how high
@@ -184,16 +209,16 @@
         const lvl = shoots || prays ? 0 : works ? 1 : Math.max(A, sm(.15, .8, c)), calm = 1 - A;
         if (held === 'pilum' || held === 'lance') {                              // carried upright, its point a little outwards, clear of the crest; levelled in a charge and for the thrust
             const arm = turnArm(-1, -mix((wear.mount ? 1.02 : .74) + swing, .55 - draw * .95 + hit * .75 + .06 * arms * calm, lvl), -.10 * lvl), h = on(arm);
-            m.armR = X(body, arm);
+            arm_(-1, on(arm));
             m.pilum = X(body, hold([h[0] - (1 - lvl) * 3, h[1], h[2] + (1 - lvl) * 14], X(m3.rotationY(lvl * -.03), X(m3.rotationZ(wear.mount ? 0 : .08 * (1 - lvl)), m3.rotationX(mix(.05 - swing * .5 - lean, 1.50 - lean * .8 - hit * .10, lvl)))), mix(wear.mount ? -18 : 0, 34, lvl)));
         } else if (prays) {                                                       // his staff walks along upright; healing, or cursing, he lifts it and the other hand
             const bless = o.anim === 'channel' ? 1 : 0, s = Math.sin(t * 2 + ph), arm = turnArm(-1, -mix(.62 + swing * .6, 1.32 + .07 * s, bless), mix(0, -.12, bless)), h = on(arm);
-            m.armR = X(body, arm);
+            arm_(-1, on(arm));
             m.pilum = X(body, hold([h[0] - 2, h[1], h[2] + 10], X(m3.rotationZ(.06), m3.rotationX(mix(.04 - swing * .5 - lean, .10 + .04 * s, bless))), mix(-6, 4, bless)));
-            m.armL = X(body, turnArm(1, -mix(.20 - (.16 + .22 * g) * w * arms * 1.4, 1.55 - .08 * s, bless), mix(.02, .22, bless)));
+            arm_(1, on(turnArm(1, -mix(.20 - (.16 + .22 * g) * w * arms * 1.4, 1.55 - .08 * s, bless), mix(.02, .22, bless)), 1));
         } else if (held === 'sling') {                                            // hangs open from the hand; whirls beside the head and lets go with the damage
             const [a, p] = st != null ? EngineUnits.slingAngles(st) : [0, 0], arm = turnArm(-1, mix(-(.30 + swing * 1.8), a * .95, A), mix(.03, -.10, A));
-            m.armR = X(body, arm);
+            arm_(-1, on(arm));
             m.held = X(body, hold(on(arm), X(m3.rotationZ(mix(.10, 0, A)), m3.rotationX(PI + mix(.25 * swing * 4 + .06 * breath - lean, p + (a > -1.3 ? 0 : .15), A)))));
         } else if (reaps) {
             // Bent over the crop, a stance wide: the sickle goes out to his right, over the ears, and comes
@@ -201,51 +226,57 @@
             const b = m.body, back = m3.translation(0, 0, 0), flat = m3.translation(0, 0, 0);
             for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { back[4 * j + i] = b[4 * i + j]; flat[4 * j + i] = i === (j + 1) % 3 ? 1 : 0; }      // back: out of his lean; flat: the sickle laid down, its handle forward, open to the left
             const right = into([mix(-84, 2, cut), 76 + 20 * over, mix(58, 86, cut) + 8 * over]), left = into([mix(50, 56, cut), mix(80, 94, cut), mix(86, 74, cut)]);
-            m.armR = X(body, reach(m3, -1, right)); m.armL = X(body, reach(m3, 1, left));
+            arm_(-1, right); arm_(1, left);
             m.sickle = X(body, hold(right, X(back, X(m3.rotationY(mix(-.95, .75, cut)), X(m3.rotationX(.26 - .3 * over), flat)))));
             m.sheaf = X(body, hold(left, X(back, X(m3.rotationZ(-.32 - .25 * cut), m3.rotationX(.45 - .25 * cut))), 0, -1));
         } else if (held in CLUBS) {    // hangs from the hand; goes up in a charge, over the shoulder, and comes down
             const heavy = CLUBS[held], up = 1.55 - .10 * A + draw * (.95 + .15 * heavy) - hit * .80 + .06 * arms * calm, arm = turnArm(-1, -mix(.42 + swing * 1.6, up, lvl), mix(.02, -.16, lvl));
-            m.armR = X(body, arm);
+            arm_(-1, on(arm));
             m.held = X(body, hold(on(arm), X(m3.rotationZ(mix(.20, -.10, lvl)), m3.rotationX(mix(2.35 - .30 * heavy + swing, .55 - draw * .95 + hit * 1.35, lvl)))));
         } else if (bow) {
             // At rest the bow stands in the left hand beside him, turned in, so that the string is on the
             // inner side of the arm and not in it. To shoot he turns his side to the
             // target, pushes the bow out along his chest, and the other hand takes the string back.
-            const out = along(60, 55, 139).map((x, i) => mix([69, 112 + 1.5 * breath, 42 - mix(5, 11, jog) * w * arms][i], x, A));
-            m.armL = X(body, reach(m3, 1, out));
-            const stand = hold(out, X(m3.rotationY(mix(2.3, turn, A)), X(m3.rotationZ(mix(-.06 - roll * .5, .10, A)), m3.rotationX(mix(-lean * .8 + .04, 0, A)))), 0, -1); m.bow = X(body, stand);
-            const nock = [stand[8], stand[9], stand[10]], rest = [0, 1, 2].map(i => stand[i] * -GRIP[0] + stand[4 + i] * GRIP[1] + stand[8 + i] * (GRIP[2] - F.BRACE) + stand[12 + i] / S), back = 52 * pull * A, N = rest.map((x, i) => x - nock[i] * back);
+            const out = along(E.SHOT.off, E.SHOT.far, E.SHOT.y).map((x, i) => mix([72, 109 + 1.5 * breath, 45 - mix(5, 11, jog) * w * arms][i], x, A));
+            const palm = along(E.SHOT.palm, 0, 0);      // behind the grip, not round it: so the string runs past his wrist
+            arm_(1, out.map((x, i) => x - palm[i] * A), [mix(.5, .1, A), -.8, mix(-.8, 0, A)]);
+            const stand = hold(out, X(m3.rotationY(mix(2.3, turn, A)), X(m3.rotationZ(mix(-.06 - roll * .5, E.SHOT.cant, A)), m3.rotationX(mix(-lean * .8 + .04, 0, A)))), 0, -1); m.bow = X(body, stand);
+            const nock = [stand[8], stand[9], stand[10]], rest = [0, 1, 2].map(i => stand[i] * -GRIP[0] + stand[4 + i] * GRIP[1] + stand[8 + i] * (GRIP[2] - F.BRACE) + stand[12 + i] / S), back = E.SHOT.pull * pull * A, N = rest.map((x, i) => x - nock[i] * back);
             m.nock = X(body, X(at(-nock[0] * back, -nock[1] * back, -nock[2] * back), stand));
             m.arrow = aims && st > .46 && A > .6 ? m.nock : m3.scaling(0, 0, 0);
             // to the string, or over the shoulder to the quiver
             const hang = turnArm(-1, -.18 - swing * 2.4 - .5 * g * w * (.4 + .6 * arms), .03);
-            m.armR = X(body, !aims ? hang : reach(m3, -1, N.map((x, i) => mix(mix(x, [-56, 178, -15][i], fetch), on(hang)[i], calm))));
+            arm_(-1, N.map((x, i) => mix(mix(x, [-56, 178, -15][i], fetch), on(hang)[i], aims ? calm : 1)), [mix(-.5, -1, A), mix(-.6, .1, A), mix(-.8, -.5, A)], [-4 * pull * A, 4 * pull * A, 20 * pull * A]);      // drawing, the shoulder comes round and the elbow goes back
         } else if (held === 'crossbow') {
             // Carried low and ready in both hands, as on the card's last view: the butt at his right hip, the nose
             // forward to his left and a little down, the bow lying nearly flat. (It lay straight across the belly
             // on its side, the bow upright: "The way the units carry the crossbow is odd", asp67, 29 December 2026.)
             // Its nose sways with the steps, so that each hand goes with the foot of the other side.
             // To shoot it comes up level, to span it the nose goes down.
-            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(50, 56, load), 14 - 5 * kick, mix(134, 110, load)).map((x, i) => mix([-28, 88 + breath, 67 + 2 * w * arms][i], x, A));
+            const load = !aims ? 0 : A * sm(.10, .24, st) * (1 - sm(.62, .80, st)), haul = !aims ? 0 : sm(.30, .56, st) * load, grip = along(mix(48, 56, load), mix(40, 22, load) - 5 * kick, mix(152, 112, load)).map((x, i) => mix([-28, 88 + breath, 67 + 2 * w * arms][i], x, A));
             const lie = hold(grip, X(m3.rotationY(mix(1.12 + .11 * w * arms, turn, A)), X(m3.rotationX(mix(.26, .85 * load - .05 * kick, A)), m3.rotationZ(-.50 * calm)))); m.held = X(body, lie);
             const p = (y, z) => [0, 1, 2].map(i => lie[i] * GRIP[0] + lie[4 + i] * (GRIP[1] + y) + lie[8 + i] * (GRIP[2] + z) + lie[12 + i] / S), shot = aims && st < .56 ? A * (1 - (st < .30 ? 0 : haul)) : 0;
             m.nock = X(m.held, at(0, 0, 34 * shot)); m.arrow = !aims || st > .60 || st < .02 ? m.held : m3.scaling(0, 0, 0);
             const back = p(-13, -14), string = p(11, mix(30, -8, haul)), grab = sm(.3, .7, load);
-            m.armR = X(body, reach(m3, -1, back.map((x, i) => mix(p(-13, -22)[i], mix(x, string[i], grab), A))));
-            m.armL = X(body, reach(m3, 1, p(-14, 24).map((x, i) => mix(p(-14, 42)[i], x, A))));
+            arm_(-1, back.map((x, i) => mix(p(-13, -22)[i], mix(x, string[i], grab), A)), [-.8, -.6, -.5]);
+            arm_(1, p(-14, 24).map((x, i) => mix(p(-14, 42)[i], x, A)), [.6, -1, 0]);
         }
         // The tools he has not in hand are there all the same, shrunk away in it.
-        if (held === 'axe') { const none = m3.scaling(0, 0, 0), at0 = p => X(at(...p), none); if (reaps) m.held = X(body, at0(on(turnArm(-1, -1, 0)))); else { m.sickle = X(m.armR, at0([-HAND[0], HAND[1], HAND[2]])); m.sheaf = X(body, at0([HAND[0], HAND[1], HAND[2]])); } }
+        if (held === 'axe') { const none = m3.scaling(0, 0, 0), at0 = p => X(at(...p), none); if (reaps) m.held = X(body, at0(on(turnArm(-1, -1, 0)))); else { m.sickle = X(m.foreR, at0([-HAND[0], HAND[1], HAND[2]])); m.sheaf = X(body, at0([HAND[0], HAND[1], HAND[2]])); } }
         const guard = lvl * .8;
+        // Who throws his axe has none in that hand till he has fetched the next; one more hangs from the other.
+        if (held === 'throwaxe') {
+            const arm = turnArm(1, -(.30 - (.16 + .22 * g) * w * arms * 1.6 + guard * .55 + .02 * breath), mix(.02, .10, guard)), h = on(arm, 1);
+            m.sheaf = X(body, hold(h, X(m3.rotationZ(-.16), m3.rotationX(2.25 - .5 * guard - swing)), 0, -1));
+            if (hits && A > .5 && st < .40) m.held = X(m.held, m3.scaling(0, 0, 0)); }
         if (reaps) { /* both hands are at it, above */ }
         else if (wear.shield) {                               // the shield arm
-            m.armL = X(body, turnArm(1, -(.42 - .05 * w * arms + guard * .22 + .02 * breath), 0));
-            m.shield = X(body, X(at(-guard * 5, 6 + guard * 5, guard * 6 - 2 * w * arms), about(X(m3.rotationY(-guard * .30), m3.rotationX(-lean * .6 + .025 * w * arms)), 78 + F.MAN.shield[0], 100, 60 + F.MAN.shield[2])));
+            const h = on(turnArm(1, -(.72 - .05 * w * arms + guard * .16 + .02 * breath), 0), 1); arm_(1, h, [1, -.6, -.5]);      // the shield before his hand
+            m.shield = X(body, X(at(h[0] - 70 - guard * 5, h[1] - 104, h[2] - 24), about(X(m3.rotationY(-guard * .30), m3.rotationX(-lean * .6 + .025 * w * arms)), 78 + F.MAN.shield[0], 100, 60 + F.MAN.shield[2])));
         } else if (prays) { /* both hands are at it, above */ }
         else if (wear.mount) {      // the reins: his hand stays over the pony's neck, whatever the rest of him does
-            const l = Math.max(0, lean), p = into([38 + 4 * l, 104 - 14 * l, 54 + 40 * l]); m.armL = X(body, reach(m3, 1, p, SHOULDER, HAND)); m.rein = X(body, at(p[0] - 38, p[1] - 104, p[2] - 54)); }
-        else if (!shoots) m.armL = X(body, turnArm(1, -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)));
+            const l = Math.max(0, lean), p = into([38 + 4 * l, 104 - 14 * l, 54 + 40 * l]); arm_(1, p); m.rein = X(body, at(p[0] - 38, p[1] - 104, p[2] - 54)); }
+        else if (!shoots) arm_(1, on(turnArm(1, -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath), mix(.02, .10, guard)), 1));
         if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = (F.CAPE.z + F.MAN.cape) * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
         return { mats: m, bob, pitch: 0 };
     };
@@ -378,5 +409,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1541;
+    E.VERSION = 1542;
 })();

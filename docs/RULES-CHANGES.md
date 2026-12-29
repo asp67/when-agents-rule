@@ -6,6 +6,25 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1542: all seven peoples after their cards, and archers with elbows (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures only:
+
+- **Greeks, Persians, Vikings, Maya and Yamato are drawn after their cards**, like the Romans and Egyptians before them,
+  with the clothes of the Stone Age and the Neolithic for their workers and militia. The Maya scout keeps his parrot.
+  Trebuchets keep their models.
+- **Full beards close and open.** Calm, moustache and beard meet; in a fight the lower beard goes down with the jaw and the
+  moustache stays. The beard lies under the cheek guards, and over the scarf without being pushed aside.
+- **Arms have an elbow and a round shoulder**, and are a little longer. An archer stretches the bow arm at the height of
+  his shoulder and draws to the cheek, the elbow behind the hand. The string no longer runs through his arm.
+- **The feet step round with the hip** when he turns to shoot, the foot under the bow first.
+- **Quivers lie along the back** on every archer without a cape; they stood off it above the belt.
+- **No more see-through spots**: a search looks at every figure of all peoples from all sides, standing and fighting, and is
+  now one of the tests.
+- **Both eyes look the same way** on the third calm face; the Roman archer's back lost a brown patch.
+- **Speed**: 120 men on integrated graphics cost no more than the old models from the usual heights. Only right up close on
+  High do they cost more, about 6 ms a frame.
+
 ## Build 1541: easier to click, and clothes that fit the age (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Pictures and the mouse only:

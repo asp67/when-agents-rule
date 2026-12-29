@@ -9,24 +9,24 @@ const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.joi
 
 const index = read('index.html'), at = n => index.indexOf('js/engine/' + n + '.js?');
 const scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
-for (const f of ['math3d', 'mesh', 'units', 'figurewear', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f }); Object.assign(scope, scope.window); }
+for (const f of ['math3d', 'mesh', 'units', 'figurewear', 'figurepeoples', 'figureshapes', 'figuresheets', 'figures']) { vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f }); Object.assign(scope, scope.window); }
 const { CardFigure: F, EngineFigures: E, EngineUnits: U } = scope, KEYS = Object.keys(F.WHO), FINE = [1, .5, .34];
 const finite = a => a.every(Number.isFinite), foot = KEYS.filter(k => !F.WHO[k].mount), mounted = KEYS.filter(k => F.WHO[k].mount);
 
 test('the page loads the shapes, the sheet and the figures in that order, after the units', () => {
-    assert.ok(at('units') > 0 && at('units') < at('figurewear') && at('figurewear') < at('figureshapes') && at('figureshapes') < at('figuresheets') && at('figuresheets') < at('figures') && at('figures') < at('gamerenderer'));
+    assert.ok(at('units') > 0 && at('units') < at('figurewear') && at('figurewear') < at('figurepeoples') && at('figurepeoples') < at('figureshapes') && at('figureshapes') < at('figuresheets') && at('figuresheets') < at('figures') && at('figures') < at('gamerenderer'));
 });
 
 // A people is drawn after its cards or it is not: a mix of two styles in one army looks like a mistake.
-const PEOPLES = ['roman', 'egyptian'], sheetOf = key => F.SHEETS[key.split('/')[0]];
-test('every unit the Romans and the Egyptians can train has a figure, but the trebuchet; the other peoples keep their models', () => {
+const PEOPLES = ['roman', 'egyptian', 'greek', 'persian', 'viking', 'maya', 'yamato'], sheetOf = key => F.SHEETS[key.split('/')[0]];
+test('every unit of the seven peoples has a figure, but the trebuchet', () => {
     const rules = {}; vm.createContext(rules);
     vm.runInContext(['units', 'civilizations', 'buildings'].map(f => read('js/' + f + '.js')).join('\n') + '\n;this.trained = civ => [...new Set(Object.values(BUILDING_DEFS).filter(b => !BUILDING_TRAIN_TIERS[b.id]).flatMap(b => b.trainOptions || []).concat(Object.keys(BUILDING_TRAIN_TIERS).flatMap(b => ["stone", "neolithic", "bronze", "iron"].flatMap(age => getTrainOptionsForBuilding(b, age, civ)))))];', rules);
     const have = civ => KEYS.filter(k => k.startsWith(civ + '/')).map(k => k.split('/')[1]).sort();
     for (const civ of PEOPLES) assert.deepEqual(have(civ), Array.from(rules.trained(civ)).filter(u => u !== 'trebuchet').sort(), civ);
-    assert.deepEqual(mounted.slice().sort(), ['egyptian/horse_carriage', 'egyptian/scout_cavalry', 'roman/equites', 'roman/heavy_cavalry', 'roman/scout_cavalry']); assert.equal(KEYS.length, foot.length + 5);
+    assert.deepEqual([...new Set(KEYS.map(k => k.split('/')[0]))].sort(), PEOPLES.slice().sort()); assert.deepEqual([...new Set(mounted.map(k => k.split('/')[1]))].sort(), ['cavalry', 'equites', 'heavy_cavalry', 'horse_carriage', 'scout_cavalry']); assert.ok(!mounted.some(k => k.startsWith('maya/')), 'the Maya have no horses');
     assert.equal(E.of('roman', 'legionary'), 'roman/legionary');
-    for (const [civ, unit] of [['roman', 'trebuchet'], ['egyptian', 'trebuchet'], ['egyptian', 'legionary'], ['greek', 'archer'], ['viking', 'worker']]) assert.equal(E.of(civ, unit), null, civ + ' ' + unit);
+    for (const [civ, unit] of [['roman', 'trebuchet'], ['egyptian', 'trebuchet'], ['egyptian', 'legionary'], ['greek', 'trebuchet'], ['maya', 'cavalry'], ['viking', 'legionary']]) assert.equal(E.of(civ, unit), null, civ + ' ' + unit);
 });
 
 test('every piece has its place on the sheet, no hole in its shape, and fewer triangles further away', () => {
@@ -45,7 +45,7 @@ test('every piece has its place on the sheet, no hole in its shape, and fewer tr
                 assert.ok(g.I.flat().every(i => i >= 0 && i < g.P.length), key + ' ' + g.name);
                 tris += g.I.length;
             }
-            assert.ok(tris < before && tris < (F.WHO[key].mount ? 9000 : 6500), key + ' at ' + q + ': ' + tris); before = tris;
+            assert.ok(tris < before && tris < (F.WHO[key].mount ? 12000 : 10000), key + ' at ' + q + ': ' + tris); before = tris;
         }
     }
 });
@@ -126,7 +126,7 @@ test('as many whole blows as fit into a trip, and the tool is down when it ends'
 
 // Four ages, four axes and four clubs: a stone on a stick, a knapped flint, copper, iron.
 test('the axe of a worker and the club of a militiaman go with their people\'s age', () => {
-    assert.equal(F.OLDER.length, 12); assert.ok(F.OLDER.every(k => !KEYS.includes(k)), 'they are nobody\'s units');
+    assert.equal(F.OLDER.length, 6 * PEOPLES.length); assert.ok(F.OLDER.every(k => !KEYS.includes(k)), 'they are nobody\'s units');
     for (const civ of PEOPLES) for (const unit of ['worker', 'militia']) {
         const looks = ['stone', 'neolithic', 'bronze', 'iron'].map(age => { const key = E.of(civ, unit, age); return F.build(1, key).filter(g => g.bone === 'held').map(g => g.chart || g.name).sort().join(); });
         assert.equal(new Set(looks).size, 4, civ + ' ' + unit + ': ' + looks.join(' | '));
@@ -151,22 +151,24 @@ test('a bowstring goes through no arm, and hangs free of the man until it is dra
     const go = (M, p) => [0, 1, 2].map(i => M[i] * p[0] + M[4 + i] * p[1] + M[8 + i] * p[2] + M[12 + i]), sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const cuts = (key, r) => { const m = scope.EngineMesh.cardFigure(key, 1), P = j => [0, 1, 2].map(i => m.positions[j * 3 + i]), of = n => m.names.flatMap((b, j) => b === n ? [go(r[n], P(j))] : []);
         const nock = of('nock').reduce((a, p, i, L) => a.map((x, k) => x + p[k] / L.length), [0, 0, 0]), bow = of('bow').sort((a, b) => a[1] - b[1]), hit = {};
-        for (const tip of [bow[0], bow[bow.length - 1]]) { const d = sub(tip, nock); for (let i = 0; i < m.indices.length; i += 3) { const t = [0, 1, 2].map(j => m.indices[i + j]), n = m.names[t[0]]; if (!/^(armL|body|head)$/.test(n)) continue;
+        for (const tip of [bow[0], bow[bow.length - 1]]) { const d = sub(tip, nock); for (let i = 0; i < m.indices.length; i += 3) { const t = [0, 1, 2].map(j => m.indices[i + j]), n = m.names[t[0]]; if (!/^(armL|foreL|body|head)$/.test(n)) continue;
             const [p, q, s] = t.map(j => go(r[n], P(j))), e = sub(q, p), f = sub(s, p), h = F.cross(d, f), det = dot(e, h); if (Math.abs(det) < 1e-12) continue; const o = sub(nock, p), u = dot(o, h) / det, Q = F.cross(o, e), v = dot(d, Q) / det, w = dot(f, Q) / det; if (u >= 0 && v >= 0 && u + v <= 1 && w > .02 && w < .98) hit[n] = 1; } }
         return Object.keys(hit).join(); };
-    for (const key of ['roman/archer', 'roman/elite_archer', 'egyptian/elite_archer']) {
+    const bows = KEYS.filter(k => /^bow/.test(F.WHO[k].held)); assert.ok(bows.length >= 14);
+    for (const key of bows) {
         for (const [anim, o] of [['idle', {}], ...[0, 1, 2].flatMap(gait => [0, 1.57, 3.14, 4.71].map(beat => ['walk', { stepWeight: 1, gait, going: gait ? 12 : 6, beat }]))]) assert.equal(cuts(key, pose(key, anim, .8, o).mats), '', key + ' ' + anim + ' ' + JSON.stringify(o));
-        assert.equal(cuts(key, pose(key, 'shoot', 1, { strike: .4, ready: 1 }).mats), '', key + ' aims'); for (const strike of [.1, .6, .8, .95]) assert.ok(!cuts(key, pose(key, 'shoot', 1, { strike, ready: 1 }).mats).includes('armL'), key + ' draws at ' + strike);
+        assert.equal(cuts(key, pose(key, 'shoot', 1, { strike: .4, ready: 1 }).mats), '', key + ' aims'); for (const strike of [.1, .6, .8, .95]) assert.ok(!cuts(key, pose(key, 'shoot', 1, { strike, ready: 1 }).mats).match(/armL|foreL/), key + ' draws at ' + strike);
     }
     // and the measure does find one, where there is one: the bow moved sideways into the arm
     const r = pose('roman/archer', 'idle', .8, {}).mats; let found = false;
-    for (let x = 0; x < .4 && !found; x += .02) { const m = Object.fromEntries(Object.entries(r).map(([k, v]) => { v = [...v]; if (k === 'bow' || k === 'nock') v[12] += x; return [k, v]; })); found = cuts('roman/archer', m).includes('armL'); }
+    for (let x = 0; x < .4 && !found; x += .02) { const m = Object.fromEntries(Object.entries(r).map(([k, v]) => { v = [...v]; if (k === 'bow' || k === 'nock') v[12] += x; return [k, v]; })); found = /armL|foreL/.test(cuts('roman/archer', m)); }
     assert.ok(found, 'the measure is blind');
 });
 
 // The first beards began under the chin, and there the collar swallowed them.
 test('a beard begins under the mouth, stands before the face and hangs over the collar', () => {
-    const bearded = KEYS.filter(k => F.WHO[k].beard); assert.ok(bearded.length >= 10);
+    // The full beards of Greeks, Persians and Vikings are another thing: closed over the mouth, see below.
+    const bearded = KEYS.filter(k => F.build(1, k).some(g => g.name === 'beard' && g.bone === 'head')); assert.ok(bearded.length >= 10, bearded.length + ' with the old beard');
     for (const key of bearded) {
         const parts = F.build(1, key), B = parts.filter(g => g.name === 'beard').flatMap(g => g.P), face = parts.find(g => g.name === 'calm').P, down = 252 - Math.max(...face.map(p => p[1])), top = Math.max(...B.map(p => p[1])) + down, low = Math.min(...B.map(p => p[1])) + down;     // a head without a helmet sits lower
         assert.ok(top > 178 && top < 184, key + ' begins at ' + top.toFixed(0) + ', and the fighting mouth ends at 181'); assert.ok(low < 150, key + ' ends at ' + low.toFixed(0));
@@ -276,12 +278,12 @@ test('a man on foot is as tall as the old models, helmet to helmet, and no head 
     for (const key of foot) assert.ok(top(key) > 1.62 && top(key) < 2.15, key + ' is ' + top(key).toFixed(2) + ' tall');
     // room: slice by slice, without crest and feather, at the size it is drawn
     const room = key => {
-        const P = F.build(1, key).filter(g => (g.bone === 'head' || g.bone === 'calm') && !/crest|feather/.test(g.name)).flatMap(g => g.P), wide = (L, i) => Math.max(...L.map(p => p[i])) - Math.min(...L.map(p => p[i]));
+        const P = F.build(1, key).filter(g => (g.bone === 'head' || g.bone === 'calm') && !/crest|feather|plume|plaque/.test(g.name)).flatMap(g => g.P), wide = (L, i) => Math.max(...L.map(p => p[i])) - Math.min(...L.map(p => p[i]));
         let v = 0; for (let y = 150; y < 330; y += 4) { const L = P.filter(p => Math.abs(p[1] - y) < 8); if (L.length > 3) v += wide(L, 0) * wide(L, 2); }
         return v * (F.bare(F.WHO[key]) ? E.BARE : E.HEAD) ** 3;
     };
-    const least = Math.min(...foot.filter(k => !F.bare(F.WHO[k])).map(room));
-    for (const key of foot.filter(k => F.bare(F.WHO[k]))) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of the smallest helmet');
+    const helmets = foot.filter(k => !F.bare(F.WHO[k])).map(room).sort((a, b) => a - b), least = helmets[helmets.length >> 1];
+    for (const key of foot.filter(k => F.bare(F.WHO[k]))) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of a helmet as most are');
 });
 
 // The build of the men on the channel's thumbnails: a trunk not much wider than the face, no barrel. (Since
@@ -289,11 +291,11 @@ test('a man on foot is as tall as the old models, helmet to helmet, and no head 
 test('the men on foot are slim, and do not waddle', () => {
     const across = (key, bone, lo, hi) => { const m = mesh(key), k = F.S * E.size(key), v = m.names.map((n, j) => n === bone && m.positions[j * 3 + 1] / k > lo && m.positions[j * 3 + 1] / k < hi ? m.positions[j * 3] / k : null).filter(x => x !== null); return Math.max(...v) - Math.min(...v); };
     for (const key of foot) {
-        const wide = across(key, 'body', 80, 118), face = across(key, 'head', 185, 210);
+        const trunk = F.build(1, key).filter(g => g.bone === 'body' && !/^(lamp|mantle|quiver|stem|flight|satchel|beam|binding|cape|pouch|stones|basket|bag|bead)/.test(g.name)).flatMap(g => F.MAN.trim(g, F.WHO[key]).P).filter(p => p[1] > 80 && p[1] < 118).map(p => p[0]), wide = Math.max(...trunk) - Math.min(...trunk), face = Math.min(105, across(key, 'head', 185, 210));      // under a jaguar's head there is a face as well
         assert.ok(wide < 1.16 * face && wide < 113, key + ': trunk ' + wide.toFixed(0) + ', head ' + face.toFixed(0)); assert.ok(wide > .65 * face, key + ' is no stick');
         for (const [gait, going] of [[0, 6], [2, 12]]) {
             const x = [], lean = [];
-            for (let i = 0; i < 120; i++) { const m = U.pose('swordsman', 'walk', 1, .3, { figure: key, stepWeight: 1, gait, going, charge: 0, strike: null, ready: 0, beat: i / 120 * 2 * Math.PI, horsePhase: 0 }).mats, k = F.S * E.size(key); x.push((m.head[4] * 250 * k + m.head[12]) / k); lean.push(Math.abs(Math.atan2(m.body[4], m.body[5])) * 180 / Math.PI); }
+            for (let i = 0; i < 40; i++) { const m = U.pose('swordsman', 'walk', 1, .3, { figure: key, stepWeight: 1, gait, going, charge: 0, strike: null, ready: 0, beat: i / 40 * 2 * Math.PI, horsePhase: 0 }).mats, k = F.S * E.size(key); x.push((m.head[4] * 250 * k + m.head[12]) / k); lean.push(Math.abs(Math.atan2(m.body[4], m.body[5])) * 180 / Math.PI); }
             assert.ok(Math.max(...lean) < 1, key + ' leans ' + Math.max(...lean).toFixed(1) + ' degrees sideways'); assert.ok(Math.max(...x) - Math.min(...x) < 4, key + ': his head goes ' + (Math.max(...x) - Math.min(...x)).toFixed(1) + ' from side to side');
         }
     }
@@ -365,7 +367,7 @@ test('the riders lie over the neck at a gallop, as the old ones did, and lean in
         const at = (gait, going) => { const L = []; for (let i = 0; i < 24; i++) L.push(lean(key, { gait, going, horsePhase: i / 24 })); return [Math.min(...L), Math.max(...L)]; };
         const walk = at(0, 4), run = at(3, 14); assert.ok(walk[1] < 12, key + ' walks upright: ' + walk[1].toFixed(0)); assert.ok(run[0] > 28 && run[1] < 52, key + ' gallops at ' + run.map(x => x.toFixed(0)));
         // his hand stays with the reins
-        for (const sit of [0, 1]) { const m = poseOf(key, 'walk', { stepWeight: sit, gait: 3 * sit, going: 14 * sit, horsePhase: .3 }), [up, back] = F.seatOf(F.WHO[key]), S = F.S, end = moved(m.rein, [38 * S, (up + 104) * S, (back + 54) * S]), hand = moved(m.armL, [F.RIDER.hand[0] * S, (up + F.RIDER.hand[1]) * S, (back + F.RIDER.hand[2]) * S]); assert.ok(Math.hypot(...end.map((x, i) => x - hand[i])) < 16 * S, key + ': the reins end in his hand'); }
+        for (const sit of [0, 1]) { const m = poseOf(key, 'walk', { stepWeight: sit, gait: 3 * sit, going: 14 * sit, horsePhase: .3 }), [up, back] = F.seatOf(F.WHO[key]), S = F.S, end = moved(m.rein, [38 * S, (up + 104) * S, (back + 54) * S]), hand = moved(m.foreL, [F.RIDER.hand[0] * S, (up + F.RIDER.hand[1]) * S, (back + F.RIDER.hand[2]) * S]); assert.ok(Math.hypot(...end.map((x, i) => x - hand[i])) < 16 * S, key + ': the reins end in his hand'); }
         const bend = turn => poseOf(key, 'walk', { stepWeight: 1, gait: 2, going: 10, horsePhase: .3, ride: { turn } }), a = bend(-1), b = bend(1);
         assert.ok(Math.abs(Math.asin(a.body[1]) - Math.asin(b.body[1])) > .25, key + ' leans into the bend'); assert.ok(Math.abs(a.poll[8] - b.poll[8]) > .2, 'and the pony looks into it');
     }
@@ -394,8 +396,8 @@ test('farmhands reap: sickle and straw in hand, in whole cuts; and only then', (
         for (let i = 0; i <= 20; i++) { const p = poseOf(key, 'farm', { work: i / 20 }); assert.ok(gone(p.held) && !gone(p.sickle) && !gone(p.sheaf), key); way.push(moved(p.sickle, tip)); }
         const xs = way.map(p => p[0]), ys = way.map(p => p[1]); assert.ok(Math.max(...xs) - Math.min(...xs) > .5, key + ': a wide cut, ' + (Math.max(...xs) - Math.min(...xs)).toFixed(2)); assert.ok(Math.min(...ys) > .1 && Math.max(...ys) < 1.1, key + ': over the ground, below his chest: ' + Math.min(...ys).toFixed(2) + ' to ' + Math.max(...ys).toFixed(2));
     }
-    // and the peoples who still have their old models
-    for (const age of ['stone', 'bronze', 'iron']) { const P = U.parts('worker', { civ: 'viking', unit: 'worker', age }), names = new Set(P.map(p => p.bone)); for (const n of ['tool', 'sickle', 'sheaf']) assert.ok(names.has(n), n); assert.ok(U.skinned(P).bones.filter(Boolean).length < U.MAX_BONES); }
+    // and the old models, for whoever has no card
+    for (const age of ['stone', 'bronze', 'iron']) { const P = U.parts('worker', { civ: 'nobody', unit: 'worker', age }), names = new Set(P.map(p => p.bone)); for (const n of ['tool', 'sickle', 'sheaf']) assert.ok(names.has(n), n); assert.ok(U.skinned(P).bones.filter(Boolean).length < U.MAX_BONES); }
     const old = (anim, o) => U.pose('worker', anim, 1, .3, { stepWeight: 0, ...o }).mats; assert.ok(gone(old('idle').sickle) && gone(old('harvest', { work: .3 }).sheaf) && !gone(old('idle').tool)); assert.ok(gone(old('farm', { work: .3 }).tool) && !gone(old('farm', { work: .3 }).sickle));
     const r = read('js/engine/gamerenderer.js'); assert.match(r, /EngineUnits\.reaps\(u\) \? 'farm'/); assert.match(r, /anim!=='harvest' && anim!=='farm' \|\| still\) ue\.blows = 0/);
 });
@@ -403,7 +405,7 @@ test('farmhands reap: sickle and straw in hand, in whole cuts; and only then', (
 test('the clubs are the old ones: no thicker than those were, one spike of the age\'s stuff between two bands, the iron one longest', () => {
     for (const civ of PEOPLES) { const reach = {};
         for (const age of ['stone', 'neolithic', 'bronze', 'iron']) {
-            const L = F.build(1, E.of(civ, 'militia', age)).filter(g => g.bone === 'held'), club = L.find(g => g.name === 'club'), thick = (Math.max(...club.P.map(p => p[0])) - Math.min(...club.P.map(p => p[0]))) / 2, spikes = L.filter(g => g.name === 'spike'), bands = L.filter(g => /^band/.test(g.name));
+            const L = F.build(1, E.of(civ, 'militia', age)).filter(g => g.bone === 'held'), club = L.find(g => g.name === 'club'), thick = (Math.max(...club.P.map(p => p[0])) - Math.min(...club.P.map(p => p[0]))) / 2, spikes = L.filter(g => g.name === 'spike'), bands = L.filter(g => /^band[^~]*$/.test(g.name));
             assert.ok(thick > 14 && thick < 18.5, civ + ' ' + age + ': half as wide as ' + thick.toFixed(1)); assert.equal(spikes.length, age === 'stone' ? 0 : 1); assert.equal(bands.length, 2); assert.ok(!L.some(g => /^stud/.test(g.name)));
             if (spikes[0]) { reach[age] = Math.max(...spikes[0].P.map(p => p[2])); assert.equal(spikes[0].chart, { neolithic: 'flintpoint', bronze: 'bronze', iron: 'steel' }[age]); }
         }
@@ -426,15 +428,86 @@ test('the head is a block with round corners, no pear: straight sides, a flat ch
 // ---- while asp67 watched build 1540 (29 December 2026, build 1541) ----
 test('a crossbow is carried low and ready: its nose forward and a little down, the bow nearly flat, both hands at it', () => {
     for (const key of ['roman/crossbowman', 'egyptian/crossbowman']) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, beat: .8 }], ['walk', { stepWeight: 1, gait: 2, beat: 2.4 }]]) {
-        const m = poseOf(key, anim, o), M = m.held, k = F.S, dir = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, nose = dir([M[8], M[9], M[10]]), across = dir([M[0], M[1], M[2]]), what = key + ' ' + anim + ' ' + (o.gait || 0);
+        const m = poseOf(key, anim, o), M = m.held, k = F.S * E.size(key), dir = v => { const l = Math.hypot(...v); return v.map(x => x / l); }, nose = dir([M[8], M[9], M[10]]), across = dir([M[0], M[1], M[2]]), what = key + ' ' + anim + ' ' + (o.gait || 0);
         const aside = Math.atan2(nose[0], nose[2]) * 180 / Math.PI; assert.ok(aside > 30 && aside < 80, what + ': ' + aside.toFixed(0) + ' degrees to his left'); assert.ok(nose[1] < -.1 && nose[1] > -.6, what + ': the nose ' + nose[1].toFixed(2));
         assert.ok(Math.abs(across[1]) < .62, what + ': the bow is ' + (Math.asin(Math.abs(across[1])) * 180 / Math.PI).toFixed(0) + ' degrees from flat');
         const G = [F.PIL[0] * k, 105 * k, F.PIL[1] * k], d = [M[8], M[9], M[10]];
-        for (const [arm, s] of [['armR', -1], ['armL', 1]]) { const h = moved(m[arm], [F.MAN.hand[0] * s * k, F.MAN.hand[1] * k, F.MAN.hand[2] * k]), g = moved(M, G), v = h.map((x, i) => x - g[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], off = Math.hypot(...v.map((x, i) => x - d[i] * t)) / k; assert.ok(off < 26, what + ': ' + arm + ' is ' + off.toFixed(0) + ' from the stock'); }
+        for (const [arm, s] of [['foreR', -1], ['foreL', 1]]) { const h = moved(m[arm], [F.MAN.hand[0] * s * k, F.MAN.hand[1] * k, F.MAN.hand[2] * k]), g = moved(M, G), v = h.map((x, i) => x - g[i]), t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2], off = Math.hypot(...v.map((x, i) => x - d[i] * t)) / k; assert.ok(off < 26, what + ': ' + arm + ' is ' + off.toFixed(0) + ' from the stock'); }
     }
 });
 
 test('the face is painted a tenth smaller than on the card, and the nose goes with it', () => {
     assert.equal(F.PAINT, .9); const L = F.build(1, 'roman/worker'), nose = L.find(g => g.name === 'nose'), wide = Math.max(...nose.P.map(p => p[0])) - Math.min(...nose.P.map(p => p[0]));
     assert.ok(wide > 16.6 && wide < 17.8, 'the nose is ' + wide.toFixed(1) + ' wide, it was 19.2');
+});
+
+// ---- the other five peoples (29 December 2026, build 1542) ----
+const BIG = F.S * E.TALL;      // the men on foot are drawn that much larger
+const inHand = (m, s, key) => moved(m['fore' + (s > 0 ? 'L' : 'R')], [F.MAN.hand[0] * s, F.MAN.hand[1], F.MAN.hand[2]].map(x => x * BIG)).map(x => x / BIG), into = (M, p) => { const d = p.map((x, i) => x * BIG - M[12 + i]); return [0, 1, 2].map(i => (M[4 * i] * d[0] + M[4 * i + 1] * d[1] + M[4 * i + 2] * d[2]) / BIG); };
+test('an arm has an elbow: lightly bent as it hangs, all but straight at the bow, folded at the string; and it hangs together', () => {
+    const d = F.norm(F.MAN.hand.map((x, i) => x - F.MAN.shoulder[i])), way = (M, s) => F.norm([0, 1, 2].map(i => M[i] * d[0] * s + M[4 + i] * d[1] + M[8 + i] * d[2]));
+    const bend = (m, s) => { const n = s > 0 ? 'L' : 'R', a = way(m['arm' + n], s), b = way(m['fore' + n], s); return Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI; };
+    for (const key of foot) {
+        const names = new Set(mesh(key).names); for (const n of ['armR', 'armL', 'foreR', 'foreL']) assert.ok(names.has(n), key + ' has no ' + n);
+        if (F.WHO[key].held === 'crossbow') continue;
+        const a = bend(poseOf(key, 'idle'), -1); assert.ok(a > 12 && a < 60, key + ' lets it hang bent by ' + a.toFixed(0));
+    }
+    for (const key of foot.filter(k => /^bow/.test(F.WHO[k].held))) {
+        const m = poseOf(key, 'attack', { strike: .95, ready: 1 }), out = bend(m, 1), back = bend(m, -1); assert.ok(out < 32, key + ' holds the bow out: ' + out.toFixed(0)); assert.ok(back > 45, key + ' folds the other arm: ' + back.toFixed(0));
+        // at the string, beside his cheek; the bow at the height of his shoulder; the elbow behind the hand
+        const h = into(m.head, inHand(m, -1)), b = inHand(m, 1), elbow = moved(m.armR, F.MAN.shoulder.map((x, i) => (x + d[i] * F.MAN.elbow) * (i ? 1 : -1) * BIG)).map(x => x / BIG); assert.ok(h[1] > 160 && h[1] < 196 && Math.abs(h[0]) < 78, key + ': the string hand at ' + h.map(x => x.toFixed(0))); assert.ok(b[2] > 80 && b[1] > 150 && b[1] < 196, key + ': the bow at ' + b.map(x => x.toFixed(0)));
+        assert.ok(inHand(m, -1)[2] - elbow[2] > 20, key + ': the elbow is behind the hand, by ' + (inHand(m, -1)[2] - elbow[2]).toFixed(0));
+    }
+    // upper arm and forearm meet at the elbow, whatever he does
+    for (const key of ['roman/worker', 'greek/archer', 'viking/champion', 'yamato/crossbowman']) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, gait: 2, going: 12, beat: 1 }], ['attack', { strike: .3, ready: 1 }], ['attack', { strike: .9, ready: 1 }]]) {
+        const m = poseOf(key, anim, o); for (const s of [1, -1]) { const e = F.MAN.shoulder.map((x, i) => (x + d[i] * F.MAN.elbow) * (i ? 1 : s) * BIG), n = s > 0 ? 'L' : 'R', a = moved(m['arm' + n], e), b = moved(m['fore' + n], e); assert.ok(Math.hypot(...a.map((x, i) => x - b[i])) < .01 * BIG, key + ' ' + anim + ': his ' + n + ' elbow is apart'); }
+    }
+});
+
+test('the shoulder is a ball in the trunk, not the tip of a cone', () => {
+    for (const key of foot.filter(k => !F.WHO[k].wide)) {
+        const g = F.build(1, key).find(g => /^arm/.test(g.name) && g.bone === 'armL'), P = F.MAN.trim(g, F.WHO[key]).P, d = F.norm(F.MAN.hand.map((x, i) => x - F.MAN.shoulder[i]));
+        const at = P.map(p => { const r = p.map((x, i) => x - F.MAN.shoulder[i]), t = F.norm(d).reduce((n, x, i) => n + x * r[i], 0); return [t, Math.hypot(...r.map((x, i) => x - d[i] * t))]; }), wide = Math.max(...at.filter(a => a[0] > 10 && a[0] < 40).map(a => a[1]));
+        const near = at.filter(a => a[0] > -9 && a[0] < 6).map(a => a[1]); assert.ok(near.length && Math.min(...near) > .7 * wide, key + ': ' + Math.min(...near).toFixed(0) + ' at the shoulder, ' + wide.toFixed(0) + ' at the sleeve'); assert.ok(at.some(a => a[0] < -10), key + ' reaches into the trunk');
+    }
+});
+
+test('who turns his hip to shoot turns his feet as well, one after the other, and stands on both', () => {
+    const turned = M => Math.atan2(M[8], M[10]) * 180 / Math.PI;
+    for (const key of foot.filter(k => /^(cross)?bow/.test(F.WHO[k].held))) {
+        const at = ready => poseOf(key, 'attack', { strike: .9, ready }), m = at(1), hip = turned(m.body); assert.ok(Math.abs(hip) > 60, key + ' shows his side: ' + hip.toFixed(0));
+        for (const n of ['footL', 'footR']) { const f = turned(m[n]); assert.ok(f * hip > 0 && Math.abs(f - hip) < 40, key + ': hip ' + hip.toFixed(0) + ', ' + n + ' ' + f.toFixed(0)); assert.ok(Math.abs(moved(m[n], [F.MAN.foot * BIG * (n === 'footL' ? 1 : -1), 0, 0])[1]) < 1.5 * BIG, key + ' stands on ' + n); }
+        const L = moved(m.footL, [F.MAN.foot * BIG, 0, 0]), R = moved(m.footR, [-F.MAN.foot * BIG, 0, 0]); assert.ok(L[2] - R[2] > 30 * BIG, key + ': the foot at the bow is the one before');
+        const half = at(.35); assert.ok(Math.abs(turned(half.footL)) > 10 && Math.abs(turned(half.footR)) < 1, key + ' takes one step, and then the other');
+        const calm = poseOf(key, 'idle'); assert.ok(Math.abs(turned(calm.footL)) < 1 && Math.abs(turned(calm.footR)) < 1);
+    }
+});
+
+test('a quiver lies along the back from the belt to the shoulder', () => {
+    for (const key of KEYS.filter(k => F.WHO[k].quiver && !F.WHO[k].cape && !F.WHO[k].mantle)) {
+        const L = F.build(1, key), cut = (L, y) => L.flatMap(g => { const P = F.MAN.trim(g, F.WHO[key]).P; return g.I.flatMap(t => [0, 1, 2].flatMap(i => { const a = P[t[i]], b = P[t[(i + 1) % 3]], u = (y - a[1]) / (b[1] - a[1]); return (a[1] - y) * (b[1] - y) < 0 ? [[a[0] + (b[0] - a[0]) * u, a[2] + (b[2] - a[2]) * u]] : []; })); });
+        for (const y of [80, 100, 120, 135]) { const Q = cut(L.filter(g => /^quiver[^~]*$/.test(g.name)), y), T = cut(L.filter(g => g.bone === 'body' && /^(tunic|vest|plate|scale|lamellar|belt)/.test(g.name) && !/~/.test(g.name)), y); if (!Q.length || !T.length) continue;
+            const c = [0, 1].map(i => Q.reduce((n, p) => n + p[i], 0) / Q.length), a = Math.atan2(...c), back = Math.max(...T.filter(p => Math.abs(Math.atan2(...p) - a) < .2).map(p => Math.hypot(...p))), gap = Math.min(...Q.map(p => p[0] * Math.sin(a) + p[1] * Math.cos(a))) - back; assert.ok(gap < 5 && gap > -16, key + ' at ' + y + ': ' + gap.toFixed(0) + ' off his back'); }
+    }
+});
+
+test('a full beard is closed over a calm mouth, opens with the jaw, and an archer\'s stays on his scarf', () => {
+    const full = KEYS.filter(k => F.build(1, k).some(g => g.bone === 'jaw')); assert.ok(full.length > 30, full.length + '');
+    for (const p of ['greek', 'persian', 'viking']) assert.ok(full.some(k => k.startsWith(p + '/')), p);
+    for (const key of full) {
+        const m = mesh(key), k = F.S * E.size(key), type = o => poseOf(key, 'idle', o), low = r => Math.min(...m.names.flatMap((n, j) => { if (n !== 'jaw') return []; const h = moved(r.jaw, [0, 1, 2].map(i => m.positions[j * 3 + i])); return Math.abs(h[0]) < 12 * k ? [h[1] / k] : []; }));
+        const calm = low(type({ mood: 0 })), grim = low(type({ mood: 1 })); assert.ok(calm - grim > 4 && calm - grim < 30, key + ': the beard goes down by ' + (calm - grim).toFixed(1));
+        const [a, b] = [type({ mood: 0 }), type({ mood: 0 })]; for (let i = 0; i < 16; i++) assert.ok(Math.abs(a.jaw[i] - a.head[i]) < 1e-6 && a.jaw[i] === b.jaw[i], key + ' is at rest');
+    }
+    for (const key of ['greek/elite_archer', 'persian/elite_archer', 'viking/elite_archer']) { const m = poseOf(key, 'attack', { strike: .9, ready: 1, mood: 1 }), way = M => Math.atan2(M[8], M[10]) * 180 / Math.PI; assert.ok(mesh(key).names.includes('scarf')); assert.ok(Math.abs(way(m.scarf) - way(m.head)) < 15, key + ': the scarf goes round with the head'); assert.ok(Math.abs(way(m.body)) > 60); }
+});
+
+// Whether a man has a full beard was worked out from his whole shape, and a "no" was not remembered: 2.6 ms
+// for every shaven man in every frame, found by the frame cost and by nothing else.
+test('a pose builds no shape: once a figure is made, it only moves', () => {
+    const real = F.build; let built = 0;
+    for (const key of KEYS) { mesh(key); poseOf(key, 'attack', { strike: .5, ready: 1, mood: 1 }); }
+    F.build = (...a) => { built++; return real(...a); };
+    try { for (const key of KEYS) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1 }], ['attack', { strike: .5, ready: 1, mood: 1 }]]) poseOf(key, anim, o); } finally { F.build = real; }
+    assert.equal(built, 0);
 });

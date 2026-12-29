@@ -3,6 +3,8 @@
 #   node tools/figures/export.cjs <work folder>
 #   python tools/figures/bake.py <folder with the cards> <work folder> <people> [part k n | chart,chart]
 #
+# The Romans' and the Egyptians' painters are in here, those of the others in <people>.py beside it.
+#
 # The cards themselves are not in the repository. Every chart of the sheet is filled from the four
 # views of its unit's card: what no view shows is laid by hand (OWN) or filled from what lies next
 # to it, and where two parts meet a dark line is worked out from the shapes. "part k n" paints
@@ -60,7 +62,7 @@ def sister(a,look,brow,flat,wide):                               # the same face
     r=np.abs(X-1); lift=brow*(1-step(r,8,34))*step(Y,231,237)*step(-Y,-253,-247); o=at(o,X,Y-lift)
     q=step(Y,179,187)*step(-Y,-np.where(r<13,199,204),-np.where(r<13,195,199))*step(-r,-52,-27); return at(o,X+(X-1)*(1/wide-1)*q,Y+(8*((X-1)/26)**2*flat-3*flat)*q)
 # Two more calm faces, so that an army on the march does not have one stare and one smile between them.
-A_=sister(H_,(-4.5,4.5),3.2,.35,.88); B_=sister(H_,(-6,2.5),2.4,.75,.78)
+A_=sister(H_,(-4.5,4.5),3.2,.35,.88); B_=sister(H_,(-6,6),2.4,.75,.78)
 # each card: how many of its pixels make one of the figure's, its ground, and the middle of its four views
 CARDS={'legionary':(1.0,490.5,(259.7,543.3,834.,1132.)),'militia':(.99,477,(248,537,843,1144)),'warrior':(1.075,483,(244,535,827,1132)),'champion':(1.03,490,(243,533,821,1132)),
  'archer':(.985,485.5,(244,533,834,1144)),'crossbowman':(.945,478,(241,533,834,1144)),'elite_archer':(1.05,496,(239,538,821,1138)),'equites':(.66,462,(242.5,543,839,1143))}
@@ -78,7 +80,7 @@ def view_(v):
     c,w=v.split(':') if ':' in v else (CUR,v)
     if c+':'+w not in V:
         f=FILES[c]
-        if f not in _f: _f[f]=fine(card(('Romans/' if f[0]=='R' else 'Egyptians/')+f))
+        if f not in _f: _f[f]=fine(card({'R':'Romans/','E':'Egyptians/','G':'Greeks/','P':'Persians/','V':'Vikings/','M':'Maya/','Y':'Yamato/'}[f[0]]+f))
         k,g,cx=CARDS[c]; V[c+':'+w]=(_f[f],cx['FLRB'.index(w)],g,k)
     return V[c+':'+w]
 def take(v,x,y):
@@ -167,7 +169,7 @@ def vest(pos,g,q,p):
 def vestA(pos,g,q,p):
     f,s,x=way(pos); u=x*43; e=29+7*fold((u-29)/14); y=ip(pos[...,1],[91,158],[113,147]); m=step(s*u,16,27)[...,None]
     front=take('archer:F',np.where(u>29,s*e,s*u),y)*(1-m)+take('archer:F',-np.maximum(e*(u>29),np.clip(u,24,29)),np.minimum(y,132))*m
-    return both(f,front,take('archer:B',-(14+x*36),ip(pos[...,1],[91,168],[104,160])))
+    return both(f,front,take('archer:B',-(14+x*32),ip(pos[...,1],[91,168],[104,160])))
 def vestX(pos,g,q,p):
     f,s,x=way(pos); return take('crossbowman:B',-x*40-2,ip(pos[...,1],[91,168],[111,162]))
 def belt(pos,g,q,p):
@@ -389,7 +391,7 @@ def cab(pos,g,q,p):                                            # the sun of its 
     for m_ in(-131,0,131): dx=(l-m_)*.66; c=mixof(step(-np.abs(dx),-41,-39.5),c,take('e.horse_carriage:B',dx,ip(y,[99,212],[74,128.5])))
     return c
 def domegilt(pos,g,q,p): f,s,x=way(pos); return take('e.horse_carriage:B',s*x*24*np.sqrt(np.clip(1-p**2,0,1)),244.5+13*p)
-def bareskin(pos,g,q,p): a=2*np.pi*q; y=81+26*fold(p*2.05+.98); lo=ip(y,[79,85,95,105,118],[74,69,66,66,70]); hi=ip(y,[79,85,95,105,118],[88,93,96,95,88]); return take('legionary:B',(lo+hi)/2+(hi-lo)/2*np.sin(a),y)
+def bareskin(pos,g,q,p): a=2*np.pi*q; y=81+26*fold(p*2.05+.98); lo=ip(y,[79,85,95,105,118],[74,69,66,66,70]); hi=ip(y,[79,85,95,105,118],[88,93,96,95,88]); return tanned(take('legionary:B',(lo+hi)/2+(hi-lo)/2*np.sin(a),y))
 def sleeve2(kind):
     def f_(pos,g,q,p):
         w0,w1=g['hem']; l=q*165; wood=bareskin(pos,g,q,p); red=np.zeros_like(p); cloth=LINEN(l,p*90)*(1-.10*np.sin(q*2*np.pi*2)**2)[...,None]; ln=lambda x,w:(1-.45*step(-np.abs(p-x),-w,-w*.2))[...,None]
@@ -417,9 +419,11 @@ def sleeve2(kind):
             c=np.where((p>w1-.045)[...,None],c*.40,c); red=np.where(p>w1-.045,red*0,red); c=np.where((p>w1)[...,None],wood*(1-.55*step(-p,-w1-.09,-w1))[...,None],c)
         return c,red
     return f_
-def faceof(view,lo): # an old man's: the same face, its brows gone white
+def lowered(y,by): return y+by*step(-y,-204,-197)                 # where to look on the card for a mouth that sits lower
+def mouthlow(view,by=8): return lambda pos,g,q,p:take(view,pos[...,0]/J0['paint'],lowered(206+(pos[...,1]-206)/J0['paint'],by))        # under a moustache
+def faceof(view,lo,by=0,hi=999): # an old man's: the same face, its brows gone white
     def f_(pos,g,q,p):
-        x,y=pos[...,0]/J0['paint'],206+(pos[...,1]-206)/J0['paint']; c=take(view,x,y); v=c.max(-1); m=step(-v,-.56,-.40)*step(y,lo,lo+2.5)*step(-np.abs(x),-45,-42); m=np.asarray(Image.fromarray((np.clip(m,0,1)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)),np.float32)/255; return mixof(m,c,np.stack([.88*np.ones_like(v),.87*np.ones_like(v),.87*np.ones_like(v)],-1)*(.78+.55*np.clip(v,0,.45))[...,None])
+        x,y=pos[...,0]/J0['paint'],206+(pos[...,1]-206)/J0['paint']; c=take(view,x,lowered(y,by)); v=c.max(-1); r=np.abs(x); lo_,hi_=(lo,hi) if view!='W' else (np.clip(221.5+.27*(r-6),221.5,230),np.clip(236+.33*(r-6),236,246)); m=step(-v,-.56,-.40)*step(y,lo_,lo_+2.5)*step(-y,-hi_,2.5-hi_)*step(-np.abs(x),-45,-42); m=np.asarray(Image.fromarray((np.clip(m,0,1)*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)),np.float32)/255; return mixof(m,c,np.stack([.88*np.ones_like(v),.87*np.ones_like(v),.87*np.ones_like(v)],-1)*(.78+.55*np.clip(v,0,.45))[...,None])
     return f_
 # ---- ponies in other coats
 def coatof(card_,spot,calm):      # calm: how much of the coat's grain is smoothed away
@@ -519,6 +523,117 @@ OWN2={'pelt':pelt,'scarf.pelt':collarfur,'hem.fur':hemfur,'arm.fur':armfur,'gird
  'saddle.scout':saddleof('scout_cavalry.eq',[12,75],[91,117],[120,172]),'saddle.heavy':saddleof('heavy_cavalry.eq',[27,88],[74,92],[94,148]),'saddle.sun':saddleof('e.scout_cavalry.eq',[17,91],[72,89],[90,180]),'strap.inlay':strapof('e.scout_cavalry',(-72,80),(-26,107),8.5),'bardneck':lames,'bardface':chamfron,'bardbreast':breastplate}
 for n_,c_,spot,light in (('palomino','scout_cavalry',(76,90,112,160),True),('night','heavy_cavalry',(-82,-54,46,72),False),('sand','e.scout_cavalry',(-78,-54,50,90),True),('white','e.horse_carriage',(-85,-68,28,60),True)):
     w_=n_=='white'; OWN2.update({'trunk.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot,.5),'neck.'+n_:coatof(c_+('' if w_ else '.eq')+':L',spot,.5),'mane.'+n_:hairsof(c_,light),'tail.'+n_:hairsof(c_,light),'legF.'+n_:hoofsof(c_,'.front' if w_ else '.eq',[0,21,36,128],[0,20,35,96],70),'legB.'+n_:hoofsof(c_,'.hind' if w_ else '.eq',[0,21,35,140],[0,20,35,96],-71)})
+# ---- for the later peoples, whose painters stand in <people>.py: pieces of a card laid on by what is measured there
+def cards_(letter,code,**rows):                                   # their cards: number, ground, the middle of the front and of the back view
+    for n,(i,g,f,b) in rows.items(): CARDS[letter+'.'+n]=(1.,g,(f,525.,832.,b)); FILES[letter+'.'+n]='%s-%02d_%s'%(code,i,n)
+cards_('g','GRE',worker=(1,492,249,1134),militia=(2,480,253,1132.5),warrior=(3,484,249,1134.5),champion=(4,494,246.5,1136.5),hoplite=(5,503,254,1134),phalanx=(6,491,246,1136.5),archer=(7,486,238,1139),crossbowman=(8,485,237.5,1128.5),elite_archer=(9,500,249,1137),scout_cavalry=(10,470,248,1129.5),engineer=(11,463,248,1146),priest=(12,457,255,1132))
+cards_('p','PER',worker=(1,490,244,1132.5),militia=(2,488,246,1132.5),warrior=(3,491,242,1143),champion=(4,493,243,1137),archer=(5,494,244,1136),crossbowman=(6,484,245,1139.5),elite_archer=(7,502,249,1129.5),scout_cavalry=(8,461,261,1115.5),cavalry=(9,462,266,1112.5),heavy_cavalry=(10,480,269,1110.5),engineer=(11,494,249,1131),priest=(12,497,255,1136.5))
+cards_('v','VIK',worker=(1,486,255.5,1145),militia=(2,481,257,1145),warrior=(3,489,244,1127.5),champion=(4,497,244,1127.5),berserker=(5,497,267,1137.5),archer=(6,491,242,1145.5),crossbowman=(7,479,244.5,1143),elite_archer=(8,498,246.5,1138.5),axe_thrower=(9,486,243,1128.5),scout_cavalry=(10,452,239,1130),cavalry=(11,460,243,1127.5),heavy_cavalry=(12,473,240,1125.5),engineer=(13,490,242,1135.5),priest=(14,490,248,1132.5))
+cards_('m','MAY',worker=(1,491,249,1131.5),militia=(2,488,247,1134),warrior=(3,492,249,1135.5),champion=(4,488,247,1138),scout=(5,497,249,1131),jaguar_warrior=(6,497,247,1137),archer=(7,491,240,1134.5),crossbowman=(8,484,234,1136),elite_archer=(9,497,247,1129),plumed_archer=(10,492,247,1137.5),engineer=(11,482,243,1140),priest=(12,497,255,1133.5))
+cards_('y','YAM',worker=(1,489,239,1142),militia=(2,479,239,1141),warrior=(3,486,239,1129.5),champion=(4,489,237,1131),samurai=(5,500,257,1130.5),archer=(6,490,236,1125),crossbowman=(7,481,233,1136),elite_archer=(8,499,256,1125),scout_cavalry=(9,464,248,1137.5),cavalry=(10,463,252,1135.5),heavy_cavalry=(11,472,251,1134),engineer=(12,475,254,1128.5),priest=(13,496,241,1138.5))
+SEATS=cool if PEOPLE!='roman' else ruddy; CAPES={}; CLEAR=()        # CLEAR: charts of a people that take no shadow from what lies against them
+SKIN=None; AFTER={}                                               # how their skin differs from the legionary's; what is done to a chart that comes straight from the card
+def tanned(c):                                                    # only what is skin: neither the white of an eye nor a brow
+    h,s,v=hsv(c); return c if SKIN is None else mixof(step(-np.abs(h-26),-22,-14)*step(s,.30,.46)*step(v,.26,.42),c,c*np.array(SKIN))
+def offpaper(c,wide=5):                                           # where it reached past his outline: what is next to it, not the paper
+    h,s,v=hsv(c); m=np.asarray(Image.fromarray((((v>.93)&(s<.10))*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(wide)))>0; return fillin(c,~m) if m.any() else c
+def rounds(pos,r=62): return np.arctan2(pos[...,0],pos[...,2])*r
+def onfront(base,view,cx,k,fig,crd,X,Y):                          # a clean window of the card on his chest, |x|<X, between Y
+    def f_(pos,g,q,p): x,y=pos[...,0],pos[...,1]; m=step(-np.abs(x),-X-1.5,-X+1.5)*step(y,Y[0]-1.5,Y[0]+1.5)*step(-y,-Y[1]-1.5,-Y[1]+1.5)*(pos[...,2]>0); return mixof(m,base(pos,g,q,p),take(view,cx+x*k,ip(y,fig,crd)))
+    return f_
+def strapped(base,y0=129,k=.72,half=8,paint=None):                # a strap from his right hip over the left shoulder, front and back
+    def f_(pos,g,q,p): x,y=pos[...,0],pos[...,1]; d=(y-y0-k*x)/np.hypot(1,k); c=mixof(step(-np.abs(d),-half-5,-half)*.45,base(pos,g,q,p),np.zeros(3)); b=(paint or HIDE)(x*1.2,d+20)*(1.02-.5*step(np.abs(d),half-2.6,half-.6))[...,None]; return mixof(step(-np.abs(d),-half-.5,-half+.5),c,b)
+    return f_
+def collared(base,low,rise,half,paint):                           # a border round his neck: low in the middle, rise higher at 40 to the side
+    def f_(pos,g,q,p): x,y=pos[...,0],pos[...,1]; t=.5-(y-low-rise*(np.abs(x)/40)**2.2)/(2*half); m=((t>0)&(t<1)&(pos[...,2]>0)); return np.where(m[...,None],paint(x,t),base(pos,g,q,p))
+    return f_
+def allround(paint): return lambda pos,g,q,p:paint(rounds(pos),pos[...,1])
+def prof(xs,ys): return lambda x:np.interp(x,xs,ys)
+def strip(view,x0,x1,y0,y1): return lambda l,t:take(view,x0+(x1-x0)*fold(l/(x1-x0)),y1-(y1-y0)*np.clip(t,0,1))          # a border: l along it, t from its upper edge to its lower one
+def tinted(paint,to,k=1.):                                        # the same thing in another colour
+    def f_(pos,g,q,p): c=paint(pos,g,q,p); v=c.mean(-1,keepdims=True); m=np.median(v); return np.array(to)*(1+(v/m-1)*k)
+    return f_
+def ringof(card_,F,L,side=0,up=True,front=42):                    # round the head. F: x, lower and upper edge from the front; L: middle and radius of the head from the side, x, lower and upper edge there. side: which half the front shows clean
+    xf,lf,hf=F; cx,rad,xs,ls,hs=L
+    def f_(pos,g,q,p):
+        a,f,s=turn_(pos); t=1-p if up else p; dx=60*np.sin(np.radians(np.minimum(f,75))); u=(side if side else s)*dx; y0,y1=ip(dx,xf,lf),ip(dx,xf,hf); fr=take(card_+':F',u,y0+(y1-y0)*t)
+        x=cx-rad*np.cos(np.radians(f)); y0,y1=ip(x,xs,ls),ip(x,xs,hs); return mixof(step(f,front-4,front+4),fr,take(card_+':L',x,y0+(y1-y0)*t))
+    return f_
+def domeof(view,cx,cy,rx,ry,side=False,lim=.93):                  # a helmet's bowl, from behind or from the side, the same all round
+    def f_(pos,g,q,p):
+        n=np.stack([pos[...,0],pos[...,1]-228,pos[...,2]+1],-1)/60; x=-n[...,2] if side else n[...,0]; y=np.maximum(n[...,1],-.12); r=np.maximum(np.hypot(x,y),1e-6); k=np.minimum(1,lim/r); return take(view,cx+x*k*rx,cy+y*k*ry)
+    return f_
+def capof(view,b0,b1,k,top,wd,side=0,brim=None,sag=1.7,x0=0):     # a soft cap: its rolled brim b0..b1 high in the middle, higher by k at the sides, and its crown
+    def f_(pos,g,q,p):
+        f,s,x=way(pos); s=side or s; X=x*wd; e0,e1=g['hem']; t=np.clip((p-e0*.5)/(e1-e0*.5),0,1); u=np.clip((p-e1)/(1-e1),0,1); z=(X/wd)**2; Xc=X*np.sqrt(np.clip(1-u**sag,0,1))*.97; yc=b1+k*(Xc/wd)**2*(1-u)+(top-b1)*u
+        c=offpaper(take(view,x0+s*Xc,yc)); return np.where((p<e1)[...,None],brim(pos,g,q,np.clip((p-e0)/(e1-e0),0,1)) if brim else take(view,x0+s*X,b0+k*z+(b1-b0)*t),c)
+    return f_
+def hairof(view,wd,y0,y1,k=.86,x0=0,ok=None):
+    def f_(pos,g,q,p): c=take(view,x0+np.clip(pos[...,0],-68,68)/68*wd,ip(pos[...,1],[157,238],[y0,y1])); return (fillin(c,ok(c)) if ok else c)*k
+    return f_
+def lock(view,x,y,r): return lambda pos,g,q,p:take(view,x+(q*2-1)*r,y-(p*2-1)*r)           # a curl, an ear: what is round on the card and round here
+def mopof(view,y0,h,wd,ok,k=.86,bend=30,x0=0):
+    def f_(pos,g,q,p): f,s,x=way(pos); X=x*wd*np.sqrt(np.clip(1-p**2.2,0,1)); c=offpaper(take(view,x0+s*X*.95,y0+h*p+bend*(X/wd)**2*(1-p))); return fillin(c,ok(c))*k
+    return f_
+def beardof(view,hw,y1,y0,bend,x0=0,k=1.):                        # from under the lip y1 down to its tip y0, the sides higher up
+    def f_(pos,g,q,p): e=np.abs(2*q-1); return take(view,x0+(2*q-1)*hw,y1-(y1-y0)*p+bend*e**2)*k
+    return f_
+def isbrown(c): h,s,v=hsv(c); return (h>2)&(h<40)&(s>.32)&(v<.80)
+def isdark(c): h,s,v=hsv(c); return v<.42
+def iswhite(c): h,s,v=hsv(c); return (s<.42)&(v>.5)
+def frontof(view,mid,half,ya,yb,fig=(91,168),side=0):             # a trunk of which one view shows one clean half: the same all round
+    def f_(pos,g,q,p): f,s,x=way(pos); return take(view,mid+(side or s)*x*half,ip(pos[...,1],fig,(ya,yb)))
+    return f_
+def hemin(view,x0,x1,y0,y1,fig=(43.5,80),k=1.):                   # a hem from any view
+    def f_(pos,g,q,p): l=np.arctan2(pos[...,0],pos[...,2])*70; w=x1-x0; return take(view,x0+w*fold(l/w+.5),ip(pos[...,1],fig,(y0,y1)))*k
+    return f_
+def pleats(view,mids,wide,y0,y1):                                 # sixteen strips, taken in turn from those the card shows
+    def f_(pos,g,q,p): k=np.floor(q*16+.5); f=q*16-k; return take(view,np.array(mids,np.float32)[k.astype(int)%len(mids)]+f*wide,ip(pos[...,1],[46,86],[y0,y1]))
+    return f_
+def crestof(view,cx,cy,r0,r1,a0,a1,seat=1.,core=None):            # a crest from brow to nape, from the side
+    def f_(pos,g,q,p):
+        a=np.degrees(np.arctan2(-(pos[...,2]+3),pos[...,1]-229)); r=np.hypot(pos[...,2]+3,pos[...,1]-229); a=np.where(a<-120,a+360,a); t=np.clip((a+58)/180,0,1); f=np.clip((r-60)/44,.04,.93); b=np.radians(a0+(a1-a0)*t); R_=r0+(r1-r0)*f
+        c=offpaper(take(view,cx+R_*np.sin(b),cy+R_*np.cos(b))); m=np.ones_like(p)*seat; x=np.abs(pos[...,0])
+        if core is not None: w=step(-x,-6.5,-5.5)*step(f,.55,.75); c=mixof(w,c,core(x+pos[...,2],r)*(1-.4*step(x,4.5,6))[...,None]); m=m*(1-w)
+        return c,m
+    return f_
+def limb(base,bands,edge=.45):                                    # an arm: what it is without, and what lies round it from p0 to p1. Each paints (l,t) and may say whose colour it is.
+    def f_(pos,g,q,p):
+        l=q*165; c=base(pos,g,q,p); c,m=c if isinstance(c,tuple) else (c,np.zeros_like(p))
+        for p0,p1,paint,seat in bands:
+            t=(p-p0)/(p1-p0); on=(t>0)&(t<1); b=paint(l,t); b=b*(1-edge*step(np.abs(t-.5),.44,.5))[...,None]; c=np.where(on[...,None],b,c*(1-.38*step(-(p-p1),-.10,0)*(p>=p1))[...,None]); m=np.where(on,SEATS(b) if seat is None else seat,m)
+        return c,m
+    return f_
+def onpole(view,cx,k,fig,card_):                                  # what stands on a staff, front and back alike
+    def f_(pos,g,q,p): return offpaper(take(view,cx+(pos[...,0]+91)*k,ip(pos[...,1],fig,card_)),7)
+    return f_
+def capeof(card_,ya,yb,hw0,k,cx=0,half=0,sag=0,x=None):           # the cloth of a back, ya..yb on the card, hw0 half as wide at the top. half: only that side of it is clean
+    def f_(u,vv):
+        y=ya-vv*(ya-yb); hw=hw0+(ya-y)*k; e=u*2-1; c=take(card_+':B',cx+(half*np.abs(e) if half else e)*hw*.985,y+sag*e*e*vv); rd=SEATS(c); rd=np.asarray(Image.fromarray((rd*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255; return c,rd
+    return f_
+def leaf(col):
+    def f_(pos,g,q,p): e=np.abs(np.sin(q*2*np.pi)); return np.array(col)*(.62+.45*e+.10*mottle(q,p,9,5,151)-.18*step(-np.abs(np.cos(q*2*np.pi)),-.16,-.04))[...,None]
+    return f_
+def sleeveof(cloth,border,at=.27,wide=.225,hand=None):             # a short sleeve with a border, and the bare arm
+    def f_(pos,g,q,p): w0,w1=g['hem']; l=q*165; c=cloth(l,p*90); t=(p-at)/wide; b=border(l*1.05,t); c=np.where(((t>0)&(t<1))[...,None],b,c); on=p<w1; c=np.where(on[...,None],c,(hand or bareskin)(pos,g,q,p)*(1-.45*step(-p,-w1-.06,-w1))[...,None]); return c,SEATS(c)*on
+    return f_
+def widesleeve(cloth,border,wide=.17):                            # a robe's: the border at its mouth
+    def f_(pos,g,q,p): w0,w1=g['hem']; l=q*200; c=cloth(l,p*100)*(1-.12*np.sin(q*2*np.pi*3)**2)[...,None]; t=(p-(w1-wide-.02))/wide; c=np.where(((t>0)&(t<1))[...,None],border(l,t),c); on=p<w1; c=np.where(on[...,None],c,bareskin(pos,g,q,p)*(1-.5*step(-p,-w1-.08,-w1))[...,None]); return c,SEATS(c)*on
+    return f_
+def bandround(paint,total): return lambda pos,g,q,p:paint(q*total,p)                # once round a head
+def capewith(cloth,base,edge=None,marks=(),gild=None,trim=5):     # a cape put together: cloth, a border along its foot (paint, height), a strip up its sides, and what is sewn on: (view, x, y, half width, half height on the card; x, y from the foot, scale; mirrored)
+    def f_(u,vv):
+        b=(1-vv)*122; x=(u*2-1)*(54+30*vv); c=cloth(x*1.1+300,vv*122+10*u); paint,hi=base; e=np.minimum(u,1-u)*2*(54+30*vv)
+        for view,cx,cy,hx,hy,X,Y,k,mir in marks:
+            dx=(x-X)/k; dy=(b-Y)/k; m=(np.abs(dx)<hx)&(np.abs(dy)<hy); w=take(view,cx+(-dx if mir else dx),cy+dy); on=(1-SEATS(w))*m*step(w.max(-1),.40,.52); c=mixof(np.asarray(Image.fromarray((on*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255,c,w)
+        if edge: p_,wd=edge; t=e/wd; c=np.where((t<1)[...,None],p_(b,t),c)
+        t=1-b/hi; c=np.where((t>0)[...,None],paint(x*1.25,t),c); 
+        if trim: c=np.where((e<trim)[...,None],gilt(np.clip(e/trim,0,1),b),c)
+        return c,SEATS(c)
+    return f_
+BEARDED={**{n+e:mouthlow(v) for n,v in(('calm','H'),('calm2','A'),('calm3','B2'),('fight','W')) for e in('','.bare')},**{n+'.old':faceof(v,231,8,246) for n,v in(('calm','H'),('calm2','A'),('calm3','B2'),('fight','W'))}}      # for a people of beards
+if os.path.exists(HERE+PEOPLE+'.py'):
+    _was=dict(globals()); exec(compile(open(HERE+PEOPLE+'.py',encoding='utf8').read(),PEOPLE+'.py','exec')); _new=[k for k,v in _was.items() if len(k)>1 and k not in('SEATS','CLEAR','SKIN','AFTER') and globals()[k] is not v]; assert not _new,('these names are taken',_new)
 NEW={g['chart']:1. for u in J0['units'] for g in u['parts'] if g['chart'] not in OWN and g['chart'] not in('calm','calm2','calm3','fight','nose','inside','crestend','ear','curl','feather','wood','steel','planks','boss','gold') and u['card'] not in LEGION}
 NEW.update({k:1. for k in OWN2}); OWN.update(OWN2)
 # ---- where two parts meet the painter drew a dark line: every point asks what stands close above it
@@ -528,7 +643,7 @@ def cloud(g):
         a,b,c=P[t]; n=int(np.ceil(max(np.linalg.norm(b-a),np.linalg.norm(c-a),np.linalg.norm(c-b))/2.2)); i,j=np.meshgrid(np.arange(n),np.arange(n)); k=i+j<n; u=(i[k]+.33)/n; v=(j[k]+.33)/n; o.append(a+u[:,None]*(b-a)+v[:,None]*(c-a)); 
     o=np.concatenate(o); q=np.unique((o/2.2).round().astype(int),axis=0,return_index=True)[1]; return o[q]
 CL=None
-FACES=('calm','calm2','calm3','fight'); HEAD={'head',*FACES}; SEES={'head':HEAD,**{f:HEAD for f in FACES},'body':{'body','head'},'armR':{'body'},'footR':{'body'},'shield':{'shield'},'horse':{'horse','body'},'poll':{'poll','horse'},'tail':{'horse'}}
+FACES=('calm','calm2','calm3','fight'); HEAD={'head','jaw',*FACES}; SEES={'head':HEAD,'jaw':HEAD,**{f:HEAD for f in FACES},'body':{'body','head'},'armR':{'body'},'footR':{'body'},'shield':{'shield'},'horse':{'horse','body'},'poll':{'poll','horse'},'tail':{'horse'}}
 def close(g,pos,nor,hit):
     L=[c for m,ch,b,c in CL if b in SEES.get(g['bone'],()) and ch!=g['chart'] and not (g['bone'] in FACES and b in FACES) and m not in('under','inside','guardin','nose','lining','hoodline') and not m.startswith('leaf') and not (g['name']=='shield' and m=='planks')]
     o=np.zeros(hit.shape,np.float32)
@@ -573,7 +688,7 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
         for side,low in ((1,1.),(-1,.06)):                         # its own side first, the other one where that is hidden
             for m in 'FBRL':
                 M=np.array([side,1,1]); p=pos*M; nn=nor*M; dt=nn@np.array(DIR[m],np.float32); sx,dep=AX[m](p); z,o=Z[m]; me=[k for k,q in enumerate(J['parts']) if q['chart']==n]
-                off=(2 if m=='F' and g['bone']=='head' else 0); vis=np.ones((h,w),np.float32); px=np.round(sx+150).astype(int); py=np.round(350-p[...,1]).astype(int)
+                off=(2 if m=='F' and g['bone'] in('head','jaw') else 0); vis=np.ones((h,w),np.float32); px=np.round(sx+150).astype(int); py=np.round(350-p[...,1]).astype(int)
                 for ex,ey in ((0,0),(2,0),(-2,0),(0,2),(0,-2)): xx=np.clip(px+ex,0,299); yy=np.clip(py+ey,0,359); vis*=np.where(o[yy,xx]==-1,.35,np.where(np.isin(o[yy,xx],me)&(dep>z[yy,xx]-9),1,0))
                 cx=view_('legionary:'+m)[1]+off; ix=np.clip(np.round(cx+sx).astype(int),0,1679); iy=np.clip(np.round(GY-p[...,1]).astype(int),0,623); ok=fg[iy,ix]
                 col=take(m,sx+off,p[...,1]); wt=np.clip(dt,0,1)**5*vis*ok*G(*hsv(col))*hit*low; wt[dt<.12]=0; best+=col*wt[...,None]; tot+=wt
@@ -594,8 +709,11 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
     if n in OWN:
         c=OWN[n](pos,g,*np.meshgrid((np.arange(w)+.5)/w,(np.arange(h)+.5)/h))
         if isinstance(c,tuple): c,told=c; told=told*np.ones((h,w),np.float32)
+    if n in AFTER: c,told=AFTER[n](c)
+    if n in('nose','skin','ear') or n.split('.')[0] in FACES: c=tanned(c)
     if n=='gold': q,p=np.meshgrid((np.arange(w)+.5)/w,(np.arange(h)+.5)/h); c=take('F',36+5.6*(1-np.cos(2*np.pi*p))/2,22+140*q); av=np.median(c,1,keepdims=True); c=av+np.clip(c-av,-.10,.06)*.5; w_=1-np.abs(2*np.abs(p-.06)%2-1) if False else np.abs(((p-.04+.5)%1)-.5)*2; k_=np.interp(w_,[0,.10,.26,.40,.54,1],[1.16,1.08,.88,.58,.36,.28])[...,None]; c=c/np.maximum(np.median(c,(0,1)),.01)*np.array([.97,.62,.155])*k_*np.array([1.,1.,1.])+np.array([.0,.75,1.0])*np.clip(k_-1,0,1)
     if n=='boss': q,p=np.meshgrid((np.arange(w)+.5)/w*2-1,(np.arange(h)+.5)/h*2-1); r=np.maximum(1,np.hypot(q,p)/.96); c=take('F',88+10*q/r,95-15*p/r)
+    if n=='steel' and PEOPLE!='roman': q,p=np.meshgrid((np.arange(w)+.5)/w,(np.arange(h)+.5)/h); s_=np.sin((q*2-1)*np.pi/2)*9; t_=.05+.80*p; c=take('F',-88-19*t_+s_*.93,70-50*t_-s_*.36)      # the iron of the legionary's pilum, for every people's blades and points
     if n=='planks': q,p=np.meshgrid((np.arange(w)+.5)/w*2-1,(np.arange(h)+.5)/h); c=take('B',-84.5-12.5*q,66-44*np.abs(2*p-1)); c*=1.25
     hh,s,v=hsv(c); own=np.full((h,w),.5,np.float32); shine=np.zeros((h,w),np.float32)
     if g['shine']: shine=np.maximum(step(-np.abs(hh-41),-13,-7)*step(v,.45,.65),step(-s,-.35,-.25))*g['shine']
@@ -609,7 +727,7 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
     else: red=np.zeros((h,w),np.float32)
     if n in NEW:                                                   # the later pieces: red on the Romans' cards, teal and blue on the Egyptians'
         if told is not None: red=told
-        elif g['seat']=='auto': red=(cool if PEOPLE=='egyptian' else ruddy)(c); red=np.asarray(Image.fromarray((red*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255
+        elif g['seat']=='auto': red=SEATS(c); red=np.asarray(Image.fromarray((red*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255
     if n=='vest.cross' or n=='hem.cross': red[:]=0
     if n in('axehead.bronze','stud.bronze'): c=np.clip((c.max(-1)[...,None]-.06)*1.16,0,1)*np.array([1.02,.60,.33],np.float32)
     if n=='stud.iron': c=np.clip((c.max(-1)[...,None]-.12)*1.12,0,1)**1.15*np.array([.86,.90,.96],np.float32)
@@ -622,10 +740,10 @@ for unit,g in [(u,g) for u in J0['units'] for g in u['parts'] if not JOIN]:
     c=np.clip(c,0,1)**.84                                          # the game's own light deepens colours; the card's are meant as they are
     col=c*(1-red)[...,None]+(t+white)[...,None]*red[...,None]
     if n.startswith('hem'): k=step(((np.arange(h)+.5)/h)[:,None]*np.ones((h,w),np.float32),.685,.715)[...,None]; c=c*(1-k)+np.array([.17,.115,.08],np.float32)*k; red=red*(1-k[...,0])      # turned in below: there the card shows what is behind him
-    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee','leaf','steel','staff','eagle','pinion') and not n.startswith('band'): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in FACES else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
+    if n not in ('gold','boss','steel','wood','inside','planks','nose','skin','ear',*(f+'.bare' for f in FACES),'knee','leaf','steel','staff','eagle','pinion') and not n.startswith(('band','cap.')+CLEAR): ao=close(g,pos-np.array([0,g['down'],g['back']],np.float32),nor,hit); fl,_=pull(ao[...,None]*hit[...,None],hit.astype(np.float32)); ao=np.clip(fl[...,0],0,1); f_=.42 if n in FACES else .80; col=col*np.stack([1-ao*f_*.88,1-ao*f_*.96,1-ao*f_],-1)*(1-red[...,None])+col*(1-ao*f_*.9)[...,None]*red[...,None]
     sheet[Y:Y+h,X:X+w,:3]=np.clip(col,0,1); sheet[Y:Y+h,X:X+w,3]=(.5+.5*shine)*(1-red); have[Y:Y+h,X:X+w]=1
 # ---- the cape: the champion's cloth, plain, with a gilt hem
-for kind in ('cape','cape.line','cape.laurel','cape.plain','cape.ermine','cape.lotus','cape.nile'):
+for kind in ('cape','cape.line','cape.laurel','cape.plain','cape.ermine','cape.lotus','cape.nile',*CAPES):
   if kind not in R or JOIN or (ONLY and kind not in ONLY) or (PART and PART[0]!=0): continue
   X,Y,w,h=R[kind]; f=fine(cha); u,vv=np.meshgrid(np.linspace(0,1,w),np.linspace(0,1,h)); cx=1132.5
   def tk(x,y): return f[np.clip((GY-y)*U,0,f.shape[0]-1).astype(int),np.clip((cx+x)*U,0,f.shape[1]-1).astype(int)]
@@ -646,7 +764,8 @@ for kind in ('cape','cape.line','cape.laurel','cape.plain','cape.ermine','cape.l
   if kind in('cape.lotus','cape.nile'):
     if kind=='cape.lotus': y=150-vv*112.5; hw=74+(150-y)*.41; c_=take('e.champion:B',1+(u*2-1)*hw*.985,y)
     else: y=176-vv*138.5; hw=78+(176-y)*.27; c_=take('e.elite_archer:B',4+np.abs(u*2-1)*hw*.985,y)
-    rd=cool(c_); rd=np.asarray(Image.fromarray((rd*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255; lum=c_.max(-1); tt=np.clip(lum/np.percentile(lum[rd>.5],86),0,1)*(.70+.30*step(vv,.02,.25)); col=np.clip(c_*1.05,0,1)**.84*(1-rd)[...,None]+tt[...,None]*rd[...,None]; al=(1-rd)*.75
+    rd=cool(c_); rd=np.asarray(Image.fromarray((rd*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)),np.float32)/255; lum=c_.max(-1); tt=np.clip(lum/(np.percentile(lum[rd>.5],86) if (rd>.5).any() else 1.),0,1)*(.70+.30*step(vv,.02,.25)); col=np.clip(c_*1.05,0,1)**.84*(1-rd)[...,None]+tt[...,None]*rd[...,None]; al=(1-rd)*.75
+  if kind in CAPES: c_,rd=CAPES[kind](u,vv); lum=c_.max(-1); tt=np.clip(lum/(np.percentile(lum[rd>.5],86) if (rd>.5).any() else 1.),0,1)*(.70+.30*step(vv,.02,.25)); col=np.clip(c_*1.05,0,1)**.84*(1-rd)[...,None]+tt[...,None]*rd[...,None]; al=(1-rd)*.75
   sheet[Y:Y+h,X:X+w,:3]=np.clip(col,0,1); sheet[Y:Y+h,X:X+w,3]=al; have[Y:Y+h,X:X+w]=1
 if PART: np.savez(D+PEOPLE+f'{PART[0]}.npz',sheet=(np.clip(sheet,0,1)*65535).astype(np.uint16),have=have); sys.exit()
 # the gaps between: the nearest colour, so nothing foreign creeps in when seen small
@@ -655,5 +774,5 @@ for _ in range(6):
 im=Image.fromarray((np.clip(sheet,0,1)*255+.5).astype(np.uint8),'RGBA'); im.save(D+PEOPLE+'.png'); im.convert('RGB').save(D+PEOPLE+'_rgb.png'); Image.fromarray((sheet[...,3]*255).astype(np.uint8)).save(D+PEOPLE+'_a.png')
 W_=HERE+'../../units/'
 # The cards are painted for paper, with harder shadows and lights than anything on the map has: softened by a third.
-o=np.asarray(im).copy(); c=o[...,:3].astype(np.float32)/255; o[...,:3]=np.round((c*.65+np.sqrt(c)*.72*.35)*255); o[...,3]=np.round((1+2*(o[...,3].astype(np.float32)/255))*85); Image.fromarray(o).save(W_+PEOPLE+'.webp',quality=90,exact=True,method=6)
+o=np.asarray(im).copy(); c=o[...,:3].astype(np.float32)/255; o[...,:3]=np.round((c*.65+np.sqrt(c)*.72*.35)*255); o[...,3]=np.round((1+2*(o[...,3].astype(np.float32)/255))*85); Image.fromarray(o).save(W_+PEOPLE+'.webp',quality=90 if PEOPLE in('roman','egyptian') else 86,exact=True,method=6)
 print(PEOPLE,os.path.getsize(W_+PEOPLE+'.webp')//1024,'KB')

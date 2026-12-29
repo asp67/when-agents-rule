@@ -2831,7 +2831,7 @@
             const source=this._unitModels.get(modelKey);
             const model=source.cpu;
             const rest = { ...EngineUnits.pose(engineType, 'idle', 0, 0, { strike: null, stride: 0 }).mats };
-            if (model.some(p => p.bone === 'parrot') && EngineUnits.parrotPose) Object.assign(rest, EngineUnits.parrotPose(0, 0, 0));
+            if (model.some(p => p.bone === 'parrot') && EngineUnits.parrotPose) Object.assign(rest, EngineUnits.parrotPose(0, 0, 0, model.map(p => p.figure && EngineFigures.perch(p.figure)).find(Boolean)));
             // The plainly textured parts -- skin, hair, leather, iron, feathers -- share ONE
             // mesh, each part painted its texture's average colour from the palette. What
             // the seat colour tints, the badge, and the blended shadow keep their own.
@@ -4564,7 +4564,7 @@
                     shield: ue.type==='infantry' && !EngineRenderer.SHIELDLESS.has(u.type), club: u.type==='militia' || u.type==='scout',
                     twohand: u.type==='samurai', longbow: u.type==='elite_archer' || u.type==='plumed_archer',
                     cart: u.type === 'horse_carriage', ride, still: still || this._reducedMotion,
-                    far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, figure: ue.figure, ready: ue.ready, turn: ue.ahead, hop: ue.hop, m3: fm });
+                    far: this._halfH > EngineRenderer.FAR_UNIT_HALF_H, figure: ue.figure, ready: ue.ready, mood: ue.mood, turn: ue.ahead, hop: ue.hop, m3: fm });
                 if (ue.figure) {
                     // Another action, or a blow begun over again, is another pose at once. (Between
                     // walking and standing the step's own weight fades.)
@@ -4580,7 +4580,7 @@
                 if (ue.hasParrot) {
                     const want = !still && u.isMoving ? 1 : 0, lift = ue.parrotLift ?? want;
                     ue.parrotLift = want > lift ? Math.min(want, lift + udt * 0.9) : Math.max(want, lift - udt * 0.9);
-                    Object.assign(pose.mats, EngineUnits.parrotPose(ue.parrotLift, still ? 0 : tSec, ue.phase));
+                    Object.assign(pose.mats, EngineUnits.parrotPose(ue.parrotLift, still ? 0 : tSec, ue.phase, ue.figure && EngineFigures.perch(ue.figure)));
                 }
                 const spin = pose.pitch ? fm.multiply(fm.rotationY(dir), fm.rotateAround(fm.rotationX(pose.pitch), 0, EngineUnits.ROCK_Y, 0)) : fm.rotationY(dir);
                 const world = m3.multiplyInto(ue.mWorld || (ue.mWorld = new Float32Array(16)), fm.translation(u.x, pose.bob, u.z), spin);
