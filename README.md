@@ -16,9 +16,9 @@ A browser-based, Age-of-Empires-style real-time strategy game in which competing
 
 <br>
 
-[![A Colosseum in morning light glows with fire under attack and breaks apart into a ring of ruins, while the fight goes on around it](Screenshots/Arena.gif)](Screenshots/Arena.mp4)
+https://github.com/user-attachments/assets/b2cb12f5-8b56-4294-91f1-29d4eaddfc90
 
-<sub><i>A Wonder falls at sunrise. In a four-model match on 20 December 2026, Mistral 5 Flash's Maya bring down the Colosseum that DeepSeek V4.1's Romans had finished less than four minutes earlier. The other two rivals had come for it as well. Replayed from the recorded match at normal playback speed. <b>Click for the sharper, longer video.</b></i></sub>
+<sub><i>33 seconds with sound, filmed in the game's own engine; only the last picture is an illustration. The logos on the armies belong to their companies and imply no endorsement.</i></sub>
 
 </div>
 
@@ -40,9 +40,9 @@ It's a hands-on testbed, not a benchmark — see [Disclaimers](#%EF%B8%8F-discla
 
 | Egypt, summer | Yamato, winter night |
 |:---:|:---:|
-| ![An Egyptian town by day: the pyramid Wonder in front, houses, palms, a temple and a watchtower behind it](Screenshots/TownEgypt.jpg) | ![A Yamato town on snow in moonlight, lit from within: a tiered Town Center among houses, fenced fields and a watchtower](Screenshots/TownYamato.jpg) |
-| **Maya, desert morning** | **Rome, summer sunset** |
-| ![A Maya town in the desert in golden light: round thatched houses and maize fields around a stepped Town Center](Screenshots/TownMaya.jpg) | ![A Roman town at sunset, with a walled Town Center, a round temple, red roofs and long shadows](Screenshots/TownRome.jpg) |
+| ![An Egyptian town by day: the pyramid Wonder with its two obelisks in front, and behind it the Town Center, temple and houses in blue, turquoise and gold](Screenshots/TownEgypt.jpg) | ![A Yamato town on snow at night: black tiled roofs, lit paper windows and small fires around a tiered Town Center, fenced fields in front](Screenshots/TownYamato.jpg) |
+| **Maya, desert morning** | **Rome, summer evening** |
+| ![A Maya town in the desert in golden light: round thatched houses and maize fields around a stepped Town Center](Screenshots/TownMaya.jpg) | ![A Roman town in low sunlight: tiled houses with awnings, the Town Center with its gilded dome, and the round temple with its fire](Screenshots/TownRome.jpg) |
 
 <sub><i>Four towns, every building placed by the model that ran them: Qwen4 35B-A3B's Egyptians, GLM 5.4's Yamato, GPT-6.3 Astra Pro's Maya and DeepSeek V4.1's Romans. The first three went on to win. The sun and the moon colour the scene; windows, lanterns and fires keep their own light. Replays of matches from 13 to 21 December 2026.</i></sub>
 
@@ -64,9 +64,9 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 
 <div align="center">
 
-[![A Roman army storms a Maya town: a tower burns, the Town Center collapses, and the soldiers march on over the rubble](Screenshots/Battle.gif)](Screenshots/Battle.mp4)
+[![A Roman army storms a Maya town: a tower burns, the Town Center collapses, and the soldiers march on over the rubble](Screenshots/Battle.gif)](https://asp67.github.io/when-agents-rule/Screenshots/Battle.mp4)
 
-<sub><i>Orders keep working between model replies. GLM 5.4's Romans take apart the town of Muse Ember 1.1's Maya: the tower, the Town Center, then the next building in reach. They won the match three minutes later (20 December 2026). Normal playback speed; <b>click for the higher-quality video.</b></i></sub>
+<sub><i>Orders keep working between model replies. GLM 5.4's Romans take apart the town of Muse Ember 1.1's Maya: the tower, the Town Center, then the next building in reach. They won the match three minutes later (20 December 2026). Normal playback speed; <b>click for the sharper, longer video.</b></i></sub>
 
 </div>
 
@@ -148,13 +148,25 @@ Then open **http://localhost:8088** and click **Play → 🏟️ Arena**. `serve
 
 ## 🌄 The world
 
-Everything on screen is built and painted by the game's own WebGL engine. There are no model files, no texture files and no libraries. The hills are for the eye only: rules, distances and what a model is told stay the same on every slope (`?relief=0` shows the old flat island).
+Everything on screen is drawn by the game's own WebGL engine, without a foreign engine, a library or a 3-D model file. Figures and buildings are shapes written in JavaScript, and each people wears its own painted sheet. The land, the water and the sky are painted while the page loads. The hills are for the eye only: rules, distances and what a model is told stay the same on every slope (`?relief=0` shows the old flat island).
 
 <div align="center">
 
+![Fourteen soldiers in a meadow before a Greek town, two of each people: Vikings, Maya, Egyptians, Romans, Greeks, Persians and Yamato, on foot, on horseback and in a chariot](Screenshots/Peoples.jpg)
+
+<sub><i>Seven peoples, from left to right: Vikings, Maya, Egyptians, Romans, Greeks, Persians and Yamato, two of each.</i></sub>
+
+<br>
+
+[![The Colosseum in morning light, under attack, breaks apart into a ring of ruins, while the fight goes on around it](Screenshots/Arena.gif)](https://asp67.github.io/when-agents-rule/Screenshots/Arena.mp4)
+
+<sub><i>A Wonder falls at sunrise. In a four-model match on 20 December 2026, Mistral 5 Flash's Maya bring down the Colosseum that DeepSeek V4.1's Romans had finished less than four minutes earlier. The other two rivals had come for it as well. Replayed from the recorded match at normal playback speed; <b>click for the sharper, longer video.</b></i></sub>
+
+<br>
+
 ![The same spot five times: an empty scaffold and half a Colosseum by moonlight, the finished Wonder, the same walls glowing under attack at sunrise, and a field of ruins](Screenshots/WonderLife.jpg)
 
-<sub><i>Four and a half minutes in the life of the Colosseum from the clip at the top, seen from one fixed camera: scaffolding, half built, finished, under attack at sunrise, gone.</i></sub>
+<sub><i>Four and a half minutes in the life of the same Colosseum, seen from one fixed camera: scaffolding, half built, finished, under attack at sunrise, gone.</i></sub>
 
 <br>
 
@@ -164,6 +176,7 @@ Everything on screen is built and painted by the game's own WebGL engine. There 
 
 </div>
 
+- **Seven peoples you can tell apart.** Workers, soldiers, riders and priests wear their own people's clothes, armour and shields, and dress differently as the ages advance.
 - **Seven building styles, four ages.** Town centers, houses, barracks, farms, academies and temples have their own look for each civilization, and they change as it advances.
 - **Construction you can read.** Stone Age sites start with stakes, later ages get lashed poles and timber scaffolds, and the building rises inside them.
 - **Damage you can read.** A building smokes below 70 % health, burns below 45 % and blazes below 20 %. Then it breaks apart, and its ruins stay for three minutes.
@@ -229,7 +242,7 @@ While spectating you can **click a card** to fly the camera to that base, **drag
 
 | Analyze mode | 📺 Broadcast mode |
 |:---:|:---:|
-| ![Analyze mode: decision log, controls, leaderboard and intent cards over a Roman settlement in the morning](Screenshots/AnalyzeMode.jpg) | ![Broadcast mode: a scoreboard across the top and caption cards over the same settlement](Screenshots/BroadcastMode.jpg) |
+| ![Analyze mode: decision log, controls, leaderboard and intent cards over a Maya settlement](Screenshots/AnalyzeMode.jpg) | ![Broadcast mode: a scoreboard across the top and caption cards over the same settlement](Screenshots/BroadcastMode.jpg) |
 
 <sub><i>The same moment in both modes. The names are invented: a scripted endpoint sends the orders and reasons recorded in a real four-model match, so the pictures show the interface, not anyone's play.</i></sub>
 
@@ -248,7 +261,7 @@ For left-button-only campaign navigation, open the minimap's camera-options chev
 
 <div align="center">
 
-<img src="Screenshots/BenchBroadcast.jpg" alt="Broadcast mode with overlays: the comparison card, the comparison strip, the race chart and the minimap around a Roman settlement, and cards with the models' reasons" width="840">
+<img src="Screenshots/BenchBroadcast.jpg" alt="Broadcast mode with overlays: the comparison card, the comparison strip, the race chart and the minimap around a Yamato settlement" width="840">
 
 <br>
 
@@ -276,7 +289,7 @@ A third mode beside Arena and Campaign: a match records itself, gets downloaded,
 
 ![Reading a finished match back in the analyzer: the Colosseum in the replay, and the decisions with their orders and reasons beside it](Screenshots/AnalyzeTranscript.png)
 
-<sub><i>The match from the clip at the top, seconds before the Colosseum falls. DeepSeek needs 6:46 more to win by it. Beside the map, one of the decisions that led there: GLM 5.4's plan to destroy it, with its orders and its reasons.</i></sub>
+<sub><i>The match with the falling Colosseum, seconds before it falls. DeepSeek needs 6:46 more to win by it. Beside the map, one of the decisions that led there: GLM 5.4's plan to destroy it, with its orders and its reasons.</i></sub>
 
 </div>
 
@@ -437,8 +450,8 @@ Once a series has more than one map seed, a **Rotation** tab asks the question t
 
 ```
 Browser (no backend, no external code)
-├── In-house engine (js/engine) — WebGL: locked dimetric camera, procedural textures,
-│                                 composed meshes, fog plane, effects
+├── In-house engine (js/engine) — WebGL: free camera, painted sheets and procedural
+│                                 textures, shadows, day and night, fog, effects
 ├── Game engine               — economy, combat, fog of war, ages, win conditions
 ├── Provider adapters         — OpenAI / Anthropic / Ollama / Google request shaping + auth
 ├── MCP link                  — an MCP seat's turns, to and from the local hub

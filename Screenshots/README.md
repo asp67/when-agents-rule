@@ -1,12 +1,19 @@
 # README media
 
-All pictures were retaken on 26 December 2026 with build 1514, in headless Chrome.
+Everything that shows the world was retaken on 29 December 2026 with build 1565, in headless
+Chrome: the figures and buildings were rebuilt in builds 1539 to 1565. The pictures that show only the
+interface (Results below, and Setup up to McpArenaSeats) are from 26 December, build 1514.
+
+The clip at the top of the project's README is a file attached on GitHub, not part of this
+repository. It was filmed in the game's engine, with staged scenes, texts, music and an
+illustrated last picture; it is not a recording of a match. The company logos in it are not
+covered by the project's licenses.
 
 ## Replays of recorded matches
 
 The analyzer played each recording again through its own rules and checked it against the
 recorded states on the way; the current engine drew the picture. So the moves are the
-models' own, and the look is build 1514, not the look of the day the match was played.
+models' own, and the look is build 1565, not the look of the day the match was played.
 Camera positions were chosen for the shot and the interface was hidden. No brightness,
 contrast or colour was changed, and nothing was staged or edited into a scene.
 Times are match time.
@@ -21,15 +28,16 @@ Times are match time.
 | TownMaya.jpg | `match-20261221-223535-r6of6`, 41:02 | GPT-6.3 Astra Pro's Maya town, played through ChatGPT over MCP, winner of the match |
 | TownRome.jpg | `match-20261220-183245-r4of4`, 25:12 | DeepSeek V4.1's Roman town, before it raised the Colosseum of the clip |
 | Towers.jpg / Trebuchet.jpg | `match-20261222-101029-r4of6`, 24:08 and 24:53 | Opus 5.6's Viking towers, and the two trebuchets of Gemini Neon's Yamato throwing at them. Both played over MCP |
-| AnalyzeTranscript.png | the same match, 30:21 | The analyzer with its interface shown |
+| AnalyzeTranscript.png | `match-20261220-183245-r4of4`, 30:21 | The analyzer with its interface shown |
 
 These matches are not part of `samples/`. Clips run at the pace the match was watched at.
-MP4s: 1280 x 720, 30 fps, H.264, no audio. GIFs: 720 x 405 at 20 fps (Arena), 704 x 396 at
-16.7 fps (Battle), per-clip palette, looping.
+MP4s: 1280 x 720, 30 fps, H.264, no audio. GIFs: 704 x 396 (Arena) and
+640 x 360 (Battle) at 16.7 fps, per-clip palette, looping.
 
-Wonders.jpg shows the **showcase** (`/?showcase=1`), not a match. Each Wonder stands in its
+Wonders.jpg and Peoples.jpg show the **showcase** (`/?showcase=1`), not a match. Each Wonder stands in its
 own showcase scene: Greeks, Yamato, Romans and Maya in summer, Persians and Egyptians in the
-desert, Vikings in winter.
+desert, Vikings in winter. For Peoples.jpg, two figures of each people were lined up on the
+meadow of the Greek showcase, in their own colours, with the fog of war switched off.
 
 ## Results
 
@@ -57,4 +65,4 @@ Fresh browser profiles, demo entries, no credentials and no private endpoints.
 | McpLibrary.png | An MCP entry (Hermes Agent) waiting for its harness, down to step 1 of its manual setup. The download lines show the public site, as a visitor sees them |
 | McpAssistant.png | The setup assistant at step 3. A small test client, named as the harness, had reached a local test hub |
 | McpArenaSeats.png | One MCP seat joined by the test client (green), one waiting for its harness, two rule-based seats, and the start note below. No match was started |
-| AnalyzeMode.jpg / BroadcastMode.jpg / BenchBroadcast.jpg | A live arena match at 11:19 to 11:27: with the operator's panels, as a broadcast, and as a broadcast with the overlays on. The four seats are stand-ins under invented names: a scripted endpoint answered with the orders and reasons recorded in `match-20261220-183245-r4of4`. Where the live board had moved on differently, the game refused an order. They show the interface, not any model's play |
+| AnalyzeMode.jpg / BroadcastMode.jpg / BenchBroadcast.jpg | A live arena match at 11:19 and 11:22, with the operator's panels and as a broadcast, and a second run of it at 11:32 as a broadcast with the overlays on and the camera held over one town. The four seats are stand-ins under invented names: a scripted endpoint answered with the orders and reasons recorded in `match-20261220-183245-r4of4`. Where the live board had moved on differently, the game refused an order. They show the interface, not any model's play |
