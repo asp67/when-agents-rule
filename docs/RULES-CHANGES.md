@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1562: the Viking buildings after their cards (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- The Viking buildings follow the building atlas in all four ages: turf and hides first, then halls of logs and planks under shingles, dragon heads on the gables, and the great hall as their wonder. With them all seven peoples stand in the new look, units and buildings alike. The trebuchets keep their models.
+- The hearth before the temple burns, and the light in the great hall's doorway comes from inside.
+
 ## Build 1561: whole shields, shadows for a flat camera, carved fur (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

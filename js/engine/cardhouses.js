@@ -194,7 +194,7 @@
     // flag and badge keep the player's colour, and so does the paint where two seats share a people.
     H.DYES = { egyptian: [0xffd700, 0x3257b4] };
     H.dye = (civ, color) => H.DYES[civ] && H.DYES[civ][0] === color ? H.DYES[civ][1] : color;
-    H.VERSION = 1561;
+    H.VERSION = 1562;
     H.add = (key, f, build, o = {}) => { H.DESIGNS[key] = { f, build, o }; };
     // What stands in the yards (jars, a stall, a rack of spears), in the house card's pixels: people/+name. H.YARDS says what stands where.
     H.prop = (key, build) => { H.PROPS[key] = { f: 1, build, o: {} }; };
