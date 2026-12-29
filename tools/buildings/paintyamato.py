@@ -102,9 +102,53 @@ def rice(*_): return _clump(84,84,301,False)
 def rice2(*_): return _clump(84,92,307,True)
 # The foxes of the shrine: pale stone, laid along the body from its rump, its back at the top edge; the head from its crown to the nose; an ear.
 STONE=[(96,72,52),(158,130,102),(212,188,156),(240,224,198),(253,245,228)]
-def fox(*_,w=168,h=60): u,v=_grid(w,h); return _own(_ramp(.78-.34*v**1.6+_soft(14,311,w,h)*.12+_soft(4,312,w,h)*.12-.10*np.exp(-((((u*7+v*.8)%1)-.5)/.05)**2)*(v>.2)*(v<.85)*.7,STONE))
+# Dressed stone: blocks with a lit upper edge and chisel marks, dark joints between them. rows: for every course where its joints are, 0 to 1.
+ROCK=[(70,48,32),(128,96,68),(172,136,102),(206,172,136),(240,218,188)]
+def _dressed(w,h,rows,seed,base=.52,edge=1.):
+    u,v=_grid(w,h); r=np.random.default_rng(seed); n=len(rows); t=np.zeros((h,w),np.float32); X=u*w; Y=v*h
+    for i,xs in enumerate(rows):
+        for a,b in zip(xs[:-1],xs[1:]):
+            on=(v>=i/n)&(v<(i+1)/n)&(u>=a)&(u<b); l,q,o,m=X-a*w,b*w-X,Y-i*h/n,(i+1)*h/n-Y; c=np.maximum(0,3.2-np.hypot(np.minimum(np.minimum(l,q),3.2)-3.2,np.minimum(np.minimum(o,m),3.2)-3.2)); own=base+(r.random()-.5)*.13; t=np.where(on,own+edge*(.20*np.exp(-((o-3.4)/1.7)**2)+.08*np.exp(-((l-3.2)/1.6)**2)-.13*np.exp(-((m-3.4)/2.2)**2)-.08*np.exp(-((q-3.2)/1.8)**2)-.44*np.clip(1-c/2.,0,1)),t)
+    t=t+_soft(11,seed+1,w,h)*.13+_soft(5,seed+2,w,h)*.11+_soft(2,seed+3,w,h)*.06
+    for _ in range(int(w*h/260)):                                     # where the chisel went in: a short dark nick, its lower edge lit
+        x,y,a,l=r.random()*w,r.random()*h,-.7+r.normal(0,.35),2.5+3.5*r.random(); p=(X-x)*np.cos(a)+(Y-y)*np.sin(a); q=-(X-x)*np.sin(a)+(Y-y)*np.cos(a); k=np.clip(1-np.abs(p)/l,0,1)**.5; t=t-.12*k*np.exp(-(q/.9)**2)+.09*k*np.exp(-((q-1.7)/.9)**2)
+    return _own(_ramp(t,ROCK))
+def cheek(*_): return _dressed(112,70,[[0,1]],361)
+def foot0(*_): return _dressed(84,62,[[0,1]],362)
+def foot1(*_): return _dressed(80,60,[[0,1]],363,.48)
+def top(*_): return _dressed(150,96,[[-.2,1.2]],364,.60,0.)
+def coping(*_): return _dressed(208,40,[[0,.23,.52,.75,1]],365,.58)
+def slabs(*_): return _dressed(150,54,[[0,.46,1]],366)
+def dressed(*_): return _dressed(156,150,[[0,.30,.68,1],[0,.44,.80,1],[0,.24,.62,1]],367)
+# Fur cut into stone: locks that lap over each other like tiles, each with a lit edge and a dark cut round its tip. at: rows of (u, v, direction in radians, length, half width) from those that lie below to those on top; t: what they are cut into.
+def _locks(t,at,seed,deep=.38):
+    h,w=t.shape; r=np.random.default_rng(seed); y,x=np.mgrid[0:h,0:w].astype(np.float32); out=t.copy()
+    for u,v,a,l,b in at:
+        a+=r.normal(0,.10); l*=.88+.24*r.random(); X=x-u*w; Y=y-v*h; c,s=np.cos(a),np.sin(a); f=(X*c+Y*s)/l; q=(-X*s+Y*c)-b*.55*np.sin(f*2.6)*(1 if v<.5 else -1); wide=b*np.clip(1-f,0,1)**.62*np.clip(.62+f*1.5,0,1); on=(f>-.12)&(f<1)&(np.abs(q)<wide); e=np.abs(q)/np.maximum(wide,.1); lum=(r.random()-.5)*.09
+        out=np.where(on,t+lum+.19*np.exp(-((q+wide*.30)/(b*.30))**2)*np.clip(f*2,0,1)-deep*np.clip((e-.46)/.54,0,1)**1.2*np.clip(f*1.8+.05,0,1)-.10*np.clip(.35-f,0,1),out)
+    return out
+def _rows(w,h,seed,du,dv,turn,l,b,span=(-.05,1.05),back=False):
+    r=np.random.default_rng(seed); P=[]; n=int((span[1]-span[0])*w/du)+1
+    for i in range(n):
+        u=span[0]+i*du/w
+        for k in range(int(h/dv)+2): v=(k+(i%2)*.5)*dv/h; P.append((u+r.normal(0,.08)*du/w,v+r.normal(0,.08)*dv/h,turn(u,v),l(u,v),b))
+    return P[::-1] if back else P
+def _stone(w,h,seed,base=.60,down=.24): u,v=_grid(w,h); return base-down*v**1.6+_soft(15,seed,w,h)*.12+_soft(3,seed+1,w,h)*.07
+# The fox's body in profile, its back along the upper edge, its neck on the right: locks that fall back and down, longer ones on the breast; the cut that sets off its shoulder.
+def fox(*_,w=204,h=104):
+    t=_locks(_stone(w,h,311),_rows(w,h,321,23,19,lambda u,v:np.pi-.35-.75*v if v<.62 else np.pi*.62,lambda u,v:34+10*(v>.55)*(u>.4),9.5),322)
+    line=lambda d,k:d.line([(x*w*k,y*h*k) for x,y in ((.70,.34),(.60,.46),(.545,.62),(.55,.80),(.60,.98))],fill=255,width=int(3.4*k),joint='curve'); m=_mask(w,h,line); return _own(_ramp(t-.34*m+.20*_roll(m,0,-3)*(1-m),STONE))
+# Its thigh: a curl in the middle, as masons cut them, short locks behind it, a deep cut all round.
+def foxleg(*_,w=112,h=92):
+    u,v=_grid(w,h); t=_locks(_stone(w,h,331,.62,.18),_rows(w,h,332,20,17,lambda u,v:np.pi*.80-.5*v,lambda u,v:28,8.4),333); a=np.linspace(0,2.35*2*np.pi/1.6,60); R=.035+.030*a; pts=[(.52+np.cos(q+.6)*k*h/w,.44+np.sin(q+.6)*k) for q,k in zip(a,R)]
+    X=(u-.52)*w/h; Y=v-.44; near=np.clip((.31-np.hypot(X,Y))*14,0,1); t=t*(1-near)+(_stone(w,h,331,.66,.18))*near; m=_mask(w,h,lambda d,k:d.line([(x*w*k,y*h*k) for x,y in pts],fill=255,width=int(2.8*k),joint='curve')); t=t-.36*m+.20*_roll(m,-2,-2)*(1-m)
+    e=np.minimum(np.minimum(u,1-u)*w,(1-v)*h); return _own(_ramp(t-.30*np.exp(-(e/4.2)**2),STONE))
+# Its tail from the root to the tip: long locks like flames, the tip paler; a paw and its four toes, at the right.
+def foxtail(*_,w=176,h=76): u,v=_grid(w,h); return _own(_ramp(_locks(_stone(w,h,341,.56,.10)+.16*u**2,_rows(w,h,342,30,17,lambda u,v:.30*np.sin(v*3)-.12,lambda u,v:62,8.8,(-.3,.95),True),343,.50),STONE))
+def foxpaw(*_,w=84,h=56):
+    u,v=_grid(w,h); t=_stone(w,h,351,.66,.30); toe=np.minimum(np.abs(v-.0),np.minimum(np.abs(v-.30),np.abs(v-.60)))*h; cut=np.exp(-(toe/2.3)**2)*np.clip((u-.60)*7,0,1); nail=np.exp(-(((np.minimum(np.abs(v-.15),np.abs(v-.45)))*h/2.6)**2+((u-.95)*w/4)**2)); return _own(_ramp(t-.46*cut+.10*np.clip((u-.6)*6,0,1)*(1-cut)-.34*nail-.16*np.exp(-((u-.60)*w/3)**2),STONE))
 def foxhead(*_,w=132,h=78):
-    u,v=_grid(w,h); t=.82-.36*np.clip(v-.25,0,1)**1.3+_soft(12,313,w,h)*.08+_soft(4,314,w,h)*.07; line=lambda d,k:[d.line([(x*w*k,y*h*k) for x,y in l],fill=255,width=int(q*k),joint='curve') for l,q in L]
+    u,v=_grid(w,h); t=_locks(.72-.34*np.clip(v-.25,0,1)**1.3+_soft(12,313,w,h)*.10+_soft(3,314,w,h)*.08,[(x,y,np.pi-.25+1.1*(y-.5),l*1.25,6.2) for x,y,l in ((.06,.14,16),(.05,.46,17),(.06,.78,17),(.17,.02,16),(.17,.30,18),(.17,.62,19),(.17,.94,18),(.27,.14,15),(.27,.76,20),(.35,.92,18))],316,.46); line=lambda d,k:[d.line([(x*w*k,y*h*k) for x,y in l],fill=255,width=int(q*k),joint='curve') for l,q in L]
     L=[([(.47,.30),(.53,.27),(.60,.32),(.665,.43)],4.4),([(.47,.30),(.44,.33)],3.),([(.72,.78),(.80,.71),(.90,.66),(.97,.62)],2.8),([(.72,.78),(.66,.76)],2.2)]; m=_mask(w,h,line)
     L=[([(.24,.50),(.30,.66),(.27,.86)],2.4),([(.31,.56),(.36,.70),(.345,.84)],2.),([(.45,.16),(.54,.13),(.62,.20)],2.4)]; soft=_mask(w,h,line); c=_ramp(t+.16*np.exp(-(((u-.56)/.12)**2+((v-.52)/.10)**2)),STONE); c=c*(1-.34*soft)[...,None]; c=c*(1-m[...,None])+np.array([46,26,18],np.float32)/255*m[...,None]; n=np.clip((u-.925)*w/2,0,1)*np.clip((.60-v)*h/3,0,1); return _own(c*(1-n[...,None])+np.array([40,26,24],np.float32)/255*n[...,None])
 def foxear(*_,w=36,h=48): u,v=_grid(w,h); q=np.abs(u-.5)/(.06+.40*v); m=np.clip((1-q)*6,0,1)*np.clip((v-.18)*8,0,1); c=_ramp(.80+_soft(5,315,w,h)*.1-.2*v,STONE); return _own(c*(1-m[...,None])+_ramp(.60-.45*(1-v)+.2*(1-q),[(110,58,44),(182,112,90),(224,166,140)])*m[...,None])

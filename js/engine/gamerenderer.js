@@ -557,7 +557,7 @@
                 ? Math.max(0,Math.min(1,(160-this._halfH)/60)) : 0;
             if (!this._shadowStrength) return;
             const gl = this.gl;
-            const camera=EngineAtmosphere.shadowCamera(M(),this.cameraTarget,this._halfH,target.size,this.sunDir);
+            const camera=EngineAtmosphere.shadowCamera(M(),this.cameraTarget,this._halfH,target.size,this.sunDir,this._cam);
             this._lightMatrix=camera.matrix;
             this._shadowCamera=camera;
             // RG stores numeric depth. Dithering those colour bytes corrupts it.

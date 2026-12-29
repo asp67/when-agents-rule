@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1561: whole shields, shadows for a flat camera, carved fur (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **Round shields showed a rim cut off at one side.** On the cards a shield stands turned, so its round face is an ellipse there, and it is cut out along that ellipse. The cut was laid round the middle of the *rim*; the painted face lies deeper in the shield, a little to the left and leaning. Each face is measured by itself now (`W.ROUNDS` in `js/engine/figurepeoples.js`), ten of them were off: Greeks, Persians, Vikings, Yamato and Maya.
+- **With the camera held flat, shadows ended in a line across the ground.** The shadow map covers a box round the point the camera looks at. Seen from 5 or 6 degrees above the ground, the picture's lower edge shows ground far in front of that box. The box now grows and moves until it holds that ground (`EngineAtmosphere.shadowCamera`); from the usual heights nothing changes.
+- The two foxes of the Yamato shrine have carved fur, a curl on the thigh, toes and a grooved tail, and they sit on dressed stone. The serpents of the Maya's pyramid have plates and scales on their heads.
+- The boards of the Neolithic watchtowers faced inwards, so the towers looked open.
+- `tests/flat-camera-shadow.test.cjs` checks the shadow's box at every pitch, distance and direction.
+
 ## Build 1560: the Yamato buildings after their cards (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

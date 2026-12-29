@@ -167,12 +167,31 @@
                 L.saturation+(L.nightSaturation-L.saturation)*n+dusk*L.duskSaturation],
             rim:L.rim+(L.nightRim-L.rim)*n, pale };
     };
+    // Where the lower edge of the picture meets the ground: its middle and its two corners, seen
+    // from the point the camera looks at. null: that edge does not reach the ground.
+    EngineAtmosphere.nearGround = (cam, target) => {
+        const flat=Math.hypot(cam.dir[0],cam.dir[2]), low=Math.atan2(-cam.dir[1],flat)+Math.atan(cam.tanHalf), y=(cam.localEye||cam.eye)[1];
+        if(!(low>.03&&y>0&&flat>1e-4)) return null;
+        const f=[cam.dir[0]/flat,cam.dir[2]/flat], far=y/Math.tan(low), wide=y/Math.sin(low)*Math.cos(Math.atan(cam.tanHalf))*cam.tanHalf*cam.aspect;
+        return [-1,0,1].map(k=>[cam.eye[0]+f[0]*far-f[1]*wide*k-target.x,cam.eye[2]+f[1]*far+f[0]*wide*k-target.z]);
+    };
     // Snap in the light's image plane: rounding world X/Z leaves fractional
     // shadow texels after the sun rotation, which makes edges crawl during pans.
-    EngineAtmosphere.shadowCamera = (m, target, halfH, size, sun) => {
-        const span=Math.max(65,Math.min(300,halfH*2.4)), worldTexel=2*span/size;
+    // The box stands round the point the camera looks at. A flat camera sees ground long before
+    // that point, and what stood there had no shadow (build 1561): the box moves towards the eye
+    // as far as the picture's lower edge asks, and grows by up to 40 % for what lies behind. It grows
+    // in steps, and not with the direction: every change of its size draws all edges anew.
+    EngineAtmosphere.shadowCamera = (m, target, halfH, size, sun, cam) => {
+        const plain=Math.max(65,Math.min(300,halfH*2.4)), near=cam?EngineAtmosphere.nearGround(cam,target):null, INNER=.9;
+        const need=near?Math.max(...near.map(p=>Math.hypot(p[0],p[1])))/INNER:0;
+        const span=plain*(1+Math.max(0,Math.min(8,Math.ceil((need/plain-1)*10)))*.05), worldTexel=2*span/size;
         const right=m.normalize(m.cross([0,1,0],sun)), up=m.cross(sun,right);
         const center=[target.x,0,target.z];
+        if(need>plain) for(const axis of [right,up]){
+            const at=near.map(p=>axis[0]*p[0]+axis[2]*p[1]), low=Math.max(...at)-span*INNER, high=Math.min(...at)+span*INNER;
+            const by=low>high?(low+high)/2:Math.max(low,Math.min(high,0));
+            for(let i=0;i<3;i++) center[i]+=axis[i]*by;
+        }
         const dx=Math.round(m.dot(right,center)/worldTexel)*worldTexel-m.dot(right,center);
         const dy=Math.round(m.dot(up,center)/worldTexel)*worldTexel-m.dot(up,center);
         const snapped=center.map((v,i)=>v+right[i]*dx+up[i]*dy);

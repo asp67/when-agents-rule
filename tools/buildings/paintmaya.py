@@ -189,12 +189,22 @@ def gblock(*_,w=96,h=46): m=_paths(w,h,[[(w-14,34),(w-14,14),(18,14),(18,33),(58
 def _lay(c,a,m,ramp,seed,hi=.68,alpha=2/3): k=np.clip(_blur(m,2.4)-m,0,1)*2.; c=c*(1-.70*np.clip(k,0,1))[...,None]; h,w=m.shape; e=_blur(m,4.); return _over(c,a,m,_ramp(np.clip(_raise(w,h,m,seed,hi,.2)-.46*np.clip(.74-e,0,1)+np.clip((_roll(e,-2,-2)-_roll(e,2,2))*.55,-.2,.2),0,1),ramp),alpha)
 def _rope(w,h,pts,t): return _mask(w,h,lambda d,k:[d.line([(x*k,y*k) for x,y in pts],fill=255,width=int(t*k),joint='curve')]+[d.ellipse([(x-t/2)*k,(y-t/2)*k,(x+t/2)*k,(y+t/2)*k],fill=255) for x,y in pts])
 def _hide(w,h,seed,L,base=.64): x,y=_xy(w,h); g=base-.14*y+_soft(12,seed,w,h)*.13+_soft(4,seed+1,w,h)*.08; m=_mask(w,h,lambda d,k:[d.line([(p*k,q*k) for p,q in l],fill=255,width=int(2.2*k),joint='curve') for l in L]); return _grey(np.clip(g-.40*m+.24*np.clip(_roll(m,2,1)-m,0,1),0,1)),np.full((h,w),SEAT,np.float32)
+# Scales cut into it, a round edge each, those before lying over those behind; q: how wide one is; turn: which way they point (0 down, 1 to the left).
+def _scales(w,h,q,turn=0,seed=731):
+    y,x=np.mgrid[0:h,0:w].astype(np.float32); X,Y=(x,y) if not turn else (y,w-x); r=np.random.default_rng(seed); own=r.normal(0,.06,(99,99)); t=np.zeros((h,w),np.float32); done=np.zeros((h,w),bool); row=q*.62
+    for i in range(int((w if turn else h)/row)+3,-2,-1):
+        cx=(np.floor(X/q-(i%2)*.5)+.5+(i%2)*.5)*q; d=np.hypot(X-cx,(Y-(i-1)*row)*.92)/(q*.5); on=(d<1.06)&(Y>=(i-1)*row-1)&~done; j=(np.floor(cx/q)).astype(int)%99
+        t=np.where(on,own[i%99][j]+.16*np.exp(-((d-.70)/.16)**2)-.50*np.clip((d-.80)/.24,0,1)-.10*np.clip(.5-d,0,1),t); done|=on
+    return t
 def snake(*_,w=176,h=165):
     X=lambda u:(u+30)/64*w; Y=lambda v:(60-v)/60*h; P=lambda l:[(X(u),Y(v)) for u,v in l]
-    c,a=_hide(w,h,701,[P(l) for l in ([(16,60),(16,38)],[(16,45),(8,41),(-4,41)],[(3,0),(3,6)],[(-30,20),(-17,20)],[(20,0),(20,6)],[(-17,6),(-26,3)])])
+    c,a=_hide(w,h,701,[P(l) for l in ([(16,60),(16,38)],[(16,45),(8,41),(-4,41)])]); x,y=_xy(w,h); k=np.clip((.66-x)*16,0,1); c=np.clip(c+(_scales(w,h,21,1)*k)[...,None],0,1); c=np.clip(c-(.30*np.exp(-((x-.72-.05*np.sin(y*9))/.012)**2)+.24*np.exp(-((x-.88-.03*np.sin(y*11))/.010)**2))[...,None]*(y<.44)[...,None],0,1)
     c,a=_lay(c,a,_rope(w,h,P([(36,36),(12,37),(-6,33),(-12,27),(-12,14),(-6,9.4),(36,10)]),6.4*2.7),GOLD,703,.70)
     c,a=_lay(c,a,_rope(w,h,P([(8,56),(-12,56),(-20,50),(-22,40),(-22,30)]),9.5*2.7),GOLD,705,.70); c,a=_lay(c,a,_rope(w,h,P([(-12,48),(-12,41)]),5.*2.7),GOLD,707,.70)
     return _out(c,a)
+# The top of its skull, the snout above: plates down the middle, scales at both sides.
+def crown(*_,w=112,h=150):
+    x,y=_xy(w,h); X=np.abs(x*2-1); c,a=_hide(w,h,741,[[(w*(.5-s*.17),0),(w*(.5-s*.15),h*.30),(w*(.5-s*.20),h*.62),(w*(.5-s*.13),h)] for s in (-1,1)]+[[(w*(.5-s*.5),h*.20),(w*(.5-s*.16),h*.30)] for s in (-1,1)],.62); k=np.clip((X-.42)*9,0,1)*np.clip((y-.26)*12,0,1); t=_scales(w,h,20,0,743)*k; row=np.abs((y*7)%1-.5)*2; t=t-.44*np.clip((row-.80)/.2,0,1)*(1-np.clip((X-.30)*12,0,1))+.16*np.exp(-((row-.66)/.12)**2)*(X<.3); return _out(np.clip(c+t[...,None],0,1),a)
 def _nostrils(c,w,h,y0,s): y,x=np.mgrid[0:h,0:w]+.5; r=np.hypot(np.abs(x-w/2)-s,y-y0); c=c*(1-.9*np.clip(7.4-r,0,1))[...,None]; return np.clip(c+(.22*np.clip(1-np.abs(r-10)/2.6,0,1))[...,None],0,1)
 def muzzle(*_,w=104,h=58): c,a=_hide(w,h,711,[[(w/2,0),(w/2,38)],[(4,34),(30,30),(w/2,36),(w-30,30),(w-4,34)]],.72); c=_nostrils(c,w,h,17,25); return _out(*_lay(c,a,_rope(w,h,[(-6,48),(w+6,48)],15),GOLD,713,.70))
 def chin(*_,w=104,h=38): c,a=_hide(w,h,715,[[(w/2,18),(w/2,h)]],.66); return _out(*_lay(c,a,_rope(w,h,[(-6,8),(w+6,8)],14),GOLD,717,.70))
