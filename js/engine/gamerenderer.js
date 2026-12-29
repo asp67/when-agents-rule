@@ -3350,7 +3350,7 @@
             const civ = (typeof getCivilization === 'function') ? getCivilization(building.civilization) : null;
             const civColor = (civ && civ.color) ? civ.color : building.color;
             building.color = civColor;
-            const tint = this._tintOf(window.WarIdentity ? WarIdentity.color(building.owner, building.civilization, building.seat, civColor) : civColor);
+            const seatColor = window.WarIdentity ? WarIdentity.color(building.owner, building.civilization, building.seat, civColor) : civColor, tint = this._tintOf(seatColor), paint = this._tintOf(window.CardHouse?.dye ? CardHouse.dye(building.civilization, seatColor) : seatColor), team = tex => String(tex || '').startsWith('house:') ? paint : tint;      // paint: what a card building wears of it
             const bs = BSCALE * (building.isWonder ? WONDER_SCALE : 1);
             const world = m3.multiply(
                 m3.multiply(
@@ -3364,7 +3364,7 @@
             const parts = EngineBuildings.parts(type, { age: building.age, civ: building.civilization });
             const modelKey = `${type}|${building.age}|${building.civilization}`;
             const variant=EngineBuildings.yardVariant(building.type,building.x,building.z);
-            const eb = { opaque: [], blended: [], world, bs, teamTint: tint };
+            const eb = { opaque: [], blended: [], world, bs, teamTint: window.CardHouse?.has(building.civilization, building.type, building.age) ? paint : tint };
             const grassFoot = this._meshFootprint(parts, modelKey);
             const lot = building._grassFootprint = this._plotSize(grassFoot,bs,building.rotationY);
             // Fire stays inside the one-unit grass margin.
@@ -3377,7 +3377,7 @@
             for (const g of this._buildingBatches(modelKey, parts)) {
                 // noShadow: the batches are drawn for their materials; the shadow is the caster's.
                 const finish=g.tint || this.WHITE;
-                const color=g.team ? tint : type==='house' ? EngineBuildings.houseTint(g.texName,finish,variant) : finish;
+                const color=g.team ? team(g.texName) : type==='house' ? EngineBuildings.houseTint(g.texName,finish,variant) : finish;
                 const entry = { buf: g.buf, mesh: g.mesh, tex: this.tex[g.texName] || this._houseSheet(g.texName), tint: color,
                     model: world, base: m3.identity(), noShadow: true, foundation };
                 // Relief on the patterned materials, laid at their size in the world (b1329).
@@ -3438,9 +3438,9 @@
                 const dressed=modelKey?dressing.parts.map(p=>p.blend?Object.assign({},p,{blend:false}):p):null;
                 eb.details=modelKey
                     ? this._buildingBatches(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed)
-                        .map(g=>({buf:g.buf,mesh:g.mesh,tex:this.tex[g.texName]||this._houseSheet(g.texName),tint:g.team?tint:g.tint||this.WHITE,model:world,noShadow:true}))
+                        .map(g=>({buf:g.buf,mesh:g.mesh,tex:this.tex[g.texName]||this._houseSheet(g.texName),tint:g.team?team(g.texName):g.tint||this.WHITE,model:world,noShadow:true}))
                     : dressing.parts.map(p=>({buf:this._buf(p.kind,p.args),tex:this.tex[p.tex]||this._houseSheet(p.tex),
-                        tint:p.team?tint:p.tint||this.WHITE,model:m3.multiply(world,p.m)}));
+                        tint:p.team?team(p.tex):p.tint||this.WHITE,model:m3.multiply(world,p.m)}));
                 // ...and it casts as one shape, like the building: its batches each have their own
                 // tint, so merging them saved little, and each was drawn again for its shadow.
                 eb.detailCasters=modelKey?this._buildingCaster(modelKey+'|dressing|'+!!building.isWonder+'|'+variant,dressed).map(buf=>({buf,mesh:buf.mesh,model:world})):null;

@@ -189,7 +189,12 @@
     // The parts of such a building, as EngineBuildings.parts gives them.
     H.parts = (people, type, age) => { const key = people + '/' + type + '/' + age, d = H.DESIGNS[key], m = window.M3D.identity(), out = [{ kind: 'cardHouse', args: [key], tex: 'house:' + people, m, blend: false, team: true, tint: null, visualOnly: false, lamps: H.get(key).lamps, fires: H.get(key).fires, cast: { kind: 'cardShade', args: [key], m }, key: 'cardHouse:' + key }];
         if (H.get(key).glass.indices.length) out.push({ kind: 'cardGlass', args: [key], tex: d.o.pane === 'hall' ? 'house:' + people : 'white', m, blend: false, team: false, tint: d.o.panes || [.15, .13, .11], visualOnly: true, key: 'cardGlass:' + key, pane: d.o.pane || 'glass', cast: false }); return out; };
-    H.VERSION = 1553;
+    // The Egyptians' own colour is gold, and their walls are of golden stone: painted in it, their glazed bricks turned olive.
+    // As their figures' cloth (EngineFigures.dye), what is painted on their buildings then has the blue of their cards;
+    // flag and badge keep the player's colour, and so does the paint where two seats share a people.
+    H.DYES = { egyptian: [0xffd700, 0x3257b4] };
+    H.dye = (civ, color) => H.DYES[civ] && H.DYES[civ][0] === color ? H.DYES[civ][1] : color;
+    H.VERSION = 1556;
     H.add = (key, f, build, o = {}) => { H.DESIGNS[key] = { f, build, o }; };
     // What stands in the yards (jars, a stall, a rack of spears), in the house card's pixels: people/+name. H.YARDS says what stands where.
     H.prop = (key, build) => { H.PROPS[key] = { f: 1, build, o: {} }; };

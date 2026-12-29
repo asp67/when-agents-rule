@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1556: the Egyptian buildings after their cards (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **The Egyptians' 32 buildings are drawn after their cards**, in all four ages: tents and thatched halls, then mud
+  brick with the first glazed courses, then pylons, columns like bundles of papyrus and the winged sun over the gates.
+  The two bowls before the temple burn. In the yards stand date palms, blue and white stalls, sundials and, beside the
+  fields, a shaduf to lift the water. The trebuchets keep their models.
+- **What is painted on them is the blue of the cards, not the seat's gold.** Gold on golden stone turned the glazed
+  bricks olive. It holds for the Egyptians' own colour only, as with their figures' cloth; flags, rugs and badges stay
+  gold, and where two seats play Egyptians the second one's buildings wear its own colour.
+- A frame with twelve of them costs a little less than one with twelve Greek buildings (2.2 against 2.6 ms on the
+  weak graphics chip, setting Low).
+
 ## Build 1555: the pieces of the buildings that every people uses (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
