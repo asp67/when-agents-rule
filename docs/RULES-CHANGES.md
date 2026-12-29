@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1566: a replay shows what is left in every node (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- In a replayed match an emptied tree, bush or outcrop vanished, but the ground where it had stood stayed dark, and one half used up was drawn untouched. The stage passed on where the nodes stand and not what is left in them, and the shade, the grass and the stage a tree is felled to are drawn from that. Ten minutes into a match of 29 December, 64 spots of shade lay on bare ground. Live matches were never affected, and neither was anything recorded.
+- The analyzer's still board had the same fault the other way round: it hid the nodes nobody had found yet, but shaded the ground under them. It now draws each node with the amount the states up to that moment listed.
+- Two researches were described to human players with a percentage that was wrong: Philosophy gives 10 health and Bushido 2 attack, not 10 % and 15 %. Models were always told the right figures. Corrected in all five languages, outside the rules files, so that recorded matches keep replaying.
+
 ## Build 1565: the samurai takes his katana in both hands again (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

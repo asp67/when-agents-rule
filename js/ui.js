@@ -8937,11 +8937,7 @@ class UIManager {
         this.anApplyFog({ seats: [], nodes: [], enemies: [] }, terrain);
         const fow = this.game.fogOfWar;
         if (fow && fow.fogGrid) { fow.fogGrid.fill(2); fow.updateFogTexture(); fow.fogDirty = true; }
-        (terrain.resources || []).forEach(res => {
-            if (!res.mesh) return;
-            if (res.mesh.trunk) { res.mesh.trunk.visible = false; res.mesh.leaves.visible = false; }
-            else res.mesh.visible = false;
-        });
+        this.anStageNodes([]);
     }
     // One frame of the re-simulated world onto the stage. Entities persist by id and
     // move, rather than being rebuilt per frame; a building is rebuilt once when it
@@ -9057,10 +9053,20 @@ class UIManager {
             ent.health = 0;
         });
         this.anResimFx(rs, fx);
-        const nodes = new Set(scene.nodes.map(n => n.type + '@' + Math.round(n.x) + ',' + Math.round(n.z)));
+        this.anStageNodes(scene.nodes);
+    }
+    // The map's nodes as they stand at this moment: those listed, with what is left in each
+    // (b1566). The amount goes with the visibility. The shade on the ground, the grass and how
+    // far a tree is felled are drawn from the amount, and a stage that only hid the emptied
+    // nodes left their shade on bare ground and drew every used one untouched. A node listed
+    // without an amount stands full; one that is not listed is gone, or not found yet.
+    anStageNodes(nodes) {
+        const key = n => n.type + '@' + Math.round(n.x) + ',' + Math.round(n.z);
+        const left = new Map(nodes.map(n => [key(n), n.amount]));
         ((this.game.terrain && this.game.terrain.resources) || []).forEach(res => {
+            const k = key(res), on = left.has(k), amount = left.get(k);
+            res.amount = !on ? 0 : amount == null ? res.health : amount;
             if (!res.mesh) return;
-            const on = nodes.has(res.type + '@' + Math.round(res.x) + ',' + Math.round(res.z));
             if (res.mesh.trunk) { res.mesh.trunk.visible = on; res.mesh.leaves.visible = on; }
             else res.mesh.visible = on;
         });
@@ -9632,7 +9638,12 @@ class UIManager {
         const key = [h.mapSeed, h.difficulty, (h.players || []).length, size].join('|');
         // The island first: walkability, the coast and the textures all read it (b1057).
         if (typeof TexGen !== 'undefined' && TexGen.setMapSize) TexGen.setMapSize(size);
-        if (this._anTerrain && this._anTerrainKey === key) return this._anTerrain;
+        if (this._anTerrain && this._anTerrainKey === key) {
+            // As it lay at the start: the stage before this one wrote its own amounts, and the
+            // renderer lays the fallen logs beside the trees that stand when it is given a map.
+            (this._anTerrain.resources || []).forEach(res => { res.amount = res.health; });
+            return this._anTerrain;
+        }
         const t = new TerrainManager(null, size);
         t.tiles = UIManager.anTilesOf(h);
         t.difficulty = h.difficulty || 'easy';
@@ -9727,13 +9738,7 @@ class UIManager {
         // Nodes: only the ones somebody had found by now. The engine already carries a
         // visibility handle per resource because fog toggles it, so this is the same
         // mechanism rather than a second one.
-        const known = new Set(sc.nodes.map(n => n.type + '@' + Math.round(n.x) + ',' + Math.round(n.z)));
-        (terrain.resources || []).forEach(res => {
-            const seen = known.has(res.type + '@' + Math.round(res.x) + ',' + Math.round(res.z));
-            if (!res.mesh) return;
-            if (res.mesh.trunk) { res.mesh.trunk.visible = seen; res.mesh.leaves.visible = seen; }
-            else res.mesh.visible = seen;
-        });
+        this.anStageNodes(sc.nodes);
 
         // Units and buildings, built through the game's own factories so they get the
         // right civ mesh, colour and stats instead of a hand-rolled lookalike.

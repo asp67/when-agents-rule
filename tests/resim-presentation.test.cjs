@@ -214,3 +214,34 @@ test("the rules' sounds are played on the stage's entities, at the stage's camer
     u.anResimSound(rs, { m: 'emit', kind: 'impact', at: { x: 3, z: 4 }, volume: .28 });
     assert.deepEqual(calls, [], 'nothing while the sound is not active');
 });
+
+// 29 Dec 2026 (b1566): the replayed stage hid an emptied node and left its amount full, and
+// the ground's shade, the grass and the stage a tree is felled to are drawn from the amount.
+// Ten minutes into a match 64 emptied nodes still lay in shade and 29 used ones stood untouched.
+test('the stage gives every node what is left in it, forwards, back and on the still board', () => {
+    const u = ui(), tree = (x, amount) => ({ type: 'wood', x, z: 0, amount, health: 300, mesh: { trunk: { visible: true }, leaves: { visible: true } } });
+    const bush = { type: 'food', x: 50, z: 0, amount: 300, health: 300, mesh: { visible: true } };
+    const resources = [tree(10.3, 300), tree(20.2, 300), bush];
+    u.game = { renderer: {}, terrain: { resources } };
+    u.anDirectorWorld = () => ({ aiManager: {} });
+    const rs = { ents: new Map(), speed: 1 }, left = () => resources.map(r => r.amount);
+    const shown = () => resources.map(r => r.mesh.trunk ? r.mesh.trunk.visible && r.mesh.leaves.visible : r.mesh.visible);
+    const at = nodes => u.anResimDraw(rs, { seats: [], battles: [], simNow: 0, nodes }, null);
+    at([{ type: 'wood', x: 10.3, z: 0, amount: 120 }, { type: 'food', x: 50, z: 0, amount: 300 }]);
+    assert.deepEqual([left(), shown()], [[120, 0, 300], [true, false, true]], 'one half felled, one gone');
+    at([{ type: 'wood', x: 10.3, z: 0, amount: 300 }, { type: 'wood', x: 20.2, z: 0, amount: 200 }, { type: 'food', x: 50, z: 0, amount: 300 }]);
+    assert.deepEqual([left(), shown()], [[300, 200, 300], [true, true, true]], 'a jump back stands them up again');
+    u.anStageNodes([{ type: 'wood', x: 10, z: 0, amount: null }]);
+    assert.deepEqual([left(), shown()], [[300, 0, 0], [true, false, false]], 'found, but no amount said: full; not found: nothing');
+});
+
+test('the still board knows what the states up to then listed', () => {
+    const T = require('node:vm').createContext({ console });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/analyzer.js'), 'utf8') + '\nthis.T = TranscriptAnalyzer;', T);
+    const node = { left: [[10, 300, 'a'], [40, 220, 'a'], [50, 300, 'b'], [90, 60, 'b']] };
+    assert.equal(T.T.leftIn(node, 5), null);
+    assert.equal(T.T.leftIn(node, 60), 220, 'b has not been back and still lists the old amount');
+    assert.equal(T.T.leftIn(node, 60, 'b'), 300, 'but it is what b believes');
+    assert.equal(T.T.leftIn(node, 95), 60);
+    assert.equal(T.T.leftIn({}, 95), null);
+});

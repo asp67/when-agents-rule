@@ -3292,9 +3292,9 @@ const I18N_GAME = {
         'Testudo': 'Testudo',
         'Lorica Segmentata': 'Lorica segmentata',
         'Akropolis': 'Acropolis',
-        'Alle Militäreinheiten +10% Gesundheit (+10 HP)': 'All military units +10% health (+10 HP)',
+        'Alle Militäreinheiten +10% Gesundheit (+10 HP)': 'All military units +10 health',
         'Alle Militäreinheiten +15 Gesundheit': 'All military units +15 health',
-        'Alle Militäreinheiten +15% Angriff (+2 ATK)': 'All military units +15% attack (+2 ATK)',
+        'Alle Militäreinheiten +15% Angriff (+2 ATK)': 'All military units +2 attack',
         'Alle Militäreinheiten +3 Angriff': 'All military units +3 attack',
         'Armbrustschütze': 'Crossbowman', 'Aufklärungskavallerie': 'Scout cavalry',
         'Ausbildung von Bogenschützen (benötigt Langbogen)': 'Trains archers (requires Longbow)',
@@ -3408,9 +3408,9 @@ const I18N_GAME = {
         'Testudo': 'Testudo',
         'Lorica Segmentata': 'Lorica segmentata',
         'Akropolis': 'Acrópolis',
-        'Alle Militäreinheiten +10% Gesundheit (+10 HP)': 'Todas las unidades militares +10% salud (+10 HP)',
+        'Alle Militäreinheiten +10% Gesundheit (+10 HP)': 'Todas las unidades militares +10 salud',
         'Alle Militäreinheiten +15 Gesundheit': 'Todas las unidades militares +15 salud',
-        'Alle Militäreinheiten +15% Angriff (+2 ATK)': 'Todas las unidades militares +15% ataque (+2 ATK)',
+        'Alle Militäreinheiten +15% Angriff (+2 ATK)': 'Todas las unidades militares +2 ataque',
         'Alle Militäreinheiten +3 Angriff': 'Todas las unidades militares +3 ataque',
         'Armbrustschütze': 'Ballestero', 'Aufklärungskavallerie': 'Caballería exploradora',
         'Ausbildung von Bogenschützen (benötigt Langbogen)': 'Entrena arqueros (requiere Arco largo)',
@@ -3524,9 +3524,9 @@ const I18N_GAME = {
         'Testudo': '龟甲阵',
         'Lorica Segmentata': '环片甲',
         'Akropolis': '卫城',
-        'Alle Militäreinheiten +10% Gesundheit (+10 HP)': '所有军事单位 +10% 生命（+10 HP）',
+        'Alle Militäreinheiten +10% Gesundheit (+10 HP)': '所有军事单位 +10 生命',
         'Alle Militäreinheiten +15 Gesundheit': '所有军事单位 +15 生命',
-        'Alle Militäreinheiten +15% Angriff (+2 ATK)': '所有军事单位 +15% 攻击（+2 ATK）',
+        'Alle Militäreinheiten +15% Angriff (+2 ATK)': '所有军事单位 +2 攻击',
         'Alle Militäreinheiten +3 Angriff': '所有军事单位 +3 攻击',
         'Armbrustschütze': '弩手', 'Aufklärungskavallerie': '侦察骑兵',
         'Ausbildung von Bogenschützen (benötigt Langbogen)': '训练弓箭手（需要长弓）',
@@ -3616,10 +3616,17 @@ function t(key, vars) { return tIn(_uiLang, key, vars); }
 // English string.
 function hasI18n(lang, key) { return !!(I18N[lang] && I18N[lang][key] != null); }
 // Translate game CONTENT (a German source string) into an EXPLICIT language.
+// German is the source language. Two texts in js/civilizations.js call a flat bonus a
+// percentage; they are put right here (b1566), because that file is part of the rules and a
+// changed word in it would end the replay of every match recorded so far.
+const DE_CORRECTED = {
+    'Alle Militäreinheiten +10% Gesundheit (+10 HP)': 'Alle Militäreinheiten +10 Gesundheit',
+    'Alle Militäreinheiten +15% Angriff (+2 ATK)': 'Alle Militäreinheiten +2 Angriff',
+};
 function tgIn(lang, str) {
     if (str == null) return '';
     str = String(str);
-    if (lang === 'de') return str;
+    if (lang === 'de') return DE_CORRECTED[str] || str;
     const map = I18N_GAME[lang];
     return (map && map[str] != null) ? map[str] : str;
 }

@@ -345,7 +345,7 @@ class TranscriptAnalyzer {
                 let e = seen.get(key);
                 if (!e) {
                     e = { type: n.type, x: n.x, z: n.z, firstSec: r._sec,
-                          seats: new Map(), goneSeats: new Map(), goneSec: null };
+                          seats: new Map(), goneSeats: new Map(), goneSec: null, left: [] };
                     seen.set(key, e);
                     this.nodeIndex.push(e);
                 }
@@ -353,6 +353,8 @@ class TranscriptAnalyzer {
                 // flag asks who knew a spot at THIS moment, and a bare set answers a
                 // different question — one that is true of the whole match.
                 if (!e.seats.has(r.playerId)) e.seats.set(r.playerId, r._sec);
+                // What was left in it each time a seat's state listed it, for the board (b1566).
+                if (Number.isFinite(n.amount)) e.left.push([r._sec, n.amount, r.playerId]);
             });
         });
 
@@ -397,6 +399,17 @@ class TranscriptAnalyzer {
         const h = header || {};
         if (h.exploreTiles > 0) return h.exploreTiles;
         return h.mapSize === 1200 ? 11 : 7;
+    }
+    // What a node held by a moment, as the states up to then listed it: one seat's own last
+    // listing, or for the whole board the lowest anybody gave (a node only ever empties, and a
+    // seat that has not been back still lists the old amount). null: no state said.
+    static leftIn(node, sec, seat = null) {
+        let left = null;
+        for (const [at, amount, by] of node.left || []) {
+            if (at > sec || (seat != null && by !== seat)) continue;
+            if (left == null || amount < left) left = amount;
+        }
+        return left;
     }
     static hasBoard(r) { return !!r && (!r.type || !!r.state); }
 
@@ -530,7 +543,7 @@ class TranscriptAnalyzer {
             const gone = union ? n.goneSec : n.goneSeats.get(rec.playerId);
             if (gone != null && gone <= sec) return false;
             return true;
-        });
+        }).map(n => ({ type: n.type, x: n.x, z: n.z, amount: TranscriptAnalyzer.leftIn(n, sec, union ? null : rec.playerId) }));
 
         // Each seat's latest snapshot at or before this moment, with its age. Nothing is
         // moved or guessed forward: a seat last heard from 200s ago is drawn where it was
