@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1550: beards without a grin (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **No strip of skin on a beard's upper edge.** The beards are painted from the cards, and on several of them the cut ran
+  through the lower lip: a pale crescent from the middle to one side, from afar a crooked grin on a closed mouth. Each
+  painting begins below the lip now. Greeks: brown, auburn, umber, black and white; Vikings: blond and grey.
+
 ## Build 1549: the first round of repairs on the Roman buildings, and fights that are heard (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

@@ -432,5 +432,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1546;
+    E.VERSION = 1550;
 })();

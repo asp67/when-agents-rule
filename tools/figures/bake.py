@@ -583,8 +583,11 @@ def lock(view,x,y,r): return lambda pos,g,q,p:take(view,x+(q*2-1)*r,y-(p*2-1)*r)
 def mopof(view,y0,h,wd,ok,k=.86,bend=30,x0=0):
     def f_(pos,g,q,p): f,s,x=way(pos); X=x*wd*np.sqrt(np.clip(1-p**2.2,0,1)); c=offpaper(take(view,x0+s*X*.95,y0+h*p+bend*(X/wd)**2*(1-p))); return fillin(c,ok(c))*k
     return f_
-def beardof(view,hw,y1,y0,bend,x0=0,k=1.):                        # from under the lip y1 down to its tip y0, the sides higher up
-    def f_(pos,g,q,p): e=np.abs(2*q-1); return take(view,x0+(2*q-1)*hw,y1-(y1-y0)*p+bend*e**2)*k
+def beardof(view,hw,y1,y0,bend,x0=0,k=1.,lip=()):                 # from under the lip y1 down to its tip y0, the sides higher up
+    # lip: (across, down) how far the card's lower lip and cheeks reach into that cut. The hair begins below them:
+    # a strip of skin on the beard's upper edge was a crooked grin from afar (asp67, 29 December 2026).
+    s=np.linspace(0,1,201); w=np.exp(-.5*(np.arange(-12,13)/5)**2); from_=np.convolve(np.pad(np.interp(s,*zip(*lip)),12,'edge'),w/w.sum(),'valid') if lip else s*0
+    def f_(pos,g,q,p): e=np.abs(2*q-1); t=np.interp(q,s,from_); return take(view,x0+(2*q-1)*hw,y1-(y1-y0)*(t+(1-t)*p)+bend*e**2)*k
     return f_
 def isbrown(c): h,s,v=hsv(c); return (h>2)&(h<40)&(s>.32)&(v<.80)
 def isdark(c): h,s,v=hsv(c); return v<.42
