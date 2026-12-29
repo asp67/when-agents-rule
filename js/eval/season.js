@@ -113,7 +113,7 @@
         // the in-memory ledger for both new matches and imported transcripts.
         const evidence = activity || profile.seats;
         const assisted = !!ex && evidence.some(p => p.harness?.intervened || p.harness?.adapted);
-        const incomplete = !!ex && (ex.scale !== profile.scale || ex.seed == null || !header.difficulty ||
+        const incomplete = !!ex && (ex.seed == null || !header.difficulty ||
             !header.mapSize || !results || profile.seats.some(p => !evidence.find(x => x.id === p.id)?.harness?.recorded ||
                 !players.find(x => x && x.id === p.id)?.settings));
         const seats = profile.seats.map(p => {

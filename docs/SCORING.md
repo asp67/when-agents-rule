@@ -1,8 +1,13 @@
-# The evaluation profile (`Scale v4.3`)
+# The evaluation profile (`Scale v4.4`)
 
 WAR scores a model seat on how it played across five orthogonal RTS dimensions, measured deterministically from the recorded match transcript (`js/eval/ledger.js`) and nothing else. Live on-screen panels and post-match exports read the exact same ledger, so numbers shown during a match never diverge from exported reports or season tables.
 
-**Scale `v4.3`** keeps all five weights. From build 1405, a refusal for lack of an engineer counts as contention when the model saw a living idle engineer for that task and no earlier accepted command in the reply could have committed it. Live and replay evaluation use the same check. Older saved scores keep their original scale.
+**Scale `v4.4`** (build 1567) keeps all five weights and corrects two things a seat was judged on wrongly. Older recordings are corrected too when they are scored again, from what they hold themselves, so a match keeps its worth.
+
+- **Stock in the power score.** Dominance is worked out from the power score, and that counted a stockpile without end: 33,089 food were worth as much as 29 soldiers and put a seat with seven workers ahead of two that were stronger in everything else. Each resource now counts up to the price of the dearest Wonder (`WarEval.STOCK_COUNTED`: 4,800 food, 4,800 wood, 4,250 stone, 2,650 gold). An older recording holds the old power score every five seconds and the seat's stock in every state; what the stock beyond that had given is taken off again, in a straight line between two states. Its recorded places and power figures stay as they are, but the place that enters Dominance follows today's order among the living who did not win.
+- **An order to a node that ran out while the seat was thinking** counts as contention when the state it had read still listed the node. It was refused as if there had never been a node there.
+
+**Scale `v4.3`** kept all five weights. From build 1405, a refusal for lack of an engineer counts as contention when the model saw a living idle engineer for that task and no earlier accepted command in the reply could have committed it. Live and replay evaluation use the same check. Older saved scores keep their original scale.
 
 From build 1456, "You have no workers to build" counts as contention whenever the snapshot showed a living worker that the same reply did not delete: it is refused only when none is left alive.
 
@@ -29,7 +34,7 @@ From build 1456, "You have no workers to build" counts as contention whenever th
 |---|---|
 | Spectator seat cards | Compact 5-column horizontal strip (`Grd · Mac · Spa · Tac · Dom`), `WAR` badge (`Early` in warmup), and batching/cost footer. |
 | Live mini card (**B** key / Bench) | Execution mode / warmup badge, 2-line sparkline (`WAR Score` solid + `Dominance` dashed), 5 vertical `G M S T D` equalizer bars, `WAR Score`, and batching footer. |
-| Full Comparison Board | Header pills (`LOCKSTEP · Capability`, `TURN-BASED` for rounds without a lockstep slice, or `REAL-TIME · Deployment`, the scale `v4.3`, `WARMUP`), 5 pillar + `WAR Score` curves, Decision Inspector (`Loop`, `Awareness`, `Constraint`, `Passive wait`, `Home raid`, `Refused`), rolling cost/error sparklines, and a 5-part diagnostic summary table. |
+| Full Comparison Board | Header pills (`LOCKSTEP · Capability`, `TURN-BASED` for rounds without a lockstep slice, or `REAL-TIME · Deployment`, the scale `v4.4`, `WARMUP`), 5 pillar + `WAR Score` curves, Decision Inspector (`Loop`, `Awareness`, `Constraint`, `Passive wait`, `Home raid`, `Refused`), rolling cost/error sparklines, and a 5-part diagnostic summary table. |
 | Left Bench Drawer | **Plan Tracker (Qualitative · Unscored)** showing raw `objective`, plain `steps`, and revision ticks, plus the **Home Threat Clock**. |
 | Broadcast Lower-Third (**C** key) | Cycles through all 5 pillars plus two spotlight slides (**Action bandwidth** and **Long-horizon drift**). |
 | Results Screen & Markdown (`.md`) | Interactive 5-pillar matrix with turn-level evidence drilldowns and shareable `1600 × 900` Pareto scatter SVG (`WAR Score` vs `Output tok / valid order`, `Speed`, or `Tokens / dec`). |
@@ -102,6 +107,7 @@ Measures both economic fundamentals and executive agency — solving why rigid 1
 
 ### 5. Strategic Dominance (`25%`)
 
+- **Power score:** `220` per age after the first, `45` per soldier, `16` per worker, `32` per building, `0.04` per unit of stock up to `WarEval.STOCK_COUNTED`; a seat without a Town Center has 15 % of it.
 - **Time-weighted Bradley-Terry trajectory (`trajDom`):** Over 5-second `timeline.samples` weighed by `w = 1 + t / 300`:
   $$\text{ref} = 0.5 \cdot \max(\text{others}) + 0.5 \cdot \text{mean}(\text{others}), \qquad \text{dom}(t) = \frac{1}{1 + (\text{ref} / \text{mine})^{1.5}}$$
   Returns exact **`50.0`** at an even tie, stays immune to 4-player early eliminations inflating survivors to `100`, and prevents endgame placement cliffs.

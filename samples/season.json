@@ -1,10 +1,10 @@
 {
  "kind": "war-season-entries/1",
- "scale": "v4.3",
+ "scale": "v4.4",
  "entries": [
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20260726-204805",
    "at": 1785091686017,
    "build": null,
@@ -272,7 +272,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20260809-223447",
    "at": 1786307687283,
    "build": null,
@@ -623,7 +623,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20260811-222813",
    "at": 1786480093550,
    "build": null,
@@ -891,7 +891,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20260817-195216",
    "at": 1786989136337,
    "build": null,
@@ -1242,7 +1242,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20260826-200238",
    "at": 1787767358862,
    "build": null,
@@ -1593,7 +1593,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20260907-120324",
    "at": 1788775405443,
    "build": null,
@@ -1944,7 +1944,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20260909-211941",
    "at": 1788981581877,
    "build": null,
@@ -2295,7 +2295,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261001-200050",
    "at": 1790877651214,
    "build": 1023,
@@ -2329,8 +2329,8 @@
       "macro": 88.7,
       "spatial": 100,
       "tactical": 71.4,
-      "strategy": 87.7,
-      "index": 85.8
+      "strategy": 86.8,
+      "index": 85.5
      },
      "counts": {
       "rated": 440,
@@ -2372,7 +2372,7 @@
       "episodes": 5,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 87.7
+      "strategyScore": 86.8
      },
      "latencyMs": 20627,
      "facts": {
@@ -2495,8 +2495,8 @@
       "macro": 88.4,
       "spatial": 51.5,
       "tactical": 45,
-      "strategy": 40.8,
-      "index": 64.6
+      "strategy": 42.2,
+      "index": 64.9
      },
      "counts": {
       "rated": 185,
@@ -2538,7 +2538,7 @@
       "episodes": 0,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 40.8
+      "strategyScore": 42.2
      },
      "latencyMs": 54049,
      "facts": {
@@ -2578,8 +2578,8 @@
       "macro": 89.9,
       "spatial": 74.1,
       "tactical": 27.5,
-      "strategy": 19.5,
-      "index": 59.5
+      "strategy": 20,
+      "index": 59.7
      },
      "counts": {
       "rated": 317,
@@ -2621,7 +2621,7 @@
       "episodes": 2,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 19.5
+      "strategyScore": 20
      },
      "latencyMs": 24777,
      "facts": {
@@ -2646,7 +2646,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261003-234407",
    "at": 1791063847444,
    "build": 1049,
@@ -2680,8 +2680,8 @@
       "macro": 84.6,
       "spatial": 77.7,
       "tactical": 68.6,
-      "strategy": 82,
-      "index": 77.1
+      "strategy": 82.2,
+      "index": 77.2
      },
      "counts": {
       "rated": 373,
@@ -2723,7 +2723,7 @@
       "episodes": 3,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 82
+      "strategyScore": 82.2
      },
      "latencyMs": 13888.5,
      "facts": {
@@ -2763,7 +2763,7 @@
       "macro": 89.8,
       "spatial": 71,
       "tactical": 34,
-      "strategy": 25.3,
+      "strategy": 25.2,
       "index": 60.3
      },
      "counts": {
@@ -2806,7 +2806,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 25.3
+      "strategyScore": 25.2
      },
      "latencyMs": 24136,
      "facts": {
@@ -2929,8 +2929,8 @@
       "macro": 91.3,
       "spatial": 63.6,
       "tactical": 52.4,
-      "strategy": 46.5,
-      "index": 70.9
+      "strategy": 46.4,
+      "index": 70.8
      },
      "counts": {
       "rated": 259,
@@ -2972,7 +2972,7 @@
       "episodes": 1,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 46.5
+      "strategyScore": 46.4
      },
      "latencyMs": 33234,
      "facts": {
@@ -2997,7 +2997,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261004-120750",
    "at": 1791108470470,
    "build": 1053,
@@ -3031,8 +3031,8 @@
       "macro": 74.7,
       "spatial": 56.1,
       "tactical": 23.8,
-      "strategy": 43.1,
-      "index": 48.9
+      "strategy": 42.6,
+      "index": 48.8
      },
      "counts": {
       "rated": 224,
@@ -3074,7 +3074,7 @@
       "episodes": 3,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 43.1
+      "strategyScore": 42.6
      },
      "latencyMs": 11549.5,
      "facts": {
@@ -3280,8 +3280,8 @@
       "macro": 88.1,
       "spatial": 99.6,
       "tactical": 73.4,
-      "strategy": 83.8,
-      "index": 86.6
+      "strategy": 84.1,
+      "index": 86.7
      },
      "counts": {
       "rated": 505,
@@ -3323,7 +3323,7 @@
       "episodes": 3,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 83.8
+      "strategyScore": 84.1
      },
      "latencyMs": 4073.5,
      "facts": {
@@ -3348,7 +3348,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261005-194200",
    "at": 1791222121908,
    "build": 1054,
@@ -3382,8 +3382,8 @@
       "macro": 54.8,
       "spatial": 77.1,
       "tactical": 27.8,
-      "strategy": 10.8,
-      "index": 50.1
+      "strategy": 10.3,
+      "index": 50
      },
      "counts": {
       "rated": 77,
@@ -3425,7 +3425,7 @@
       "episodes": 1,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 10.8
+      "strategyScore": 10.3
      },
      "latencyMs": 4816,
      "facts": {
@@ -3465,8 +3465,8 @@
       "macro": 85.2,
       "spatial": 90.3,
       "tactical": 50.3,
-      "strategy": 64,
-      "index": 78.1
+      "strategy": 60.5,
+      "index": 77.3
      },
      "counts": {
       "rated": 349,
@@ -3508,7 +3508,7 @@
       "episodes": 3,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 64
+      "strategyScore": 60.5
      },
      "latencyMs": 6472,
      "facts": {
@@ -3548,8 +3548,8 @@
       "macro": 87.2,
       "spatial": 88.6,
       "tactical": 60.3,
-      "strategy": 35.9,
-      "index": 71.9
+      "strategy": 37.3,
+      "index": 72.3
      },
      "counts": {
       "rated": 359,
@@ -3591,7 +3591,7 @@
       "episodes": 3,
       "wonders": 2,
       "tacJudged": true,
-      "strategyScore": 35.9
+      "strategyScore": 37.3
      },
      "latencyMs": 8974,
      "facts": {
@@ -3631,8 +3631,8 @@
       "macro": 88.9,
       "spatial": 76.1,
       "tactical": 55.1,
-      "strategy": 60.9,
-      "index": 76.1
+      "strategy": 64.3,
+      "index": 76.9
      },
      "counts": {
       "rated": 319,
@@ -3674,7 +3674,7 @@
       "episodes": 2,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 60.9
+      "strategyScore": 64.3
      },
      "latencyMs": 41542.5,
      "facts": {
@@ -3699,7 +3699,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261008-115009",
    "at": 1791453010326,
    "build": 1080,
@@ -3733,7 +3733,7 @@
       "macro": 87.9,
       "spatial": 37.7,
       "tactical": 20.3,
-      "strategy": 42.7,
+      "strategy": 42.8,
       "index": 61.4
      },
      "counts": {
@@ -3776,7 +3776,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 42.7
+      "strategyScore": 42.8
      },
      "latencyMs": 4516,
      "facts": {
@@ -3816,8 +3816,8 @@
       "macro": 56.4,
       "spatial": 33.2,
       "tactical": 22.7,
-      "strategy": 6.5,
-      "index": 42.7
+      "strategy": 6.9,
+      "index": 42.8
      },
      "counts": {
       "rated": 177,
@@ -3859,7 +3859,7 @@
       "episodes": 4,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 6.5
+      "strategyScore": 6.9
      },
      "latencyMs": 18607,
      "facts": {
@@ -3899,8 +3899,8 @@
       "macro": 92.7,
       "spatial": 99.4,
       "tactical": 74.7,
-      "strategy": 90.6,
-      "index": 91.2
+      "strategy": 90.3,
+      "index": 91.1
      },
      "counts": {
       "rated": 293,
@@ -3942,7 +3942,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 90.6
+      "strategyScore": 90.3
      },
      "latencyMs": 20474,
      "facts": {
@@ -3982,7 +3982,7 @@
       "macro": 81.3,
       "spatial": 45.6,
       "tactical": 35.5,
-      "strategy": 20,
+      "strategy": 20.3,
       "index": 46.6
      },
      "counts": {
@@ -4025,7 +4025,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 20
+      "strategyScore": 20.3
      },
      "latencyMs": 18051,
      "facts": {
@@ -4050,7 +4050,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261008-104823",
    "at": 1791449303421,
    "build": 1080,
@@ -4235,7 +4235,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261008-111302",
    "at": 1791450783773,
    "build": 1080,
@@ -4420,7 +4420,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261015-194436",
    "at": 1792086277193,
    "build": 1100,
@@ -4454,8 +4454,8 @@
       "macro": 90.4,
       "spatial": 48.1,
       "tactical": 48.4,
-      "strategy": 69.1,
-      "index": 71.8
+      "strategy": 68.7,
+      "index": 71.7
      },
      "counts": {
       "rated": 222,
@@ -4497,7 +4497,7 @@
       "episodes": 2,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 69.1
+      "strategyScore": 68.7
      },
      "latencyMs": 41424,
      "facts": {
@@ -4620,8 +4620,8 @@
       "macro": 89.8,
       "spatial": 98.9,
       "tactical": 59.1,
-      "strategy": 53.5,
-      "index": 79.5
+      "strategy": 53.9,
+      "index": 79.6
      },
      "counts": {
       "rated": 219,
@@ -4663,7 +4663,7 @@
       "episodes": 0,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 53.5
+      "strategyScore": 53.9
      },
      "latencyMs": 6586,
      "facts": {
@@ -4688,7 +4688,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261017-105426",
    "at": 1792227266921,
    "build": 1103,
@@ -4722,8 +4722,8 @@
       "macro": 85.6,
       "spatial": 56.3,
       "tactical": 39.2,
-      "strategy": 35.6,
-      "index": 61.2
+      "strategy": 35.1,
+      "index": 61.1
      },
      "counts": {
       "rated": 223,
@@ -4765,7 +4765,7 @@
       "episodes": 3,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 35.6
+      "strategyScore": 35.1
      },
      "latencyMs": 36288.5,
      "facts": {
@@ -4805,7 +4805,7 @@
       "macro": 87.6,
       "spatial": 59.5,
       "tactical": 20.4,
-      "strategy": 39.9,
+      "strategy": 40,
       "index": 63.9
      },
      "counts": {
@@ -4848,7 +4848,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 39.9
+      "strategyScore": 40
      },
      "latencyMs": 30981.5,
      "facts": {
@@ -4888,8 +4888,8 @@
       "macro": 91.6,
       "spatial": 100,
       "tactical": 72.8,
-      "strategy": 71.3,
-      "index": 86.6
+      "strategy": 71.7,
+      "index": 86.7
      },
      "counts": {
       "rated": 228,
@@ -4931,7 +4931,7 @@
       "episodes": 0,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 71.3
+      "strategyScore": 71.7
      },
      "latencyMs": 8635,
      "facts": {
@@ -4956,7 +4956,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261028-204554",
    "at": 1793216755012,
    "build": 1139,
@@ -4990,8 +4990,8 @@
       "macro": 85,
       "spatial": 64.4,
       "tactical": 23.6,
-      "strategy": 15.5,
-      "index": 55.1
+      "strategy": 17.3,
+      "index": 55.5
      },
      "counts": {
       "rated": 209,
@@ -5033,7 +5033,7 @@
       "episodes": 1,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 15.5
+      "strategyScore": 17.3
      },
      "latencyMs": 26985,
      "facts": {
@@ -5073,8 +5073,8 @@
       "macro": 87.4,
       "spatial": 59.3,
       "tactical": 82.6,
-      "strategy": 72.7,
-      "index": 79.1
+      "strategy": 74.5,
+      "index": 79.5
      },
      "counts": {
       "rated": 200,
@@ -5116,7 +5116,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 72.7
+      "strategyScore": 74.5
      },
      "latencyMs": 6806,
      "facts": {
@@ -5156,8 +5156,8 @@
       "macro": 81.8,
       "spatial": 60.3,
       "tactical": 34,
-      "strategy": 47.9,
-      "index": 65.5
+      "strategy": 44.9,
+      "index": 64.7
      },
      "counts": {
       "rated": 192,
@@ -5199,7 +5199,7 @@
       "episodes": 0,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 47.9
+      "strategyScore": 44.9
      },
      "latencyMs": 9180.5,
      "facts": {
@@ -5224,7 +5224,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261107-165308",
    "at": 1794066788947,
    "build": 1147,
@@ -5409,7 +5409,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261107-163435",
    "at": 1794065675176,
    "build": 1147,
@@ -5594,7 +5594,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261107-170708",
    "at": 1794067628620,
    "build": 1147,
@@ -5779,7 +5779,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261125-202043",
    "at": 1795634443537,
    "build": 1261,
@@ -5813,8 +5813,8 @@
       "macro": 82.7,
       "spatial": 79.6,
       "tactical": 35.6,
-      "strategy": 34.9,
-      "index": 64.6
+      "strategy": 34.6,
+      "index": 64.5
      },
      "counts": {
       "rated": 401,
@@ -5856,7 +5856,7 @@
       "episodes": 13,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 34.9
+      "strategyScore": 34.6
      },
      "latencyMs": 12237,
      "facts": {
@@ -5896,8 +5896,8 @@
       "macro": 82.8,
       "spatial": 99.2,
       "tactical": 61.1,
-      "strategy": 65.1,
-      "index": 80.2
+      "strategy": 65.4,
+      "index": 80.3
      },
      "counts": {
       "rated": 392,
@@ -5939,7 +5939,7 @@
       "episodes": 6,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 65.1
+      "strategyScore": 65.4
      },
      "latencyMs": 27728,
      "facts": {
@@ -5964,7 +5964,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261125-195412",
    "at": 1795632853455,
    "build": 1261,
@@ -6149,7 +6149,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261125-194128",
    "at": 1795632089416,
    "build": 1261,
@@ -6334,7 +6334,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261202-123432",
    "at": 1796211272393,
    "build": 1321,
@@ -6368,7 +6368,7 @@
       "macro": 80.2,
       "spatial": 80.8,
       "tactical": 75,
-      "strategy": 72.7,
+      "strategy": 72.8,
       "index": 81.6
      },
      "counts": {
@@ -6411,7 +6411,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 72.7
+      "strategyScore": 72.8
      },
      "latencyMs": 54737,
      "facts": {
@@ -6451,8 +6451,8 @@
       "macro": 80.7,
       "spatial": 58.9,
       "tactical": 40.5,
-      "strategy": 44.5,
-      "index": 53.3
+      "strategy": 44.4,
+      "index": 53.2
      },
      "counts": {
       "rated": 113,
@@ -6494,7 +6494,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 44.5
+      "strategyScore": 44.4
      },
      "latencyMs": 355,
      "facts": {
@@ -6602,7 +6602,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261202-140426",
    "at": 1796216666573,
    "build": 1321,
@@ -6636,8 +6636,8 @@
       "macro": 73.9,
       "spatial": 64.9,
       "tactical": 49.6,
-      "strategy": 42.1,
-      "index": 65
+      "strategy": 43.1,
+      "index": 65.3
      },
      "counts": {
       "rated": 216,
@@ -6679,7 +6679,7 @@
       "episodes": 2,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 42.1
+      "strategyScore": 43.1
      },
      "latencyMs": 326,
      "facts": {
@@ -6719,8 +6719,8 @@
       "macro": 78.2,
       "spatial": 60.9,
       "tactical": 18.9,
-      "strategy": 19.4,
-      "index": 55.9
+      "strategy": 21.5,
+      "index": 56.4
      },
      "counts": {
       "rated": 184,
@@ -6762,7 +6762,7 @@
       "episodes": 4,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 19.4
+      "strategyScore": 21.5
      },
      "latencyMs": 4779,
      "facts": {
@@ -6802,8 +6802,8 @@
       "macro": 85.7,
       "spatial": 100,
       "tactical": 71,
-      "strategy": 75.9,
-      "index": 84.4
+      "strategy": 74.3,
+      "index": 84
      },
      "counts": {
       "rated": 225,
@@ -6845,7 +6845,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 75.9
+      "strategyScore": 74.3
      },
      "latencyMs": 53851,
      "facts": {
@@ -6870,7 +6870,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261202-131510",
    "at": 1796213710260,
    "build": 1321,
@@ -6904,8 +6904,8 @@
       "macro": 75.5,
       "spatial": 47.9,
       "tactical": 34.3,
-      "strategy": 39,
-      "index": 59.5
+      "strategy": 40.1,
+      "index": 59.8
      },
      "counts": {
       "rated": 141,
@@ -6947,7 +6947,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 39
+      "strategyScore": 40.1
      },
      "latencyMs": 5860,
      "facts": {
@@ -6987,8 +6987,8 @@
       "macro": 83.3,
       "spatial": 94.7,
       "tactical": 71.8,
-      "strategy": 77.9,
-      "index": 83.9
+      "strategy": 77.1,
+      "index": 83.7
      },
      "counts": {
       "rated": 151,
@@ -7030,7 +7030,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 77.9
+      "strategyScore": 77.1
      },
      "latencyMs": 43853,
      "facts": {
@@ -7070,7 +7070,7 @@
       "macro": 78.5,
       "spatial": 59.7,
       "tactical": 30.9,
-      "strategy": 21.8,
+      "strategy": 21.9,
       "index": 58.7
      },
      "counts": {
@@ -7113,7 +7113,7 @@
       "episodes": 3,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 21.8
+      "strategyScore": 21.9
      },
      "latencyMs": 324.5,
      "facts": {
@@ -7138,7 +7138,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-150939",
    "at": 1796479779533,
    "build": 1322,
@@ -7172,8 +7172,8 @@
       "macro": 82.3,
       "spatial": 87.5,
       "tactical": 55.4,
-      "strategy": 75.2,
-      "index": 76.7
+      "strategy": 75.5,
+      "index": 76.8
      },
      "counts": {
       "rated": 207,
@@ -7215,7 +7215,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 75.2
+      "strategyScore": 75.5
      },
      "latencyMs": 61350,
      "facts": {
@@ -7255,8 +7255,8 @@
       "macro": 83.6,
       "spatial": 65.7,
       "tactical": 61.7,
-      "strategy": 38.9,
-      "index": 66
+      "strategy": 38.5,
+      "index": 65.9
      },
      "counts": {
       "rated": 175,
@@ -7298,7 +7298,7 @@
       "episodes": 3,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 38.9
+      "strategyScore": 38.5
      },
      "latencyMs": 19567,
      "facts": {
@@ -7338,8 +7338,8 @@
       "macro": 80.9,
       "spatial": 65.9,
       "tactical": 33.9,
-      "strategy": 18.8,
-      "index": 56.7
+      "strategy": 18.6,
+      "index": 56.6
      },
      "counts": {
       "rated": 198,
@@ -7381,7 +7381,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 18.8
+      "strategyScore": 18.6
      },
      "latencyMs": 76024,
      "facts": {
@@ -7406,7 +7406,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-185945",
    "at": 1796493585456,
    "build": 1322,
@@ -7440,8 +7440,8 @@
       "macro": 87.8,
       "spatial": 71.1,
       "tactical": 63.4,
-      "strategy": 57.3,
-      "index": 74.3
+      "strategy": 58.9,
+      "index": 74.7
      },
      "counts": {
       "rated": 170,
@@ -7483,7 +7483,7 @@
       "episodes": 0,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 57.3
+      "strategyScore": 58.9
      },
      "latencyMs": 54357,
      "facts": {
@@ -7523,8 +7523,8 @@
       "macro": 89.7,
       "spatial": 98,
       "tactical": 44.6,
-      "strategy": 67.5,
-      "index": 76
+      "strategy": 65.7,
+      "index": 75.6
      },
      "counts": {
       "rated": 254,
@@ -7566,7 +7566,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 67.5
+      "strategyScore": 65.7
      },
      "latencyMs": 36016,
      "facts": {
@@ -7606,7 +7606,7 @@
       "macro": 84.4,
       "spatial": 58.4,
       "tactical": 30.7,
-      "strategy": 15.2,
+      "strategy": 15.1,
       "index": 51
      },
      "counts": {
@@ -7649,7 +7649,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 15.2
+      "strategyScore": 15.1
      },
      "latencyMs": 33904,
      "facts": {
@@ -7674,7 +7674,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-085921",
    "at": 1796457561475,
    "build": 1322,
@@ -7708,7 +7708,7 @@
       "macro": 76.1,
       "spatial": 39.6,
       "tactical": 24.1,
-      "strategy": 32.6,
+      "strategy": 32.8,
       "index": 56
      },
      "counts": {
@@ -7751,7 +7751,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 32.6
+      "strategyScore": 32.8
      },
      "latencyMs": 52068,
      "facts": {
@@ -7791,8 +7791,8 @@
       "macro": 76.2,
       "spatial": 44.9,
       "tactical": 26,
-      "strategy": 40.3,
-      "index": 58.2
+      "strategy": 40,
+      "index": 58.1
      },
      "counts": {
       "rated": 105,
@@ -7834,7 +7834,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 40.3
+      "strategyScore": 40
      },
      "latencyMs": 18499,
      "facts": {
@@ -7874,7 +7874,7 @@
       "macro": 78.3,
       "spatial": 71.1,
       "tactical": 76.5,
-      "strategy": 72.7,
+      "strategy": 72.9,
       "index": 78.7
      },
      "counts": {
@@ -7917,7 +7917,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 72.7
+      "strategyScore": 72.9
      },
      "latencyMs": 63131,
      "facts": {
@@ -7942,7 +7942,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-042847",
    "at": 1796441327540,
    "build": 1322,
@@ -7976,8 +7976,8 @@
       "macro": 78,
       "spatial": 61.9,
       "tactical": 28.6,
-      "strategy": 40.5,
-      "index": 61.8
+      "strategy": 40.1,
+      "index": 61.7
      },
      "counts": {
       "rated": 148,
@@ -8019,7 +8019,7 @@
       "episodes": 1,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 40.5
+      "strategyScore": 40.1
      },
      "latencyMs": 45863,
      "facts": {
@@ -8055,27 +8055,27 @@
      "core": "70935aec06f6",
      "decisions": 60,
      "scores": {
-      "grounding": 88.8,
-      "macro": 84.3,
+      "grounding": 94.8,
+      "macro": 84.4,
       "spatial": 61.4,
       "tactical": 30,
       "strategy": 26.6,
-      "index": 59.2
+      "index": 60.4
      },
      "counts": {
-      "rated": 162,
+      "rated": 161,
       "threats": 1,
       "parts": 5
      },
      "stats": {
-      "rated": 162,
+      "rated": 161,
       "okNonWait": 159,
       "constraint": 2,
-      "reference": 1,
+      "reference": 0,
       "repeated": 0,
-      "contended": 3,
-      "stale": 1,
-      "avoidable": 3,
+      "contended": 4,
+      "stale": 2,
+      "avoidable": 2,
       "invalid": 0,
       "devScore": 96.4,
       "idleSum": 7.272617557021581,
@@ -8084,7 +8084,7 @@
       "popTurns": 60,
       "floatSum": 41.77571428571429,
       "resTurns": 60,
-      "oppSum": 141,
+      "oppSum": 140,
       "prodUsedSum": 130,
       "passiveWaits": 2,
       "justifiedWaits": 0,
@@ -8109,9 +8109,9 @@
       "turns": 60,
       "calls": 161,
       "callTurns": 58,
-      "judged": 162,
-      "rejected": 3,
-      "madeUp": 1,
+      "judged": 161,
+      "rejected": 2,
+      "madeUp": 0,
       "plans": 16,
       "idle": 6.273,
       "idleTurns": 58,
@@ -8142,8 +8142,8 @@
       "macro": 83.8,
       "spatial": 75,
       "tactical": 72,
-      "strategy": 71.3,
-      "index": 80.3
+      "strategy": 71.8,
+      "index": 80.4
      },
      "counts": {
       "rated": 165,
@@ -8185,7 +8185,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 71.3
+      "strategyScore": 71.8
      },
      "latencyMs": 57674.5,
      "facts": {
@@ -8210,7 +8210,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-054534",
    "at": 1796445934595,
    "build": 1322,
@@ -8244,8 +8244,8 @@
       "macro": 82.5,
       "spatial": 81.7,
       "tactical": 74,
-      "strategy": 84.2,
-      "index": 83.8
+      "strategy": 81.8,
+      "index": 83.2
      },
      "counts": {
       "rated": 203,
@@ -8287,7 +8287,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 84.2
+      "strategyScore": 81.8
      },
      "latencyMs": 77046,
      "facts": {
@@ -8327,8 +8327,8 @@
       "macro": 72.2,
       "spatial": 57.9,
       "tactical": 24.8,
-      "strategy": 24.8,
-      "index": 52
+      "strategy": 24.1,
+      "index": 51.8
      },
      "counts": {
       "rated": 103,
@@ -8370,7 +8370,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 24.8
+      "strategyScore": 24.1
      },
      "latencyMs": 50285,
      "facts": {
@@ -8410,8 +8410,8 @@
       "macro": 76.6,
       "spatial": 79.5,
       "tactical": 33.1,
-      "strategy": 36,
-      "index": 60
+      "strategy": 40.8,
+      "index": 61.2
      },
      "counts": {
       "rated": 176,
@@ -8453,7 +8453,7 @@
       "episodes": 3,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 36
+      "strategyScore": 40.8
      },
      "latencyMs": 20106.5,
      "facts": {
@@ -8478,7 +8478,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-012548",
    "at": 1796430348859,
    "build": 1322,
@@ -8508,27 +8508,27 @@
      "core": "70935aec06f6",
      "decisions": 74,
      "scores": {
-      "grounding": 79.2,
-      "macro": 68.8,
+      "grounding": 84.1,
+      "macro": 68.9,
       "spatial": 66.8,
       "tactical": 27.5,
-      "strategy": 33.6,
-      "index": 55.6
+      "strategy": 41.5,
+      "index": 58.6
      },
      "counts": {
-      "rated": 175,
+      "rated": 174,
       "threats": 2,
       "parts": 5
      },
      "stats": {
-      "rated": 175,
+      "rated": 174,
       "okNonWait": 170,
       "constraint": 2,
-      "reference": 3,
+      "reference": 2,
       "repeated": 0,
-      "contended": 6,
-      "stale": 2,
-      "avoidable": 5,
+      "contended": 7,
+      "stale": 3,
+      "avoidable": 4,
       "invalid": 0,
       "devScore": 69.6,
       "idleSum": 13.219480519480515,
@@ -8537,7 +8537,7 @@
       "popTurns": 71,
       "floatSum": 36.66457142857143,
       "resTurns": 74,
-      "oppSum": 180,
+      "oppSum": 179,
       "prodUsedSum": 141,
       "passiveWaits": 6,
       "justifiedWaits": 0,
@@ -8555,16 +8555,16 @@
       "episodes": 1,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 33.6
+      "strategyScore": 41.5
      },
      "latencyMs": 80718,
      "facts": {
       "turns": 74,
       "calls": 171,
       "callTurns": 70,
-      "judged": 175,
-      "rejected": 5,
-      "madeUp": 3,
+      "judged": 174,
+      "rejected": 4,
+      "madeUp": 2,
       "plans": 30,
       "idle": 10.648,
       "idleTurns": 70,
@@ -8595,8 +8595,8 @@
       "macro": 74.1,
       "spatial": 71.3,
       "tactical": 51.3,
-      "strategy": 20.9,
-      "index": 58.5
+      "strategy": 28.2,
+      "index": 60.4
      },
      "counts": {
       "rated": 196,
@@ -8638,7 +8638,7 @@
       "episodes": 0,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 20.9
+      "strategyScore": 28.2
      },
      "latencyMs": 64932,
      "facts": {
@@ -8678,8 +8678,8 @@
       "macro": 82.6,
       "spatial": 97.3,
       "tactical": 64.9,
-      "strategy": 79.2,
-      "index": 83.4
+      "strategy": 69.9,
+      "index": 81.1
      },
      "counts": {
       "rated": 185,
@@ -8721,7 +8721,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 79.2
+      "strategyScore": 69.9
      },
      "latencyMs": 20517,
      "facts": {
@@ -8746,7 +8746,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-100537",
    "at": 1796461537569,
    "build": 1322,
@@ -8780,8 +8780,8 @@
       "macro": 85.3,
       "spatial": 99.4,
       "tactical": 65.5,
-      "strategy": 61,
-      "index": 79.5
+      "strategy": 70.8,
+      "index": 81.9
      },
      "counts": {
       "rated": 320,
@@ -8823,7 +8823,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 61
+      "strategyScore": 70.8
      },
      "latencyMs": 75346,
      "facts": {
@@ -8863,8 +8863,8 @@
       "macro": 81.9,
       "spatial": 74.2,
       "tactical": 33.5,
-      "strategy": 39.2,
-      "index": 65.8
+      "strategy": 30.2,
+      "index": 63.5
      },
      "counts": {
       "rated": 253,
@@ -8906,7 +8906,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 39.2
+      "strategyScore": 30.2
      },
      "latencyMs": 67684.5,
      "facts": {
@@ -8946,8 +8946,8 @@
       "macro": 75.7,
       "spatial": 69.9,
       "tactical": 41.1,
-      "strategy": 47.6,
-      "index": 65.8
+      "strategy": 43.6,
+      "index": 64.8
      },
      "counts": {
       "rated": 296,
@@ -8989,7 +8989,7 @@
       "episodes": 1,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 47.6
+      "strategyScore": 43.6
      },
      "latencyMs": 34886,
      "facts": {
@@ -9014,7 +9014,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-171256",
    "at": 1796487176786,
    "build": 1322,
@@ -9048,8 +9048,8 @@
       "macro": 87.4,
       "spatial": 61.1,
       "tactical": 42.6,
-      "strategy": 32,
-      "index": 63.3
+      "strategy": 31.6,
+      "index": 63.2
      },
      "counts": {
       "rated": 132,
@@ -9091,7 +9091,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 32
+      "strategyScore": 31.6
      },
      "latencyMs": 50731,
      "facts": {
@@ -9131,8 +9131,8 @@
       "macro": 73,
       "spatial": 66.7,
       "tactical": 28.6,
-      "strategy": 18,
-      "index": 56.5
+      "strategy": 18.3,
+      "index": 56.6
      },
      "counts": {
       "rated": 149,
@@ -9174,7 +9174,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 18
+      "strategyScore": 18.3
      },
      "latencyMs": 51617.5,
      "facts": {
@@ -9214,8 +9214,8 @@
       "macro": 91,
       "spatial": 98.5,
       "tactical": 64.9,
-      "strategy": 81.3,
-      "index": 85.8
+      "strategy": 81.4,
+      "index": 85.9
      },
      "counts": {
       "rated": 289,
@@ -9257,7 +9257,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 81.3
+      "strategyScore": 81.4
      },
      "latencyMs": 26233.5,
      "facts": {
@@ -9282,7 +9282,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-130839",
    "at": 1796472519916,
    "build": 1322,
@@ -9312,27 +9312,27 @@
      "core": "70935aec06f6",
      "decisions": 78,
      "scores": {
-      "grounding": 75.2,
+      "grounding": 80.4,
       "macro": 78.9,
       "spatial": 56.5,
       "tactical": 30.2,
-      "strategy": 27.6,
-      "index": 54.7
+      "strategy": 27.1,
+      "index": 55.6
      },
      "counts": {
-      "rated": 158,
+      "rated": 157,
       "threats": 0,
       "parts": 5
      },
      "stats": {
-      "rated": 158,
+      "rated": 157,
       "okNonWait": 152,
       "constraint": 3,
-      "reference": 3,
+      "reference": 2,
       "repeated": 0,
-      "contended": 8,
-      "stale": 4,
-      "avoidable": 6,
+      "contended": 9,
+      "stale": 5,
+      "avoidable": 5,
       "invalid": 0,
       "devScore": 80.7,
       "idleSum": 8.911904761904761,
@@ -9359,16 +9359,16 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 27.6
+      "strategyScore": 27.1
      },
      "latencyMs": 18054,
      "facts": {
       "turns": 78,
       "calls": 160,
       "callTurns": 58,
-      "judged": 158,
-      "rejected": 6,
-      "madeUp": 3,
+      "judged": 157,
+      "rejected": 5,
+      "madeUp": 2,
       "plans": 27,
       "idle": 7.412,
       "idleTurns": 58,
@@ -9482,8 +9482,8 @@
       "macro": 84.2,
       "spatial": 64.8,
       "tactical": 26.5,
-      "strategy": 14,
-      "index": 56
+      "strategy": 14.6,
+      "index": 56.2
      },
      "counts": {
       "rated": 162,
@@ -9525,7 +9525,7 @@
       "episodes": 2,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 14
+      "strategyScore": 14.6
      },
      "latencyMs": 57529,
      "facts": {
@@ -9550,7 +9550,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-180827",
    "at": 1796490508216,
    "build": 1322,
@@ -9584,7 +9584,7 @@
       "macro": 85.8,
       "spatial": 99.3,
       "tactical": 75.6,
-      "strategy": 82.5,
+      "strategy": 82.8,
       "index": 85.4
      },
      "counts": {
@@ -9627,7 +9627,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 82.5
+      "strategyScore": 82.8
      },
      "latencyMs": 19056,
      "facts": {
@@ -9667,8 +9667,8 @@
       "macro": 82.5,
       "spatial": 60.9,
       "tactical": 37.5,
-      "strategy": 41.6,
-      "index": 62.6
+      "strategy": 41.2,
+      "index": 62.5
      },
      "counts": {
       "rated": 133,
@@ -9710,7 +9710,7 @@
       "episodes": 0,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 41.6
+      "strategyScore": 41.2
      },
      "latencyMs": 56678,
      "facts": {
@@ -9818,7 +9818,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-033121",
    "at": 1796437881399,
    "build": 1322,
@@ -9852,8 +9852,8 @@
       "macro": 77.4,
       "spatial": 56.3,
       "tactical": 27.7,
-      "strategy": 39,
-      "index": 57.4
+      "strategy": 38.5,
+      "index": 57.2
      },
      "counts": {
       "rated": 93,
@@ -9895,7 +9895,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 39
+      "strategyScore": 38.5
      },
      "latencyMs": 14926,
      "facts": {
@@ -9935,8 +9935,8 @@
       "macro": 79.9,
       "spatial": 73.8,
       "tactical": 69.2,
-      "strategy": 69.8,
-      "index": 76.5
+      "strategy": 71.4,
+      "index": 76.9
      },
      "counts": {
       "rated": 119,
@@ -9978,7 +9978,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 69.8
+      "strategyScore": 71.4
      },
      "latencyMs": 53108.5,
      "facts": {
@@ -10018,8 +10018,8 @@
       "macro": 75.2,
       "spatial": 66.3,
       "tactical": 52.2,
-      "strategy": 35.6,
-      "index": 64.7
+      "strategy": 33.9,
+      "index": 64.3
      },
      "counts": {
       "rated": 112,
@@ -10061,7 +10061,7 @@
       "episodes": 0,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 35.6
+      "strategyScore": 33.9
      },
      "latencyMs": 48944,
      "facts": {
@@ -10086,7 +10086,7 @@
   },
   {
    "v": 1,
-   "scale": "v4.3",
+   "scale": "v4.4",
    "matchId": "match-20261205-073152",
    "at": 1796452312385,
    "build": 1322,
@@ -10116,27 +10116,27 @@
      "core": "70935aec06f6",
      "decisions": 59,
      "scores": {
-      "grounding": 84.3,
+      "grounding": 90.5,
       "macro": 71.6,
       "spatial": 76.7,
       "tactical": 43.2,
-      "strategy": 24.8,
-      "index": 58.9
+      "strategy": 25.4,
+      "index": 60.3
      },
      "counts": {
-      "rated": 150,
+      "rated": 149,
       "threats": 3,
       "parts": 5
      },
      "stats": {
-      "rated": 150,
+      "rated": 149,
       "okNonWait": 147,
       "constraint": 1,
-      "reference": 2,
+      "reference": 1,
       "repeated": 0,
-      "contended": 6,
-      "stale": 2,
-      "avoidable": 3,
+      "contended": 7,
+      "stale": 3,
+      "avoidable": 2,
       "invalid": 0,
       "devScore": 64.5,
       "idleSum": 7.3428571428571425,
@@ -10163,16 +10163,16 @@
       "episodes": 2,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 24.8
+      "strategyScore": 25.4
      },
      "latencyMs": 23145,
      "facts": {
       "turns": 59,
       "calls": 150,
       "callTurns": 57,
-      "judged": 150,
-      "rejected": 3,
-      "madeUp": 2,
+      "judged": 149,
+      "rejected": 2,
+      "madeUp": 1,
       "plans": 14,
       "idle": 5.676,
       "idleTurns": 57,
@@ -10203,8 +10203,8 @@
       "macro": 81,
       "spatial": 78.8,
       "tactical": 69.9,
-      "strategy": 73.8,
-      "index": 78
+      "strategy": 73.2,
+      "index": 77.9
      },
      "counts": {
       "rated": 160,
@@ -10246,7 +10246,7 @@
       "episodes": 1,
       "wonders": 0,
       "tacJudged": true,
-      "strategyScore": 73.8
+      "strategyScore": 73.2
      },
      "latencyMs": 58222.5,
      "facts": {
@@ -10286,8 +10286,8 @@
       "macro": 72.4,
       "spatial": 64.2,
       "tactical": 46.6,
-      "strategy": 40.1,
-      "index": 64.1
+      "strategy": 40.5,
+      "index": 64.2
      },
      "counts": {
       "rated": 138,
@@ -10329,7 +10329,7 @@
       "episodes": 1,
       "wonders": 1,
       "tacJudged": true,
-      "strategyScore": 40.1
+      "strategyScore": 40.5
      },
      "latencyMs": 62310,
      "facts": {

@@ -62,12 +62,12 @@ test('D2: the matrix shows the command-line scorer\'s values at match end', asyn
     // The leader of a row is marked, and a cell says how it moved over the last ten minutes.
     assert.equal((right.match(/bm-cell is-lead/g) || []).length, 5);    // one per row: no two seats tie for a lead in this match
     // Strategy: trajectory dominance and final placement; at match end placement is blended, so no trend arrow.
-    assert.match(right, /<small>48 · #1<\/small>/);                    // GLM, the winner
+    assert.match(right, /<small>52 · #1<\/small>/);                    // GLM, the winner
     assert.doesNotMatch(right.split('eval.strategy<')[1].split('bm-indexrow')[0], /bm-(up|down)/);
     // Under the scored rows: WAR Score, action batching bar, range used, and duration-invariant cost.
     const index = [...right.matchAll(/class="bm-index[^"]*"[^>]*><b>([^<]*)<\/b><small>bench\.indexOf\{&quot;n&quot;:(\d)\}/g)].map(m => m[1] + '/' + m[2]);
     assert.deepEqual(index, scored.seats.map(s => Math.round(s.index.value) + '/' + s.index.of));
-    assert.deepEqual(index, ['50/5', '78/5', '72/5', '76/5']);
+    assert.deepEqual(index, ['50/5', '77/5', '72/5', '77/5']);
     assert.match(right, /bench\.range<small>bench\.rangeUnit<\/small><\/th>.*<b>11 · 10 · 13<\/b><\/td>/s);
     assert.match(right, /bench\.rangeTip\{&quot;units&quot;:&quot;archer, cavalry, champion/);
     assert.ok(right.indexOf('bm-indexrow') < right.indexOf('bench.b.batchShort<')
@@ -76,7 +76,7 @@ test('D2: the matrix shows the command-line scorer\'s values at match end', asyn
     // The strategy cell opens what the match recorded: the ages, the lead, the battles.
     u.benchShowEvidence('strategy', scored.seats[1].id);                // Sonnet: led clearly from 58:13 and came second
     const ev = u.benchHtml(ledger).right.split('bench-evidence')[1];
-    assert.match(ev, /6:52<\/span> <i class="res-ink res-ink-age_neolithic".*13:32<\/span> <i class="res-ink res-ink-age_bronze".*22:22<\/span> <i class="res-ink res-ink-age_iron".*58:13<\/span> bench\.lead · bench\.leadLost.*bench\.battles\{&quot;n&quot;:36,&quot;destroyed&quot;:127,&quot;lost&quot;:144\}/s);
+    assert.match(ev, /6:52<\/span> <i class="res-ink res-ink-age_neolithic".*13:32<\/span> <i class="res-ink res-ink-age_bronze".*22:22<\/span> <i class="res-ink res-ink-age_iron".*58:18<\/span> bench\.lead · bench\.leadLost.*bench\.battles\{&quot;n&quot;:36,&quot;destroyed&quot;:127,&quot;lost&quot;:144\}/s);
     assert.doesNotMatch(ev, /benchOpenTurn/);
     u.benchShowEvidence('strategy', scored.seats[1].id);
     assert.match(right, /class="bm-(up|down)" title="bench\.trendTip\{&quot;then&quot;:\d+\}">[▲▼]\d+</);

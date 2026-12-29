@@ -111,7 +111,7 @@ test('the scores of a running match never hold the game up: a budget, the newest
     assert.deepEqual([rounds, p.ledger._live.pending, p.timers.length], [18, 0, 0]);
     // Scoring the match is cheap enough to do so: Scale v4.1 drops heuristic step scanning completely.
     const src = fs.readFileSync(path.join(root, 'js/eval/ledger.js'), 'utf8');
-    assert.match(src, /SCALE: 'v4\.3'/);
+    assert.match(src, /SCALE: 'v4\.4'/);
     assert.doesNotMatch(src, /checksOf|settle = 600/);
 });
 
@@ -161,7 +161,7 @@ test('at full size the models stand side by side, and the sections run gameplay,
     const { u, els, ledger } = match();
     u.toggleBenchFull(true);
     const html = els.benchFull.innerHTML;
-    assert.match(html, /^<div class="bf-box" onclick="event\.stopPropagation\(\)"><div class="bf-head"><b>bench\.matrix<\/b><span class="bf-pill">bench\.mode\.realtime<\/span><span class="bf-pill">v4\.3<\/span><button type="button" class="bf-close" onclick="game\.ui\.toggleBenchFull\(false\)"[^>]*>✕<\/button><\/div><div class="bf-body"><div class="bb" style="--n:2">/);
+    assert.match(html, /^<div class="bf-box" onclick="event\.stopPropagation\(\)"><div class="bf-head"><b>bench\.matrix<\/b><span class="bf-pill">bench\.mode\.realtime<\/span><span class="bf-pill">v4\.4<\/span><button type="button" class="bf-close" onclick="game\.ui\.toggleBenchFull\(false\)"[^>]*>✕<\/button><\/div><div class="bf-body"><div class="bb" style="--n:2">/);
     // A column a model: every row holds one cell a model, behind one label.
     const rows = rowsOf(html);
     assert.ok(rows.length >= 25, rows.length + ' rows');

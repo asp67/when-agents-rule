@@ -361,7 +361,7 @@ test('stratified 2x2x2 rotations (fresh seed + civ/seat swap per difficulty) pro
             // Model A wins 4 of 6 naturally (2-0 on easy, 1-1 on medium, 1-1 on hard) despite lower Match Profile index!
             const aWon=(difficulty==='easy') || swap===0;
             matches.push({
-                round, difficulty, mapSeed, scale:'v4.3', setupId, comparable:true, outcome:'last_standing',
+                round, difficulty, mapSeed, scale:'v4.4', setupId, comparable:true, outcome:'last_standing',
                 seats:[
                     {seat:aSeat, civ:civs[aSeat], rank:aWon?1:2, winner:aWon, decisions:20, scores:{index:51.3}},
                     {seat:bSeat, civ:civs[bSeat], rank:aWon?2:1, winner:!aWon, decisions:20, scores:{index:58.4}}
@@ -405,7 +405,7 @@ test('single match recap surfaces a callout when the natural winner had a lower 
     const ledger={
         match:{matchId:'m1',build:1428},
         results:{outcome:'last_standing',ranking:[{id:'a',rank:1,winner:true,power:600},{id:'b',rank:2,winner:false,power:300}]},
-        profile:()=>({scale:'v4.3',seats:[mk('a',0,'Qwen',1,true,51.3),mk('b',1,'Inkling',2,false,52.4)]}),
+        profile:()=>({scale:'v4.4',seats:[mk('a',0,'Qwen',1,true,51.3),mk('b',1,'Inkling',2,false,52.4)]}),
         seats:new Map()
     };
     const html=recap.html({escapeHtml:String},ledger);

@@ -355,7 +355,7 @@ Nothing is interpolated between snapshots: every frame is a moment the file actu
 
 ## 🧮 How a model is scored
 
-The **evaluation profile (Scale `v4.3`)** scores five deterministic, transcript-only pillars combined into a fixed-weight **WAR Score (`0–100`)**, with runtime cost and drift shown beside it rather than distorting capability:
+The **evaluation profile (Scale `v4.4`)** scores five deterministic, transcript-only pillars combined into a fixed-weight **WAR Score (`0–100`)**, with runtime cost and drift shown beside it rather than distorting capability:
 
 | Pillar | Weight | What it measures |
 | --- | :---: | --- |

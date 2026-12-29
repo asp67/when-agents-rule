@@ -48,7 +48,7 @@ for (const [file, want] of Object.entries(PINNED)) {
     test('the profile of ' + file.slice(0, 10) + ' (' + want.length + ' seats) is what it was', async () => {
         const p = await profileFile(sample(file));
         assert.deepEqual(p.seats.map(row), want);
-        assert.equal(p.kind, 'war-eval/1'); assert.equal(p.scale, 'v4.3'); assert.equal(p.unreadable, 0);
+        assert.equal(p.kind, 'war-eval/1'); assert.equal(p.scale, 'v4.4'); assert.equal(p.unreadable, 0);
         // Scale v4.1 severity-weighted Bayesian Grounding: 100 * exp(-4.5 * (1.0*constraint + 2.5*reference + 1.5*repeated) / (rated + 8)).
         for (const s of p.seats) {
             const g = s.grounding;
@@ -561,17 +561,18 @@ test('untested peaceful tactical returns null (N/A), and unjudged transcripts wi
 });
 
 // ---- Dominance (Strategy), Versatility, WAR Score, Drift & Warmup (Scale v4.1) --
+// Renewed in build 1567: a stock counts up to a Wonder's price, in older recordings too.
 const STRATEGY = {
     '2026-10-05_gpt6.1-sol-claude-sonnet5.5-deepseek-v4.1-glm5.3_99min.jsonl': [
-        ['O gpt-6.1-sol', 10.8, 14.4, 4, 0.085, 0.006, null, null, 12, 3, 23, '487', 2, 5, 5, 9, 50.1, 5],
-        ['O claude-sonnet-5.5', 64, 63.1, 2, 0.376, 0.721, 3493, false, 36, 127, 144, '412/812/1342', 3, 6, 4, 9, 78.1, 5],
-        ['O deepseek-v4.1-flash', 35.9, 36.7, 3, 0.252, 0.184, null, null, 48, 192, 151, '372/1147/2037', 10, 9, 13, 9, 71.9, 5],
-        ['DGX GLM5.3 Flash', 60.9, 47.9, 1, 0.288, 0.107, null, null, 44, 77, 81, '372/1147/2493', 11, 10, 13, 10, 76.1, 5],
+        ['O gpt-6.1-sol', 10.3, 13.7, 4, 0.082, 0.006, null, null, 12, 3, 23, '487', 2, 5, 5, 9, 50, 5],
+        ['O claude-sonnet-5.5', 60.5, 58.4, 2, 0.355, 0.506, 3498, false, 36, 127, 144, '412/812/1342', 3, 6, 4, 9, 77.3, 5],
+        ['O deepseek-v4.1-flash', 37.3, 38.6, 3, 0.259, 0.184, null, null, 48, 192, 151, '372/1147/2037', 10, 9, 13, 9, 72.3, 5],
+        ['DGX GLM5.3 Flash', 64.3, 52.4, 1, 0.303, 0.322, 5900, true, 44, 77, 81, '372/1147/2493', 11, 10, 13, 10, 76.9, 5],
     ],
     '2026-10-17_gemini-4-argon-qwen3.8-flashnext-q2_0-qwen3.8-flashnext-nvfp4_68min.jsonl': [
-        ['DGX Qwen3.8 flash next nvfp4', 35.6, 47.5, 3, 0.377, 0.616, null, null, 16, 48, 79, '437/1112/1848', 6, 10, 14, 10, 61.2, 5],
-        ['RTX qwen3.8 flash next Q2_0', 39.9, 36.5, 2, 0.21, 0.04, null, null, 7, 7, 60, '667/1612', 7, 9, 11, 8, 63.9, 5],
-        ['O gemini-4-argon', 71.3, 61.7, 1, 0.413, 0.358, 3558, true, 21, 138, 54, '622/1112/1687', 6, 6, 12, 9, 86.6, 5],
+        ['DGX Qwen3.8 flash next nvfp4', 35.1, 46.8, 3, 0.374, 0.591, null, null, 16, 48, 79, '437/1112/1848', 6, 10, 14, 10, 61.1, 5],
+        ['RTX qwen3.8 flash next Q2_0', 40, 36.6, 2, 0.21, 0.04, null, null, 7, 7, 60, '667/1612', 7, 9, 11, 8, 63.9, 5],
+        ['O gemini-4-argon', 71.7, 62.3, 1, 0.416, 0.383, 3558, true, 21, 138, 54, '622/1112/1687', 6, 6, 12, 9, 86.7, 5],
     ],
     '2026-11-07_pi-hy4-hermes-deepseek-v4.1_12min.jsonl': [
         ['pi MCP', 13, 17.3, 2, 0.273, 0.152, null, null, 7, 9, 13, '470', 1, 4, 6, 7, 45.1, 5],
@@ -753,13 +754,13 @@ test('the command-line report prints Scale v4 tables, Dominance, WAR Score, Cost
     const file = sample('2026-10-17_gemini-4-argon-qwen3.8-flashnext-q2_0-qwen3.8-flashnext-nvfp4_68min.jsonl');
     const text = report(file, await profileFile(file));
     assert.match(text, /DOMINANCE \(25%\) +score +placed +trajDom +power share +even split +time ahead +clear lead +ages/);
-    assert.match(text, /O gemini-4-argon +71\.3 +1 of 3 +61\.7 +41\.3 % +33\.3 % +35\.8 % +from 59:18, won +neolithic 10:22, bronze 18:32, iron 28:07/);
+    assert.match(text, /O gemini-4-argon +71\.7 +1 of 3 +62\.3 +41\.6 % +33\.3 % +38\.3 % +from 59:18, won +neolithic 10:22, bronze 18:32, iron 28:07/);
     assert.match(text, /RANGE USED +unit types +buildings +technologies +kinds of order\n.*\n.*\nO gemini-4-argon +6 +6 +12 +9/);
     assert.match(text, /WAR SCORE +score +warmup +of +grounding +macro +spatial +tactical +dominance/);
-    assert.match(text, /O gemini-4-argon +86\.6 +- +5\/5 +100\.0 +91\.6 +100\.0 +72\.8 +71\.3/);
+    assert.match(text, /O gemini-4-argon +86\.7 +- +5\/5 +100\.0 +91\.6 +100\.0 +72\.8 +71\.7/);
     assert.match(text, /COST & DRIFT +decisions +medLat +p90 +tok\/dec +out\/ok +ok\/think-m +errDrift +idleDrift +latRatio/);
     assert.match(text, /GROUNDING \(20%\) +score +valid +ok +waits +constraint +reference +repeated +contended +unjudged/);
-    assert.match(text, /Score scale v4\.3\. Weights: 20% Grounding \+ 25% Macro & Agency \+ 15% Spatial \+ 15% Tactical \+ 25% Dominance\./);
+    assert.match(text, /Score scale v4\.4\. Weights: 20% Grounding \+ 25% Macro & Agency \+ 15% Spatial \+ 15% Tactical \+ 25% Dominance\./);
 });
 
 // ---- the profile in the export (overhaul step D8) ------------------------------------
@@ -808,9 +809,9 @@ test('the profile a results line carries is the profile its own file gives', asy
     const file = path.join(require('node:os').tmpdir(), 'war-d8-' + process.pid + '.jsonl');
     try {
         fs.writeFileSync(file, text);
-        assert.match(report(file, await profileFile(file)), /The file carries its own profile, scale v4\.3: scored again here, it is the same\./);
+        assert.match(report(file, await profileFile(file)), /The file carries its own profile, scale v4\.4: scored again here, it is the same\./);
         fs.writeFileSync(file, text.replace('"waits":3', '"waits":2'));
-        assert.match(report(file, await profileFile(file)), /The file carries its own profile, scale v4\.3: scored again here on scale v4\.3, it differs\./);
+        assert.match(report(file, await profileFile(file)), /The file carries its own profile, scale v4\.4: scored again here on scale v4\.4, it differs\./);
     } finally { fs.rmSync(file, { force: true }); }
     // A file without one says nothing about it.
     assert.doesNotMatch(report('x.jsonl', await profileFile(sample('2026-11-07_pi-hy4-hermes-deepseek-v4.1_12min.jsonl'))), /carries its own profile/);
@@ -820,5 +821,5 @@ test('a seat no model decided for is not in the exported profile', () => {
     const l = WarEval.createLedger();
     [seatsLine, orderTurn([['build_structure', 'tower']], { plan: ['Build a tower'] }), timelineOf([tick(5, 100, 500)]), resultsOf('b')].forEach(x => l.addLine(x));
     const p = l.profile(), pub = WarEval.publicProfile(p);
-    assert.deepEqual([p.seats.length, pub.seats.length, pub.seats[0].id, pub.kind, pub.scale, p.recorded], [2, 1, 'a', 'war-eval/1', 'v4.3', null]);
+    assert.deepEqual([p.seats.length, pub.seats.length, pub.seats[0].id, pub.kind, pub.scale, p.recorded], [2, 1, 'a', 'war-eval/1', 'v4.4', null]);
 });

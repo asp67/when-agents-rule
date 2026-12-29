@@ -158,6 +158,12 @@ test('new experiments keep their evidence when imported and separate assisted ga
     const clean=entry();
     assert.equal(clean.incomplete,false);
     assert.ok(clean.seats.every(s=>s.cond));
+    // Recorded on an older scale and scored again on this one (b1567): still complete, and its
+    // conditions are its own. What is compared is kept to one scale by the table.
+    contract.experiment=W.experiment(head,contract,'v4.3'); lines[1]=JSON.stringify(contract);
+    const older=entry();
+    assert.deepEqual([older.incomplete,older.scale,older.seats.every(s=>s.cond)],[false,evaluator.SCALE,true]);
+    contract.experiment=W.experiment(head,contract,evaluator.SCALE); lines[1]=JSON.stringify(contract);
     lines.splice(2,0,JSON.stringify({type:'intervention',playerId:head.players[0].id,kind:'advice'}));
     const assisted=entry();
     assert.ok(assisted.assisted);

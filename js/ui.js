@@ -121,7 +121,7 @@ class UIManager {
         return /town_center|barracks|temple|academy|house|farm|stable|tower|range|trebuchet/.test(t0);
     }
 
-    static get ARENA_PROMPT_VERSION() { return 'agents-rule-v119'; }
+    static get ARENA_PROMPT_VERSION() { return 'agents-rule-v120'; }
 
     constructor(game) {
         this.game = game;
@@ -5082,7 +5082,14 @@ class UIManager {
         const hasTC = ai.buildings.some(b => b.type === 'town_center');
         const military = ai.units.filter(u => u.type !== 'worker').length;
         const workers = ai.units.filter(u => u.type === 'worker').length;
-        const res = ai.resources.food + ai.resources.wood + ai.resources.stone + ai.resources.gold;
+        // A stock counts as far as the price of the dearest Wonder, the most there is to pay for
+        // anything (b1567).
+        // Uncounted beyond that: 33,000 food with nothing to spend it on weighed as much as 29
+        // soldiers and put a seat that had stopped building ahead of two that had not. The
+        // evaluation holds the same numbers (WarEval.STOCK_COUNTED), and a test holds both to
+        // that price.
+        const counted = { food: 4800, wood: 4800, stone: 4250, gold: 2650 };
+        const res = Object.keys(counted).reduce((n, k) => n + Math.min(counted[k], ai.resources[k]), 0);
         let score = ageIdx * 220 + military * 45 + workers * 16 + ai.buildings.length * 32 + res * 0.04;
         if (!hasTC) score *= 0.15; // heavily demote players who lost their town center
         return Math.round(score);

@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1567: a node that ran out, and a hoard that counted as an army (30 December 2026)
+
+**What a model reads changes, and so does the prompt: the version is now `agents-rule-v120`, and the score has a new scale, `v4.4`. Do not pool matches from before and after.** No unit behaves differently: the rules hash stays, so older matches still replay, while the harness hash moves.
+
+- **Sending workers to a node that had just run out** was answered "No known resource node or owned farm matches these coordinates", about a node the state had listed a moment before, and it counted against the seat. That happened 17 times in 111 matches of December. The reply now says what is true, "the wood at (-488, 84) is used up", and when the state still showed something in it, that this does not count. Nobody is sent anywhere else instead. A node a rival emptied out of sight is still not given away: the workers set out, as before.
+- **The number of nodes.** The prompt called the difference between `nodes.totalOnMap` and `nodes.discovered` "what is still out there to find". A node a rival empties out of sight stays in `discovered`, so late in a long match that count was the larger one and the difference made no sense. The prompt now says so, and that the difference is the least there is still to find. The numbers themselves are the same.
+- **The power score counted a stockpile without end.** 33,089 food were worth as much as 29 soldiers, and on 29 December they put a seat with seven workers and six soldiers second of four. Each resource now counts up to the price of the dearest Wonder: 4,800 food, 4,800 wood, 4,250 stone, 2,650 gold. The live standings, the places in the results, the winner of a match ended by hand or by the round limit, and the Dominance part of the WAR Score all rest on it.
+- **Older recordings keep their worth.** They hold the old power score and every seat's stock, so scoring them again takes the hoard off, and an order to a node that had run out is judged by the state recorded beside it. Over 61 matches of December the WAR Score of 39 of 135 seats changes, of 16 by a point or more, of 6 by three or more. Recorded places and power figures stay as they are. `samples/season.json` is scored anew.
+- Scoring an older file again no longer takes its seats out of the Season comparison only because the scale has moved on since it was recorded. What is compared is still kept to one scale and one set of conditions.
+
 ## Build 1566: a replay shows what is left in every node (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

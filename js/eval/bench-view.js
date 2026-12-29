@@ -743,7 +743,7 @@
         const modeKey = 'bench.mode.' + ((ledger && ledger.match && ledger.match.mode) || 'realtime');
         const warmup = seats.some(s => s.warmup);
         const close = `<button type="button" class="bf-close" onclick="game.ui.toggleBenchFull(false)" title="${esc(t('bench.b.close'))}" aria-label="${esc(t('bench.b.close'))}">✕</button>`;
-        const scale = (prof && prof.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.3';
+        const scale = (prof && prof.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.4';
         const pills = `<span class="bf-pill">${esc(t(modeKey))}</span><span class="bf-pill">${esc(scale)}</span>`
             + (warmup ? `<span class="bf-pill is-warmup">${esc(t('bench.warmup'))}</span>` : '');
         return `<div class="bf-box" onclick="event.stopPropagation()"><div class="bf-head"><b>${esc(t('bench.matrix'))}</b>${pills}${close}</div>`
@@ -1052,7 +1052,7 @@
         const done = (payload && payload.completedMatches) || (payload && Array.isArray(payload.matches) ? payload.matches.length : 0);
         const total = (payload && payload.totalMatches) || done;
         const seed = payload && payload.seed != null ? payload.seed : '–';
-        const scale = (payload && payload.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.3';
+        const scale = (payload && payload.scale) || (typeof WarEval !== 'undefined' && WarEval.SCALE) || 'v4.4';
         const close = `<button type="button" class="bf-close" onclick="game.ui.toggleBenchFull(false)" title="${esc(t('bench.b.close'))}" aria-label="${esc(t('bench.b.close'))}">✕</button>`;
         const pills = `<span class="bf-pill is-series">${esc(t('series.boardPill', { r: done, n: total }))}</span>`
             + `<span class="bf-pill">${esc(t(payload?.schedule?.some(r => r.map > 1) ? 'series.baseSeed' : 'series.mapSeed'))} ${esc(seed)}</span>`

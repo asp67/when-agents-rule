@@ -794,6 +794,9 @@ class OpenAIAIManager {
                 }
                 return true;
             }
+            // The state still listed the node the order names (b1567): it ran out since.
+            case 'assignNodeUsedUp':
+                return !!OpenAIAIManager.nodeShownAt(st, p);
             // The state still showed a building there (b1452): it fell while the seat thought.
             case 'noBuildingThere':
                 return fb.some(b => b && (b.x - Number(p.targetX)) * (b.x - Number(p.targetX)) + (b.z - Number(p.targetZ)) * (b.z - Number(p.targetZ)) <= 9);
@@ -877,6 +880,12 @@ class OpenAIAIManager {
                 return false;
         }
     }
+    // The resource node a state listed at an order's coordinates, with something in it. They
+    // are rounded there, as inferWorkerResource reads them.
+    static nodeShownAt(st, p) {
+        const x = Number(p.targetX), z = Number(p.targetZ);
+        return (st.nearestNodes || []).find(n => n && n.amount > 0 && WarMath.hypot(n.x - x, n.z - z) <= 1) || null;
+    }
     // What the order needed stood in the state the seat read and is gone now: the sentence
     // that says so, or '' (b1456). "matched none of your units (own none)" and "requires
     // barracks, not built" told a seat whose base had just fallen that it had the name wrong.
@@ -884,6 +893,11 @@ class OpenAIAIManager {
         // What this same reply gave up itself was not lost to anyone.
         if (prior.some(c => c && c.ok !== false && (c.action === 'delete_unit' || c.action === 'destroy_building'))) return '';
         const say = what => ` The state you read still showed ${what}, lost before this order landed. This does not count against you.`;
+        // A node is not lost to anybody: it ran out (b1567).
+        if (code === 'assignNodeUsedUp') {
+            const n = OpenAIAIManager.nodeShownAt(st, params);
+            return n ? ` The state you read still showed ${n.amount} in it; it ran out before this order landed. This does not count against you.` : '';
+        }
         // A repair for what fell since (b1459). Not a trebuchet: one gone from its site may be
         // finished and on its wheels.
         if (code === 'noBuildingThere') {
@@ -4805,7 +4819,7 @@ The LAST message carries your CURRENT state as JSON; decide from it and issue on
 - "threats" carries "underAttack" (what is being hit right now; "noDefenders": true when nothing of yours is fighting there) and "enemyWonders" — the only warning you get that a rival is going for the Wonder win.
 - "recentLosses" lists the BUILDINGS you lost in the last two minutes, and to whom. Units you lost are counted in "battles".
 - "bonuses" holds two multipliers, each only while it is not 1: {"harvest": 1.25} means your workers carry 25% more per trip, "techCostMult" scales what research costs you. No other bonus is listed there.
-- "nodes" holds COUNTS OF NODES, never amounts of resource. "nodes.discovered" counts the ones you have FOUND and not seen emptied; "nodes.totalOnMap" counts every one still standing in the world, found or not. A zero in discovered means unscouted, not absent — the difference between the two is what is still out there to find.
+- "nodes" holds COUNTS OF NODES, never amounts of resource. "nodes.discovered" counts the ones you have FOUND and not seen emptied; "nodes.totalOnMap" counts every one still standing in the world, found or not. A zero in discovered means unscouted, not absent. A node a rival empties out of your sight stays in discovered until you see the place again, so discovered can even be the larger number: what is still out there to find is AT LEAST totalOnMap minus discovered.
 - Population: each unit occupies a population slot. "population.capacityNow" is what your standing Houses and Town Centers allow and is the limit that binds you today; Houses raise it by 5 and Town Centers by 10, never past "population.capacityCeiling" (${(typeof MAX_POPULATION_CAP !== 'undefined') ? MAX_POPULATION_CAP : 100}).
 - "gameStats.opponents[].defeated" is a public true/false match status, even when "discovered" is false. Defeated rivals remain listed for history but are no longer competitors; do not search for or attack them to win. This status reveals no locations or terrain.
 - "gameStats.opponents[].population" counts EVERYTHING a discovered rival owns, villagers included — the same measure as your own "population.used", and NOT an army size. Everywhere else in these tools "units" means fighters and "workers" means villagers; this one number does not follow that rule, which is why it is not called units. "seenAlive" counts by type the units of theirs you have seen and not seen die, including ones whose whereabouts you lost; "seenSecondsAgo" says how old those sightings are.
@@ -10105,6 +10119,18 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 if(WarMath.hypot(node.x-x,node.z-z)<=1)types.add(type);
         for(const farm of ai.buildings||[])
             if(farm.type==='farm'&&farm.health>0&&WarMath.hypot(farm.x-x,farm.z-z)<=1)types.add('farm');
+        // Nothing there any more, and this seat knows it: its own crew took the last of it, or
+        // it is in sight and empty (b1567). "No known resource node matches these coordinates"
+        // denied a node the state had listed a moment before. One a rival emptied out of sight
+        // is still believed in, so it is found above and the order goes out.
+        if(!types.size){
+            const nodes=(game.terrain&&game.terrain.resources)||[];
+            for(let i=0;i<nodes.length;i++){
+                if(WarMath.hypot(nodes[i].x-x,nodes[i].z-z)>1)continue;
+                const k=this.knownAmount(ai,nodes[i],i,game);
+                if(k.known&&k.amount<=0)return {usedUp:{res:nodes[i].type,x:Math.round(nodes[i].x),z:Math.round(nodes[i].z)}};
+            }
+        }
         if(types.size!==1)return {error:types.size?'Coordinates match more than one resource type; specify resourceType.':'No known resource node or owned farm matches these coordinates; specify resourceType or use known node coordinates.'};
         return {resourceType:[...types][0]};
     }
@@ -10112,6 +10138,11 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
     executeAssignWorkers(ai, game, params) {
         if(params.resourceType===undefined){
             const inferred=this.inferWorkerResource(ai,game,params);
+            if(inferred.usedUp){
+                const at=inferred.usedUp;
+                this.outcome('log.out.assignNodeUsedUp',at);
+                return `[ERROR] assign_workers: the ${at.res} at (${at.x}, ${at.z}) is used up.`;
+            }
             if(inferred.error){this.outcome('log.out.assignNeedsResource',{});return '[ERROR] assign_workers: '+inferred.error;}   // coded (b1051)
             params={...params,resourceType:inferred.resourceType};
         }

@@ -1033,7 +1033,7 @@ I18N['pt-BR'] = {
     "series.roundsAxis": "Rodadas e rotação",
     "series.errRepeated": "Erros repetidos",
     "series.staleRescued": "Defasagem perdoada",
-    "series.staleTip": "Ordens válidas segundo a situação que o modelo viu; o mundo mudou enquanto ele pensava (sem penalidade na v4.3)",
+    "series.staleTip": "Ordens válidas segundo a situação que o modelo viu; o mundo mudou enquanto ele pensava (sem penalidade na v4.4)",
     "series.contended": "Ordens disputadas",
     "series.noMajorErrors": "Sem falhas em todas as rodadas",
     "series.bwUtil": "Capacidade de comando usada",
@@ -1341,7 +1341,7 @@ I18N['pt-BR'] = {
     "bench.b.open": "clique para a visão completa",
     "bench.b.openTip": "Abre a comparação em tamanho grande: gráficos ao longo da partida, custo e disciplina",
     "bench.b.close": "Fechar",
-    "bench.b.gameFull": "Capacidades de jogo (escala v4.3)",
+    "bench.b.gameFull": "Capacidades de jogo (escala v4.4)",
     "bench.b.modelFull": "Desempenho e custo do modelo",
     "bench.b.summaryFull": "Resumo da pontuação",
     "bench.b.noUsage": "não informado",
@@ -1375,7 +1375,7 @@ I18N['pt-BR'] = {
 
     "eval.grounding": "Respeito às regras",
     "eval.planning": "Planejamento",
-    "eval.provisional": "Escala v4.3",
+    "eval.provisional": "Escala v4.4",
     "eval.groundingTip": "Válidos ao serem emitidos: {ok} de {judged} comandos ({pct}). Sem pontuar (sincronia): {contended}.",
     "eval.groundingNone": "Nenhum comando foi avaliado ainda.",
     "eval.mistakes": "Erro mais frequente: {code} ({n}). Erros repetidos dentro de duas decisões: {repeated}.",
@@ -1392,7 +1392,7 @@ I18N['pt-BR'] = {
     "eval.index": "Pontuação WAR",
 
     "sum.legacy": "Antigo: heurística da partida",
-    "sum.profileNote": "Perfil de avaliação na escala v4.3, calculado só a partir da transcrição desta partida. Clique em uma célula de pilar para ver os turnos que a sustentam. Metodologia: docs/SCORING.md.",
+    "sum.profileNote": "Perfil de avaliação na escala v4.4, calculado só a partir da transcrição desta partida. Clique em uma célula de pilar para ver os turnos que a sustentam. Metodologia: docs/SCORING.md.",
     "sum.openAnalyzer": "Abrir esta decisão no analisador (sai desta tela)",
 
     "season.menu": "Tabela da temporada",

@@ -152,7 +152,7 @@ test('the shipped matches: three meetings of two harnesses are a comparison, and
     assert.deepEqual(g.swaps, []);
     const text = report(t);
     assert.match(text, /3 matches: 1 sets of conditions with something to add up or compare/);
-    assert.match(text, /CONDITIONS ba441132b2b0 +turn-based, build 1147, scale v4\.3, 3 matches/);
+    assert.match(text, /CONDITIONS ba441132b2b0 +turn-based, build 1147, scale v4\.4, 3 matches/);
     assert.match(text, /HERMES MCP +3 +3 .*63\.8 \[52\.9 to 74\.6\] \* +86\.1 \[61\.0 to 100\.0\] \* +85\.8 \[75\.8 to 95\.9\]/);
     assert.match(text, /\* ahead of every other model here: the intervals do not touch\. Elsewhere: not separated yet\./);
     assert.match(text, /HERMES MCP v pi MCP: met 3, HERMES MCP placed above 3, pi MCP 0/);

@@ -23,7 +23,7 @@
     // identically even when js/bench-core.js is not loaded.
     const REFERENCE_CODES = new Set([
         'assignBadCarry', 'assignBadFrom', 'assignBadSpill', 'assignFromSame', 'assignNeedsCoords',
-        'assignNeedsResource', 'attackNeedsCoords', 'attackNoMatch', 'civCannotBuild', 'civCannotTrain',
+        'assignNeedsResource', 'assignNodeUsedUp', 'attackNeedsCoords', 'attackNoMatch', 'civCannotBuild', 'civCannotTrain',
         'exploreBadTile', 'exploreNeedsTile', 'missingParam', 'exploreRouteTooLong', 'farmNeedsCoords',
         'moveBadMode', 'moveNeedsCoords', 'moveNoMatch', 'misnamedCoords', 'notAResearchTech',
         'notACommand', 'offMap', 'towerNearEnemyTC', 'siegeCannotAttack', 'renamedBuilding',
@@ -61,7 +61,12 @@
 
     const WarEval = {
         VERSION: 1,
-        SCALE: 'v4.3',
+        SCALE: 'v4.4',
+        // The stock the power score counts, per resource: the price of the dearest Wonder, as in
+        // UIManager.spectatorPowerScore. A recording from before the build that brought it
+        // holds the old score; what the stock beyond this gave it is taken off again (_powers).
+        STOCK_COUNTED: Object.freeze({ food: 4800, wood: 4800, stone: 4250, gold: 2650 }),
+        STOCK_COUNTED_SINCE: 1567,
         SCORED: ['grounding', 'macro', 'spatial', 'tactical', 'strategy'],
         INDEX_PARTS: ['grounding', 'macro', 'spatial', 'tactical', 'strategy'],
         WEIGHTS: Object.freeze({ grounding: 0.20, macro: 0.25, spatial: 0.15, tactical: 0.15, strategy: 0.25 }),
@@ -532,6 +537,13 @@
                         }
                         break;
                     }
+                    // Until build 1567 a used-up node had no code of its own. An order by
+                    // coordinates alone, at one the state still listed, can only mean that.
+                    case 'assignNeedsResource':
+                    case 'assignNodeUsedUp':
+                        isStale = p.resourceType === undefined && p.targetX != null && p.targetZ != null
+                            && Array.isArray(st.nearestNodes) && st.nearestNodes.some(n => n && n.amount > 0 && Math.hypot(n.x - Number(p.targetX), n.z - Number(p.targetZ)) <= 1);
+                        break;
                     case 'noBuildingThere':
                         isStale = fb.some(b => b && Math.hypot(b.x - Number(p.targetX), b.z - Number(p.targetZ)) <= 3);
                         break;
@@ -620,10 +632,17 @@
     }
 
     const timelineOf = o => ({ samples: Array.isArray(o.samples) ? o.samples : [], ages: Array.isArray(o.ages) ? o.ages : [] });
+    // Power points the score gave, until build 1567, for stock no Wonder would have used.
+    const idleStock = res => 0.04 * Object.entries(WarEval.STOCK_COUNTED)
+        .reduce((n, [k, most]) => n + Math.max(0, (num(res && res[k]) || 0) - most), 0);
     const resultsOf = o => ({
         outcome: o.outcome || null,
         ranking: (Array.isArray(o.ranking) ? o.ranking : []).map(r => ({
-            id: r.playerId, rank: num(r.rank), winner: !!r.isWinner, power: num(r.power)
+            id: r.playerId, rank: num(r.rank), winner: !!r.isWinner, power: num(r.power),
+            alive: r.alive !== false, idleStock: idleStock(r.resources),
+            // A seat without a Town Center has 15 % of its score, so less than its people and
+            // buildings alone would give.
+            townCenter: num(r.power) >= Math.floor((num(r.military) || 0) * 45 + (num(r.workers) || 0) * 16 + (num(r.buildings) || 0) * 32)
         })),
         profile: o.profile && typeof o.profile === 'object' ? o.profile : null
     });
@@ -748,6 +767,10 @@
             const st = o.state && typeof o.state === 'object' ? o.state : {};
             const clock = st.clock, threats = st.threats || {};
             const seat = this._seat(o);
+            if (this._oldPower() && st.resources && clock && num(clock.matchSeconds) != null) {
+                (seat.stock = seat.stock || []).push({ t: clock.matchSeconds, idle: idleStock(st.resources),
+                    townCenter: !Array.isArray(st.friendlyBuildings) || st.friendlyBuildings.some(b => b && b.type === 'town_center') });
+            }
             if (clock && num(clock.matchSeconds) != null && clock.matchSeconds > (this.lastSec || 0)) this.lastSec = clock.matchSeconds;
 
             const rawOutcomes = Array.isArray(o.outcomes) ? o.outcomes.map(x => ({
@@ -1170,12 +1193,62 @@
             };
         }
 
+        // Was this match recorded while the power score still counted a stock without end?
+        _oldPower() { return !!(this.match && Number(this.match.build) > 0 && Number(this.match.build) < WarEval.STOCK_COUNTED_SINCE); }
+
+        // The timeline's samples with the power score as it is counted now. An older recording
+        // says every five seconds what the old score was, and in every state what the seat had in
+        // stock: between two states the stock is taken to have run in a straight line, and from
+        // the last one to what the results give. The places and power figures in the results stay
+        // as they were recorded; this is what the score is worked out from.
+        _powers(tl) {
+            if (!tl) return [];
+            if (!this._oldPower()) return tl.samples;
+            const kept = this._fair;
+            if (kept && kept.tl === tl && kept.results === this.results && kept.lines === this.lines) return kept.samples;
+            const end = tl.samples.length ? tl.samples[tl.samples.length - 1].t : null, tracks = new Map();
+            for (const s of this.seats.values()) {
+                const track = (s.stock || []).slice().sort((a, b) => a.t - b.t);
+                const row = this.results && this.results.ranking.find(r => r.id === s.id);
+                if (row && end != null && track.length && end > track[track.length - 1].t) track.push({ t: end, idle: row.idleStock, townCenter: row.townCenter });
+                if (track.some(x => x.idle > 0)) tracks.set(s.id, { track, at: 0 });
+            }
+            const samples = !tracks.size ? tl.samples : tl.samples.map(x => {
+                if (!x || !x.p) return x;
+                let p = null;
+                for (const [id, k] of tracks) {
+                    if (!x.p[id] || !(x.p[id].pw > 0)) continue;
+                    const { track } = k;
+                    while (k.at < track.length - 1 && track[k.at + 1].t <= x.t) k.at++;
+                    const a = track[k.at], b = track[k.at + 1];
+                    const share = b && x.t > a.t ? (x.t - a.t) / (b.t - a.t) : 0;
+                    const idle = (a.idle + (b ? (b.idle - a.idle) * share : 0)) * (a.townCenter ? 1 : 0.15);
+                    if (!(idle > 0)) continue;
+                    p = p || Object.assign({}, x.p);
+                    p[id] = Object.assign({}, x.p[id], { pw: Math.max(1, Math.round(x.p[id].pw - idle)) });
+                }
+                return p ? Object.assign({}, x, { p }) : x;
+            });
+            this._fair = { tl, results: this.results, lines: this.lines, samples };
+            return samples;
+        }
+
+        // The place that counts for the score: the recorded one, except that the living who did
+        // not win stand in the order of today's power score (see _powers).
+        _place(row) {
+            const others = this.results.ranking.filter(r => r.alive && !r.winner && r.rank != null);
+            if (!this._oldPower() || !others.includes(row)) return row.rank;
+            const fair = r => (r.power || 0) - r.idleStock * (r.townCenter ? 1 : 0.15);
+            const ranks = others.map(r => r.rank).sort((a, b) => a - b);
+            return ranks[others.slice().sort((a, b) => fair(b) - fair(a) || a.rank - b.rank).indexOf(row)];
+        }
+
         // Pillar 5 (25%): Strategic Dominance — time-weighted Bradley-Terry power dominance + placement.
         // Post-elimination horizon is capped at POST_ELIM_CAP_SEC (5 min) so an early-eliminated seat's
         // Dominance is penalized for dying early without depending on how slowly survivors stalemate.
         _strategy(seat, until) {
             const tl = this.timeline || this._preview, id = seat.id;
-            const samples = (tl ? tl.samples : []).filter(x => x && x.p && x.p[id] && (until == null || x.t <= until));
+            const samples = this._powers(tl).filter(x => x && x.p && x.p[id] && (until == null || x.t <= until));
             let lastAliveT = null, aliveSamples = 0;
             for (const x of samples) {
                 const e = x.p[id];
@@ -1225,7 +1298,7 @@
             const exchange = destroyedHeads + lostHeads ? destroyedHeads / (destroyedHeads + lostHeads) : null;
             const final = !!this.results && until == null, row = final ? this.results.ranking.find(r => r.id === id) : null;
             const n = final ? this.results.ranking.length : seats;
-            const placement = row && row.rank != null && n > 1 ? (n - row.rank) / (n - 1) : null;
+            const placement = row && row.rank != null && n > 1 ? (n - this._place(row)) / (n - 1) : null;
             const placementPct = placement != null ? 100 * placement : null;
             const score = trajDom == null ? (placementPct != null ? round1(placementPct) : null)
                 : round1(placementPct != null ? (0.75 * trajDom + 0.25 * placementPct) : trajDom);
