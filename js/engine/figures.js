@@ -141,10 +141,10 @@
     // shoulder comes along. Neither sleeve nor hand twists: each turns the shortest way.
     const turnTo = (m3, a, b) => { const v = F.cross(a, b), c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2], k = 1 / Math.max(.05, 1 + c), [x, y, z] = v, m = m3.translation(0, 0, 0);
         m[0] = c + x * x * k; m[1] = x * y * k + z; m[2] = x * z * k - y; m[4] = x * y * k - z; m[5] = c + y * y * k; m[6] = y * z * k + x; m[8] = x * z * k + y; m[9] = y * z * k - x; m[10] = c + z * z * k; return m; };
-    const limb = (m3, side, to, pole, { shoulder, hand, elbow: a }, roll = [0, 0, 0]) => {      // roll: how far the shoulder itself comes round
-        const s = [shoulder[0] * side, shoulder[1], shoulder[2]], rest = [hand[0] * side - s[0], hand[1] - s[1], hand[2] - s[2]], n = F.norm(rest), L = Math.hypot(...rest), b = L - a, root = s.map((x, i) => x + roll[i]), all = to.map((x, i) => x - root[i]), D = Math.max(Math.abs(a - b) + 4, Math.hypot(...all)), dir = F.norm(all), e = cl(D / L, 1, 1.3);
-        const ca = D >= L ? 1 : cl((a * a + D * D - b * b) / (2 * a * D), -1, 1), sa = Math.sqrt(1 - ca * ca), q = pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2], h = F.norm(pole.map((x, i) => x - q * dir[i])), u = dir.map((x, i) => x * ca + h[i] * sa);
-        const from = D >= L ? to.map((x, i) => x - dir[i] * L * e) : root, E_ = from.map((x, i) => x + u[i] * a * e), f = F.norm(to.map((x, i) => x - E_[i]));
+    const limb = (m3, side, to, pole, { shoulder, hand, elbow: a }, roll = [0, 0, 0], slack = 1) => {      // roll: how far the shoulder itself comes round; slack: so much more arm than it takes, and the elbow stays bent
+        const s = [shoulder[0] * side, shoulder[1], shoulder[2]], rest = [hand[0] * side - s[0], hand[1] - s[1], hand[2] - s[2]], n = F.norm(rest), L = Math.hypot(...rest), b = L - a, root = s.map((x, i) => x + roll[i]), all = to.map((x, i) => x - root[i]), D = Math.max(Math.abs(a - b) + 4, Math.hypot(...all)), dir = F.norm(all), e = cl(D / L * slack, 1, 1.3), A = a * e, B = b * e;
+        const ca = D >= A + B ? 1 : cl((A * A + D * D - B * B) / (2 * A * D), -1, 1), sa = Math.sqrt(1 - ca * ca), q = pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2], h = F.norm(pole.map((x, i) => x - q * dir[i])), u = dir.map((x, i) => x * ca + h[i] * sa);
+        const from = D >= A + B ? to.map((x, i) => x - dir[i] * L * e) : root, E_ = from.map((x, i) => x + u[i] * A), f = F.norm(to.map((x, i) => x - E_[i]));
         const put = (m, pivot, at) => { for (let r = 0; r < 3; r++) m[12 + r] = (at[r] - (m[r] * pivot[0] + m[4 + r] * pivot[1] + m[8 + r] * pivot[2])) * S; return m; };
         const up = turnTo(m3, n, u), fore = m3.multiply(turnTo(m3, u, f), up); if (e > 1) for (const [m, w] of [[up, u], [fore, f]]) for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) m[4 * c + r] += (e - 1) * n[c] * w[r];
         return [put(up, s, from), put(fore, s.map((x, i) => x + n[i] * a), E_)];
@@ -157,7 +157,12 @@
     // The bow arm is stretched out as high as the shoulder and the other hand comes to the cheek: with the
     // slim arms of build 1534 the bow stood before his belly (asp67, 29 December 2026, with two photographs).
     E.SHOT = { turn: 1.7, palm: 12, cant: .10, off: 57, far: 99, y: 174, pull: 95 };
-    const CLUBS = { sword: 0, khopesh: 0, katana: 0, throwaxe: 0, club: 1, macuahuitl: 1, axe: 1, waraxe: 1, hammer: 1 };          // how heavy it swings
+    // The samurai has both hands at the hilt, as the old model had (asp67, 29 December 2026: "his katana and two
+    // handed swing and charge back"). Where the hilt is before him, how far the blade leans forward from the
+    // upright, and how far to his right: at rest low before the belly; in a fight a little higher; charging,
+    // upright before the shoulder; drawn back, over the shoulder and past the horn of his helmet; struck home.
+    E.KATANA = { rest: [-6, 125, 91, .52, .05], fight: [-8, 130, 94, .50, .10], charge: [-24, 150, 88, -.02, .24], up: [-41, 192, 82, -.42, .62], down: [2, 122, 104, 1.60, -.14], grip: [-9, -37], slack: 1.05 };
+    const CLUBS = { sword: 0, khopesh: 0, throwaxe: 0, club: 1, macuahuitl: 1, axe: 1, waraxe: 1, hammer: 1 };          // how heavy it swings
     const full = key => once(key + 'full', () => F.build(.34, key).some(g => g.bone === 'jaw'));      // who has a beard that closes over his mouth
     E.JAW = 12 * PI / 180; E.OUT = [.06, .15]; E.EDGE = 18; E.FAN = .5; E.AIM = 0; E.LEAN = 14; E.LATE = .45; E.NOD = .028;      // OUT: calm, it lies on his scarf; under a soft cap the head sits lower in it. EDGE: so far over the hinge the beard's upper edge stays where it is. In a fight the beard goes down and out over the scarf, not into it; farther where he turns his shoulder to the enemy
     // Who stands about looks to a side now and then: a quick turn of the head, a moment there, and back. Every
@@ -217,7 +222,7 @@
         }
         // What stands upright through his hand, brought to where the hand is and turned there.
         const swing = mix(.08, .17, jog) * w * arms + .02 * breath, on = (m, s = -1) => [0, 1, 2].map(i => mix([SHOULDER[0] * s, SHOULDER[1], SHOULDER[2]][i], m[i] * s * HAND[0] + m[4 + i] * HAND[1] + m[8 + i] * HAND[2] + m[12 + i] / S, REST));
-        const arm_ = (s, to, pole = [.5 * s, -.6, -.8], roll) => { const [up, fore] = limb(m3, s, to, pole, MADE, roll), n = s > 0 ? 'L' : 'R'; m['arm' + n] = X(body, up); m['fore' + n] = X(body, fore); };
+        const arm_ = (s, to, pole = [.5 * s, -.6, -.8], roll, slack) => { const [up, fore] = limb(m3, s, to, pole, MADE, roll, slack), n = s > 0 ? 'L' : 'R'; m['arm' + n] = X(body, up); m['fore' + n] = X(body, fore); };
         const turnArm = (s, a, out) => about(X(m3.rotationZ(out), m3.rotationX(a)), SHOULDER[0] * s, SHOULDER[1], SHOULDER[2]);
         const freeArm = guard => -(.20 - (.16 + .22 * g) * w * arms * 1.6 + guard * .75 + .02 * breath);      // the left one, with nothing in its hand
         const hold = (to, R, slide = 0, s = 1) => X(at(...to), X(R, at(-GRIP[0] * s, -GRIP[1] - slide, -GRIP[2])));
@@ -246,6 +251,11 @@
             arm_(-1, right); arm_(1, left);
             m.sickle = X(body, hold(right, X(back, X(m3.rotationY(mix(-.95, .75, cut)), X(m3.rotationX(.26 - .3 * over), flat)))));
             m.sheaf = X(body, hold(left, X(back, X(m3.rotationZ(-.32 - .25 * cut), m3.rotationX(.45 - .25 * cut))), 0, -1));
+        } else if (held === 'katana') {
+            const K = E.KATANA, at_ = [0, 1, 2, 3, 4].map(i => { const g = mix(K.rest[i], K.fight[i], A); return g + (K.up[i] - g) * draw + (K.down[i] - g) * hit + (K.charge[i] - g) * c * calm; });
+            const lie = hold([at_[0] - 3 * w * arms, at_[1] + breath + 2 * w * Math.cos(2 * b - 1), at_[2]], X(m3.rotationZ(at_[4]), m3.rotationX(at_[3] - lean * .6 * calm))); m.held = X(body, lie);
+            const p = y => [0, 1, 2].map(i => lie[i] * GRIP[0] + lie[4 + i] * (GRIP[1] + y) + lie[8 + i] * GRIP[2] + lie[12 + i] / S);
+            arm_(-1, p(K.grip[0]), [-.9, -.7, -.3], [6, 3 * draw, 14 - 5 * draw], K.slack); arm_(1, p(K.grip[1]), [.9, -.7, -.3], [-10, 4 * draw, 16 + 3 * draw], K.slack);      // the shoulders come forward for it
         } else if (held in CLUBS) {
             // The arm hangs, as the other one does, and the wrist alone turns the tip ahead and a little up: a tip
             // that hangs too is dragged through the grass by a man with legs this short, and a hand held up before
@@ -295,7 +305,7 @@
         } else if (prays) { /* both hands are at it, above */ }
         else if (wear.mount) {      // the reins: his hand stays over the pony's neck, whatever the rest of him does
             const l = Math.max(0, lean), p = into([38 + 4 * l, 104 - 14 * l, 54 + 40 * l]); arm_(1, p); m.rein = X(body, at(p[0] - 38, p[1] - 104, p[2] - 54)); }
-        else if (!shoots) arm_(1, on(turnArm(1, freeArm(guard), mix(.02, .10, guard)), 1));
+        else if (!shoots && held !== 'katana') arm_(1, on(turnArm(1, freeArm(guard), mix(.02, .10, guard)), 1));
         if (cape && !wear.mount) { cape[0] = F.CAPE.y * S; cape[1] = (F.CAPE.z + F.MAN.cape) * S; cape[2] = F.CAPE.L * S; cape[4] = Math.max(.02, cape[4] * .55 - lean * .3); cape[5] *= .75; m.cape = cape; }
         return { mats: m, bob, pitch: 0 };
     };
@@ -432,5 +442,5 @@
         })().catch(e => console.warn('The figures of', people, 'have no painting:', e.message));
         return t;
     };
-    E.VERSION = 1561;
+    E.VERSION = 1565;
 })();

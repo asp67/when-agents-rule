@@ -203,7 +203,7 @@ test('each arm swings with the foot of the other side', () => {
         const at = l => { let c = 0, s = 0; l.forEach((v, i) => { c += v * Math.cos(2 * Math.PI * i / l.length); s += v * Math.sin(2 * Math.PI * i / l.length); }); return Math.atan2(s, c); };
         return ((at(a) - at(b)) * 180 / Math.PI + 720) % 360;
     };
-    for (const key of KEYS.filter(k => !F.WHO[k].mount)) for (const gait of [0, 2]) {
+    for (const key of KEYS.filter(k => !F.WHO[k].mount && F.WHO[k].held !== 'katana')) for (const gait of [0, 2]) {      // the samurai has both hands at his hilt
         const hand = { L: [], R: [] }, foot = { L: [], R: [] };
         for (let i = 0; i < 48; i++) { const r = pose(key, 'walk', 0, { stepWeight: 1, gait, beat: i / 48 * 2 * Math.PI }); for (const [k, x] of [['L', 1], ['R', -1]]) { hand[k].push(placed(r.mats['arm' + k], [92 * x, 96, 8], r, F.S * E.TALL)[2]); foot[k].push(placed(r.mats['foot' + k], [41 * x, 10, 0], r, F.S * E.TALL)[2]); } }
         for (const k of ['L', 'R']) { const d = lag(hand[k], foot[k]); assert.ok(d > 145 && d < 215, key + ' gait ' + gait + ', ' + k + ': ' + d.toFixed(0) + ' degrees'); }
@@ -464,16 +464,36 @@ test('a crossbow is carried in the right hand at the belt, the nose straight ahe
 
 // Hanging from the hand, a blade was dragged through the grass (asp67, 29 December 2026).
 test('swords, axes, clubs and hammers point ahead and a little up, at rest, walking and running, high over the grass', () => {
-    for (const key of KEYS.filter(k => /^(sword|khopesh|katana|axe|waraxe|throwaxe|club|macuahuitl|hammer)$/.test(F.WHO[k].held) && !F.WHO[k].mount)) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, going: 6 }], ['walk', { stepWeight: 1, gait: 2, going: 12 }]]) for (const beat of [0, 1.6, 3.2, 4.8]) for (const bone of F.WHO[key].held === 'throwaxe' ? ['held', 'sheaf'] : ['held']) {
+    for (const key of KEYS.filter(k => /^(sword|khopesh|axe|waraxe|throwaxe|club|macuahuitl|hammer)$/.test(F.WHO[k].held) && !F.WHO[k].mount)) for (const [anim, o] of [['idle', {}], ['walk', { stepWeight: 1, going: 6 }], ['walk', { stepWeight: 1, gait: 2, going: 12 }]]) for (const beat of [0, 1.6, 3.2, 4.8]) for (const bone of F.WHO[key].held === 'throwaxe' ? ['held', 'sheaf'] : ['held']) {
         const m = poseOf(key, anim, { ...o, beat })[bone], up = Math.asin(m[5] / Math.hypot(m[4], m[5], m[6])) * 180 / Math.PI, what = key + ' ' + bone + ' ' + anim + (o.gait || '') + ' ' + beat;
         assert.ok(m[6] > .8, what + ' points ahead'); assert.ok(up > 0 && up < 32, what + ': ' + up.toFixed(0) + ' degrees up');
         const low = Math.min(...mesh(key).names.flatMap((n, i) => n === bone ? [moved(m, [0, 1, 2].map(a => mesh(key).positions[3 * i + a]))[1] / BIG] : [])); assert.ok(low > 45, what + ': its lowest point is only ' + low.toFixed(0) + ' up'); }
 });
 
+// "Can we give the samurai his katana and two handed swing and charge back" (asp67, 29 December 2026): the first figure of
+// him swung a short sword in one hand like everybody else.
+test('the samurai has both hands at a long hilt: low at rest, the blade upright in a charge, over the shoulder and down for the blow', () => {
+    const key = 'yamato/samurai', M = mesh(key), at = (m, q) => moved(m, q.map(x => x * BIG)).map(x => x / BIG), on = (m, y) => at(m.held, [F.PIL[0], y, F.PIL[1]]), held = M.names.flatMap((n, i) => n === 'held' ? [M.positions[3 * i + 1] / BIG] : []), tip = Math.max(...held), foot = Math.min(...held);
+    assert.ok(tip - 127 > 108, 'a blade of ' + (tip - 127).toFixed(0)); assert.ok(123 - foot > 68, 'a hilt for two: ' + (123 - foot).toFixed(0));
+    const lean = m => Math.atan2(Math.hypot(m.held[4], m.held[6]), m.held[5]) * 180 / Math.PI * Math.sign(m.held[6]), blow = st => poseOf(key, 'attack', { strike: st, ready: 1 }), run = { stepWeight: 1, gait: 2, going: 12 };
+    const rest = poseOf(key, 'idle'), charge = poseOf(key, 'walk', { ...run, charge: 1 }), up = blow(.87), down = blow(.995);
+    assert.ok(lean(rest) > 25 && lean(rest) < 55, 'at rest it leans forward by ' + lean(rest).toFixed(0)); assert.ok(on(rest, 82)[1] < 116 && on(rest, 82)[2] > 60, 'low before the belly: ' + on(rest, 82).map(Math.round));
+    assert.ok(Math.abs(lean(charge)) < 24 && on(charge, tip)[1] > 235, 'charging, it stands up to ' + on(charge, tip)[1].toFixed(0)); assert.ok(lean(up) < -30 && on(up, tip)[1] > 270 && on(up, tip)[2] < on(up, 98)[2] - 25, 'drawn back over the shoulder: ' + on(up, tip).map(Math.round));
+    assert.ok(lean(down) > 75 && on(down, tip)[2] > 180 && on(down, tip)[1] < 150, 'and down before him: ' + on(down, tip).map(Math.round));
+    // Whatever he does: both fists round the hilt below its guard, no shoulder torn out, and the blade through neither helmet nor face nor armour.
+    const T = []; for (let i = 0; i < M.indices.length; i += 3) { const t = [0, 1, 2].map(j => M.indices[i + j]), n = M.names[t[0]]; if (n !== 'held' && !/^(arm|fore|foot)/.test(n)) T.push([n, t.map(j => [0, 1, 2].map(a => M.positions[3 * j + a]))]); }
+    const cuts = (a, b, [p, q, r]) => { const d = b.map((x, i) => x - a[i]), e = q.map((x, i) => x - p[i]), f = r.map((x, i) => x - p[i]), h = F.cross(d, f), k = e[0] * h[0] + e[1] * h[1] + e[2] * h[2]; if (Math.abs(k) < 1e-12) return false; const s = a.map((x, i) => x - p[i]), u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / k, g = F.cross(s, e), v = (d[0] * g[0] + d[1] * g[1] + d[2] * g[2]) / k, w = (f[0] * g[0] + f[1] * g[1] + f[2] * g[2]) / k; return u >= 0 && v >= 0 && u + v <= 1 && w >= 0 && w <= 1; };
+    const all = [...[0, 1.6, 3.2, 4.8].flatMap(beat => [['idle', { beat }], ['walk', { stepWeight: 1, going: 6, beat }], ['walk', { ...run, beat }], ['walk', { ...run, beat, charge: .5 }], ['walk', { ...run, beat, charge: 1 }]]), ...Array.from({ length: 50 }, (_, i) => ['attack', { strike: i / 50, ready: 1 }]), ...[.2, .5, .8].map(ready => ['attack', { strike: .42, ready }])];
+    for (const [anim, o] of all) { const m = poseOf(key, anim, o), what = anim + ' ' + JSON.stringify(o) + ': ';
+        for (const s of [-1, 1]) { const h = inHand(m, s), l = into(m.held, h), d = Math.hypot(l[0] - F.PIL[0], l[2] - F.PIL[1]), gap = Math.hypot(...at(m['arm' + (s > 0 ? 'L' : 'R')], [F.MAN.shoulder[0] * s, F.MAN.shoulder[1], F.MAN.shoulder[2]]).map((x, i) => x - at(m.body, [F.MAN.shoulder[0] * s, F.MAN.shoulder[1], F.MAN.shoulder[2]])[i]));
+            assert.ok(d < 3 && l[1] > foot + 6 && l[1] < 112, what + 'his ' + (s > 0 ? 'left' : 'right') + ' hand is at ' + l.map(Math.round)); assert.ok(gap < 30, what + 'the ' + (s > 0 ? 'left' : 'right') + ' shoulder is ' + gap.toFixed(0) + ' out'); }
+        for (const z of [-8, 0, 8]) { const a = moved(m.held, [F.PIL[0], 136, F.PIL[1] + z].map(x => x * BIG)), b = moved(m.held, [F.PIL[0], tip, F.PIL[1] + z - 12].map(x => x * BIG)); for (const [n, t] of T) assert.ok(!cuts(a, b, t.map(p => moved(m[n] || m.body, p))), what + 'the blade goes through his ' + n); } }
+});
+
 // The hand held before the shoulder to keep the tip up (b1546) was "a stance that would be very exhausting" (asp67, 29 December 2026):
 // the arm hangs like the other one, and the wrist alone turns the tool.
 test('who stands with a tool or a blade lets that arm hang as he does the free one', () => {
-    for (const key of KEYS.filter(k => /^(sword|khopesh|katana|axe|waraxe|club|macuahuitl|hammer)$/.test(F.WHO[k].held) && !F.WHO[k].mount)) for (const beat of [0, 1.6, 3.2, 4.8]) {
+    for (const key of KEYS.filter(k => /^(sword|khopesh|axe|waraxe|club|macuahuitl|hammer)$/.test(F.WHO[k].held) && !F.WHO[k].mount)) for (const beat of [0, 1.6, 3.2, 4.8]) {
         const m = poseOf(key, 'idle', { beat }), [tool, free] = [-1, 1].map(s => inHand(m, s, key)), what = key + ' ' + beat + ': ';
         assert.ok(tool[1] < 100, what + 'his hand is ' + tool[1].toFixed(0) + ' up'); assert.ok(tool[2] < 26, what + 'and ' + tool[2].toFixed(0) + ' before him');
         if (free[1] < 100) for (const i of [0, 1, 2]) assert.ok(Math.abs(Math.abs(tool[i]) - Math.abs(free[i])) < 4, what + 'one arm hangs as the other: ' + tool.map(Math.round) + ' and ' + free.map(Math.round)); }

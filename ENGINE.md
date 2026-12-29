@@ -20,10 +20,12 @@ was written, with a list of what has changed since.
   materials are view-agnostic by construction (vertical AO gradients, light
   that belongs to the world and not to the camera), so the art holds at any
   heading and tilt.
-- **Procedural textures, no assets**: all materials are painted into offscreen
-  canvases at load (wood grain, mudbrick, stone masonry, thatch, roof tiles,
-  terrain splats) and uploaded as GPU textures. No downloads, no copyright
-  surface, seeded and theme-aware.
+- **Procedural materials**: the land and the shared materials are painted into
+  offscreen canvases at load (wood grain, mudbrick, stone masonry, thatch, roof
+  tiles, terrain splats) and uploaded as GPU textures, seeded and theme-aware.
+- **One painted sheet per people** for its units (`units/`) and one for its
+  buildings (`buildings/`), so that a figure or a house is one draw. They have a
+  license of their own: [LICENSE-ARTWORK.md](LICENSE-ARTWORK.md).
 - **Light model**: warm directional sun + cool ambient (hemisphere feel),
   Lambert diffuse over textures. The sun travels through a cosmetic 12-minute
   day and the shadows with it. Grounding comes from **baked ambient occlusion
@@ -33,8 +35,7 @@ was written, with a list of what has changed since.
   lighting style and faded out when the camera is far). The old **blob
   shadows** remain as the Simple and far-view shadow and fade out under the
   real one.
-- Units stay composed 3D primitives (small on screen — silhouette, palette
-  and team color carry them); buildings and terrain get the texture budget.
+- Units are small on screen: silhouette, palette and team color carry them.
 
 ## Architecture (plain global scripts, like the rest of the project)
 

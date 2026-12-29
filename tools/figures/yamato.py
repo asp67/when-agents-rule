@@ -74,3 +74,7 @@ OWN2.update({'hair.black':lambda pos,g,q,p:HAIRY(q*300,p*70)*(1.02-.16*p)[...,No
  'saddle.mum':wavesad('y.scout_cavalry',[34,78],[57,75],[75,110]),'saddle.waves':wavesad('y.cavalry',[39,83],[54,72],[72,112]),'saddle.gold':wavesad('y.heavy_cavalry',[41,93],[51,70],[70,108]),'tassel':tassel_y,'staff':lambda pos,g,q,p:take('y.priest:F',-93+6*np.sin(2*np.pi*q),32+76*fold(p*2.4))})
 CAPES.update({'cape.sun':darkcape(capeof('y.warrior',156,41,54,.28,4)),'cape.crane':darkcape(capeof('y.champion',160,38,64,.38,3)),'cape.mum':sewn(capeof('y.heavy_cavalry',188,109,44,.42,-3)),
  'cape.pines':capewith(REDY,(rimof('y.elite_archer:B',[-58,-20,20,50,76],[38,36,36,38,43],[60,74,60,76,66]),25),None,[('y.elite_archer:B',64,130,29,18,46,62,.8,False),('y.elite_archer:B',64,130,29,18,-46,62,.8,True)],trim=6)})
+def blade_y(pos,g,q,p):                                           # clean steel with a temper line along either edge. Cut from the card it brought brown wood along with its tip
+    d=np.minimum(np.abs(q-.25),np.abs(q-.75)); w=.085+.014*np.sin(p*46)+.009*np.sin(p*111+1.7); mist=step(-d,-w-.03,-w+.02); v=.60+.10*mottle(q,p,3,31,5)+.17*mist; v=v+.22*step(-d,-.034,-.012)-.10*step(d,.225,.25)
+    return np.stack([v*.95,v*.985,v*1.05],-1)*(1-.45*step(-p,-.06,-.01))[...,None]
+OWN2.update({'blade':blade_y})

@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1565: the samurai takes his katana in both hands again (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+The samurai of the new figures swung a short sword in one hand like everybody else. He has his long blade
+back, a hilt for two hands and the old model's three stances: low before the belly at rest, the blade
+upright in a charge, drawn back over the shoulder and down for the blow. The steel of the Yamato blades
+is painted anew; cut from the card, it had brown wood along its tip.
+
 ## Build 1564: heads that sit on their roofs, windows that glow evenly (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

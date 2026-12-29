@@ -303,10 +303,10 @@
         k.ball('pommel', [X, 76, Z], [0, -1, 0], 8.5, { bone: 'held', chart: 'peg', from: ['m.warrior:L', -40, 60, 8, 8], big: true, noocc: true }); };
     W.arms = (k, w, { X, Z, haft }) => {
         if (w.held === 'macuahuitl') macuahuitl(k, X, Z, haft);
-        // the sword of a samurai: one edge, its back bent a little
-        if (w.held === 'katana') { const C = [[127, 3.4, 8], [131, 3.6, 8.6], [150, 3.4, 8.6], [172, 3.2, 8.4], [194, 3, 8], [208, 2.6, 6.8], [217, .4, .6]], bend = y => 13 * ((y - 127) / 90) ** 2;
+        // the sword of a samurai: long, one edge, its back bent a little, and a hilt for two hands
+        if (w.held === 'katana') { const C = [[127, 3.4, 8], [131, 3.6, 8.6], [156, 3.4, 8.6], [184, 3.2, 8.4], [211, 3, 8], [229, 2.6, 6.8], [240, .4, .6]], bend = y => 18 * ((y - 127) / 113) ** 2;
             k.sweep('katana', C.map(c => [X, c[0], Z - bend(c[0]) + 3]), C.map(c => [c[1], c[2]]), { chart: 'blade', w: 30, h: 72, k: 1.2, c: 4, c2: 4, keep: true, shine: 1, bone: 'held', A: [1, 0, 0], src: along('warrior:F', [-89, 62.5], [-117.2, 6.5], [[0, 8.8], [.1, 9.8], [.66, 10.2], [.93, 2.6], [1, .2]]) });
-            k.sweep('tsuka', [72, 74, 100, 122, 124].map(y => [X, y, Z]), [2, 6.4, 6, 6.6, 2], { chart: 'haft', w: 30, h: 110, c: 7, c2: 4, keep: true, bone: 'held', src: along('worker:R', [13, 92], [60, 71], 8) });
+            k.sweep('tsuka', [48, 50, 88, 122, 124].map(y => [X, y, Z]), [2, 6.4, 6, 6.6, 2], { chart: 'haft', w: 30, h: 110, c: 7, c2: 4, keep: true, bone: 'held', src: along('worker:R', [13, 92], [60, 71], 8) });
             k.sweep('tsuba', [122.5, 123, 127, 127.5].map(y => [X, y, Z]), [10, 14.5, 14.5, 10], { chart: 'gold', borrow: true, c: 10, c2: 7, keep: true, bone: 'held', shine: 1, uv: (u, v) => [.05 + .9 * Math.abs(2 * u - 1), v], src: () => ['R', -15, 192] }); }
         if (w.held === 'waraxe') waraxe(k, X, Z, 66, 212, 1.12, 'held');
         if (w.held === 'throwaxe') { waraxe(k, X, Z, 78, 178, .82, 'held'); waraxe(k, -X, Z, 78, 178, .82, 'sheaf'); }
