@@ -34,7 +34,7 @@ function stage({ parallel = false } = {}) {
     scope.fetch = async url => { fetched.push(url); return { ok: true, blob: async () => ({ url }) }; };
     scope.createImageBitmap = async blob => ({ bitmap: blob.url });
     for (const f of ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'figuresheets', 'figures',
-        'housesheets', 'cardhouses', 'cardearly', 'cardromans', 'sky', 'atmosphere', 'fx', 'occlusion']) vm.runInContext('Object.assign(globalThis, window);' + read('js/engine/' + f + '.js'), scope);
+        'housesheets', 'cardhouses', 'cardearly', 'cardromans', 'cardgreeks', 'sky', 'atmosphere', 'fx', 'occlusion']) vm.runInContext('Object.assign(globalThis, window);' + read('js/engine/' + f + '.js'), scope);
     const sent = [];
     const mesh = m => own('mesh', { count: m.indices.length, corners: m.positions.length });
     scope.window.GLCore = { createMeshBuffers: (g, m) => mesh(m), createShadowBuffers: (g, m) => mesh(m), deleteMeshBuffers() {}, drawMesh() {},

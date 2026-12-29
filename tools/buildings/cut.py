@@ -46,7 +46,7 @@ def cut(p):
 # The outline of what is cut out along its own edge: the largest patch of its colours, its border walked round and drawn with few corners.
 COLOURS={'gilt':lambda c,h,s,v:(h>18)&(h<62)&(s>.70)&(v>.46),'card':lambda c,h,s,v:np.abs(c-np.array([251,244,232])/255).max(-1)>.16,'dark':lambda c,h,s,v:v>.26,'wheat':lambda c,h,s,v:(h>28)&(h<58)&(s>.45)&(v>.55),'light':lambda c,h,s,v:v>.60,'leaf':lambda c,h,s,v:(h>58)&(h<140)&(s>.3)}
 def outline(c,kind,most):
-    m=COLOURS[kind](c,*hsv(c)); m=np.asarray(Image.fromarray((m*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)))>127; m=np.pad(m,2); lab=np.zeros(m.shape,int); best=(0,0); k=0
+    m=COLOURS[kind](c,*hsv(c)) if isinstance(kind,str) else kind; m=np.asarray(Image.fromarray((m*255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)))>127; m=np.pad(m,2); lab=np.zeros(m.shape,int); best=(0,0); k=0
     for y,x in zip(*np.nonzero(m)):
         if lab[y,x]: continue
         k+=1; st=[(y,x)]; lab[y,x]=k; n=0
@@ -74,14 +74,17 @@ def outline(c,kind,most):
         if len(keep)<=most: break
         eps*=1.15
     h,w=c.shape[:2]; return [round(float(v),3) for i in keep for v in ((P[i][1]-1.5)/w,(P[i][0]-1.5)/h)]
-P=spec.PARTS; made={n:cut(p) for n,p in P.items()}
-for n,f in getattr(spec,'MADE',{}).items(): made[n]=f(made,np,look,card)
+P=spec.PARTS; made={n:cut(p) for n,p in P.items()}; lines={}
+for n,f in getattr(spec,'MADE',{}).items():                                                          # painted: colours, whose they are, and maybe an outline, or a mask and how many corners its outline may have
+    made[n]=q=f(made,np,look,card)
+    if len(q)>2: made[n]=q[:2]; lines[n]=q[2] if isinstance(q[2],list) else outline(q[0],*q[2])
 # The horses that stand in the stables are the riders' own (CardFigure, K.steed): their painting comes from the figures' sheet, smaller,
 # and darker towards the stall. It is softened already.
 READY=set()
 if getattr(spec,'COATS',None):
-    q=open(ROOT+'js/engine/figuresheets.js',encoding='utf8').read().split('    '+PEOPLE+': ')[1].split('\n')[0].rstrip(','); q=json.loads(q)['rects']; im=Image.open(ROOT+'units/'+PEOPLE+'.webp').convert('RGBA')
-    for coat in spec.COATS:
+    F=open(ROOT+'js/engine/figuresheets.js',encoding='utf8').read()
+    for coat in spec.COATS:                                                                 # a coat of this people's riders, or (coat, whose)
+        coat,who=coat if isinstance(coat,tuple) else (coat,PEOPLE); q=json.loads(F.split('    '+who+': ')[1].split('\n')[0].rstrip(','))['rects']; im=Image.open(ROOT+'units/'+who+'.webp').convert('RGBA')
         for n,k in (('trunk',.35),('neck',.62),('muzzle',.72),('lug',.8),('mane',.5)):
             m='.'.join(filter(None,(n,coat))); x,y,w,h=q[m]; t=np.asarray(im.crop((x,y,x+w,y+h)).resize((round(w*k),round(h*k)),Image.LANCZOS),np.float32)/255; v=(np.arange(t.shape[0])+.5)/t.shape[0]; d=np.full_like(v,.62) if n=='trunk' else 1-.38*np.clip((v-.35)/.65,0,1) if n=='neck' else np.ones_like(v)
             made['horse.'+m]=(t[...,:3]*d[:,None,None],t[...,3]); READY.add('horse.'+m)
@@ -103,6 +106,6 @@ os.makedirs(ROOT+'buildings',exist_ok=True); Image.fromarray((np.clip(sheet,0,1)
 f=ROOT+'js/engine/housesheets.js'; head='// Written by tools/buildings/cut.py: where the parts of each people\'s buildings lie on its sheet.\n(function () {\n    window.CardHouseSheets = '
 old=json.loads(open(f,encoding='utf8').read().split('window.CardHouseSheets = ')[1].rsplit(';\n})();',1)[0]) if os.path.exists(f) else {}
 size=lambda n:[round(v,1) for v in (P[n].get('size') or ([R[n][2]/P[n].get('k',1.5)*P[n].get('f',1),R[n][3]/P[n].get('k',1.5)*P[n].get('f',1)]))] if n in P else [R[n][2]/1.5,R[n][3]/1.5]
-old[PEOPLE]={'W':W,'H':H,'at':{n:R[n]+size(n) for n in sorted(R)},'out':{n:P[n].get('line') or outline(made[n][0],*P[n]['cutout']) for n in sorted(R) if n in P and (P[n].get('cutout') or P[n].get('line'))}}
+old[PEOPLE]={'W':W,'H':H,'at':{n:R[n]+size(n) for n in sorted(R)},'out':{**{n:P[n].get('line') or outline(made[n][0],*P[n]['cutout']) for n in sorted(R) if n in P and (P[n].get('cutout') or P[n].get('line'))},**lines}}
 open(f,'w',encoding='utf8',newline='\n').write(head+'{\n'+',\n'.join('        "%s": %s'%(k,json.dumps(old[k],separators=(',',':'))) for k in sorted(old))+'\n    };\n})();\n')
 used=sum(r[2]*r[3] for r in R.values())/(W*H); print(PEOPLE,len(R),'parts',W,H,'%d%% used'%(used*100),os.path.getsize(ROOT+'buildings/'+PEOPLE+'.webp')//1024,'KB')

@@ -6,16 +6,17 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const index = read('index.html'), at = n => index.indexOf('js/engine/' + n + '.js?');
-const FILES = ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'fx', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans'];
+const FILES = ['math3d', 'mesh', 'texgen', 'buildings', 'units', 'sky', 'atmosphere', 'fx', 'figurewear', 'figurepeoples', 'figureparrot', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans', 'cardgreeks'];
 const scope = { console, Math, performance: { now: () => 0 } }; scope.window = scope; vm.createContext(scope);
 for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js']) vm.runInContext(read(f), scope, { filename: f });
 for (const f of FILES) vm.runInContext(read('js/engine/' + f + '.js'), scope, { filename: f });
 const { CardHouse: H, CardHouseSheets: S, EngineBuildings: B, EngineMesh: M, EngineFx: X } = scope, KEYS = Object.keys(H.DESIGNS), PEOPLES = [...new Set(KEYS.map(k => k.split('/')[0]))];
-const AGES = ['stone', 'neolithic', 'bronze', 'iron'], ROMAN = { stone: ['house', 'town_center', 'barracks', 'tower', 'farm'], neolithic: ['archery_range', 'academy', 'stable'], bronze: ['temple'], iron: ['colosseum'] };
+const AGES = ['stone', 'neolithic', 'bronze', 'iron'], WONDER = { roman: 'colosseum', greek: 'akropolis' }, OPENS = { stone: ['house', 'town_center', 'barracks', 'tower', 'farm'], neolithic: ['archery_range', 'academy', 'stable'], bronze: ['temple'], iron: [] };
+const wonder = key => { const [p, type] = key.split('/'); return WONDER[p] === type; };
 const extent = (P, k) => { let lo = Infinity, hi = -Infinity; for (let i = k; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } return [lo, hi]; };
 
 test('the page loads the sheets, the kit and the peoples after the buildings, and the sheets are there', () => {
-    const order = ['mesh', 'buildings', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans'].map(at);
+    const order = ['mesh', 'buildings', 'figureshapes', 'housesheets', 'cardhouses', 'cardearly', 'cardromans', 'cardgreeks'].map(at);
     for (let i = 0; i < order.length; i++) assert.ok(order[i] > 0 && (!i || order[i] > order[i - 1]), 'script ' + i);
     for (const p of PEOPLES) { const b = fs.readFileSync(path.join(root, 'buildings', p + '.webp')); assert.equal(b.toString('latin1', 8, 12), 'WEBP'); assert.ok(b.length < 700e3, p + ': ' + b.length); }
     // A new picture under an old number would stay in the browser's cache.
@@ -24,9 +25,12 @@ test('the page loads the sheets, the kit and the peoples after the buildings, an
 
 // One people is drawn after its cards or it is not: a new barracks beside an old house looks like a mistake.
 test('a people has every building in every age in which it can stand', () => {
-    const open = []; for (const age of AGES) { open.push(...ROMAN[age]); for (const type of open) assert.ok(H.has('roman', type, age), 'roman ' + type + ' ' + age); }
-    assert.equal(KEYS.filter(k => k.startsWith('roman/')).length, 5 + 8 + 9 + 10);
-    for (const age of AGES) for (const type of ['trebuchet', 'trebuchet_advanced']) assert.ok(!H.has('roman', type, age), 'the trebuchets keep their models');
+    assert.deepEqual([...PEOPLES].sort(), Object.keys(WONDER).sort());
+  for (const p of PEOPLES) {
+    const open = []; for (const age of AGES) { open.push(...OPENS[age], ...(age === 'iron' ? [WONDER[p]] : [])); for (const type of open) assert.ok(H.has(p, type, age), p + ' ' + type + ' ' + age); }
+    assert.equal(KEYS.filter(k => k.startsWith(p + '/')).length, 5 + 8 + 9 + 10, p);
+    for (const age of AGES) for (const type of ['trebuchet', 'trebuchet_advanced']) assert.ok(!H.has(p, type, age), 'the trebuchets keep their models');
+  }
 });
 
 test('no part of a sheet lies on another, and every part lies on it', () => {
@@ -43,7 +47,7 @@ test('every design is a sound shape, on its plot, and its shadow is a plain one'
             assert.ok(g.positions.every(Number.isFinite) && g.normals.every(Number.isFinite) && g.uvs.every(v => v >= -1e-6 && v <= 1 + 1e-6), key + ' ' + what + ': a number that is none, or off the sheet');
             assert.ok(g.indices.every(i => i >= 0 && i < n), key + ' ' + what);
         }
-        const tris = m.solid.indices.length / 3, P = m.solid.positions; assert.ok(tris > 500 && tris < 6600, key + ': ' + tris + ' triangles');
+        const tris = m.solid.indices.length / 3, P = m.solid.positions; assert.ok(tris > 500 && tris < (wonder(key) ? 7200 : 6600), key + ': ' + tris + ' triangles');
         assert.ok(s.indices.length / 3 < Math.max(650, tris * .46), key + ': a shadow of ' + s.indices.length / 3 + ' for ' + tris);
         const [x0, x1] = extent(P, 0), [y0, y1] = extent(P, 1), [z0, z1] = extent(P, 2); assert.ok(y0 > -1.2 && y0 < .3, key + ' stands on the ground: ' + y0); assert.ok(y1 > .6 && y1 < 16, key + ': ' + y1);
         // The shadow has the building's own outline, or it would fall beside it.
@@ -62,8 +66,8 @@ test('no triangle reaches from one painting into the next', () => {
 
 // A horse cut out of the card looked like one, and stood in the middle of the dark (asp67, 29 December 2026): it is the riders' own now.
 test('the horses in the stables are solid, the riders\' own, and look out over the half door', () => {
-    const count = (key, part) => { const { W, H: h, at } = S.roman, r = at[part], { positions: P, uvs: U } = H.get(key).solid, out = []; for (let i = 0; i < U.length / 2; i++) { const x = U[2 * i] * W, y = U[2 * i + 1] * h; if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) out.push(P.slice(3 * i, 3 * i + 3)); } return out; };
-    for (const [key, coats] of [['roman/stable/neolithic', ['']], ['roman/stable/iron', ['', '.palomino']]]) for (const coat of coats) {
+    const count = (key, part) => { const { W, H: h, at } = S[key.split('/')[0]], r = at[part], { positions: P, uvs: U } = H.get(key).solid, out = []; for (let i = 0; i < U.length / 2; i++) { const x = U[2 * i] * W, y = U[2 * i + 1] * h; if (x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]) out.push(P.slice(3 * i, 3 * i + 3)); } return out; };
+    for (const [key, coats] of PEOPLES.flatMap(p => [[p + '/stable/neolithic', ['']], [p + '/stable/iron', ['', '.palomino']]])) for (const coat of coats) {
         const head = count(key, 'horse.muzzle' + coat), neck = count(key, 'horse.neck' + coat); assert.ok(head.length > 100 && neck.length > 20, key + coat);
         const size = k => { const v = head.map(p => p[k]); return Math.max(...v) - Math.min(...v); }; assert.ok(size(2) > size(0) * .8, key + coat + ': a head is as deep as it is wide');
         const front = Math.max(...head.map(p => p[2])), back = Math.min(...count(key, 'horse.trunk' + coat).map(p => p[2])), wall = Math.min(...count(key, 'stall').map(p => p[2])); assert.ok(front - back > size(2) * 1.5, key + coat + ': a body behind it'); assert.ok(wall < back + .75, key + coat + ': room for it in the stall');
@@ -97,36 +101,44 @@ test('the shadow falls where the building\'s own would, without slits of light',
 // What stands in the yards is painted as the buildings are, and never ahead of its age (asp67, 29 December 2026).
 test('the yards hold only what is painted, sound and of its age', () => {
     for (const [key, p] of Object.entries(H.PROPS)) { const m = H.get(key).solid, n = m.positions.length / 3; assert.ok(n > 20 && m.indices.length / 3 < 900, key + ': ' + m.indices.length / 3 + ' triangles'); assert.ok(m.positions.every(Number.isFinite) && m.normals.every(Number.isFinite), key); assert.ok(m.indices.every(i => i < n), key); const [lo, hi] = extent(m.positions, 1); assert.ok(lo > (/lantern$/.test(key) ? -.4 : -.2) && hi < 4, key + ': ' + lo + ' to ' + hi); assert.ok(p.build, key); }
-    const late = { stone: /jars|amphorae|stall|milestone|cart|pila|scuta|shields|bust|scrolls|altar|eagle|lantern|lampPost|pots|bench/, neolithic: /amphorae|stall|milestone|cart|pila|scuta|bust|scrolls|altar|eagle|lantern|lampPost/, bronze: /scuta/, iron: /roman\/\+shields/ };
-    for (const age of AGES) for (const type of ['house', 'town_center', 'barracks', 'archery_range', 'stable', 'academy', 'temple', 'tower', 'farm']) for (let v = 0; v < (B.YARD_VARIANTS?.[type] || 3); v++) { const parts = B.settlement(type, 'roman', { ex: 4, ez: 4 }, v, age).parts.filter(p => p.kind === 'cardHouse');
-        for (const p of parts) { assert.ok(H.PROPS[p.args[0]], type + ' ' + age + ': ' + p.args[0]); assert.ok(!late[age].test(p.args[0]), type + ' ' + age + ' has ' + p.args[0]); } }
+    const late = { stone: /jars|amphorae|stall|milestone|cart|pila|scuta|shields|bust|scrolls|altar|eagle|lantern|lampPost|pots|bench/, neolithic: /amphorae|stall|milestone|cart|pila|scuta|bust|scrolls|altar|eagle|lantern|lampPost/, bronze: /scuta|dial$/, iron: /roman\/\+shields/ };
+    for (const p of PEOPLES) for (const age of AGES) for (const type of ['house', 'town_center', 'barracks', 'archery_range', 'stable', 'academy', 'temple', 'tower', 'farm']) for (let v = 0; v < (B.YARD_VARIANTS?.[type] || 3); v++) { const parts = B.settlement(type, p, { ex: 4, ez: 4 }, v, age).parts.filter(p => p.kind === 'cardHouse');
+        for (const { args: [name] } of parts) { assert.ok(name.startsWith(p + '/') && H.PROPS[name], p + ' ' + type + ' ' + age + ': ' + name); assert.ok(!late[age].test(name), type + ' ' + age + ' has ' + name); } }
 });
 
 test('the game draws them: one batch for the building, one for its panes, the seat on it, and today\'s size', () => {
     for (const key of KEYS) {
         const [civ, type, age] = key.split('/'), parts = B.parts(type, { age, civ }), body = parts.filter(p => p.kind === 'cardHouse'), panes = parts.filter(p => p.kind === 'cardGlass');
         assert.equal(body.length, 1, key); assert.ok(panes.length <= 1, key); assert.equal(body[0].tex, 'house:' + civ); assert.equal(body[0].team, true); assert.equal(body[0].cast.kind, 'cardShade');
-        assert.ok(panes.every(p => p.cast === false && p.pane === (type === 'colosseum' ? 'hall' : 'glass')), key + ': a pane throws no shadow');
+        assert.ok(panes.every(p => p.cast === false && p.pane === (wonder(key) ? 'hall' : 'glass')), key + ': a pane throws no shadow');
         assert.equal(M.cardHouse(key), H.get(key).solid);
     }
     // A people without cards, and an age or a kind without a design, keep their models.
-    for (const [type, civ] of [['house', 'viking'], ['trebuchet', 'roman'], ['house', 'nobody']]) assert.ok(B.parts(type, { age: 'iron', civ }).every(p => p.kind !== 'cardHouse'), civ + ' ' + type);
+    for (const [type, civ] of [['house', 'viking'], ['trebuchet', 'roman'], ['trebuchet', 'greek'], ['house', 'nobody']]) assert.ok(B.parts(type, { age: 'iron', civ }).every(p => p.kind !== 'cardHouse'), civ + ' ' + type);
 });
 
 test('lamps hang where there is iron and glass for them: from the end of the Bronze Age on, before the wall', () => {
     for (const key of KEYS) { const [, type, age] = key.split('/'), l = Object.values(H.get(key).lamps);
-        if (age === 'stone' || age === 'neolithic') assert.equal(l.length, 0, key); else if (type !== 'farm' && type !== 'colosseum') assert.ok(l.length >= 1 && l.length <= 2, key + ': ' + l.length);
+        if (age === 'stone' || age === 'neolithic') assert.equal(l.length, 0, key); else if (type !== 'farm' && !wonder(key)) assert.ok(l.length >= 1 && l.length <= 2, key + ': ' + l.length);
         // A wonder's lamps stand on posts of their own before it, so it only says that it wants them.
-        if (type !== 'colosseum') for (const p of l) assert.ok([p.x, p.y, p.z].every(Number.isFinite) && p.y > .4 && p.y < 6, key); }
+        if (!wonder(key)) for (const p of l) assert.ok([p.x, p.y, p.z].every(Number.isFinite) && p.y > .4 && p.y < 6, key); }
+});
+
+// The flames on the temples were painted, one before the door and one on the roof (asp67, 29 December 2026): they burn now.
+test('the temples\' fires are the game\'s own, each on coals in its bowl, and the shadow has none', () => {
+    const count = p => H.get(p + '/temple/iron').fires.length; assert.equal(count('roman'), 2); assert.equal(count('greek'), 2);
+    for (const key of KEYS) { const { fires, solid: { positions: P } } = H.get(key), body = B.parts(key.split('/')[1], { age: key.split('/')[2], civ: key.split('/')[0] }).find(p => p.kind === 'cardHouse'); assert.equal(body.fires, fires, key); if (!/temple/.test(key)) assert.equal(fires.length, 0, key);
+        for (const [x, y, z, size] of fires) { assert.ok(size > .5 && size < 2, key); let bed = 0; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - x, P[i + 2] - z) < .45 && Math.abs(P[i + 1] - y) < .3) bed++; assert.ok(bed > 20, key + ': a fire in the air'); assert.ok(y > .5 && y <= extent(P, 1)[1] + .1, key); } }
+    for (const p of PEOPLES) { const { W, H: h, at } = S[p], r = at.flame; if (!r) continue; for (const key of KEYS.filter(k => k.startsWith(p + '/'))) { const U = H.get(key).solid.uvs; for (let i = 0; i < U.length; i += 2) { const x = U[i] * W, y = U[i + 1] * h; assert.ok(!(x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]), key + ': a painted flame'); } } }
 });
 
 test('a building of tiles and stones comes apart along them, and nothing of it is lost', () => {
     const area = t => { let a = 0; for (let i = 0; i < t.length; i += 24) { const u = [0, 1, 2].map(k => t[i + 8 + k] - t[i + k]), v = [0, 1, 2].map(k => t[i + 16 + k] - t[i + k]); a += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return a; };
     const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-    for (const key of ['roman/house/stone', 'roman/barracks/bronze', 'roman/town_center/iron', 'roman/colosseum/iron']) {
+    for (const key of ['roman/house/stone', 'roman/barracks/bronze', 'roman/town_center/iron', 'roman/colosseum/iron', 'greek/academy/neolithic', 'greek/town_center/bronze', 'greek/akropolis/iron']) {
         const tris = X.looseTriangles(M.cardHouse(key), ONE), lumps = X.crumble(tris, 7); assert.ok(lumps.length >= 12 && lumps.length <= X.CRUMBLE.most, key + ': ' + lumps.length);
         assert.equal(lumps.reduce((n, l) => n + l.length, 0), tris.length); assert.ok(Math.abs(lumps.reduce((n, l) => n + area(l), 0) - area(tris)) < 1e-6 * area(tris) + 1e-6);
-        const [, type, age] = key.split('/'), run = seed => X.collapse(B.parts(type, { age, civ: 'roman' }), seed, (kind, args) => M[kind](...args)), a = run(9), b = run(9);
+        const [civ, type, age] = key.split('/'), run = seed => X.collapse(B.parts(type, { age, civ }), seed, (kind, args) => M[kind](...args)), a = run(9), b = run(9);
         assert.ok(a.length > 10 && a.length <= X.BREAK_MAX_PIECES); assert.ok(a.every(p => p.p.kind !== 'cardGlass' && [...p.c, p.delay, p.dur, p.rest].every(Number.isFinite)));
         assert.deepEqual(a.map(p => p.c), b.map(p => p.c), 'a replay breaks it the same way');
     }

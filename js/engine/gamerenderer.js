@@ -3448,6 +3448,8 @@
                     const [x,y,z]=dressing.fire;
                     eb.fire=[world[0]*x+world[8]*z+world[12],world[5]*y+world[13],world[2]*x+world[10]*z+world[14]];
                 }
+                // Fires that belong to the building itself: on a temple's roof, in the bowls before its door.
+                eb.fires=(parts.find(p=>p.fires)?.fires||[]).map(([x,y,z,size])=>[world[0]*x+world[8]*z+world[12],world[5]*y+world[13],world[2]*x+world[10]*z+world[14],size]);
                 if(building.type!=='farm')eb.wear={buf:this._buf('disc',[1,18]),tex:this.tex.mote,
                     tint:this._theme==='winter'?[.38,.36,.31]:[.27,.21,.135],alpha:.26,lit:true,
                     model:m3.multiply(world,m3.multiply(m3.translation(0,.025,fp.ez+.5),m3.scaling(1.45,1,2.3)))};
@@ -4579,7 +4581,7 @@
             const lightTime=this.game?._showcaseCivilization?(this.game._showcaseLightSeconds||0):ambientTime;
             const lampNight=window.EngineAtmosphere.daylight(lightTime,[1,1,1],[1,1,1],this._theme).night;
             const villageLight=this.visualStyle==='classic'||!this._land?0:lampNight*this._rise(EngineRenderer.VILLAGE);
-            let hearths=0, courtyards=0, burning=0;
+            let hearths=0, bowls=0, courtyards=0, burning=0;
             // An age-up wave (review #12): the moment the director starts its comparison
             // sweep, a golden ring runs out from that seat's Town Center. Not in Simple
             // lighting and not in a recording; a still glow for a viewer who asked for less
@@ -4677,16 +4679,20 @@
                             else for(const p of eb.details)dl.blended.push({...p,alpha:detailFade});
                         }
                         const visible=eb.fire&&(!this._fow()||this._fow().isPositionVisible(eb.fire[0],eb.fire[2]));
-                        if(eb.fire&&visible&&window.EngineFx?.hearth&&hearths++<8){
+                        if(eb.fire&&visible&&window.EngineFx?.hearth&&hearths++<EngineFx.HEARTHS){
                             const [x,y,z]=eb.fire;
                             addLight(x,y+.55,z,3*detailFade);
                             dl.blended.push({buf:ringBuf,tex:this.tex.mote,tint:[1,.38,.07],alpha:.4*detailFade,additive:true,
                                 model:fm.multiply(fm.translation(x,.04,z),fm.scaling(2.4,1,2.4))});
                             EngineFx.hearth(fireContext,x,y,z,ambientTime,detailFade,this._reducedMotion);
                         }
+                        if(eb.fires&&(!this._fow()||this._fow().isPositionVisible(b.x,b.z)))for(const [x,y,z,size] of eb.fires)addLight(x,y+.55*size,z,(.7+1.5*lampNight)*detailFade);   // paler by day: marble takes on every glow
                         if(!lightIndex){for(const en of eb.opaque)en.localLights=null;for(const en of eb.details)en.localLights=null;}   // by day
                     }
                 }
+                // These burn at every quality and from every height: a bowl without its flame would look put out.
+                if(eb.fires&&!(bFade!=null&&bFade<1)&&window.EngineFx?.hearth&&(!this._fow()||this._fow().isPositionVisible(b.x,b.z)))
+                    for(const [x,y,z,size] of eb.fires)if(bowls++<EngineFx.BOWLS)EngineFx.hearth(fireContext,x,y,z,ambientTime,1,this._reducedMotion,size);
                 if (eb.structure) this._setBuildHeight(b, eb);
                 // From high up a village at night was a dark spot: each house throws a pool of light (build 1488).
                 if (villageLight > 0 && b.health > 0 && !b.underConstruction && b._grassFootprint && !(bFade != null && bFade < 1)

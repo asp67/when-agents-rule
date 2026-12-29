@@ -115,17 +115,19 @@
         K.stall = (x0, x1, y0, y1, z0, z1) => { K.quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], 'stall'); K.quad([x0, y0, z1], [x0, y0, z0], [x0, y1, z0], [x0, y1, z1], 'stallside', [[1, 1], [0, 1], [0, 0], [1, 0]]); K.quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0], 'stallside', [[0, 1], [1, 1], [1, 0], [0, 0]]);
             K.quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], 'dark'); K.quad([x0, y0 + .4, z1], [x1, y0 + .4, z1], [x1, y0 + .4, z0], [x0, y0 + .4, z0], 'stallside', [[1, 1], [1, 0], [0, 0], [0, 1]]); };
         // A piece of wall w wide from y0 to y1 with an arched opening in it: as deep as d, behind it what is painted there (back), or the dark (lit by night). The picture shows the same opening,
-        // ow x oh at sill, its arch rise high. through: open to the other side, whose wall is so wide and wears the same picture.
+        // ow x oh at sill, its arch rise high. solid: a niche, whose back never glows. through: open to the other side, whose wall is so wide and wears the same picture.
         K.bay = (at, w, y0, y1, ow, oh, sill, d, part, o = {}) => { const h = y1 - y0, P = (x, y, z = 0) => at(x, y0 + y, z), U = (x, y) => [x / w + .5, 1 - y / h], F = l => K.face(l.map(p => P(...p)), part, l.map(p => U(...p))), n = 6, rise = o.rise || Math.min(ow / 2, oh * .6), arc = Array.from({ length: n + 1 }, (_, i) => { const a = Math.PI * (1 - i / n); return [Math.cos(a) * ow / 2, sill + oh - rise + Math.sin(a) * rise]; }), line = [[-ow / 2, sill], ...arc, [ow / 2, sill]];
             const wall = (F, w) => { F([[-w / 2, 0], [-ow / 2, 0], [-ow / 2, h], [-w / 2, h]]); F([[ow / 2, 0], [w / 2, 0], [w / 2, h], [ow / 2, h]]); if (sill > 0) F([[-ow / 2, 0], [ow / 2, 0], [ow / 2, sill], [-ow / 2, sill]]); for (let i = 0; i < n; i++) F([arc[i], arc[i + 1], [arc[i + 1][0], h], [arc[i][0], h]]); };
             wall(F, w); if (o.through) wall(l => K.face(l.map(p => P(...p, -d)).reverse(), part, l.map(p => U(...p)).reverse()), o.through);
-            line.forEach((p, i) => { const q = line[(i + 1) % line.length]; if (sill <= 0 && p[1] <= 0 && q[1] <= 0) return; K.quad(P(p[0], p[1]), P(p[0], p[1], -d), P(q[0], q[1], -d), P(q[0], q[1]), o.reveal || 'jamb1', [[0, 1], [1, 1], [1, 0], [0, 0]]); }); if (!o.through) K.face(line.map(([x, y]) => P(x, y, -d + .3)).reverse(), o.back, o.back && line.map(([x, y]) => [x / ow + .5, 1 - (y - sill) / oh]).reverse(), null, K.glass); };
+            line.forEach((p, i) => { const q = line[(i + 1) % line.length]; if (sill <= 0 && p[1] <= 0 && q[1] <= 0) return; K.quad(P(p[0], p[1]), P(p[0], p[1], -d), P(q[0], q[1], -d), P(q[0], q[1]), o.reveal || 'jamb1', [[0, 1], [1, 1], [1, 0], [0, 0]]); }); if (!o.through) K.face(line.map(([x, y]) => P(x, y, -d + .3)).reverse(), o.back, o.back && line.map(([x, y]) => [x / ow + .5, 1 - (y - sill) / oh]).reverse(), null, o.solid ? K : K.glass); };
         // An arched window with its bars painted, s times as large as on its card; behind the bars the panes.
         K.window = (at, x, y, s = 1, z = .5) => { K.plate(at, x, y, 33.2 * s, 57.2 * s, z, 3, 'archw', K.arched(.29, 6)); for (const i of [-1, 1]) for (const [a, b] of [[7.6, 15.6], [19.4, 31.6], [35.6, 46]]) K.pane(at, x + i * 5.6 * s, y + a * s, 8 * s, (b - a) * s, z + 3.4); };
         // A window's dark opening: a batch of its own, lit from inside by night.
         K.pane = (at, x, y, w, h, z, round = 0) => { const line = round ? K.arched(round, 4) : K.rect; K.face(line.map(([u, v]) => at(x + (u - .5) * w, y + (1 - v) * h, z)).reverse(), null, null, null, K.glass); };
         // Where a lamp hangs from the end of the Bronze Age on: side -1 or 1, the middle of its foot, the wall behind it.
         K.lamps = {}; K.lamp = (side, x, y, z) => { K.lamps[side] = { x: x * f / UNIT, y: y * f / UNIT, z: z * f / UNIT }; };
+        // A fire that burns, on coals heaped r wide: js/engine/fx.js draws its flame, size times as large as a hearth's.
+        K.fires = []; K.fire = (x, y, z, size = 1, r = 16) => { K.fires.push([x * f / UNIT, (y - r * .2) * f / UNIT, z * f / UNIT, size]); if (!plain) for (let i = 0; i < 7; i++) { const a = i * 2.399, d = i ? r * .56 : 0; K.rock(x + Math.sin(a) * d, y - (i ? 3 : 1), z + Math.cos(a) * d, r * .36, r * .34, r * .3, a, 'coal'); } };
         // A few leaves in a pot.
         K.leaves = (x, y, z, r, n = 9, part = 'leaf') => { for (let i = 0; i < n; i++) { const a = i * 2.4 + rnd(), up = i < n / 3 ? 1.1 : .55, d = [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)], s = norm(cross(d, [0, 1, 0])), o = [x, y, z], t = add(o, d, r), m = add(add(o, d, r * .55), [0, r * .12, 0]), L = add(m, s, r * .26), R = add(m, s, -r * .26);
             K.face([o, R, t], part, [[.5, 1], [1, .5], [.5, 0]]); K.face([o, t, L], part, [[.5, 1], [.5, 0], [0, .5]]); K.face([o, t, R], part, [[.5, 1], [.5, 0], [1, .5]]); K.face([o, L, t], part, [[.5, 1], [0, .5], [.5, 0]]); } };
@@ -180,14 +182,14 @@
 
     H.DESIGNS = {}; H.PROPS = {}; H.YARDS = {}; H.made = new Map(); const design = key => H.DESIGNS[key] || H.PROPS[key];
     // people/type/age -> what is built for it: { solid, glass }, each once and for all.
-    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); H.made.set(key, { lamps: K.lamps, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
+    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); H.made.set(key, { lamps: K.lamps, fires: K.fires, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
     H.shade = key => { const m = H.get(key); if (!m.shade) { const d = design(key), K = H.kit(key.split('/')[0], d.f, true); d.build(K); m.shade = { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }; } return m.shade; };
     if (window.EngineMesh) { window.EngineMesh.cardHouse = key => H.get(key).solid; window.EngineMesh.cardGlass = key => H.get(key).glass; window.EngineMesh.cardShade = H.shade; }
     H.has = (people, type, age) => !!H.DESIGNS[people + '/' + type + '/' + age];
     // The parts of such a building, as EngineBuildings.parts gives them.
-    H.parts = (people, type, age) => { const key = people + '/' + type + '/' + age, d = H.DESIGNS[key], m = window.M3D.identity(), out = [{ kind: 'cardHouse', args: [key], tex: 'house:' + people, m, blend: false, team: true, tint: null, visualOnly: false, lamps: H.get(key).lamps, cast: { kind: 'cardShade', args: [key], m }, key: 'cardHouse:' + key }];
+    H.parts = (people, type, age) => { const key = people + '/' + type + '/' + age, d = H.DESIGNS[key], m = window.M3D.identity(), out = [{ kind: 'cardHouse', args: [key], tex: 'house:' + people, m, blend: false, team: true, tint: null, visualOnly: false, lamps: H.get(key).lamps, fires: H.get(key).fires, cast: { kind: 'cardShade', args: [key], m }, key: 'cardHouse:' + key }];
         if (H.get(key).glass.indices.length) out.push({ kind: 'cardGlass', args: [key], tex: d.o.pane === 'hall' ? 'house:' + people : 'white', m, blend: false, team: false, tint: d.o.panes || [.15, .13, .11], visualOnly: true, key: 'cardGlass:' + key, pane: d.o.pane || 'glass', cast: false }); return out; };
-    H.VERSION = 1551;
+    H.VERSION = 1552;
     H.add = (key, f, build, o = {}) => { H.DESIGNS[key] = { f, build, o }; };
     // What stands in the yards (jars, a stall, a rack of spears), in the house card's pixels: people/+name. H.YARDS says what stands where.
     H.prop = (key, build) => { H.PROPS[key] = { f: 1, build, o: {} }; };

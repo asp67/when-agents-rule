@@ -183,12 +183,14 @@
             fireSprite(ctx,FIRE,x,y+size*.36,z,size,flow,across,width,alpha);
         },
 
-        hearth(ctx, x, y, z, time, fade, still) {
+        // How many of them one picture holds, and how many fires that belong to a building (cardhouses.js, K.fire).
+        HEARTHS: 8, BOWLS: 16,
+        hearth(ctx, x, y, z, time, fade, still, size=1) {
             const t=still?0:time, phase=x*.17+z*.11;
-            EngineFx.smoke(ctx,x,y+.34,z,t,phase,4,2.1,.69,.19*fade,.54);
+            EngineFx.smoke(ctx,x,y+.34*size,z,t,phase,4,2.1*size,.69*size,.19*fade,.54);
             const h=.88+.091*Math.sin(phase+t*9)+.064*Math.sin(phase*7+t*13);
-            fireSprite(ctx,GLOW,x,y+.26,z,1.17,1,.28,.036,.49*fade);
-            EngineFx.plume(ctx,x,y+.14,z,t,phase,h,.75,fade);
+            fireSprite(ctx,GLOW,x,y+.26*size,z,1.17*size,1,.28,.036,.49*fade);
+            EngineFx.plume(ctx,x,y+.14*size,z,t,phase,h*size,.75,fade);
         },
 
         fireScale(b) {
@@ -349,9 +351,10 @@
 
     EngineFx.FireSprites=class {
         constructor(){
-            // 12 blazes of 3 spots each and 8 hearths. Each spot needs
+            // 12 blazes of 3 spots each and the hearths. Each spot needs
             // 7 puffs, up to 3 plumes and 5 glow sprites at full detail.
-            this.data=[36*7+8*4,36*3+8,36*5+8].map(n=>new Float32Array(n*8));
+            const fires=EngineFx.HEARTHS+EngineFx.BOWLS;
+            this.data=[36*7+fires*4,36*3+fires,36*5+fires].map(n=>new Float32Array(n*8));
             this.count=[0,0,0];
             this.entries=[];
         }

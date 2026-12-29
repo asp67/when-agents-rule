@@ -16,6 +16,8 @@
         K.face([[-dw - 4, .6, R + 16], [dw + 4, .6, R + 16], [dw, .6, R - 8], [-dw, .6, R - 8]], 'mat', [[0, 1], [1, 1], [1, 0], [0, 0]]);
         for (const [a, s] of o.rocks || [.45, .72, .95, 1.5, 1.95, 2.3, 2.75, 3.3, 3.7, 4.2, 4.75, 5.05, 5.5, 5.8].map((a, i) => [a, [1.15, .7, 1, .85, 1.2, .8, 1][i % 7]])) K.rock(Math.sin(a) * (R + 7), 0, Math.cos(a) * (R + 7), 17 * s, 21 * s, 14 * s, a * 3);
     };
+    // Short posts tied to the feet of a round tent's poles, where a people lays no stones round it.
+    E.pegs = (K, R, r, h) => { for (let i = 0; i < 10; i++) { const a = (i + .5) * V / 5, q = R + 9, x = Math.sin(a), z = Math.cos(a); if (z > .93) continue; K.log([x * q, 0, z * q], [x * (q - 5), h, z * (q - 5)], r, r * .94, { n: 7 }); K.rope([x * (q - 3), h * .6, z * (q - 3)], [-x * 5, h, -z * 5], r, r * 1.2, { t: 3, n: 7 }); } };
     // Leaning poles tied over a ridge, a hide over them. w: half its width, d: half its length, h: the ridge's height.
     E.tent = (K, o = {}) => {
         const w = o.w || 84, d = o.d || 108, h = o.h || 142, B = o.lift ?? 14, lean = (x, y) => x * (1 - y / h), sl = { R: K.slope([lean(w, B) + 3, B, d - 5], [lean(w, B) + 3, B, 5 - d], [0, h, 5 - d], [0, h, d - 5]), L: K.slope([-lean(w, B) - 3, B, 5 - d], [-lean(w, B) - 3, B, d - 5], [0, h, d - 5], [0, h, 5 - d]) };
@@ -87,7 +89,7 @@
         E.rack(K, 118, 46);
     };
     // A rack of clay tablets, leaning.
-    E.rack = (K, x, z) => { const T = K.on([x, 0, z], [.86, 0, -.51]), P = (a, y, k = 0) => T(a, y, -y * .22 + k); for (const s of [-1, 1]) { K.log(P(s * 40, 0), P(s * 40, 98), 7.6, 7); K.log(T(s * 40, 0, -44), P(s * 40, 88, -6), 6, 5.6); for (const y of [84, 48, 14]) K.rope(P(s * 40, y), [0, 1, 0], 7.4, 12, { t: 3 }); } for (const y of [86, 49, 13]) K.log(P(-48, y, 3), P(48, y, 3), y > 80 ? 6 : 4.6, y > 80 ? 6 : 4.6); for (const [a, y] of [[-17, 53], [17, 53], [-17, 17], [17, 17]]) K.plate((u, v, k) => P(u, v, k + 3), a, y, 29, 31, 0, 6, 'tablet', [[.07, .01], [.5, 0], [.93, .01], [.99, .07], [1, .5], [.99, .93], [.93, .99], [.5, 1], [.07, .99], [.01, .93], [0, .5], [.01, .07]], { belly: 1.35 }); K.quad(P(-40, 6, -1), P(40, 6, -1), P(40, 90, -1), P(-40, 90, -1), 'dark'); K.quad(P(40, 6, -1.6), P(-40, 6, -1.6), P(-40, 90, -1.6), P(40, 90, -1.6), 'planks'); };
+    E.rack = (K, x, z, parts = ['tablet', 'tablet']) => { const T = K.on([x, 0, z], [.86, 0, -.51]), P = (a, y, k = 0) => T(a, y, -y * .22 + k); for (const s of [-1, 1]) { K.log(P(s * 40, 0), P(s * 40, 98), 7.6, 7); K.log(T(s * 40, 0, -44), P(s * 40, 88, -6), 6, 5.6); for (const y of [84, 48, 14]) K.rope(P(s * 40, y), [0, 1, 0], 7.4, 12, { t: 3 }); } for (const y of [86, 49, 13]) K.log(P(-48, y, 3), P(48, y, 3), y > 80 ? 6 : 4.6, y > 80 ? 6 : 4.6); for (const [a, y] of [[-17, 53], [17, 53], [-17, 17], [17, 17]]) K.plate((u, v, k) => P(u, v, k + 3), a, y, 29, 31, 0, 6, parts[a < 0 ? 0 : 1], [[.07, .01], [.5, 0], [.93, .01], [.99, .07], [1, .5], [.99, .93], [.93, .99], [.5, 1], [.07, .99], [.01, .93], [0, .5], [.01, .07]], { belly: 1.35 }); K.quad(P(-40, 6, -1), P(40, 6, -1), P(40, 90, -1), P(-40, 90, -1), 'dark'); K.quad(P(40, 6, -1.6), P(-40, 6, -1.6), P(-40, 90, -1.6), P(40, 90, -1.6), 'planks'); };
     // A byre: a stall with a horse at its half door, hay beside it, a yard with a trough.
     E.byre = (K, o = {}) => {
         const w = 104, d = 78, eave = 106, top = 172, over = 20, x0 = -w, F = K.on([0, 0, d], [1, 0, 0]), rise = (top - eave) / (w + over), dv = 16;

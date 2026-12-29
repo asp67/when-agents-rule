@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1552: the Greek buildings after their cards, fires that burn on the temples (29 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **The Greeks have their new buildings,** all 32 in all four ages: tents of hides, thatched huts, then tiles over plaster
+  and columns, and the Acropolis with its griffins as their Wonder. The key pattern, the gilt sun, the olive jars and the
+  banners are painted anew at the size the game shows them; blue takes the colour of the seat.
+- **Their yards belong to them too:** olive jars, a stall under a striped awning, round shields on a rail, spears, a
+  target, a sundial, an altar, a bench, and lamps of bronze by night.
+- **The fires on the temples burn.** The Roman temple had painted flames in the bowl on its roof and in the one before
+  its door. Both are the game's own fire now, with smoke and light, and so are the two before the Greek temple's door.
+- The other five peoples keep their buildings until theirs are done; the trebuchets keep theirs for good.
+
 ## Build 1551: solid horses in the stables, passages behind the arches (29 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

@@ -165,6 +165,16 @@ test('smoke, flames and embers share three reusable draws at the full building b
     assert.equal(deleted,3);
 });
 
+// The fires in a temple's bowls (cardhouses.js, K.fire) burn as a hearth does, larger or smaller, and beside all the hearths there is room for them.
+test('a larger fire is the same fire larger, and a full picture has room for every hearth and every bowl', () => {
+    const F=fx(), burn=size=>{const c=frame(), b=c.batch=new F.FireSprites(); F.hearth(c,0,0,0,3,1,true,size); return b;}, one=burn(1), two=burn(2);
+    assert.deepEqual([...one.count],[...two.count]); assert.deepEqual([...burn(undefined).data[1]],[...one.data[1]]);
+    for(const kind of [1,2]) for(let i=0;i<one.count[kind];i++) for(const k of [1,3]) assert.ok(Math.abs(two.data[kind][8*i+k]-2*one.data[kind][8*i+k])<.02*one.data[kind][8*i+k]+1e-5,'twice as high and as large: '+kind+' '+k);
+    const n=F.HEARTHS+F.BOWLS; assert.deepEqual([...one.data].map(d=>d.length/8),[36*7+4*n,36*3+n,36*5+n]);
+    const c=frame(), b=c.batch=new F.FireSprites(); for(let i=0;i<12;i++) F.burning(house(.1,'block'+i),.1,5,false,c); for(let i=0;i<n;i++) F.hearth(c,i,0,0,5,1,false); assert.deepEqual([...b.count],[36*7+4*n,36*3+n,36*5+n]);
+    const r=fs.readFileSync(path.join(root,'js/engine/gamerenderer.js'),'utf8'); assert.match(r,/hearths\+\+<EngineFx\.HEARTHS/); assert.match(r,/bowls\+\+<EngineFx\.BOWLS/);
+});
+
 test('reduced motion holds smoke, flames and hearths still and distant fires shed detail', () => {
     const F=fx(), b=house(.1);
     function draw(time,still,far=false) {
