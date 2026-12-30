@@ -6322,7 +6322,7 @@
     // The bushes' size, their berries' and the greens above are asp67's own setting, found on the
     // comparison page (30 December 2026).
     EngineRenderer.BERRY_SHRUB_SIZE = .943;
-    EngineRenderer.BERRY_SIZE = .56;
+    EngineRenderer.BERRY_SIZE = .64;
     // A photograph knows its depth roughly, and swallowed some of the berries hanging on it.
     EngineRenderer.BUSH_PHOTO_BEHIND = .1;
     // A slow field over the map, 0 to 1, the same for the same place: value noise on a
