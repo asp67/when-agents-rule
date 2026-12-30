@@ -676,13 +676,18 @@
         // there. It keeps clear of where the Town Centers start, so it is laid anew for every map;
         // the bare land is kept beside it, as painting that takes far longer.
         _laySavanna(terrain, theme) {
-            this._savanna = null;
+            const had = this._savanna; this._savanna = null;
             if (theme !== 'desert' || !window.EngineSavanna || !this._bareLand) return;
-            this._savanna = EngineSavanna.field({ world: TexGen.TERRAIN_WORLD, spawns: terrain.spawns || [],
+            const map = { world: TexGen.TERRAIN_WORLD, size: terrain.size, seed: terrain.seed || '', spawns: terrain.spawns || [] };
+            // The match analyzer sets the same map again at every step: its savanna stays.
+            const key = JSON.stringify([map.world, map.size, map.seed, map.spawns.map(s => [s.x, s.z]), EngineSavanna.LOOK, EngineSavanna.GROUND]);
+            if (had && this.tex.terrain._straw === key) { this._savanna = had; return; }
+            this._savanna = EngineSavanna.field({ ...map,
                 beach: TexGen.beachSampler(TexGen.TERRAIN_SEED, TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND) });
             const painted = EngineSavanna.paint(this._bareLand, this._savanna), old = this.tex.terrain;
             this.tex.terrain = this._keptTexture(painted, { clamp: true });
             for (const k of ['_avg', '_texel']) this.tex.terrain[k] = old[k];
+            this.tex.terrain._straw = key;
             this.gl.deleteTexture(old);
         }
 
@@ -2247,14 +2252,21 @@
         // neighbours'. A fifth of a winter wood is bare, scattered as it always was.
         // By where the node stands and its number in the list only: the same map draws
         // the same trees every time, and no rule knows about it.
+        // The desert's go by its savanna (savanna.js): acacias in the large areas of straw,
+        // a thorn tree now and then between them, and palms and thorns on the sand, where a
+        // lone acacia is the one that strays.
         _treeSpecies(res, i) {
             const land = EngineRenderer.TREES[this._theme] ? this._theme : 'summer';
             const [first, second, third] = EngineRenderer.TREES[land];
             if (land === 'winter' && ((i * 37 + 11) % 10) < 2) return third;
-            const field = EngineRenderer.standField(res.x, res.z);
+            const field = EngineRenderer.standField(res.x, res.z), strays = ((i * 53 + 7) % 7) === 0;
+            if (land === 'desert' && this._savanna) {
+                if (this._savanna(res.x, res.z, true) > .4) return strays ? third : first;
+                return strays ? first : field < .54 ? second : third;
+            }
             // (In winter the third kind is the bare tree above, and the pine keeps the larger share.)
             const pick = field < (land === 'winter' ? 0.6 : 0.5) ? first : (field < 0.74 || land === 'winter') ? second : third;
-            return ((i * 53 + 7) % 7) === 0 ? (pick === first ? second : first) : pick;
+            return strays ? (pick === first ? second : first) : pick;
         }
 
         // A tree can reach only nearby nodes. Reuse the renderer's spatial

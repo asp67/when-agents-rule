@@ -1,6 +1,6 @@
 'use strict';
-// Build 1573: savanna on the desert map (js/engine/savanna.js), wide stretches of tall straw round
-// its acacias. One field says where; the ground is painted and the blades are sown from it.
+// Build 1573: savanna on the desert map (js/engine/savanna.js), four or five large areas of tall
+// straw, where its acacias stand. One field says where; the ground is painted and the blades are sown from it.
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const scope = { window: {}, console, performance: { now: () => 1000 } }; scope.window.window = scope.window; vm.createContext(scope);
@@ -8,32 +8,62 @@ const canvas = () => { const c = { width: 0, height: 0, data: null }; c.getConte
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     getImageData: () => ({ data: new Uint8ClampedArray(c.data) }), putImageData(img) { c.data = new Uint8ClampedArray(img.data); } }); return c; };
 scope.document = { createElement: canvas };
-for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js', 'js/engine/math3d.js', 'js/engine/texgen.js', 'js/engine/savanna.js', 'js/engine/grass.js']) {
+for (const f of ['js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js', 'js/engine/math3d.js', 'js/engine/texgen.js', 'js/engine/savanna.js', 'js/engine/grass.js', 'js/terrain.js']) {
     vm.runInContext('Object.assign(globalThis, window);', scope); vm.runInContext(read(f), scope);
 }
 const src = read('js/engine/gamerenderer.js'), from = src.indexOf('EngineRenderer.standField = ');
-vm.runInContext('Object.assign(globalThis, window); window.EngineRenderer = {}; var EngineRenderer = window.EngineRenderer;' + src.slice(from, src.indexOf('\n    };', from) + 7), scope);
+const kinds = src.slice(src.indexOf('        _treeSpecies(res, i) {'), src.indexOf('\n        }', src.indexOf('        _treeSpecies(res, i) {')) + 10);
+vm.runInContext('Object.assign(globalThis, window); window.EngineRenderer = class {' + kinds + '}; var EngineRenderer = window.EngineRenderer; window.TerrainManager = TerrainManager;' + src.slice(from, src.indexOf('\n    };', from) + 7)
+    + src.match(/EngineRenderer\.TREES = .*/)[0], scope);
 const { TexGen: T, EngineSavanna: S, EngineGrass: G, EngineRenderer: R } = scope.window;
 const beach = T.beachSampler(T.TERRAIN_SEED, T.TERRAIN_WORLD, T.TERRAIN_LAND);
 const spawns = [0, 1, 2, 3].map(i => ({ x: Math.cos(i * 1.571 + .7) * 260, z: Math.sin(i * 1.571 + .7) * 260 }));
-const field = S.field({ world: T.TERRAIN_WORLD, spawns, beach });
+const field = S.field({ world: T.TERRAIN_WORLD, seed: 'a', spawns, beach });
 const overLand = (visit, step = 5) => { for (let x = -360; x <= 360; x += step) for (let z = -360; z <= 360; z += step) visit(x, z, field(x, z)); };
 
-test('about a quarter of the desert, in wide stretches, the same every time', () => {
-    let sum = 0, n = 0, full = 0, some = 0;
-    overLand((x, z, k) => { assert.ok(k >= 0 && k <= 1); sum += k; n++; if (k > .8) full++; if (k > .02) some++; });
-    assert.ok(sum / n > .15 && sum / n < .32, 'share: ' + sum / n);
-    assert.ok(full / some > .55, 'mostly full, its edges narrow: ' + full / some);
-    const again = S.field({ world: T.TERRAIN_WORLD, spawns, beach });
-    overLand((x, z, k) => assert.equal(again(x, z), k), 37);
+// The pieces the areas themselves make, over 3 % of the land each, and the land's share under straw.
+const survey = f => {
+    const N = 160, on = new Uint8Array(N * N), at = i => (i + .5) / N * 800 - 400; let land = 0, straw = 0; const large = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = at(i), z = at(j); if (beach(x, z) > 0) continue; land++; straw += f(x, z); on[j * N + i] = f(x, z, true) > .5 ? 1 : 0; }
+    for (let s = 0; s < N * N; s++) if (on[s] === 1) { const q = [s]; let n = 0; on[s] = 2;
+        while (q.length) { const c = q.pop(); n++; for (const d of [1, -1, N, -N]) if (on[c + d] === 1) { on[c + d] = 2; q.push(c + d); } }
+        if (n > .03 * land) large.push(n / land); }
+    return { share: straw / land, large };
+};
+
+test('every map has four or five large areas apart from each other, and the same share of it is savanna', () => {
+    const seen = new Set();
+    for (let m = 0; m < 12; m++) {
+        const starts = scope.window.TerrainManager.arenaSpawns('map' + m, 2 + m % 6, 800), f = S.field({ world: T.TERRAIN_WORLD, seed: 'map' + m, spawns: starts, beach }), { share, large } = survey(f);
+        assert.ok(f.areas.length === 4 || f.areas.length === 5); seen.add(f.areas.length);
+        assert.equal(large.length, f.areas.length, 'map ' + m + ': ' + large.map(v => v.toFixed(3)));
+        assert.ok(large.every(v => v < .16), 'none swallows the others');
+        assert.ok(share > .32 && share < .37, 'share: ' + share);
+        for (const s of starts) for (let a = 0; a < 6.28; a += .3) for (const d of [0, 9, 18]) assert.equal(f(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d), 0, 'a Town Center keeps its sand');
+    }
+    assert.equal(seen.size, 2);
+    assert.equal(S.areas({ size: 1600, seed: 'big' }).length >= 8, true, 'a larger map has more of them, not larger ones');
 });
 
-test('it grows where the acacias stand, and never at a Town Center, on the beach or in the sea', () => {
-    overLand((x, z, k) => { if (k > .02) assert.ok(R.standField(x, z) < .55, 'palms and thorns keep their sand'); });
-    for (const s of spawns) for (let a = 0; a < 6.28; a += .3) for (const d of [0, 9, 18]) assert.equal(field(s.x + Math.cos(a) * d, s.z + Math.sin(a) * d), 0);
-    for (let x = -480; x <= 480; x += 6) for (const z of [-430, -405, 405, 430]) if (beach(x, z) >= .7) assert.ok(field(x, z) < .05 && field(z, x) >= 0, x + ',' + z);
-    const bare = S.field({ world: T.TERRAIN_WORLD, spawns: [], beach });
-    let more = 0; overLand((x, z, k) => { more += bare(x, z) - k; }); assert.ok(more > 0, 'a start takes savanna away, never adds any');
+test('the same map has the same savanna, another map another', () => {
+    const again = S.field({ world: T.TERRAIN_WORLD, seed: 'a', spawns, beach }), other = S.field({ world: T.TERRAIN_WORLD, seed: 'b', spawns, beach }); let differ = 0;
+    overLand((x, z, k) => { assert.ok(k >= 0 && k <= 1); assert.equal(again(x, z), k); if (Math.abs(other(x, z) - k) > .5) differ++; }, 23);
+    assert.ok(differ > 50);
+});
+
+test('none on the beach or in the sea', () => {
+    for (let x = -480; x <= 480; x += 6) for (const z of [-430, -405, 405, 430]) { if (beach(x, z) >= .7) assert.ok(field(x, z) < .05, x + ',' + z); if (beach(z, x) >= .7) assert.ok(field(z, x) < .05, z + ',' + x); }
+});
+
+test('the areas say which trees stand where: acacias in the straw, palms and thorns on the sand', () => {
+    const r = new R(); Object.assign(r, { _theme: 'desert', _savanna: field });
+    let s = 7; const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296, inside = {}, outside = {};
+    for (let i = 0; i < 3000; i++) { const t = { x: (rnd() * 2 - 1) * 380, z: (rnd() * 2 - 1) * 380 }, w = field(t.x, t.z, true) > .4 ? inside : outside, k = r._treeSpecies(t, i); w[k] = (w[k] || 0) + 1; w.n = (w.n || 0) + 1; }
+    assert.ok(inside.acacia / inside.n > .8 && !inside.palm && inside.thorn > 0, JSON.stringify(inside));
+    assert.ok(outside.acacia / outside.n < .2 && outside.palm / outside.n > .35 && outside.thorn / outside.n > .25, JSON.stringify(outside));
+    // Without a savanna, and on the other lands, the trees are what they were.
+    r._savanna = null; assert.equal(r._treeSpecies({ x: 0, z: 0 }, 1), new Array(1).fill(0).map(() => { const f = R.standField(0, 0); return f < .5 ? 'acacia' : f < .74 ? 'palm' : 'thorn'; })[0]);
+    r._theme = 'summer'; r._savanna = field; for (let i = 0; i < 60; i++) assert.ok(['oak', 'olive', 'cypress'].includes(r._treeSpecies({ x: i * 11 - 300, z: 90 - i * 5 }, i)));
 });
 
 test('the ground is painted there and nowhere else, and the land it was painted on stays bare', () => {
@@ -59,9 +89,9 @@ test('tall tufts stand in it, dense, and stones do not; bare sand has what it ha
     assert.ok(wild.length >= 6 && sand.length === 12);
     for (const { tx, tz } of wild) {
         const list = sow(tx, tz, field), all = sizes(list.tufts), tall = all.filter(t => t[2] > 3).map(t => t[2] - S.TALL);
-        assert.ok(tall.length > .5 * G.TUFTS && tall.length < .8 * G.TUFTS, 'so many: ' + tall.length);
+        assert.ok(tall.length > .8 * G.TUFTS && tall.length <= G.TUFTS, 'so many: ' + tall.length);
         assert.ok(tall.every(h => h > .4 && h < 1.1), 'so high');
-        assert.ok(all.filter(t => t[2] <= 3).every(t => t[2] < .6), 'and between them the ordinary ones');
+        assert.ok(all.filter(t => t[2] <= 3).every(t => t[2] < .6), 'and what is left are ordinary ones');
         assert.equal(list.stones.length, 0);
         const inner = sow(tx, tz, field, { layer: 1 });
         assert.ok(sizes(inner.tufts).filter(t => t[2] > 3).length < tall.length, 'a close view adds fewer each time');
@@ -89,10 +119,25 @@ test('the one tuft of the desert has two stalks with an ear, which the shader fo
     assert.match(vs, /if \(uVegetation > 0\.5\) t = vec4\(t\.rgb, 1\.0\);/, 'the blades, which read the same picture, stay opaque');
 });
 
+test('the same map set again keeps its savanna, another map, start or land does not', () => {
+    const made = src.slice(src.indexOf('        _laySavanna(terrain, theme) {'), src.indexOf('        _buildTextures(theme) {'));
+    const R2 = vm.runInContext('(class {' + made + '})', scope), r = new R2(), land = canvas(); let painted = 0, gone = 0;
+    land.width = land.height = 32; land.data = new Uint8ClampedArray(32 * 32 * 4).fill(200);
+    Object.assign(r, { _bareLand: land, tex: { terrain: { _avg: 'a', _texel: 't' } }, gl: { deleteTexture: () => gone++ }, _keptTexture: () => (painted++, {}) });
+    const map = { size: 800, seed: 'a', spawns: [{ x: 300, z: 0 }] };
+    r._laySavanna(map, 'desert'); const first = r._savanna; assert.ok(first && painted === 1 && gone === 1 && r.tex.terrain._avg === 'a');
+    r._laySavanna({ ...map, spawns: [{ x: 300, z: 0, seat: 2 }] }, 'desert'); assert.ok(r._savanna === first && painted === 1);
+    r._laySavanna({ ...map, seed: 'b' }, 'desert'); assert.ok(r._savanna !== first && painted === 2);
+    r._laySavanna({ ...map, seed: 'b', spawns: [{ x: 0, z: 300 }] }, 'desert'); assert.equal(painted, 3);
+    r._laySavanna(map, 'winter'); assert.ok(r._savanna === null && painted === 3);
+    // Back on the desert its ground is painted afresh by _buildTextures, bare: the straw comes back.
+    r.tex.terrain = {}; r._laySavanna({ ...map, seed: 'b', spawns: [{ x: 0, z: 300 }] }, 'desert'); assert.ok(r._savanna && painted === 4);
+});
+
 test('the desert alone has it, it is laid anew for every map, and no rule file knows of it', () => {
     const lay = src.slice(src.indexOf('        _laySavanna(terrain, theme) {'), src.indexOf('        _buildTextures(theme) {'));
     assert.match(lay, /this\._savanna = null;\s+if \(theme !== 'desert' /);
-    assert.match(lay, /spawns: terrain\.spawns \|\| \[\]/);
+    assert.match(lay, /size: terrain\.size, seed: terrain\.seed \|\| '', spawns: terrain\.spawns \|\| \[\] \}/);
     assert.match(src, /this\._buildTextures\(theme\);\s+this\._laySavanna\(terrain, theme\);/);
     assert.ok(src.indexOf('this._laySavanna(terrain, theme);') < src.indexOf('this._groundPlanes();', src.indexOf('this._laySavanna(terrain, theme);')), 'before the ground is made of the picture');
     const manifest = read('js/manifest.js'); assert.doesNotMatch(manifest, /savanna/i);

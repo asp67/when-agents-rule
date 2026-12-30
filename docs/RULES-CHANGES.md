@@ -8,11 +8,12 @@ Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
 ## Build 1573: savanna on the desert map (30 December 2026)
 
-**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Looks only: nobody hides in the tall straw, nobody walks slower in it, and no model is told of it.
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Looks only: nobody hides in the tall straw, nobody walks slower in it, and no model is told of it. Every tree stands where it stood and holds the wood it held.
 
-- **The desert was the emptiest of the three maps.** Close to a quarter of it is savanna now: wide stretches of tall gold straw round the acacias, about 1.6 times as high as the meadow, with ragged edges, a bare spot now and then, and single stalks with an ear above the blades. Palms, the beach and the ground where the Town Centers start stay sand. Buildings, berries, stone and gold keep their clearings, and a trodden path runs through it as through a meadow.
-- **One field a map says where it grows** (`js/engine/savanna.js`). The ground is painted from it and the blades are sown from it. So from far up, and on Low, which draws no grass, the painted straw stands for the blades. It is laid anew for every map, because of the Town Centers.
-- **What it costs.** On a weak chip a picture full of savanna takes 39.8 ms instead of 23.1 on High from the usual height, and 20.1 instead of 15.0 on Balanced; the summer meadow takes 53 on High. At ground level it is 60.4 instead of 37.7, and 80 in summer. The whole map costs what it did.
+- **The desert was the emptiest of the three maps.** Four or five large areas of it are savanna now, 35 % of the land: dense pale-gold straw about 1.6 times as high as the meadow, with bays and tongues at the edge, a bare spot now and then, and single stalks with an ear above the blades. Larger maps have more areas. The ground where the Town Centers start and the beach stay sand. Buildings, berries, stone and gold keep their clearings, and a trodden path runs through it as through a meadow.
+- **The areas say which trees stand where.** Acacias stand in the straw, with a thorn tree now and then; palms and thorns stand on the sand, with a lone acacia now and then. Only the picture knows of kinds of tree. Where the areas lie comes from the map's seed and its starts, so the same map always looks the same.
+- **One field a map says where it grows** (`js/engine/savanna.js`). The ground is painted from it and the blades are sown from it. So from far up, and on Low, which draws no grass, the painted straw stands for the blades. Laying it takes 0.11 to 0.18 seconds at the start of a match, and it stays while the match analyzer steps through the same map.
+- **What it costs.** On a weak chip a picture full of savanna takes 47.6 ms instead of 23.0 on High from the usual height, and 23.6 instead of 16.1 on Balanced; the summer meadow takes 53 on High. At ground level it is 56.2 instead of 41.0, and 80 in summer. The whole map costs what it did.
 - **Grass is drawn from the eye outward** on every map, so that what a near tuft hides need not be coloured. That saves about a twentieth at ground level.
 - Steps in the savanna sound like steps in grass.
 
