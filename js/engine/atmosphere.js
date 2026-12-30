@@ -20,8 +20,9 @@
         return 0.5 * night * night * (0.17 + gain * wide);
     };
 
-    // What a unit in a fight gets on top (build 1488), more in the dark.
-    EngineAtmosphere.fightFill = night => 0.42 + 0.42 * night;
+    // What a unit in a fight gets on top (build 1488), more in the dark. A third of what it was: asp67 saw them light up with
+    // every blow and lose the glow slowly (30 December 2026, build 1578).
+    EngineAtmosphere.fightFill = night => 0.14 + 0.14 * night;
 
     // Twelve unpaused real-time minutes, starting at noon. Cosmetic only; exploration
     // and unit sight never depend on this clock. Remap the existing light curve so

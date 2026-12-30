@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1578: a quieter light for those who fight (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+Since build 1488 whoever strikes or is struck carries a little light, so that fighters stand out at night and in the red of an alarm. asp67:
+"When the units hit something, they illuminate and then slowly lose the glow ... it seems off."
+
+- It is a third as strong: a fighter is 8 % brighter by day (it was 21 %) and 23 to 30 % at night (56 to 70 %).
+- It fades in a quarter of a second (it was 1.25), and waits 1.2 seconds for the next blow (it was 2.5).
+
 ## Build 1577: nothing hangs in the air on a unit (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

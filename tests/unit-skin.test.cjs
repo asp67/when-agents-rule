@@ -186,6 +186,17 @@ test('only visible solid figures receive moon fill, including the unrigged dista
     }
 });
 
+// "When the units hit something, they illuminate and then slowly lose the glow ... it seems off" (asp67, 30 December
+// 2026). The light of build 1488 made a fighter 21 % brighter by day and 60 % at night, and took 1.3 seconds to go.
+test('a fight lifts a unit out of the dark only a little, and the light is gone a quarter of a second after it', () => {
+    const { r, W, walker, frame } = rig(), A = W.EngineAtmosphere, lit = () => r._dl.opaque.find(e => e.bones).fight;
+    assert.ok(A.fightFill(0) > 0 && A.fightFill(0) <= .15 && A.fightFill(1) > A.fightFill(0) && A.fightFill(1) <= .3);
+    let t = 3; const run = s => { for (let i = 0; i < Math.round(s / .016); i++) frame(t += .016); };
+    walker.isAttacking = true; walker.attackTarget = { health: 5 }; run(.5); assert.equal(lit(), 1);
+    walker.attackTarget.health = 0; run(.13); assert.ok(lit() > .3 && lit() < .7, 'half gone after half the time: ' + lit());
+    run(.14); assert.equal(lit(), 0);
+});
+
 test('a run of figure draws shares one fill and releases it before scenery and overlays', () => {
     const { r, W } = rig(), sent = [];
     const gl = new Proxy({ drawn: [] }, { get: (t, k) => k in t ? t[k] : (...a) => {

@@ -5056,10 +5056,10 @@
                     if (u.isMoving) onTheMove++;
                     EngineFx.unitMotion(fxP, u, ue, { moved, tSec, level: fxLevel, theme: this._theme, world, far, marching, close: this._halfH < EngineRenderer.CLOSE_DUST });
                 }
-                // Whoever fights carries a little light of their own (build 1488), up in a third of
-                // a second and gone within two after the last blow.
-                const hot = (u.isAttacking && u.attackTarget?.health > 0) || (u._flashUntil && now - u._flashUntil < 2500);
-                ue.fightLight = Math.max(0, Math.min(1, (ue.fightLight || 0) + (hot ? udt * 3 : -udt * .8)));
+                // Whoever fights carries a very little light of their own (build 1488), up in a third of
+                // a second. It waits for the next blow, then it is gone in a quarter of a second.
+                const hot = (u.isAttacking && u.attackTarget?.health > 0) || (u._flashUntil && now - u._flashUntil < 1200);
+                ue.fightLight = Math.max(0, Math.min(1, (ue.fightLight || 0) + (hot ? udt * 3 : -udt * 4)));
                 let workerLights=null;
                 const lampFade=lightDetailFade(Math.hypot(u.x-this.cameraTarget.x,u.z-this.cameraTarget.z),this._halfH);
                 if(ue.lampLights)ue.lampLights.fill(0);
