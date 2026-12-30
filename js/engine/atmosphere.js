@@ -326,13 +326,28 @@
                 // is stretched from there: its tips move up and out by the entry's height.
                 vec3 p = local.xyz;
                 float size = length(aInstance.zw);
+                float c = aInstance.z / size, s = aInstance.w / size;
+                // A tall tuft of the savanna (savanna.js) has 4 added to its size. Only there do
+                // the mesh's two stalks with an ear stand, one, both or neither, of any height.
+                bool tall = size > 3.0;
+                if (tall) size -= 4.0;
+                if (aUv.y < -2.0) {
+                    float own = fract(sin(dot(aInstance.xy, vec2(27.17, 61.33)) + step(0.07, aUv.x)*1.7) * 9137.31);
+                    p *= tall && own > 0.45 ? 0.62 + 0.55*own : 0.0;
+                }
                 if (stone) p *= size;
                 else if (p.y > 0.1) { p.y *= size; p.xz *= size; }
-                float c = aInstance.z / size, s = aInstance.w / size;
+                if (tall && p.y > 0.1) p.xz *= 1.3;
                 // The horizontal normal is 0.2 long and points opposite the lean.
                 // Move both ends equally, independent of the tuft's height.
                 if (!stone) p.xz -= aNormal.xz * (5.0 * aUv.x);
-                if (aUv.y < 0.0) {
+                if (tall) {
+                    // Old straw. Its colour and its patches are the painted ground's (savanna.js):
+                    // deep at the foot, pale at the tips, the ears palest, no two tufts alike.
+                    float own = fract(sin(dot(aInstance.xy, vec2(12.9898, 78.233))) * 43758.5453), part = -aUv.y;
+                    vInst.rgb = part > 4.0 ? vec3(1.32,1.22,1.06) : part > 2.0 ? (aPosition.y > 0.1 ? vec3(1.24,1.16,1.00) : vec3(.74,.65,.52))
+                        : part * (aPosition.y > 0.1 ? mix(vec3(1.05,.98,.85),vec3(1.30,1.25,1.17),own) : vec3(.64,.55,.42));
+                } else if (aUv.y < 0.0) {
                     // Dry straw takes its cooler or warmer tint from the underlying
                     // snow or sand and has a darker base than the summer meadow.
                     vInst.rgb = -aUv.y * (aPosition.y > 0.1 ? vec3(1.09,.94,.68) : vec3(.54,.44,.30));
@@ -382,6 +397,7 @@
                 float front = sin(along*0.09 - uGrassTime*0.8 + 1.7*sin(across*0.031 + uGrassTime*0.1));
                 vGust = uGust * smoothstep(0.3, 1.0, front);
                 float bend = vGrassTip*vGrassTip*uModel[1][1];
+                if (sown) bend *= 1.0 + 1.5*max(0.0, local.y - 0.58);      // the savanna's straw is taller, and sways wider
                 world.xz += (vec2(0.045,0.025)*flutter*(1.0 + 0.8*vGust) + wind*0.12*vGust) * bend;
             }
             // Inverse-transpose for orthogonal TRS columns, including nonuniform scale.
@@ -791,6 +807,7 @@
             }
             // Bent over in a gust, the blades show their paler side: the wave one sees cross a field.
             if (uVegetation > 0.5) base *= mix(0.90,1.06,vGrassTip) * (1.0 + 0.15*vGust*vGrassTip);
+            if (uVegetation > 0.5) t = vec4(t.rgb, 1.0);    // of the ground's picture it takes the colour, not the savanna's mark
             // What still stands beside a path is trodden and dry: it goes toward the soil.
             if (uVegetation > 0.5 && vPebble < 0.5 && ground.y > 0.004)
                 base = mix(base, uSoil.rgb*mix(0.62,1.12,vGrassTip), 0.62*smoothstep(0.02,0.42,ground.y));
@@ -851,7 +868,11 @@
                 vec2 b=texture2D(uGroundDetail,mat2(0.8,0.6,-0.6,0.8)*vWorld.xz/39.0).rg-vec2(0.502);
                 float cover=clamp(dot(vec4(base,1.0),uGroundCover),0.0,1.0);
                 groundCover=cover;
-                float grain=mix(a.g, a.r, cover)*0.85+mix(b.g,b.r,cover)*0.35;
+                // The savanna's straw (savanna.js) is marked in the picture's alpha: grown over,
+                // whatever its colour, and coarser in its fibre than a meadow.
+                float straw=clamp((1.0-t.a)*4.05,0.0,1.0);
+                cover=max(cover,straw);
+                float grain=(mix(a.g, a.r, cover)*0.85+mix(b.g,b.r,cover)*0.35)*(1.0+0.9*straw);
                 float eyeDistance=distance(uEye,vWorld);
                 float nearDetail=1.0-smoothstep(120.0,900.0,eyeDistance);
                 base*=1.0+grain*nearDetail*(1.0-water);

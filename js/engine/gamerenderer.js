@@ -672,6 +672,20 @@
             return Object.assign(GLCore.createTextureFromCanvas(this.gl, old._picture.image, old._picture.opts), old);
         }
 
+        // The desert's savanna (savanna.js): where this map has it, and the ground painted gold
+        // there. It keeps clear of where the Town Centers start, so it is laid anew for every map;
+        // the bare land is kept beside it, as painting that takes far longer.
+        _laySavanna(terrain, theme) {
+            this._savanna = null;
+            if (theme !== 'desert' || !window.EngineSavanna || !this._bareLand) return;
+            this._savanna = EngineSavanna.field({ world: TexGen.TERRAIN_WORLD, spawns: terrain.spawns || [],
+                beach: TexGen.beachSampler(TexGen.TERRAIN_SEED, TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND) });
+            const painted = EngineSavanna.paint(this._bareLand, this._savanna), old = this.tex.terrain;
+            this.tex.terrain = this._keptTexture(painted, { clamp: true });
+            for (const k of ['_avg', '_texel']) this.tex.terrain[k] = old[k];
+            this.gl.deleteTexture(old);
+        }
+
         _buildTextures(theme) {
             if (this._theme === theme && this._texWorld === TexGen.TERRAIN_WORLD && this.tex) return;
             this._theme = theme;
@@ -692,9 +706,11 @@
             if (old) for (const k of Object.keys(old)) { try { gl.deleteTexture(old[k]); } catch (e) {} }
             // Bake both looks once so Auto can change tier without repainting mid-frame.
             const detail = TexGen.groundDetail(theme);
+            const land = TexGen.terrain(theme, TERRAIN_SEED, Math.round(1024 * texScale), TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND);
+            this._bareLand = theme === 'desert' ? land : null;
             this.tex = {
                 coast: T(TexGen.coastMask(Math.round(512 * texScale)), { clamp: true }),
-                terrain: T(TexGen.terrain(theme, TERRAIN_SEED, Math.round(1024 * texScale), TexGen.TERRAIN_WORLD, TexGen.TERRAIN_LAND), { clamp: true }),
+                terrain: T(land, { clamp: true }),
                 groundDetail: T(detail),
                 beachSand: T(TexGen.beachSand()),
                 paintedCover: T(TexGen.paintedCover(theme, detail)),
@@ -1465,6 +1481,7 @@
             const theme = terrain.difficulty === 'medium' ? 'winter'
                 : (terrain.difficulty === 'hard' ? 'desert' : 'summer');
             this._buildTextures(theme);
+            this._laySavanna(terrain, theme);
             if (this._rolling) this._prepareLand(terrain);
             for (const f of this._foam || []) GLCore.deleteMeshBuffers(this.gl, f.buf);   // the last map's
             this._groundPlanes();
@@ -1522,7 +1539,8 @@
             const pebble = (tint, texture='worldStone') => {
                 const x = (rng() * 2 - 1) * HALF, z = (rng() * 2 - 1) * HALF;
                 const s = 0.14 + rng() * 0.14;
-                prop('stoneChip', [Math.floor(Math.abs(x)) % 3], texture, tint, x, s * 0.5, z, s * 1.4, s * 0.6, s, rng() * 6.28);
+                const turn = rng() * 6.28;
+                if (!this._savanna || this._savanna(x, z) < .3) prop('stoneChip', [Math.floor(Math.abs(x)) % 3], texture, tint, x, s * 0.5, z, s * 1.4, s * 0.6, s, turn);
             };
             if (theme === 'winter') {
                 for (let i = 0, n = many(220); i < n; i++) bush(true);
@@ -1543,7 +1561,9 @@
             }
             // What grows and lies on the ground besides (overhaul step A6), and the reeds at
             // the water. Sown apart from the scatter above, which is as it was.
-            for (const p of this._groundScatter(terrain, theme, pSeed)) props.push(p);
+            // In the savanna's straw no stones and no single dry tufts lie: they would only be hidden.
+            const open = p => !(this._savanna && p.bare && this._savanna(p.x, p.z) > .3);
+            for (const p of this._groundScatter(terrain, theme, pSeed)) if (open(p)) props.push(p);
             for (const p of this._shoreReeds(terrain, theme, pSeed)) props.push(p);
             this._freePropChunks();
             this._props = props;
@@ -1593,7 +1613,7 @@
                 return null;
             };
             let n = 0;
-            const member = (x, z, parts, always) => out.push({ x, z, parts, tier: always || n++ % 2 === 0 ? 1 : 2 });
+            const member = (x, z, parts, always, bare) => out.push({ x, z, parts, tier: always || n++ % 2 === 0 ? 1 : 2, ...(bare ? { bare } : {}) });
 
             // Flowers, in drifts: where a slow field runs high over green ground.
             const PETALS = theme === 'desert' ? [[0.92, 0.80, 0.30], [0.86, 0.52, 0.56]]
@@ -1627,7 +1647,7 @@
                     if (theme === 'desert') parts.push({ kind: 'stoneChip', args: [k % 3], texName: 'worldStone', tint: rng() < 0.6 ? EngineRenderer.DESERT_STONE[0] : EngineRenderer.DESERT_STONE[1], model, noCast: true });
                     else { const g = 0.40 + 0.02 * ((rng() * 6) | 0); parts.push(small('stoneChip', [k % 3], [g, g, g], model)); }
                 }
-                member(at[0], at[1], parts);
+                member(at[0], at[1], parts, false, true);
             }
 
             // Dry tufts: three pale blades leaning apart, three to five tufts together.
@@ -1640,7 +1660,7 @@
                     const a = rng() * 6.283, d = j ? 0.35 + rng() * 0.6 : 0, x = at[0] + Math.cos(a) * d, z = at[1] + Math.sin(a) * d, turn = rng() * 6.283, h = 0.45 + rng() * 0.4;
                     for (let k = 0; k < 3; k++) parts.push(small('cylinder', [0, 0.08, 1, 4], DRY, TR(x, h * 0.48, z, 1, h, 1, turn + k * 2.094, 0.28)));
                 }
-                member(at[0], at[1], parts);
+                member(at[0], at[1], parts, false, true);
             }
 
             // Fallen logs, beside the woods: near a tree, clear of every site.

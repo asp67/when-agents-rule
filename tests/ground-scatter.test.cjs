@@ -252,7 +252,7 @@ test('Low draws the scatter it always drew, Balanced half of the new, High all; 
 
 test('the new ground is laid with the old scatter, drawn in its chunks, and no rule file knows of it', () => {
     const src = read('js/engine/gamerenderer.js');
-    assert.match(src, /for \(const p of this\._groundScatter\(terrain, theme, pSeed\)\) props\.push\(p\);\s+for \(const p of this\._shoreReeds\(terrain, theme, pSeed\)\) props\.push\(p\);\s+this\._freePropChunks\(\);\s+this\._props = props;/);
+    assert.match(src, /for \(const p of this\._groundScatter\(terrain, theme, pSeed\)\) if \(open\(p\)\) props\.push\(p\);\s+for \(const p of this\._shoreReeds\(terrain, theme, pSeed\)\) props\.push\(p\);\s+this\._freePropChunks\(\);\s+this\._props = props;/);
     assert.match(src, /if \(!blend && !en\.noCast\) place\('caster'/);
     assert.match(src, /mb\.want = mb\.tier <= level && !mb\.built && \(!seen \|\| seen\(fow, mb\.fx, mb\.fz, 3, 3, true\) \|\| atShore\(mb\)\);/);   // atShore: build 1211
     const manifest = read('js/manifest.js');

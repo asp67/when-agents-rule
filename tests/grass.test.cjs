@@ -472,7 +472,7 @@ test('the shader places an instanced tuft by its entry and leaves every other me
     // Sown on the ground (the grass) is 1; 2 is a particle (build 1206), which is neither stretched nor coloured so.
     assert.match(s,/bool sown = uInstanced > 0\.5 && uInstanced < 1\.5;/);
     // A tuft keeps its base and is stretched from there; a pebble is scaled whole; both are turned and set down.
-    assert.match(s,/float size = length\(aInstance\.zw\);\s+if \(stone\) p \*= size;\s+else if \(p\.y > 0\.1\) \{ p\.y \*= size; p\.xz \*= size; \}\s+float c = aInstance\.z \/ size, s = aInstance\.w \/ size;/);
+    assert.match(s,/float size = length\(aInstance\.zw\);\s+float c = aInstance\.z \/ size, s = aInstance\.w \/ size;[\s\S]+?if \(stone\) p \*= size;\s+else if \(p\.y > 0\.1\) \{ p\.y \*= size; p\.xz \*= size; \}/);
     assert.doesNotMatch(s.slice(s.indexOf('} else if (sown) {'),s.indexOf('vec4 world = uModel * local;')),/\b(cos|sin)\(aInstance/,'no angle is worked out for each corner');
     assert.match(s,/local\.xyz = vec3\(c\*p\.x \+ s\*p\.z \+ aInstance\.x, p\.y, c\*p\.z - s\*p\.x \+ aInstance\.y\);/);
     // The sway and the tip's lighter green go by the placed height, not the one tuft's.

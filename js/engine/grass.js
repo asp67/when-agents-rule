@@ -65,6 +65,10 @@
     // The dry tuft has a tall middle and shorter, more widely leaning leaves.
     const STRAW = [[1,.062,.31,.024], [.69,.040,.78,.081], [.86,.053,.51,.048],
         [.60,.036,.88,.093], [.78,.047,.64,.063]];
+    // The savanna's tall tufts (build 1573, savanna.js) are the same tuft, and in it two single
+    // stalks with an ear, which the shader folds away in every other one: height against the
+    // tuft's, lean, turn. V says what a corner is of: 2 and more a stalk, 4 and more an ear.
+    const STALKS = [[1.34, .34, 1.1], [1.18, .56, 3.9]];
     const LIGHT = [.93,1.08,.88,1.04,.97,1.10,.86,1.03];
     function tuftMesh(theme = 'summer', quality = 'cinematic') {
         const summer = theme === 'summer';
@@ -80,6 +84,17 @@
                 out.uvs.push(spread, summer ? LIGHT[blade] : -LIGHT[blade]);
             }
             out.indices.push(base, base+1, base+2);
+        });
+        if (theme === 'desert') STALKS.forEach(([h, lean, a], n) => {
+            const dx = Math.cos(a), dz = Math.sin(a), base = out.positions.length / 3;
+            // On the stalk at t (0 the root, 1 the ear's tip), s to its side; it bows over at the top.
+            const at = (t, s) => [dz*h*lean*t*t + dx*s, t ? h*(t - .10*t*t*t) : .018, -dx*h*lean*t*t + dz*s];
+            for (const [t, s, what] of [[0,-.013,2], [0,.013,2], [.84,0,2], [.70,0,4], [.80,-.013,4], [.80,.013,4], [1,0,4]]) {
+                out.positions.push(...at(t, s));
+                out.normals.push(-dz*.2, .98, dx*.2);
+                out.uvs.push(.05 + .04*n, -what - 1);
+            }
+            out.indices.push(base, base+1, base+2, base+3, base+4, base+5, base+4, base+6, base+5);
         });
         return out;
     }
@@ -160,7 +175,7 @@
         const noise = TexGen.noiseSampler(128, TexGen.rng(777));
         return (x,z) => .72 * noise((.86*x + .5*z)/155, (.86*z - .5*x)/155) + .28 * noise(x/67, z/67);
     }
-    function instances(seed, tx, tz, theme, bounds, obstacles, cover = () => 1, layer = 0, pebbles = false, spread = null, clusters = null, beach = null) {
+    function instances(seed, tx, tz, theme, bounds, obstacles, cover = () => 1, layer = 0, pebbles = false, spread = null, clusters = null, beach = null, savanna = null) {
         let state = seedOf(seed + ':' + tx + ':' + tz + ':' + layer);
         const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
         const tufts = [], stones = [];
@@ -169,18 +184,20 @@
         for (let i = 0; i < TUFTS; i++) {
             const x = (tx + random()) * TILE, z = (tz + random()) * TILE;
             const accept = random();
-            const moisture = cover(x,z);
+            // In the savanna a place grows a tall tuft (its field is how many of them do).
+            const wild = savanna ? savanna(x,z) : 0, tall = wild > 0 && accept < wild * window.EngineSavanna.LOOK.share[layer];
+            const moisture = tall ? 1 : cover(x,z);
             let stone = false;
-            if (pebbles && layer === 0 && theme !== 'winter' && moisture < 1) {
+            if (pebbles && layer === 0 && theme !== 'winter' && moisture < 1 && wild < .3) {
                 const patch = Math.max(0,Math.min(1,(.5+.28*Math.sin(x*.047+z*.023)+.22*Math.sin(z*.061-x*.019)-.3)/.4));
                 stone = accept < (1-moisture)*patch*.85;
             }
-            if ((!stone && accept >= density * (layer ? moisture * moisture : moisture)) || Math.abs(x) > bounds || Math.abs(z) > bounds) continue;
+            if ((!stone && !tall && accept >= density * (layer ? moisture * moisture : moisture)) || Math.abs(x) > bounds || Math.abs(z) > bounds) continue;
             // Spend both style draws and any sequence rank before testing buildings
             // and resources. A clearing only hides the candidates inside it.
             const first = random(), second = random();
             let px = x, pz = z, heightFactor = 1;
-            if (clusters) {
+            if (clusters && !tall) {
                 const band = clusters(x,z);
                 const k = Math.min(1, Math.max(0, stone ? (band-.42)/.40 : (band-.30)/.42));
                 const chance = (stone ? .08 : .10) + (stone ? .68 : .75) * k*k*(3-2*k);
@@ -222,6 +239,12 @@
             // Keep the original candidate's height and turn when spreading dense grass.
             const meadow = .5 + .25*Math.sin(x*.12+z*.07) + .25*Math.sin(z*.19-x*.05);
             const angle = first * Math.PI * 2;
+            if (tall) {
+                const { LOOK, TALL } = window.EngineSavanna;
+                const size = TALL + (.40 + meadow*.10 + second*.12) * LOOK.height * (.74 + .26*wild) * heightFactor;
+                tufts.push(px, pz, size*Math.cos(angle), size*Math.sin(angle));
+                continue;
+            }
             const height = (.16 + moisture * (.14 + meadow*.22) + second*.06) * heightFactor;
             tufts.push(px, pz, height*Math.cos(angle), height*Math.sin(angle));
         }
@@ -258,6 +281,7 @@
             // no grass: the tile-by-tile meshes are gone.
             this.can = !!GLCore.instancingOf(renderer.gl);
             this.tuft = this.stone = null;
+            this.savanna = renderer._savanna || null;      // the tall straw's field (savanna.js), on the desert map
             this.clusters = renderer._theme === 'winter' || renderer._theme === 'desert' ? dryClusters() : null;
         }
         disposeTile(tile) {
@@ -377,7 +401,7 @@
             const addLayer = (c, tile, immediate) => {
                 const layer = tile.counts.length;
                 const data = instances(seed, c.tx, c.tz, r._theme, half, tile.blocked,
-                    this.cover, layer, tier.pebbles, tile.spread, this.clusters, this.beach);
+                    this.cover, layer, tier.pebbles, tile.spread, this.clusters, this.beach, this.savanna);
                 if (!layer) {
                     tile.list = data.tufts;
                     tile.pebbles = data.stones.length ? data.stones : null;
@@ -427,6 +451,9 @@
                     addLayer(c, t, cut || !!t.regrow);
                 }
             }
+            // Drawn from the eye outward: what a near tuft hides, the card then need not colour.
+            const eye = r._cam && r._cam.eye;
+            const outward = eye ? visible.slice().sort((a,b) => Math.hypot(a.cx-eye[0],a.cz-eye[2]) - Math.hypot(b.cx-eye[0],b.cz-eye[2])) : visible;
             const entries = [];
             const draw = (e, count, scale) => {
                 if (!count) return;
@@ -446,7 +473,7 @@
                     stats.uploaded++;
                 }
             };
-            for (const c of visible) {
+            for (const c of outward) {
                 const t = c.tile;
                 if (!t) continue;
                 flush(t, c.close > 0);

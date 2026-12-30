@@ -1080,6 +1080,9 @@ class WarAudio {
     }
     footstepKind(unit,theme) {
         const mounted=unit.unitType==='cavalry';
+        // Through the desert's savanna (js/engine/savanna.js) one walks as through grass.
+        const straw=theme==='desert'&&this.game?.renderer?._savanna;
+        if(straw&&straw(unit.x,unit.z)>.3)return mounted?'hoof':'step';
         if(typeof TexGen!=='undefined' && TexGen.grassCoverSampler) {
             if(this._stepTheme!==theme || !this._stepCover) {
                 this._stepTheme=theme;

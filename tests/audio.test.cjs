@@ -36,6 +36,12 @@ test('footsteps follow grass, snow, sand and dry gravel patches for walkers and 
     assert.equal(s.footstepKind(unit,'summer'),'step');
     assert.equal(s.footstepKind(unit,'desert'),'snow');
     assert.equal(s.footstepKind({...unit,unitType:'cavalry'},'desert'),'hoofSnow');
+    // In the desert's tall straw (build 1573) it is grass one walks through; the other lands have none.
+    s.game.renderer={...s.game.renderer,_savanna:x=>x>10?1:0};
+    assert.equal(s.footstepKind(unit,'desert'),'step');
+    assert.equal(s.footstepKind({...unit,unitType:'cavalry'},'desert'),'hoof');
+    assert.equal(s.footstepKind({...unit,x:0},'desert'),'snow');
+    assert.equal(s.footstepKind(unit,'winter'),'snow');
 });
 test('movement cadence follows effective speed while work sounds keep their timing',()=>{
     for(const [speed,pace] of [[1,1],[1.5,1.25],[2,1.5],[4,2]]) {

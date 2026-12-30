@@ -42,7 +42,7 @@ test('summer blades spread in world units after stretching, along the lean of ea
 test('the meadow tint stays on spread blades, and only grass mirrors its lean on back faces', () => {
     for (const theme of ['winter', 'desert']) {
         const dry = EngineGrass.tuftMesh(theme);
-        assert.equal(dry.indices.length, 5 * 3);
+        assert.equal(dry.indices.length, (theme === 'desert' ? 5 + 2 * 3 : 5) * 3);      // the desert's has the savanna's two stalks, three triangles each (b1573)
         assert.ok(dry.uvs.every((v,i) => i % 2 ? v < 0 : v > 0 && v < .10));
         assert.deepEqual(dry, EngineGrass.tuftMesh(theme, 'balanced'));
     }

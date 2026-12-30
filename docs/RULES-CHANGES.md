@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1573: savanna on the desert map (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Looks only: nobody hides in the tall straw, nobody walks slower in it, and no model is told of it.
+
+- **The desert was the emptiest of the three maps.** Close to a quarter of it is savanna now: wide stretches of tall gold straw round the acacias, about 1.6 times as high as the meadow, with ragged edges, a bare spot now and then, and single stalks with an ear above the blades. Palms, the beach and the ground where the Town Centers start stay sand. Buildings, berries, stone and gold keep their clearings, and a trodden path runs through it as through a meadow.
+- **One field a map says where it grows** (`js/engine/savanna.js`). The ground is painted from it and the blades are sown from it. So from far up, and on Low, which draws no grass, the painted straw stands for the blades. It is laid anew for every map, because of the Town Centers.
+- **What it costs.** On a weak chip a picture full of savanna takes 39.8 ms instead of 23.1 on High from the usual height, and 20.1 instead of 15.0 on Balanced; the summer meadow takes 53 on High. At ground level it is 60.4 instead of 37.7, and 80 in summer. The whole map costs what it did.
+- **Grass is drawn from the eye outward** on every map, so that what a near tuft hides need not be coloured. That saves about a twentieth at ground level.
+- Steps in the savanna sound like steps in grass.
+
 ## Build 1572: bushes with leaves, photographed like the trees (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** What changed is how the bushes look and what they cost.
