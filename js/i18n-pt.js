@@ -1934,7 +1934,7 @@ I18N['pt-BR'] = {
     "ms.help.lockstep.t": "Limite do lockstep (tempo máximo do mundo por rodada)",
     "ms.help.lockstep.b": "Desligado (padrão): o mundo continua correndo normalmente enquanto os modelos pensam.\n\n1 s – 60 s: limita quanto o tempo da simulação avança enquanto os modelos pensam; se um modelo ainda estiver pensando quando esse tempo acabar, o mundo pausa e espera, para que nenhum modelo responda a uma situação que já mudou.",
     "ms.help.autosave.t": "Salvar automaticamente transcrições (.jsonl) e resultados (.html)",
-    "ms.help.autosave.b": "Baixa automaticamente o arquivo completo da transcrição depois de cada partida concluída na arena (cada estado, raciocínio, resposta e veredito do harness), para que nenhuma rodada se perca em séries sem supervisão. O relatório de resultados é salvo junto e, no fim de uma série, também um da série inteira.",
+    "ms.help.autosave.b": "Baixa automaticamente o arquivo completo da transcrição depois de cada partida concluída na arena (cada estado, raciocínio, resposta e veredito do harness), para que nenhuma rodada se perca em séries sem supervisão. O relatório de resultados e a avaliação dos jogadores (se ligada) são salvos junto e, no fim de uma série, também um relatório da série inteira.",
     "ms.help.survey.t": "Avaliação dos jogadores após a partida (OAAT Q1 + Q2)",
     "ms.help.survey.b": "Opcional (desligado por padrão). Depois de final_word, aplica o Ostermann Agentic Appraisal Test em 2 partes (Q1 psicológica + Q2 usabilidade) aos jogadores da biblioteca e do MCP, inclui as respostas nas transcrições e gera relatórios em HTML/JSON/Markdown. Gasta tokens extras.",
 

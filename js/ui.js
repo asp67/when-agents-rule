@@ -7290,6 +7290,9 @@ class UIManager {
         if (this.game.finishSeriesMcpSeats) this.game.finishSeriesMcpSeats();
         this.renderSeriesSummary();
         if (this.autoSaveTranscriptsEnabled()) this.autoSaveSeriesReport(0);
+        // The survey waits for the last round, and that round has just become this one.
+        const rec = this.game.openAIAIManager && this.game.openAIAIManager.transcripts;
+        if (rec) this.updateSeatEvaluationSummary(false, rec);
     }
 
     async startNextSeriesMatch() {
@@ -10560,13 +10563,14 @@ class UIManager {
         this._lastEvalReport = { report, baseId: bundle.baseId };
 
         // Auto-save the complete offline HTML report AND portable re-poolable JSON archive
-        // once the single match or final series round finishes (staggered after transcript auto-save).
+        // once the single match or final series round finishes, or the series is ended early
+        // (staggered after transcript auto-save).
         const series = this.game && this.game.arenaSeries;
-        const isFinalRound = !series || !(series.round < series.total);
+        const isFinalRound = !series || series.stopped || !(series.round < series.total);
         const htmlFilename = `war-seat-eval-${bundle.baseId}.html`;
         const autoSavedSummary = `${htmlFilename} + .json`;
         let autoSavedFile = (this._lastAutoSavedEvalId === bundle.baseId) ? autoSavedSummary : null;
-        if (isFinalRound && this.postMatchSurveyEnabled() && this._lastAutoSavedEvalId !== bundle.baseId) {
+        if (isFinalRound && this.postMatchSurveyEnabled() && this.autoSaveTranscriptsEnabled() && this._lastAutoSavedEvalId !== bundle.baseId) {
             this._lastAutoSavedEvalId = bundle.baseId;
             autoSavedFile = autoSavedSummary;
             setTimeout(() => {

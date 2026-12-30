@@ -1,5 +1,6 @@
 // AutoSave keeps the results report too (build 1570): one HTML file for every match, one
-// over a series when it is over, and the same file as the button "Save comparison".
+// over a series when it is over, and the same file as the button "Save comparison". The
+// survey files go by the same switch (build 1571).
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,7 +28,7 @@ function screen(series, over = {}) {
     ui.clearSeriesTimer = ui.renderSeriesSummary = () => {};
     ui._downloadTextBlob = (html, mime, name) => saved.push(name);
     ui.buildSeriesReportPayload = () => series && ({ seed: 's1', completedMatches: series.matches.length, totalMatches: series.total });
-    return { ui, saved, asked, note };
+    return { ui, saved, asked, note, sb };
 }
 const seriesOf = (round, total) => ({ round, total, matches: Array.from({ length: round }, (_, i) => ({ round: i + 1 })) });
 const ledger = { name: 'the ledger of this match' };
@@ -67,6 +68,39 @@ test('the note names every file, whichever is written first; no report, no word 
     const none = screen(null, { none: true });
     none.ui.autoSaveReports('match-d', ledger);
     assert.deepEqual([[...none.saved], none.note.textContent], [[], '']);
+});
+
+test('the survey files follow the AutoSave switch, and a series ended early saves them too', () => {
+    const played = (series, over) => {
+        const s = screen(series, over);
+        s.sb.HudIcons = { label: k => k };
+        s.sb.WarSeatSurveyEngine = { missingSurveyOf: () => null, evaluateResponses: q => (s.pooled = q.records.length, { seats: [] }) };
+        s.ui._arenaConfig.postMatchSurvey = true;
+        s.ui.autoSaveSeriesReport = () => {};
+        s.ui.downloadSeatEvalHtml = () => s.saved.push('survey.html');
+        s.ui.downloadSeatEvalJson = () => s.saved.push('survey.json');
+        s.round = n => {
+            const rec = { matchId: 'match-' + n };
+            if (series) series.round = n;
+            s.ui.game.openAIAIManager = { transcripts: rec, _seatEvaluations: [{ seatId: 'a', matchId: rec.matchId, q1: { n } }] };
+            s.ui.updateSeatEvaluationSummary(false, rec);
+        };
+        return s;
+    };
+    const both = ['survey.html', 'survey.json'];
+    const on = played(null); on.round(1);
+    assert.deepEqual([...on.saved], both);
+    const off = played(null, { autoSave: false }); off.round(1);
+    assert.deepEqual([...off.saved], [], 'AutoSave is off');
+
+    const early = played(seriesOf(1, 6));
+    early.round(1); early.round(2);
+    assert.deepEqual([...early.saved], [], 'the series goes on');
+    early.ui.endSeriesEarly();
+    assert.deepEqual([[...early.saved], early.pooled], [both, 2], 'once, with the answers of both rounds');
+    const quiet = played(seriesOf(1, 6), { autoSave: false });
+    quiet.round(1); quiet.ui.endSeriesEarly();
+    assert.deepEqual([...quiet.saved], []);
 });
 
 test('the button finds the game by its name, so its file holds the full board as AutoSave\'s does', () => {

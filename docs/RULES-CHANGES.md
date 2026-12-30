@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1571: the survey files go by the AutoSave switch (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- With AutoSave off, the two survey files (HTML and JSON) were saved all the same. They now follow the switch; the buttons under the results stay.
+- Ending a series early saved no survey files, because they waited for the last round. They are now saved with the answers given up to then. MCP seats are asked after the last round only, so they have none in a series ended early.
+
 ## Build 1570: AutoSave keeps the results report (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

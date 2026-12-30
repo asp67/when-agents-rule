@@ -5619,7 +5619,7 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.t': 'Lockstep Slice (Max World Time per Round)',
         'ms.help.lockstep.b': 'Off (default): the world keeps running smoothly while models think.\n\n1 s – 60 s: caps how far simulation time advances while models think; if a model is still thinking when the slice expires, the world pauses and waits so no model ever answers a stale snapshot.',
         'ms.help.autosave.t': 'Auto-Save Transcripts (.jsonl) and Results (.html)',
-        'ms.help.autosave.b': 'Automatically downloads the full transcript file after every finished Arena match (every state, reasoning trace, reply, and harness verdict) so no round is lost during unattended series. The results report is saved with it, and one report over the whole series when it ends.',
+        'ms.help.autosave.b': 'Automatically downloads the full transcript file after every finished Arena match (every state, reasoning trace, reply, and harness verdict) so no round is lost during unattended series. The results report and the seat survey (if switched on) are saved too, and one report over the whole series when it ends.',
         'ms.help.survey.t': 'Post-Match Seat Evaluation (OAAT Q1 + Q2)',
         'ms.help.survey.b': 'Opt-in (OFF by default). After final_word, runs the 2-part Ostermann Agentic Appraisal Test (Q1 Psychological + Q2 Usability) on Library and MCP seats, embeds answers in transcripts, and produces HTML/JSON/Markdown reports. Spends extra tokens.'
     },
@@ -5798,7 +5798,7 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.t': 'Lockstep-Zeitscheibe',
         'ms.help.lockstep.b': 'Aus (Standard): Die Welt läuft weiter, während Modelle denken.\n\n1 s – 60 s: Begrenzt die Weltzeit pro Runde; denkt ein Modell länger, pausiert die Welt, sodass kein Modell auf veraltete Zustände antwortet.',
         'ms.help.autosave.t': 'Transkripte (.jsonl) und Ergebnisse (.html) automatisch speichern',
-        'ms.help.autosave.b': 'Lädt nach jedem beendeten Arena-Match automatisch das vollständige Transkript herunter, damit bei unbeaufsichtigten Serien keine Runde verloren geht. Der Ergebnisbericht wird mitgespeichert, am Ende einer Serie auch einer über die ganze Serie.',
+        'ms.help.autosave.b': 'Lädt nach jedem beendeten Arena-Match automatisch das vollständige Transkript herunter, damit bei unbeaufsichtigten Serien keine Runde verloren geht. Der Ergebnisbericht und die Umfrage (falls eingeschaltet) werden mitgespeichert, am Ende einer Serie auch ein Bericht über die ganze Serie.',
         'ms.help.survey.t': 'Nach-Spiel-Evaluation (OAAT Q1 + Q2)',
         'ms.help.survey.b': 'Optional (standardmäßig AUS). Führt nach final_word den zweiteiligen Ostermann Agentic Appraisal Test (Q1 + Q2) durch, speichert Antworten im Transkript und erzeugt Berichte. Kostet zusätzliche Tokens.'
     },
@@ -5977,7 +5977,7 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.t': 'Ventana Lockstep',
         'ms.help.lockstep.b': 'Desactivado (predeterminado): el mundo sigue avanzando mientras piensan los modelos.\n\n1 s – 60 s: limita cuánto avanza el mundo por ronda y pausa si un modelo sigue pensando.',
         'ms.help.autosave.t': 'Auto-guardar transcripciones (.jsonl) y resultados (.html)',
-        'ms.help.autosave.b': 'Descarga automáticamente la transcripción completa al terminar cada partida de Arena para no perder ninguna ronda en series largas. Guarda también el informe de resultados y, al terminar una serie, uno de la serie completa.',
+        'ms.help.autosave.b': 'Descarga automáticamente la transcripción completa al terminar cada partida de Arena para no perder ninguna ronda en series largas. Guarda también el informe de resultados y la evaluación (si está activada) y, al terminar una serie, un informe de la serie completa.',
         'ms.help.survey.t': 'Evaluación post-partida (OAAT Q1 + Q2)',
         'ms.help.survey.b': 'Opcional (desactivado por defecto). Tras final_word ejecuta la evaluación OAAT (Q1 + Q2), guarda respuestas en la transcripción y genera informes. Consume tokens adicionales.'
     },
@@ -6156,7 +6156,7 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.t': '锁步时间片',
         'ms.help.lockstep.b': '关闭（默认）：模型思考期间世界继续流畅运行。\n\n1 秒–60 秒：限制思考期间世界推进的最大时长，到期后暂停等待，确保不会基于过期局面作答。',
         'ms.help.autosave.t': '自动保存对局转录 (.jsonl) 与结果报告 (.html)',
-        'ms.help.autosave.b': '每场竞技场结束后自动下载完整转录文件，确保无人值守系列赛不会丢失任何回合记录。同时保存结果报告；系列赛结束时，还会保存一份整个系列赛的报告。',
+        'ms.help.autosave.b': '每场竞技场结束后自动下载完整转录文件，确保无人值守系列赛不会丢失任何回合记录。同时保存结果报告和赛后问卷（如已开启）；系列赛结束时，还会保存一份整个系列赛的报告。',
         'ms.help.survey.t': '赛后席位评估问卷（OAAT Q1 + Q2）',
         'ms.help.survey.b': '可选项（默认关闭）。在 final_word 后对模型库及 MCP 席位执行两阶段 OAAT 评估（Q1 心理 + Q2 可用性），嵌入转录并生成报告，会消耗额外 token。'
     }
