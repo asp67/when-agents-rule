@@ -372,7 +372,8 @@
             if (mips) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
             return t;
         };
-        const self = {
+        // Each owner has a sheet of its own; the programs are the same (the bushes', build 1572).
+        const owner = () => { const self = {
             prog, shadow, barrel, sheet: null,
             drop() { if (self.sheet) { gl.deleteTexture(self.sheet.colour); gl.deleteTexture(self.sheet.shape); self.sheet = null; } },
             take(key, kinds, partsOf, tile = TILE) {
@@ -445,9 +446,10 @@
                 { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, s.shape); gl.uniform1i(U.uPhotoShape, 8); }
                 gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.colour); gl.uniform1i(U.uTex, 0);
             },
-            slotOf(kind, variant) { const k = self.sheet.kinds.indexOf(kind); return k < 0 ? -1 : (variant & 1) * COLS + k; }
-        };
-        return self;
+            slotOf(kind, variant) { const k = self.sheet.kinds.indexOf(kind); return k < 0 ? -1 : (variant & 1) * COLS + k; },
+            another: owner
+        }; return self; };
+        return owner();
     };
     window.EngineTreePhotos = T;
 })();

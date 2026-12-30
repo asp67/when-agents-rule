@@ -592,8 +592,10 @@
                 gl.uniformMatrix4fv(P.uLightMatrix, false, this._lightMatrix);
                 gl.uniform3fv(P.uSunDir, this.sunDir);
                 if (this._land) this._bindLand(P);
-                photos.bind(photos.shadow);
-                for (const p of this._dl.photos) if (!p.ghost) GLCore.drawMesh(gl, photos.shadow, p.buf);
+                for (const p of this._dl.photos) if (!p.ghost) {
+                    this._photoSheets()[p.sheet].bind(photos.shadow);
+                    GLCore.drawMesh(gl, photos.shadow, p.buf);
+                }
                 gl.useProgram(this.shadowProg);
             }
             // A shadow has no material: a building casts as one shape, not batch by batch,
@@ -635,6 +637,8 @@
             // The woods from photographs of their trees (js/engine/treephotos.js); ?photos=0
             // draws every tree itself, to compare.
             this._photos = src.photos ? EngineTreePhotos.create(this.gl, src.prefix) : null;
+            this._bushPhotos = this._photos && this._photos.another ? this._photos.another() : null;   // a small sheet of their own (build 1572)
+            this._photoPool = null;
             // Without the short programs everything is drawn with the long one; plainGround = false does so to compare.
             this._plainProgs = null;
             if (plain) try { this._plainProgs = plain.map(fetch => fetch()); }
@@ -1496,6 +1500,17 @@
             const bush = (snowCap) => {
                 const x = (rng() * 2 - 1) * HALF, z = (rng() * 2 - 1) * HALF;
                 const s = 0.45 + rng() * 0.5;
+                if (this._bushPhotos) {
+                    // As it has been photographed, and by its side a lower one (build 1572). The same
+                    // draws of the dice as below: what is sown after it stays where it was.
+                    const v = Math.floor(Math.abs(x) * 7) % 4, e = this._bushes([{ kind: 'wild', v, x, z, size: s * 1.06, rot: rng() * 6.28 }]);
+                    if (rng() < 0.7) {
+                        const a = rng() * 6.28, d = s * 0.95, s2 = s * (0.45 + rng() * 0.3);
+                        this._bushes([{ kind: 'under', v: v + 1, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, size: s2 * 1.15, rot: rng() * 6.28 }], e);
+                    }
+                    props.push({ x, z, entries: e });
+                    return;
+                }
                 prop('leafCrown', [Math.floor(Math.abs(x) * 7) % 4, 'shrub'], 'worldFoliage', this.WHITE, x, s * 0.5, z, s, s * 0.55, s, rng() * 6.28);
                 if (rng() < 0.7) {
                     const a = rng() * 6.28, d = s * 0.8, s2 = s * (0.45 + rng() * 0.3);
@@ -1805,9 +1820,9 @@
             for (const p of props) {
                 const cx = Math.floor(p.x / CH), cz = Math.floor(p.z / CH), key = cx + ',' + cz;
                 let c = byKey.get(key);
-                if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, members: [], groups: null, pages }; byKey.set(key, c); list.push(c); }
+                if (!c) { c = { x: (cx + 0.5) * CH, z: (cz + 0.5) * CH, reach: CH * 0.75, members: [], groups: null, pages }; byKey.set(key, c); list.push(c); }
                 // A prop is one part, or (since build 1204: a patch of flowers, a log) a list of them.
-                const opaque = (p.parts || [p]).map(q => {
+                const opaque = p.entries ? p.entries.opaque : (p.parts || [p]).map(q => {
                     // On the white texture the tint is the whole colour: read it from the strip.
                     const slot = q.texName === 'white' ? this._propTintSlot(q.tint) : null;
                     return slot != null
@@ -1816,7 +1831,7 @@
                 });
                 // fx, fz: where its fog is looked up, for what stands beyond the map's edge.
                 // tier: the lowest tier that draws it (0, or left out: every tier).
-                c.members.push({ x: p.x, z: p.z, fx: p.fx == null ? p.x : p.fx, fz: p.fz == null ? p.z : p.fz, tier: p.tier || 0, shown: false, ranges: [], entries: { opaque, blended: [] } });
+                c.members.push({ x: p.x, z: p.z, fx: p.fx == null ? p.x : p.fx, fz: p.fz == null ? p.z : p.fz, tier: p.tier || 0, shown: false, ranges: [], entries: p.entries || { opaque, blended: [] } });
             }
             return list;
         }
@@ -1847,7 +1862,8 @@
             // stick out of the wall). Looked at when the town changes, not every frame.
             let stamp = 17;
             for (const b of this.buildings || []) if (b.health > 0) stamp = (stamp * 31 + b.x * 7 + b.z * 13 + (b._grassFootprint ? b._grassFootprint.ex + b._grassFootprint.ez * 3 : 1)) % 2147483647;
-            const out = new Map();
+            const out = new Map(), zoom = this._photos ? this._treesNear() : 0;
+            let build = 1;
             for (const c of chunks) {
                 if (this._cull(c.x, c.z, margin)) continue;
                 if (c.town !== stamp) {
@@ -1862,11 +1878,13 @@
                 if (!c.groups) this._buildResourceChunk(c);
                 let shown = 0;
                 for (const mb of c.members) {
-                    if (mb.want !== mb.shown) this._showResource(mb, mb.want);
+                    if (mb.want !== mb.shown) this._showResource(mb, mb.want), c.photosStale = true;
                     if (mb.shown) shown++;
                 }
                 if (!shown) continue;
-                for (const g of c.groups) this._drawGroup(out, g, g.caster ? (dl.casters || (dl.casters = [])) : dl.opaque);
+                const close = c.pictured && this._pushPhotos(c, zoom, build, dl);
+                if (close && close.built) build = 0;
+                for (const g of close && close.near ? c.groups.concat(c.near) : c.groups) this._drawGroup(out, g, g.caster ? (dl.casters || (dl.casters = [])) : dl.opaque);
             }
             this._pushPages(out);
         }
@@ -1914,6 +1932,7 @@
                 if (lot < under.share * 100) for (let k = 0; k < 1 + (lot % 2); k++) {
                     const a = rot + 2.1 + k * 2.6, d = (1.0 + ((i * 13 + k * 7) % 10) / 14) * s, r = 0.34 + ((i * 17 + k * 5) % 10) / 40;
                     const ux = res.x + Math.sin(a) * d, uz = res.z + Math.cos(a) * d;
+                    if (this._bushPhotos) { this._bushes([{ kind: 'under', v: i + k, x: ux, z: uz, size: r * 1.15, rot: rot + k * 2 }], e); continue; }
                     add('leafCrown', [(i + k) % 4, 'shrub'], 'worldFoliage', TRS(ux, r * 0.55, uz, r, r * 0.62, r, rot));
                     if (under.tint) e.opaque[e.opaque.length - 1].tint = under.tint;
                     if (under.snow) {
@@ -1948,7 +1967,8 @@
                     }
                 });
             } else { // food
-                this._berryBush(res, i, rot, sink, add, TRS);
+                if (this._bushPhotos) this._berryShrub(res, i, rot, e, add, TRS);
+                else this._berryBush(res, i, rot, sink, add, TRS);
             }
             this._resEntries.set(res, e);
             return e;
@@ -2014,6 +2034,9 @@
                 return out;
             };
             if (!P.take(land, EngineRenderer.TREES[land].filter(k => !EngineRenderer.TREE_LOOK[k].plain), parts)) { this._photos = null; return false; }
+            // The bushes' (build 1572), a third the size: a bush is a third of a tree.
+            const B = this._bushPhotos, look = EngineRenderer.BUSH_LOOK[land];
+            if (B && !B.take(land, EngineRenderer.BUSHES, (kind, v) => this._bushParts(kind, v, look).map(p => ({ mesh: EngineMesh[p.kind](...p.args), tex: this.tex[p.texName], tint: p.tint.map(t => t * EngineRenderer.BUSH_PHOTO_LIGHT[kind]), model: m3.identity(), leaf: p.texName !== 'white' })), EngineRenderer.BUSH_TILE)) { this._photos = null; return false; }
             P.sheet.tex = this.tex;
             return true;
         }
@@ -2056,6 +2079,48 @@
                     add('sphere', [1, 5, 3], 'berry', TRS(px + ca * ou - se * sa * ov, py + ce * ov, pz - sa * ou - se * ca * ov, br, br, br, az)).stages = [0, EngineRenderer.BERRY_CLUSTERS - c];
                 }
             }
+        }
+
+        // Bushes (build 1572), added to a node's or a prop's entries: each as it stands near the
+        // camera (EngineMesh.bush), and in e.bushes where its photograph is laid from afar, as the
+        // trees are. list: [{ kind, v, x, z, size, rot }].
+        _bushes(list, e = { opaque: [], blended: [] }) {
+            const m3 = M(), look = EngineRenderer.BUSH_LOOK[this._theme] || EngineRenderer.BUSH_LOOK.summer;
+            for (const b of list) {
+                b.v = EngineTreePhotos.VARIANTS[b.v & 1];
+                (e.bushes || (e.bushes = [])).push(b);
+                const model = m3.multiply(m3.multiply(m3.translation(b.x, 0, b.z), m3.rotationY(b.rot)), m3.scaling(b.size, b.size, b.size));
+                e.opaque.push(...this._bushParts(b.kind, b.v, look).map(p => Object.assign(p, { buf: this._buf(p.kind, p.args), tex: this.tex[p.texName], model, standing: true })));
+            }
+            return e;
+        }
+        _bushParts(kind, v, look) {
+            const parts = [{ kind: 'bush', args: [kind, v, 'leaves'], texName: 'worldBoughs', tint: look[kind] }];
+            if (look.snow) parts.push({ kind: 'bush', args: [kind, v, 'snow'], texName: 'white', tint: EngineRenderer.TREE_SNOW });
+            return parts;
+        }
+
+        // A berry bush as it has been photographed, and its berries, which are always there
+        // themselves: a cluster goes when it is picked. Eight clusters of five on the outside of
+        // its heaps of leaves; from afar (the trunks' TRUNK_NEAR) a cluster is one berry.
+        _berryShrub(res, i, rot, e, add, TRS) {
+            const q = k => ((i * 61 + k * 37) % 100) / 100, size = EngineRenderer.BERRY_SHRUB_SIZE * (0.92 + q(1) * 0.18), v = EngineTreePhotos.VARIANTS[i & 1];
+            add('disc', [1.7, 14], 'shadow', TRS(res.x, 0.05, res.z, 0.7, 1, 0.7), true);
+            this._bushes([{ kind: 'berry', v: i, x: res.x, z: res.z, size, rot }], e);
+            const c = Math.cos(rot), s = Math.sin(rot), turn = ([x, y, z]) => [c * x + s * z, y, c * z - s * x];
+            EngineMesh.berrySites(v, this._theme === 'winter', EngineRenderer.BERRY_CLUSTERS).forEach((site, k) => {
+                const at = turn(site.at).map((p, n) => p * size + [res.x, 0, res.z][n]), d = turn(site.dir), flat = Math.hypot(d[0], d[2]) || 1;
+                const side = [d[2] / flat, 0, -d[0] / flat], up = [-d[1] * d[0] / flat, flat, -d[1] * d[2] / flat];
+                // Picked a cluster at a time as the bush is used up (b1344): the last first.
+                const stages = [0, EngineRenderer.BERRY_CLUSTERS - k];
+                for (let b = 0; b < 5; b++) {
+                    const a = k * 1.3 + b * 1.571, o = b ? 0.115 : 0.02, r = 0.076 + q(k * 3 + b + 20) * 0.022, x = Math.cos(a) * o, y = Math.sin(a) * o;
+                    const en = add('sphere', [1, 8, 6], 'berry', TRS(...at.map((p, n) => p + side[n] * x + up[n] * y), r, r, r, rot + k));
+                    en.stages = stages;
+                    en.noCast = b > 0;
+                    en.far = b ? null : { kind: 'sphere', args: [1, 4, 2], model: TRS(...at, 0.21, 0.19, 0.21, rot + k) };
+                }
+            });
         }
 
         // Young trees (b1330, look step 3): a tree is drawn with up to three smaller ones of
@@ -2303,9 +2368,7 @@
         }
 
         _freeResourceChunks() {
-            const gl = this.gl;
             this._freePages(this._resChunks.pages);
-            for (const c of this._resChunks.list) for (const p of c.photos || []) if (p) GLCore.deleteMeshBuffers(gl, p.buf);
             this._resChunks = null;
         }
 
@@ -2421,13 +2484,16 @@
                     // for the far view (TRUNK_NEAR). Its shadow is the light one's.
                     const wood = split && en.kind === 'seasonalTree' && en.args[2] === 'bark';
                     const light = wood ? mesh(en.kind, [...en.args.slice(0, 3), !!en.args[3], !!en.args[4], true]) : m;
-                    for (const [form, trunk] of wood ? [[m, 'near'], [light, 'far']] : [[m, '']])
+                    // So are a bush's berries (build 1572); far: null is a part not drawn from afar.
+                    const two = wood ? [[m, 'near'], [light, 'far']] : en.far === undefined ? [[m, '']] : [[m, 'near'], ...(en.far ? [[mesh(en.far.kind, en.far.args), 'far', en.far.model]] : [])];
+                    for (const [form, trunk, model] of two)
                         place(en.texName + '|' + (en.tint ? en.tint.join(',') : '') + '|' + blend + trunk,
-                            () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend, trunk }), mb, form, en.model, en.stages);
+                            () => ({ tex: en.flat != null ? this._propTintTexture() : en.tex, tint: en.tint || null, blend, trunk }), mb, form, model || en.model, en.stages);
                     // (A part may say it casts nothing: a petal, a pebble.)
-                    if (!blend && !en.noCast) place('caster', () => ({ caster: true }), mb, light, en.model, en.stages);
+                    if (!blend && !en.noCast) place('caster', () => ({ caster: true }), mb, en.far ? mesh(en.far.kind, en.far.args) : light, en.far ? en.far.model : en.model, en.stages);
                 }
                 if (split && !near && e.photo) mb.photo = e.photo;
+                if (split && !near && e.bushes) mb.bushes = e.bushes, c.pictured = true;
                 if (near) mb.nearFrom = had;
             }
             const one = this._identity || (this._identity = M().identity());
@@ -2541,27 +2607,60 @@
         _woodNear(c, closing) {
             const eye = (this._cam || this._computeCam()).localEye, far = closing * this._halfH / Math.tan(10 * Math.PI / 180);
             const dist = (x, z, less) => Math.hypot(Math.hypot(x - eye[0], z - eye[2]) - less, eye[1] - 3);
-            if (Math.hypot(c.x - eye[0], c.z - eye[2]) > 48 && dist(c.x, c.z, 48) * 0.7 > far) return 0;
+            const wide = c.reach || 48;
+            if (Math.hypot(c.x - eye[0], c.z - eye[2]) > wide && dist(c.x, c.z, wide) * 0.7 > far) return 0;
             let least = Infinity;
-            for (const mb of c.members) if (mb.photo && mb.shown) least = Math.min(least, dist(mb.photo.x, mb.photo.z, 0));
+            for (const mb of c.members) if (mb.shown && (mb.photo || mb.bushes)) { const p = mb.photo || mb; least = Math.min(least, dist(p.x, p.z, 0)); }
             return far / Math.max(1, least - 2);
         }
 
-        // The standing trees of a chunk as entries for the photographs: solid ones and ghosts.
+        // The standing trees of a chunk as entries for the photographs, and its bushes: solid ones and
+        // ghosts, by the sheet they are on (0 the trees', 1 the bushes').
         _chunkPhotos(c) {
-            const gl = this.gl, P = this._photos, lists = [[], []];
+            const sheets = this._photoSheets(), lists = sheets.map(() => [[], []]);
+            const put = (n, mb, p) => lists[n][mb.ghost ? 1 : 0].push(p.x, p.z, p.size * Math.cos(p.rot), p.size * Math.sin(p.rot), sheets[n].slotOf(p.kind, p.v), 0, 0, 1);
             for (const mb of c.members) {
-                const p = mb.photo;
-                if (!p || !mb.shown || mb.stage >= p.until) continue;
-                lists[mb.ghost ? 1 : 0].push(p.x, p.z, p.size * Math.cos(p.rot), p.size * Math.sin(p.rot), P.slotOf(p.kind, p.v), 0, 0, 1);
+                if (!mb.shown) continue;
+                if (mb.photo && !(mb.stage >= mb.photo.until)) put(0, mb, mb.photo);
+                if (mb.bushes && sheets[1]) for (const b of mb.bushes) put(1, mb, b);
             }
-            c.photos = lists.map((l, n) => {
-                const old = c.photos && c.photos[n];
-                if (!l.length) { if (old) old.buf.instances = 0; return old || null; }
-                if (old) { GLCore.setInstances(gl, old.buf, new Float32Array(l)); return old; }
-                return { buf: GLCore.createInstances(gl, P.barrel, new Float32Array(l), 8), ghost: n === 1 };
-            }).filter((p, n) => p || n === 0);
+            c.photos = lists.flatMap((l, sheet) => l.map((data, k) => ({ data: new Float32Array(data), sheet, ghost: k === 1 }))).filter(p => p.data.length);
             c.photosStale = false;
+        }
+        _photoSheets() { return this._bushPhotos ? [this._photos, this._bushPhotos] : [this._photos]; }
+
+        // The frame's photographs, gathered from its chunks: all of a sheet in one buffer and one
+        // draw (build 1572; it was a draw for every chunk, and one more for its shadow). Sent to the
+        // card again only when other chunks are in view or something in them has changed.
+        _poolPhotos(dl) {
+            if (!dl.photos || !dl.photos.length) return;
+            const gl = this.gl, pool = this._photoPool || (this._photoPool = new Map()), by = new Map();
+            for (const p of dl.photos) { const key = p.sheet * 2 + (p.ghost ? 1 : 0); if (!by.has(key)) by.set(key, []); by.get(key).push(p.data); }
+            dl.photos.length = 0;
+            for (const [key, list] of by) {
+                let e = pool.get(key);
+                if (!e || e.list.length !== list.length || list.some((d, k) => d !== e.list[k])) {
+                    const all = new Float32Array(list.reduce((n, d) => n + d.length, 0));
+                    let at = 0;
+                    for (const d of list) { all.set(d, at); at += d.length; }
+                    if (e) GLCore.setInstances(gl, e.buf, all); else pool.set(key, e = { buf: GLCore.createInstances(gl, this._photos.barrel, all, 8) });
+                    e.list = list;
+                }
+                dl.photos.push({ buf: e.buf, sheet: key >> 1, ghost: (key & 1) === 1 });
+            }
+        }
+
+        // A chunk's photographs into the frame, or itself where the camera is close enough and its
+        // own trees and bushes are built (a chunk a frame: build). { closing, near, built }.
+        _pushPhotos(c, zoom, build, dl) {
+            const closing = this._woodNear(c, zoom), wanted = closing > 0.7 && !c.near && !!build;
+            if (wanted) this._buildResourceChunk(c, true);
+            const near = closing >= 1 && !!c.near;
+            if (!near) {
+                if (c.photosStale) this._chunkPhotos(c);
+                (dl.photos || (dl.photos = [])).push(...c.photos);
+            }
+            return { near, built: wanted };
         }
 
         _pushResourceChunks(dl) {
@@ -2628,20 +2727,15 @@
                 if (!shown || this._cull(c.x, c.z, margin)) continue;
                 // A ghost is drawn in the blended pass, unlit and without a shadow, as a
                 // remembered building is.
-                const solid = shown > ghosts, closing = this._photos ? this._woodNear(c, zoom) : 0, near = closing >= 1;
-                if (this._photos) {
-                    if (build && closing > 0.7 && !c.near) { this._buildResourceChunk(c, true); build = 0; }
-                    if (!near || !c.near) {
-                        if (c.photosStale) this._chunkPhotos(c);
-                        for (const p of c.photos) if (p && p.buf.instances) (dl.photos || (dl.photos = [])).push(p);
-                    }
-                }
+                const solid = shown > ghosts, close = this._photos && this._pushPhotos(c, zoom, build, dl);
+                if (close && close.built) build = 0;
                 const trunk = trunks && this._woodNear(c, trunks) < 1 ? 'near' : 'far';   // the one left out
-                for (const g of near && c.near ? c.groups.concat(c.near) : c.groups) {
+                for (const g of close && close.near ? c.groups.concat(c.near) : c.groups) {
                     if (g.trunk === trunk) continue;
                     if (g.caster) { if (solid) this._drawGroup(out, g, dl.casters || (dl.casters = [])); continue; }
                     if (solid) this._drawGroup(out, g, g.blend ? dl.blended : dl.opaque);
-                    if (ghosts) this._drawGroup(out, g, dl.blended, true);
+                    // A remembered bush's berries after its leaves (build 1572): neither hides the other by depth.
+                    if (ghosts) this._drawGroup(out, g, g.tex === this.tex.berry ? (dl.late || (dl.late = [])) : dl.blended, true);
                 }
             }
             this._pushPages(out);
@@ -4510,6 +4604,7 @@
             dl.opaque.length = 0; dl.blended.length = 0; dl.bars.length = 0;
             (dl.casters || (dl.casters = [])).length = 0;
             (dl.photos || (dl.photos = [])).length = 0;
+            (dl.late || (dl.late = [])).length = 0;
             // The second picture is built first and stamps with the number the main run takes next.
             const inset = !!this._insetPass, frameDt = dt;
             const frameNo = inset ? (this._frameNo || 0) + 1 : (this._frameNo = (this._frameNo || 0) + 1);
@@ -4571,6 +4666,7 @@
 
             // resources (fog toggles handle visibility; depletion nulls res.mesh)
             if (this.terrain && this.terrain.resources) this._pushResourceChunks(dl);
+            this._poolPhotos(dl);
 
             // Hearths and damage share three bounded lists for this camera pass.
             const fireContext={m3:fm,bb,quad,ringBuf,tex:this.tex,dl,eye:this._cam?.eye,
@@ -6004,13 +6100,15 @@
             const drawPhotos = ghosts => {
                 if (!photos) return;
                 gl.useProgram(photos.prog);
-                photos.bind(photos.prog);
                 const P = photos.prog.uniforms;
                 gl.uniform3fv(P.uTint, this.WHITE);
                 gl.uniform1f(P.uAlpha, ghosts ? EngineRenderer.NODE_GHOST : 1);
                 gl.uniform1f(P.uUnlit, ghosts ? 1 : 0);
                 if (!ghosts) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); }
-                for (const p of this._dl.photos) if (p.ghost === ghosts) GLCore.drawMesh(gl, photos.prog, p.buf);
+                for (const p of this._dl.photos) if (p.ghost === ghosts) {
+                    this._photoSheets()[p.sheet].bind(photos.prog);
+                    GLCore.drawMesh(gl, photos.prog, p.buf);
+                }
                 if (!ghosts) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); }
                 gl.useProgram(this.prog);
             };
@@ -6076,6 +6174,7 @@
             gl.depthMask(false);
             draw(this._dl.blended, 1);
             drawPhotos(true);
+            if (this._dl.late && this._dl.late.length) draw(this._dl.late, 1);
             if (this._fogEntry) draw([this._fogEntry], 1);
             // Not in the second picture: a ping is made to be seen from far off and runs 40
             // units out, which floods a close picture of the fight it comes from.
@@ -6206,6 +6305,20 @@
     EngineRenderer.OUTCROP_SIZE = [1.9, 2.3, 1.9];
     EngineRenderer.UNDERGROWTH = { summer: { share: 0.45, tint: null }, winter: { share: 0.25, tint: EngineRenderer.TREE_LOOK.pine.foliage, snow: true },
         desert: { share: 0.3, tint: EngineRenderer.TREE_LOOK.acacia.foliage } };
+    // The bushes that are photographed (build 1572): their kinds on the sheet, a photograph's edge
+    // in texels, and their greens in each land. A berry bush's leaves are lighter than a tree's
+    // (asp67, b1342: "still too dark green"), so that food is told from wood.
+    EngineRenderer.BUSHES = ['wild', 'under', 'berry'];
+    EngineRenderer.BUSH_TILE = 96;
+    EngineRenderer.BUSH_LOOK = {
+        summer: { wild: [1.36, 1.4, 1.16], under: [1.08, 1.16, .84], berry: [1.72, 1.72, 1.44] },
+        winter: { wild: [1.36, 1.5, 1.58], under: [.94, 1.08, 1.14], berry: [1.78, 1.88, 1.84], snow: true },
+        desert: { wild: [1.42, 1.4, 1.2], under: [.8, .82, .64], berry: [1.28, 1.28, 1] } };
+    // Its photograph has no shadows of its own leaves on it, and came out lighter than the bush
+    // beside it: measured at 22, 42 and 70 degrees on the three lands.
+    EngineRenderer.BUSH_PHOTO_LIGHT = { wild: .9, under: .9, berry: .86 };
+    // As wide as the berry bush was before (asp67 had that one made smaller, build 1335).
+    EngineRenderer.BERRY_SHRUB_SIZE = .82;
     // A slow field over the map, 0 to 1, the same for the same place: value noise on a
     // lattice of 70 units, so a stand of one kind is a few dozen trees across.
     // The desert's stones: rust and sand, for its single pebbles and its beds of them.

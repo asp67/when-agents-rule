@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1572: bushes with leaves, photographed like the trees (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** What changed is how the bushes look and what they cost.
+
+- **The bushes were the last plants drawn the old way**: smooth lumps with a leaf pattern painted on. There are three now, each modelled from sprays of leaves: the wild bush on open ground, the undergrowth at a tree's foot, and the berry bush. In winter snow lies on their boughs.
+- **From afar each is a photograph of itself**, as the trees have been since build 1516, on a small sheet of its own taken at the start of a match. Close up the bush itself is drawn.
+- **The berries are always real.** Eight clusters of five hang on a berry bush, and one goes after the other as it is picked. The bush is as wide as before, its leaves are lighter than a tree's, and from the usual height it shows as much red as before.
+- **All photographs of a sheet are one draw.** They were one for every block of the map, and one more for its shadow. On a weak chip a full map takes 35.5 ms instead of 36.9 on Low and 39.7 instead of 42.4 on High, a town 18.1 instead of 19.6 and 40.5 instead of 42.6. Close up nothing is won: the bushes there have more leaves than before.
+- A browser without WebGL 2 keeps the old bushes. Nothing else on the map has moved.
+
 ## Build 1571: the survey files go by the AutoSave switch (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

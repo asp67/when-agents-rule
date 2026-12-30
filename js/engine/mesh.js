@@ -1045,6 +1045,102 @@
     // The ash beside the Viking temple: a higher, looser crown than the oak's.
     EngineMesh.ashCrown = () => boughsInto({ positions: [], normals: [], uvs: [], indices: [] }, cardRng(83),
         [-.25, 4.42, -.08], [1.54, .92, 1.42], { count: 22, low: -.8, inner: 12, turn: .7, size: .54, sprays: 12, spray: .3, dark: -.05, deep: .82, uneven: .34 });
+    // ---- the bushes that stand for their photographs (build 1572) ----
+    // asp67, 30 December 2026: the bushes "are currently still using the old tree mechanic": a
+    // ball with leaves laid flat on it, a mossy stone beside the oak. A bush is now a few masses
+    // grown into one another, each of small heaps of sprays as an oak's crown is, with shoots
+    // standing out of it, so that its outline is leaves and not a dome. Unit size: about 1 from
+    // its middle to its edge, its foot on the ground. wild: on open ground; under: low, at the
+    // foot of a tree; berry: dense, the food's. Two shapes each, as the trees have.
+    // masses: [x, y, z, half its width, height and depth].
+    const BUSHES = {
+        wild: { boughs: 8, sprays: 9, size: .25, spray: .17, shoots: 13, masses: [
+            [[0, .5, 0, .62, .48, .56], [.5, .32, .2, .44, .33, .4], [-.46, .36, -.24, .42, .36, .42], [-.12, .26, .5, .4, .27, .36]],
+            [[-.06, .62, 0, .5, .6, .5], [.44, .38, -.24, .42, .38, .4], [-.4, .33, .34, .44, .33, .4], [.24, .25, .5, .38, .26, .36]]] },
+        under: { boughs: 8, sprays: 8, size: .25, spray: .19, shoots: 12, masses: [
+            [[-.22, .27, 0, .58, .3, .54], [.44, .2, .16, .46, .24, .42]],
+            [[0, .32, .12, .5, .34, .5], [.14, .2, -.46, .44, .22, .38], [-.5, .18, -.04, .38, .2, .38]]] },
+        berry: { boughs: 9, sprays: 9, size: .24, spray: .15, shoots: 7, masses: [
+            [[0, .48, 0, .62, .46, .6], [.5, .32, .27, .44, .34, .42], [-.28, .3, .52, .44, .32, .42], [-.34, .33, -.46, .44, .34, .42]],
+            [[.04, .5, -.04, .58, .48, .6], [-.52, .33, .16, .44, .34, .44], [.32, .3, .5, .44, .32, .42], [.36, .35, -.44, .42, .36, .42]]] }
+    };
+    // A bush's heaps of leaves: where each lies, which way it faces, how large it is. The
+    // leaves, the snow on them and the berries between them all go by these.
+    const bushBoughs = (kind, variant) => {
+        const B = BUSHES[kind], masses = B.masses[variant & 1], rand = cardRng(variant * 37 + kind.length * 11 + 5), out = [];
+        const inside = (p, m) => Math.hypot((p[0] - m[0]) / m[3], (p[1] - m[1]) / m[4], (p[2] - m[2]) / m[5]);
+        masses.forEach((m, j) => {
+            const n = Math.round(B.boughs * (j ? 1 : 1.5));
+            for (let k = 0; k < n; k++) {
+                const y = 1 - (k + .4) / n * 1.62, ring = Math.sqrt(Math.max(0, 1 - y * y)), th = k * 2.39996 + j * 1.7 + variant;
+                const dir = norm3([ring * Math.cos(th) / m[3], y / m[4], ring * Math.sin(th) / m[5]]), R = B.size * (.78 + rand() * .5), wave = .74 + rand() * .3;
+                const c = [m[0] + ring * Math.cos(th) * m[3] * wave, Math.max(.1, m[1] + y * m[4] * wave), m[2] + ring * Math.sin(th) * m[5] * wave];
+                if (masses.some((o, i) => i !== j && inside(c, o) < .6)) continue;      // grown into its neighbour: never seen
+                out.push({ c, dir, R, m });
+            }
+        });
+        return out;
+    };
+    EngineMesh.bush = (kind = 'wild', variant = 0, part = 'leaves') => {
+        const C = EngineMesh.LEAF_CELLS, B = BUSHES[kind], masses = B.masses[variant & 1], boughs = bushBoughs(kind, variant), rand = cardRng(variant * 91 + kind.length * 5 + (part === 'snow' ? 3 : 1));
+        const out = { positions: [], normals: [], uvs: [], indices: [] };
+        if (part === 'snow') {
+            // Snow on every heap that lies open to the sky: soft round lumps, a large one and a
+            // small one beside it, no two alike, with the leaves showing between them.
+            const lump = (at, wide, high, slope) => {
+                const turn = rand() * 6.283, long = .8 + rand() * .45, rows = [0, .4, .7, .91, 1].map((t, r) => Array.from({ length: 12 }, (_, k) => {
+                    const a = (k % 11) / 11 * 6.283, rim = 1 + .13 * Math.sin(a * 2 + turn) + .09 * Math.sin(a * 3 - turn * 2), u = Math.cos(a) * wide * long * rim * Math.max(.02, t), v = Math.sin(a) * wide / long * rim * Math.max(.02, t);
+                    const x = u * Math.cos(turn) - v * Math.sin(turn), z = u * Math.sin(turn) + v * Math.cos(turn);
+                    return [at[0] + x, at[1] + high * [1, .93, .7, .34, -.25][r] - (x * slope[0] + z * slope[2]) * .45, at[2] + z];
+                }));
+                skinInto(out, rows, () => [.5, .5], (r, k) => [rows[r][k][0] - at[0], high * .7, rows[r][k][2] - at[2]], true);
+            };
+            for (const b of boughs) {
+                if (b.dir[1] < .5 || b.c[1] < b.m[1] + b.m[4] * .3) continue;
+                const top = [b.c[0] + b.dir[0] * b.R * .2, b.c[1] + b.R * .45, b.c[2] + b.dir[2] * b.R * .2], a = rand() * 6.283, off = b.R * (.62 + rand() * .2);
+                lump(top, b.R * (.66 + rand() * .2), b.R * (.36 + rand() * .12), b.dir);
+                if (rand() < .8) lump([top[0] + Math.cos(a) * off, top[1] - b.R * .12 - (Math.cos(a) * b.dir[0] + Math.sin(a) * b.dir[2]) * off * .4, top[2] + Math.sin(a) * off], b.R * (.36 + rand() * .16), b.R * (.24 + rand() * .1), b.dir);
+            }
+            return out;
+        }
+        for (const m of masses) appendInto(out, intoCell(EngineMesh.sphere(1, 7, 4), C.fill, [m[3] * .6, m[4] * .6, m[5] * .6]), [m[0], m[1] * .92, m[2]]);
+        for (const [k, b] of boughs.entries()) for (let l = 0; l < B.sprays; l++) {
+            const ly = 1 - (l + .5) / B.sprays * 1.7, lr = Math.sqrt(Math.max(0, 1 - ly * ly)), la = l * 2.39996 + k, o = [lr * Math.cos(la), ly, lr * Math.sin(la)];
+            if (o[0] * b.dir[0] + o[1] * b.dir[1] + o[2] * b.dir[2] < -.35) continue;   // inside the bush
+            const at = [b.c[0] + o[0] * b.R, Math.max(.05, b.c[1] + o[1] * b.R * .66), b.c[2] + o[2] * b.R];
+            sprayInto(out, rand, at, norm3(o.map((v, q) => v + b.dir[q] * .5)), B.spray, norm3(o.map((v, q) => v * .7 + b.dir[q] * .3)), ly < -.2 || at[1] < .13 ? C.shade : C.lit, 1.2);
+        }
+        // Its foot: leaves down to the ground all round, or it hovers where no grass grows.
+        for (const [j, m] of masses.entries()) for (let k = 0; k < 9; k++) {
+            const a = k * .698 + j, x = Math.cos(a), z = Math.sin(a), at = [m[0] + x * m[3] * .84, .06 + rand() * .05, m[2] + z * m[5] * .84];
+            if (masses.some(o => o !== m && Math.hypot((at[0] - o[0]) / o[3], (at[2] - o[2]) / o[5]) < .7)) continue;
+            sprayInto(out, rand, at, norm3([x, .5, z]), B.spray * .95, norm3([x, .45, z]), k % 3 ? C.shade : C.lit, .7);
+        }
+        // Shoots: a twig out of a heap, its sprays one on another from inside the leaves to its tip.
+        for (let k = 0; k < B.shoots; k++) {
+            const b = boughs[Math.floor((k * .618 + variant * .29) % 1 * boughs.length)];
+            if (b.dir[1] < -.1) continue;
+            const d = norm3([b.dir[0] + (rand() - .5) * .7, b.dir[1] * .6 + .55 + rand() * .3, b.dir[2] + (rand() - .5) * .7]), L = b.R * (1.05 + rand() * .45);
+            const a = norm3(cross3(d, Math.abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0])), o = cross3(d, a);
+            // Each leaning round the twig, not lying across it: plates across it came apart, seen from the side.
+            for (const [i, [t, s]] of [[.6, .85], [.78, .75], [.95, .64], [1.1, .5]].entries()) {
+                const w = i * 2.4 + k, face = norm3(a.map((v, q) => v * Math.cos(w) + o[q] * Math.sin(w) + d[q] * .5));
+                sprayInto(out, rand, b.c.map((v, q) => v + d[q] * L * t), face, B.spray * s, d, C.lit, .4);
+            }
+        }
+        return out;
+    };
+    // Where a berry bush's clusters hang: eight of its heaps, each as far from the others as can
+    // be, on the side that is seen from above; low: under the snow. [{ at, dir }], in its unit size.
+    EngineMesh.berrySites = (variant = 0, low = false, count = 8) => {
+        const fit = bushBoughs('berry', variant).filter(b => b.dir[1] > (low ? -.05 : .12) && b.dir[1] < (low ? .55 : .97) && b.c[1] > .2), out = [];
+        while (out.length < count && fit.length) {
+            const far = b => out.length ? Math.min(...out.map(o => Math.hypot(...b.c.map((v, q) => v - o.c[q])))) : b.dir[1];
+            const best = fit.reduce((a, b) => far(b) > far(a) ? b : a);
+            fit.splice(fit.indexOf(best), 1); out.push(best);
+        }
+        return out.map(b => ({ at: b.c.map((v, q) => v + b.dir[q] * b.R * (q === 1 ? .7 : .92)), dir: b.dir }));
+    };
     // A cypress: a flame, broadest at a third of its height and drawn to a point, of small
     // upright sprays packed in ridges.
     EngineMesh.cypressFlame = (variant = 0) => {
