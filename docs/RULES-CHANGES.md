@@ -6,6 +6,21 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1575: one head size for everyone (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+asp67 compared an Egyptian and a Greek warrior: the Egyptian's face looked natural, the Greek's huge. Skull and face have
+always been the same shape for every unit, but there were three sizes, chosen by what is worn on the head (helmet .782,
+headcloth .727, cap or bare .68), so the Greek's face was 7.6 % wider than the Egyptian's.
+
+- Every head is measured from ear to ear now and as wide as the Egyptians': heads under helmets are 7 % smaller than
+  before, heads under caps 7 % bigger.
+- From nose to nape all heads are a tenth shallower. They were made narrower once and had kept their depth.
+- Beards lean forward from the mouth down, so that they lie on the scarf as before and not in it, and in a fight the jaw of
+  a man under a helmet reaches farther.
+- The tests hold one face width for all units instead of three sizes.
+
 ## Build 1574: rope rings and baskets have an inner side (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

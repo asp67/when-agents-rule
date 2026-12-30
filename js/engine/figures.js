@@ -43,12 +43,16 @@
     };
     // The heads are a little smaller than on the cards: at their full size a marching army is all
     // faces. They shrink towards the neck, so nothing gapes at the collar.
-    // A cap on a full head of hair takes up a quarter more room than a helmet: those heads are
-    // smaller still, or the men without one had the biggest heads of all.
+    // One size for all, measured from ear to ear: skull and face are the same under every hat. (They went by what
+    // is worn on them, helmet, cloth or cap, and the Greek's face was 7.6 % wider than the Egyptian's, whose
+    // width asp67 chose for everyone.) DEEP: from nose to nape a tenth less than it is wide; the heads were made
+    // narrower once and kept their depth (asp67, 30 December 2026).
+    // TILT: a chin set back so far would leave the beard in the scarf, so it leans forward from the mouth
+    // down; a small tuft, which has less to lie on, farther.
+    E.HEAD = .727; E.DEEP = .9; E.TILT = .28; E.TUFT = .42;
+    const BEARD = /^(beard|jaw|chin|braid|tassel)/;
     // Where the flame of a worker's lantern burns, on his body: the lantern itself is part of the figure.
     E.lantern = key => { const p = CardWear.LAMP, d = F.MAN.shift(p, WHO[key]), k = S * E.size(key); return [(p[0] + d[0]) * k, CardWear.FLAME * k, (p[2] + d[2]) * k]; };
-    // So does a headcloth, wide as it is on the shoulders.
-    E.HEAD = .782; E.BARE = .68; E.CLOTH = .727;      // 8 % smaller since build 1540
     // q: how fine. 1 close up, .5 at playing height, .34 on the whole map.
     // An archer with beard and scarf: the scarf goes round with his head when he turns his side to the target,
     // or the beard would sink into the wide side of it.
@@ -56,8 +60,9 @@
     const scarfed = key => /^bow/.test(WHO[key].held) && !!(WHO[key].scarf || WHO[key].mantle) && full(key);
     const figure = (key, q) => once(key + q, () => {
         const P = [], N = [], T = [], X = [], names = [];
-        const wear = WHO[key], [sy, sz] = F.seatOf(wear), neck = [0, (wear.scarf ? 166 : 156) + sy, sz], k = F.bare(wear) ? E.BARE : wear.nemes || wear.hood ? E.CLOTH : E.HEAD, down = wear.mount ? F.RIDER.neck - 168 : 0;
-        const fit = g => F.HEADED.includes(g.bone) ? { P: g.P.map(p => p.map((x, i) => neck[i] + (x - neck[i]) * k + (i === 1 ? down : 0))), NN: g.NN } : !wear.mount ? F.MAN.trim(g, wear) : !g.bones && /^(body|arm)/.test(g.bone) ? F.RIDER.trim(g.P, g.NN, g.bone, F.seatOf(wear)) : g;
+        const wear = WHO[key], [sy, sz] = F.seatOf(wear), neck = [0, (wear.scarf ? 166 : 156) + sy, sz], k = [E.HEAD, E.HEAD, E.HEAD * E.DEEP], down = wear.mount ? F.RIDER.neck - 168 : 0;
+        const lean = g => { if (!BEARD.test(g.name)) return g; const low = p => neck[1] + 16 - p[1], tilt = g.name.startsWith('chin') ? E.TUFT : E.TILT; return { P: g.P.map(p => [p[0], p[1], p[2] + tilt * Math.max(0, low(p))]), NN: g.NN.map((n, i) => low(g.P[i]) > 0 ? [n[0], n[1] + tilt * n[2], n[2]] : n) }; };
+        const fit = f => { const g = F.HEADED.includes(f.bone) ? lean(f) : f; return F.HEADED.includes(f.bone) ? { P: g.P.map(p => p.map((x, i) => neck[i] + (x - neck[i]) * k[i] + (i === 1 ? down : 0))), NN: g.NN.map(n => F.norm(n.map((x, i) => x / k[i]))) } : !wear.mount ? F.MAN.trim(g, wear) : !g.bones && /^(body|arm)/.test(g.bone) ? F.RIDER.trim(g.P, g.NN, g.bone, F.seatOf(wear)) : g; };
         for (const g of F.build(q, key)) { if (/^(calm\d|fight)$/.test(g.bone)) continue; const o = P.length, s = fit(g);     // one face; which, the shader says (E.face)
             const neckwear = scarfed(key) && g.bone === 'body' && /^(scarf|mantle|collar|fur|clasp|yoke|pelt)/.test(g.name);
             P.push(...s.P); N.push(...s.NN); T.push(...g.T.map(t => onSheet(key, g.chart || g.name, t))); for (const t of g.I) X.push(t.map(i => i + o)); for (let i = 0; i < g.P.length; i++) names.push(g.bones ? g.bones[i] : g.bone === 'jaw' && g.P[i][1] > 187 && Math.abs(g.P[i][0]) > 1.1 * g.P[i][2] ? 'head' : neckwear ? 'scarf' : g.bone === 'calm' ? 'head' : F.MAN.boneOf(g, i, wear.mount ? [sy, sz] : [0, 0])); }
@@ -170,7 +175,7 @@
     E.KATANA = { rest: [-6, 125, 91, .52, .05], fight: [-8, 130, 94, .50, .10], charge: [-24, 150, 88, -.02, .24], up: [-41, 192, 82, -.42, .62], down: [2, 122, 104, 1.60, -.14], grip: [-9, -37], slack: 1.05 };
     const CLUBS = { sword: 0, khopesh: 0, throwaxe: 0, club: 1, macuahuitl: 1, axe: 1, waraxe: 1, hammer: 1 };          // how heavy it swings
     const full = key => once(key + 'full', () => F.build(.34, key).some(g => g.bone === 'jaw'));      // who has a beard that closes over his mouth
-    E.JAW = 12 * PI / 180; E.OUT = [.06, .15]; E.EDGE = 18; E.FAN = .5; E.AIM = 0; E.LEAN = 14; E.LATE = .45; E.NOD = .028;      // OUT: calm, it lies on his scarf; under a soft cap the head sits lower in it. EDGE: so far over the hinge the beard's upper edge stays where it is. In a fight the beard goes down and out over the scarf, not into it; farther where he turns his shoulder to the enemy
+    E.JAW = 12 * PI / 180; E.OUT = [.06, .15]; E.EDGE = 18; E.FAN = [.8, .5]; E.AIM = 0; E.LEAN = 14; E.LATE = .45; E.NOD = .028;      // OUT: calm, it lies on his scarf; under a soft cap the head sits lower in it. EDGE: so far over the hinge the beard's upper edge stays where it is. In a fight the beard goes down and out over the scarf, not into it (FAN: under a helmet, and for all others and braids over fur); farther where he turns his shoulder to the enemy
     // Who stands about looks to a side now and then: a quick turn of the head, a moment there, and back. Every
     // 11 to 17 seconds, each at his own time. In between he holds his head still.
     E.glance = (t, ph) => {
@@ -215,7 +220,7 @@
         m.head = X(body, X(at(-Math.sin(turn) * E.LEAN * A * (aims ? 1 : 0), with_, 0), about(X(m3.rotationY(ahead - yaw * mix(.85, 1, A) + look * .06 * Math.sin(ph * 5.1) + idle * .30 * E.glance(t, ph)), X(m3.rotationZ(-roll * .70 + idle * .014 * Math.sin(t * .95 + ph) + look * .03 * Math.sin(ph * 3.7)), m3.rotationX(nod + look * .035 * Math.sin(ph * 7.9) - lean * (wear.mount ? .85 : reaps ? .62 : .66)))), 0, NECK, 0)));
         if (scarfed(key)) m.scarf = X(body, X(at(-Math.sin(turn) * E.LEAN * A * (aims ? 1 : 0), 0, 0), m3.rotationY(aims ? -side * .92 : 0)));
         // As he grows grim he opens his mouth, and the beard goes down with his jaw.
-        if (full(key)) { const k = F.bare(wear) ? E.BARE : wear.nemes || wear.hood ? E.CLOTH : E.HEAD, ny = wear.scarf ? 166 : 156; grim = cl(o.mood || 0), drop = m3.rotationX(E.JAW * grim), out = wear.scarf ? E.OUT[wear.soft ? 1 : 0] * (1 - grim) : 0; for (let i = 0; i < 12; i += 4) drop[i + 2] -= (out + (E.FAN + E.AIM * Math.abs(side)) * grim) * drop[i + 1]; drop[14] += out * E.EDGE * S; m.jaw = X(m.head, about(drop, 0, ny + (185 - ny) * k + (wear.mount ? F.RIDER.neck - 168 : 0), -20 * k)); }
+        if (full(key)) { const k = E.HEAD, ny = wear.scarf ? 166 : 156; grim = cl(o.mood || 0), drop = m3.rotationX(E.JAW * grim), out = wear.scarf ? E.OUT[wear.soft ? 1 : 0] * (1 - grim) : 0; for (let i = 0; i < 12; i += 4) drop[i + 2] -= (out + (E.FAN[wear.helmet && !wear.helmet.soft && (scarfed(key) || !wear.beard?.braids) ? 0 : 1] + E.AIM * Math.abs(side)) * grim) * drop[i + 1]; drop[14] += out * E.EDGE * S; m.jaw = X(m.head, about(drop, 0, ny + (185 - ny) * k + (wear.mount ? F.RIDER.neck - 168 : 0), -20 * k * E.DEEP)); }
         if (!wear.mount) for (const [k, s, [z, y, tip]] of [['footR', -1, fR], ['footL', 1, fL]]) {
             // He rolls over toe and heel.
             m[k] = X(at(0, y - bob / S + hop, z - s * 9 * (reaps ? 1.3 : aims ? 0 : A)), about(m3.rotationX(tip), F.MAN.foot * s, 9, tip > 0 ? 36 : -36));

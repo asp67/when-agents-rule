@@ -315,26 +315,24 @@ test('no pose, no weapon and no face jumps from one picture to the next', () => 
 
 // What a figure measures in the game, from its finished mesh: heights, and the room a head takes up.
 const mesh = key => scope.EngineMesh.cardFigure(key, 1), span = (key, bones, i) => { const m = mesh(key), v = m.names.map((n, j) => bones(n) ? m.positions[j * 3 + i] : null).filter(x => x !== null); return [Math.min(...v), Math.max(...v)]; };
-test('a man on foot is as tall as the old models, helmet to helmet, and no head is the biggest for want of one', () => {
+test('a man on foot is as tall as the old models, helmet to helmet, and every face is as wide as the next', () => {
     const skull = n => n === 'head' || n === 'calm', top = key => span(key, skull, 1)[1];     // not the tip of a pilum
     for (const key of foot) assert.ok(top(key) > 1.62 && top(key) < 2.15, key + ' is ' + top(key).toFixed(2) + ' tall');
-    // room: slice by slice, without crest and feather, at the size it is drawn
-    const room = key => {
-        const P = F.build(1, key).filter(g => (g.bone === 'head' || g.bone === 'calm') && !/crest|feather|plume|plaque/.test(g.name)).flatMap(g => g.P), wide = (L, i) => Math.max(...L.map(p => p[i])) - Math.min(...L.map(p => p[i]));
-        let v = 0; for (let y = 150; y < 330; y += 4) { const L = P.filter(p => Math.abs(p[1] - y) < 8); if (L.length > 3) v += wide(L, 0) * wide(L, 2); }
-        return v * (F.bare(F.WHO[key]) ? E.BARE : E.HEAD) ** 3;
-    };
-    const helmets = foot.filter(k => !F.bare(F.WHO[k])).map(room).sort((a, b) => a - b), least = helmets[helmets.length >> 1];
-    for (const key of foot.filter(k => F.bare(F.WHO[k]))) assert.ok(room(key) < least, key + ': ' + (room(key) / least).toFixed(2) + ' of a helmet as most are');
+    // One size for all, from ear to ear, whatever is worn on it: the width of the Egyptians (asp67, 30 December 2026).
+    // They went by the outline, hat and all, and the Greek's face was 7.6 % wider. Nose to nape: a tenth less.
+    const face = key => { const m = mesh(key), k = F.S * E.size(key); let o = 0; for (const g of F.build(1, key)) { if (/^(calm\d|fight)$/.test(g.bone)) continue; if (g.bone === 'calm') { const at = i => g.P.map((_, j) => m.positions[3 * (o + j) + i] / k), of = i => Math.max(...at(i)) - Math.min(...at(i)), raw = i => Math.max(...g.P.map(p => p[i])) - Math.min(...g.P.map(p => p[i])); return [of(0), of(1), of(2) / raw(2) / (of(0) / raw(0))]; } o += g.P.length; } };
+    const [wide, high] = face('egyptian/warrior'); assert.ok(Math.abs(wide - 75.6) < 1, 'ear to ear ' + wide.toFixed(1));
+    for (const key of KEYS) { const f = face(key); assert.ok(Math.abs(f[0] - wide) < .01 && Math.abs(f[1] - high) < .01, key + ': a face of ' + f[0].toFixed(1) + ' by ' + f[1].toFixed(1)); assert.ok(Math.abs(f[2] - .9) < 1e-3, key + ' is ' + f[2].toFixed(3) + ' deep'); }
 });
 
 // The build of the men on the channel's thumbnails: a trunk not much wider than the face, no barrel. (Since
-// build 1540 the faces are narrower and the trunks as they were: as wide as the face became 1.14 of it.)
+// build 1540 the faces are narrower and the trunks as they were: as wide as the face became 1.14 of it, and 1.20 under
+// a helmet since those heads are no bigger than the others, build 1575.)
 test('the men on foot are slim, and do not waddle', () => {
     const across = (key, bone, lo, hi) => { const m = mesh(key), k = F.S * E.size(key), v = m.names.map((n, j) => n === bone && m.positions[j * 3 + 1] / k > lo && m.positions[j * 3 + 1] / k < hi ? m.positions[j * 3] / k : null).filter(x => x !== null); return Math.max(...v) - Math.min(...v); };
     for (const key of foot) {
         const trunk = F.build(1, key).filter(g => g.bone === 'body' && !/^(lamp|mantle|quiver|stem|flight|satchel|beam|binding|cape|pouch|stones|basket|bag|bead)/.test(g.name)).flatMap(g => F.MAN.trim(g, F.WHO[key]).P).filter(p => p[1] > 80 && p[1] < 118).map(p => p[0]), wide = Math.max(...trunk) - Math.min(...trunk), face = Math.min(105, across(key, 'head', 185, 210));      // under a jaguar's head there is a face as well
-        assert.ok(wide < 1.16 * face && wide < 113, key + ': trunk ' + wide.toFixed(0) + ', head ' + face.toFixed(0)); assert.ok(wide > .65 * face, key + ' is no stick');
+        assert.ok(wide < 1.22 * face && wide < 113, key + ': trunk ' + wide.toFixed(0) + ', head ' + face.toFixed(0)); assert.ok(wide > .65 * face, key + ' is no stick');
         for (const [gait, going] of [[0, 6], [2, 12]]) {
             const x = [], lean = [];
             for (let i = 0; i < 40; i++) { const m = U.pose('swordsman', 'walk', 1, .3, { figure: key, stepWeight: 1, gait, going, charge: 0, strike: null, ready: 0, beat: i / 40 * 2 * Math.PI, horsePhase: 0 }).mats, k = F.S * E.size(key); x.push((m.head[4] * 250 * k + m.head[12]) / k); lean.push(Math.abs(Math.atan2(m.body[4], m.body[5])) * 180 / Math.PI); }
@@ -462,7 +460,7 @@ test('the head is a block with round corners, no pear: straight sides, a flat ch
         // square, too, seen from above: on the way to his ear the cheek stands farther out than an ellipse would
         const row = g.P.filter(p => Math.abs(p[1] + down - 204) < 1), w = Math.max(...row.map(p => p[0])), sat = F.seatOf(F.WHO[key])[1], z = Math.max(...row.map(p => p[2])) - sat, out = Math.max(...row.map(p => Math.hypot(p[0] / w, (p[2] - sat) / z))); assert.ok(out > 1.08 && out < 1.25, key + ': ' + out.toFixed(2));
     }
-    assert.ok(E.HEAD < .8 && E.BARE < .71 && E.CLOTH < .74);
+    assert.ok(E.HEAD < .74);
     // what grows on it, or lies against it, goes along: the moustache on the lip, the cheek plates outside the cheeks
     const kit = F.build(1, 'egyptian/engineer'), tash = kit.find(g => g.name === 'tash'), calm = kit.find(g => g.name === 'calm'), top = Math.max(...calm.P.map(p => p[1])), lip = Math.max(...calm.P.filter(p => Math.abs(p[1] - top + 63) < 1 && Math.abs(p[0]) < 12).map(p => p[2])), z = tash.P.filter(p => Math.abs(p[0]) < 12).map(p => p[2]); assert.ok(Math.min(...z) < lip + 2 && Math.max(...z) > lip + 2);
 });
@@ -626,7 +624,7 @@ test('no scarf comes through a full beard, however he carries his head', () => {
 test('in a fight a beard goes down with the jaw and stays on the face, on a horse as on foot', () => {
     for (const key of KEYS) { const M = scope.EngineMesh.cardFigure(key, 1), k = F.S * E.size(key), r = pose(key, 'attack', 1, { mood: 1, ready: 1, strike: .5 }).mats; if (!M.names.includes('jaw')) continue;
         const off = M.names.flatMap((n, v) => n === 'jaw' ? [Math.hypot(...[0, 1, 2].map(i => [0, 1, 2].reduce((t, j) => t + (r.jaw[j * 4 + i] - r.head[j * 4 + i]) * M.positions[v * 3 + j], r.jaw[12 + i] - r.head[12 + i]))) / k] : []);
-        assert.ok(Math.max(...off) > 6 && Math.max(...off) < 34 && Math.min(...off) < 15, key + ': the beard moves ' + Math.min(...off).toFixed(1) + ' to ' + Math.max(...off).toFixed(1)); }
+        assert.ok(Math.max(...off) > 6 && Math.max(...off) < (F.WHO[key].beard?.braids ? 48 : 34) && Math.min(...off) < 15, key + ': the beard moves ' + Math.min(...off).toFixed(1) + ' to ' + Math.max(...off).toFixed(1)); }
 });
 
 test('a pose builds no shape: once a figure is made, it only moves', () => {
