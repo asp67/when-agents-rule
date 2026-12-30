@@ -3954,10 +3954,14 @@
             // soldier's shot and 'stone' for a tower's, and a tower shoots arrows as well.
             const by = kind === 'fireArrow' ? null : EngineRenderer.SHOTS[shooter?.type];
             // It leaves the bow and not the archer's middle, and climbs the higher the farther it has to go.
-            const lead = shooter ? Math.min(.8, dist * .3) / (dist || 1) : 0;
+            // A tower's leaves the opening of its gallery: the rules know one height for all towers,
+            // and in most of them that is inside the roof (build 1581).
+            const tower = kind === 'stone' && (this.buildings || []).find(b => b.type === 'tower' && b.x === from.x && b.z === from.z);
+            const gallery = tower && window.CardHouse ? CardHouse.gallery(tower.civilization, 'tower', tower.age) : null;
+            const lead = shooter ? Math.min(.8, dist * .3) / (dist || 1) : gallery ? Math.min(.4, gallery[1] * BSCALE / (Math.max(Math.abs(to.x - from.x), Math.abs(to.z - from.z)) || 1)) : 0;   // a gallery is square
             Object.assign(p, {
                 active: true, wait: 0, round: false, t: 0, dur: Math.max(0.16, dist / 42),
-                sx: from.x + (to.x - from.x) * lead, sy: shooter?._engine?.figure ? 1.15 : from.y, sz: from.z + (to.z - from.z) * lead, tx: to.x, ty: to.y, tz: to.z,
+                sx: from.x + (to.x - from.x) * lead, sy: shooter?._engine?.figure ? 1.15 : gallery ? gallery[0] * BSCALE : from.y, sz: from.z + (to.z - from.z) * lead, tx: to.x, ty: to.y, tz: to.z,
                 arc: Math.max(.35, Math.min(3, dist * .15)), what: by || 'arrow', trail: 0,
                 tint: this.WHITE, scale: 1,
                 fire: kind === 'fireArrow'   // Fire Arrows: a flame rides the tip

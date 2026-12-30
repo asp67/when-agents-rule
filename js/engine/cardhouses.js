@@ -125,6 +125,8 @@
         // A window's dark opening: a batch of its own, lit from inside by night.
         K.pane = (at, x, y, w, h, z, round = 0) => { const line = round ? K.arched(round, 4) : K.rect; K.face(line.map(([u, v]) => at(x + (u - .5) * w, y + (1 - v) * h, z)).reverse(), null, null, null, K.glass); };
         // Where a lamp hangs from the end of the Bronze Age on: side -1 or 1, the middle of its foot, the wall behind it.
+        // Where the arrows leave a tower: a height at which its gallery is open, and how far that opening is from its middle.
+        K.shot = (y, out = 90) => { K.gallery = [y * f / UNIT, out * f / UNIT]; };
         K.lamps = {}; K.lamp = (side, x, y, z) => { K.lamps[side] = { x: x * f / UNIT, y: y * f / UNIT, z: z * f / UNIT }; };
         // A fire that burns, on coals heaped r wide: js/engine/fx.js draws its flame, size times as large as a hearth's.
         K.fires = []; K.fire = (x, y, z, size = 1, r = 16) => { K.fires.push([x * f / UNIT, (y - r * .2) * f / UNIT, z * f / UNIT, size]); if (!plain) for (let i = 0; i < 7; i++) { const a = i * 2.399, d = i ? r * .56 : 0; K.rock(x + Math.sin(a) * d, y - (i ? 3 : 1), z + Math.cos(a) * d, r * .36, r * .34, r * .3, a, 'coal'); } };
@@ -197,9 +199,10 @@
 
     H.DESIGNS = {}; H.PROPS = {}; H.YARDS = {}; H.made = new Map(); const design = key => H.DESIGNS[key] || H.PROPS[key];
     // people/type/age -> what is built for it: { solid, glass }, each once and for all.
-    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); apart(K); if (K.lamps[1] && !K.lamps[-1]) K.lamps = { '-1': K.lamps[1] }; /* the game asks for the left one, and for a second only at a town center */ H.made.set(key, { lamps: K.lamps, fires: K.fires, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
+    H.get = key => { if (!H.made.has(key)) { const d = design(key), K = H.kit(key.split('/')[0], d.f); d.build(K); apart(K); if (K.lamps[1] && !K.lamps[-1]) K.lamps = { '-1': K.lamps[1] }; /* the game asks for the left one, and for a second only at a town center */ H.made.set(key, { lamps: K.lamps, fires: K.fires, gallery: K.gallery || null, solid: { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }, glass: { positions: K.glass.P, normals: K.glass.N, uvs: K.glass.U, indices: K.glass.I } }); } return H.made.get(key); };
     H.shade = key => { const m = H.get(key); if (!m.shade) { const d = design(key), K = H.kit(key.split('/')[0], d.f, true); d.build(K); m.shade = { positions: K.P, normals: K.N, uvs: K.U, indices: K.I }; } return m.shade; };
     if (window.EngineMesh) { window.EngineMesh.cardHouse = key => H.get(key).solid; window.EngineMesh.cardGlass = key => H.get(key).glass; window.EngineMesh.cardShade = H.shade; }
+    H.gallery = (people, type, age) => !H.off && H.has(people, type, age) ? H.get(people + '/' + type + '/' + age).gallery : null;
     H.has = (people, type, age) => !!H.DESIGNS[people + '/' + type + '/' + age];
     // The parts of such a building, as EngineBuildings.parts gives them.
     H.parts = (people, type, age) => { const key = people + '/' + type + '/' + age, d = H.DESIGNS[key], m = window.M3D.identity(), out = [{ kind: 'cardHouse', args: [key], tex: 'house:' + people, m, blend: false, team: true, tint: null, visualOnly: false, lamps: H.get(key).lamps, fires: H.get(key).fires, cast: { kind: 'cardShade', args: [key], m }, key: 'cardHouse:' + key }];

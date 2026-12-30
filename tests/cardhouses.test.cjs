@@ -43,6 +43,30 @@ test('no part of a sheet lies on another, and every part lies on it', () => {
         for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const [a, [x, y, w, t]] = all[i], [b, [u, v, s, q]] = all[j]; assert.ok(x >= u + s || u >= x + w || y >= v + q || v >= y + t, a + ' lies on ' + b); } }
 });
 
+// Build 1581 (asp67: "Did the towers shrink in height?"): drawn after the cards, a tower of the Iron Age had lost a quarter of its
+// height while the barracks grew, and stood lower than they did. And no soldier at its foot may stand in its wall.
+test('a tower looks out over the barracks of its age, and its walls end before the ring that keeps units off', () => {
+    const peak = key => extent(H.get(key).solid.positions, 1)[1], ring = +read('js/game.js').match(/UNIT_BUILDING_CLEARANCE\(\) \{ return ([\d.]+)/)[1], scale = +read('js/engine/gamerenderer.js').match(/BSCALE = ([\d.]+)/)[1];
+    for (const p of PEOPLES) for (const age of AGES) {
+        const tower = peak(p + '/tower/' + age), least = { stone: 6.2, neolithic: 5.3, bronze: 7.3, iron: 9 }[age]; assert.ok(tower > least && tower < least * 1.2, p + ' ' + age + ': ' + tower);
+        if (age === 'iron') assert.ok(tower > peak(p + '/barracks/iron') * 1.15, p + ': ' + tower + ' beside ' + peak(p + '/barracks/iron'));
+        const P = H.get(p + '/tower/' + age).solid.positions; let far = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] * scale < 2) far = Math.max(far, Math.hypot(P[i], P[i + 2]) * scale); assert.ok(far < ring - .5, p + ' ' + age + ' reaches ' + far);
+    }
+});
+
+// The rules let every tower shoot from one height, 4.6, which is inside the roof of most towers of stone.
+test('the arrows of a tower leave through its open gallery', () => {
+    let through = 0, all = 0; const B = .78, G = Math.PI / 6;
+    for (const p of PEOPLES) for (const age of AGES) {
+        const g = H.gallery(p, 'tower', age), { positions: P, indices: I } = H.get(p + '/tower/' + age).solid, T = []; assert.ok(g && g[0] > 4 && g[1] > 1.5, p + ' ' + age);
+        for (let i = 0; i < I.length; i += 3) { const t = [0, 1, 2].map(k => [0, 1, 2].map(c => P[I[i + k] * 3 + c] * B)); if (Math.max(t[0][1], t[1][1], t[2][1]) > 3) T.push(t); }
+        const hit = (a, d) => T.some(([q, r, s]) => { const e = r.map((v, i) => v - q[i]), f = s.map((v, i) => v - q[i]), x = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], h = x(d, f), k = dot(e, h); if (Math.abs(k) < 1e-9) return false; const w = a.map((v, i) => v - q[i]), u = dot(w, h) / k, c = x(w, e), v = dot(d, c) / k, z = dot(f, c) / k; return u >= 0 && v >= 0 && u + v <= 1 && z > 0 && z <= 1; });
+        for (let i = 0; i < 12; i++) { const a = (i + .3) * G, D = 12, lead = Math.min(.4 * D, g[1] * B / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))), at = k => { const r = lead + (D - lead) * k; return [Math.cos(a) * r, g[0] * B * (1 - k) + k + 4 * k * (1 - k) * 1.8, Math.sin(a) * r]; };
+            all++; for (let j = 0; j < 6; j++) { const q = at(j / 18), r = at((j + 1) / 18); if (hit(q, r.map((v, c) => v - q[c]))) { through++; break; } } }
+    }
+    assert.ok(through <= all * .02, through + ' of ' + all); assert.equal(H.gallery('roman', 'house', 'iron'), null); assert.equal(H.gallery('nobody', 'tower', 'iron'), null);
+});
+
 test('every design is a sound shape, on its plot, and its shadow is a plain one', () => {
     for (const key of KEYS) {
         const m = H.get(key), s = H.shade(key), type = key.split('/')[1];

@@ -81,3 +81,13 @@ test('a scout and an army sent at a Wonder strike only who attacks them', () => 
         me._standingOrder = { ...order, threats: [far, near] }; assert.equal(strike(), near);
     }
 });
+
+// asp67, build 1581: "take care that the exclusion zone does not prevent melee attacks".
+test('a soldier with a sword reaches a tower from outside the ring that keeps units off buildings, from every side', () => {
+    for (let i = 0; i < 8; i++) {
+        const h = setup(), a = i * Math.PI / 4 + .2, me = h.add('me', 'a', Math.cos(a) * 20, Math.sin(a) * 20), tower = { id: 'tower', owner: 'b', type: 'tower', x: 0, z: 0, health: 600, maxHealth: 600 };
+        const ring = h.g.constructor.UNIT_BUILDING_CLEARANCE; assert.ok(h.g.attackRangeAgainst(me, tower) > ring, 'its reach goes beyond the ring');
+        after(me, tower); h.run(30000);
+        const d = Math.hypot(me.x, me.z); assert.ok(h.blows.length > 5 && h.blows.every(b => b === 'me>tower'), h.blows.length + ' blows'); assert.ok(d > ring && d < 5.01, 'it stands ' + d + ' from the middle');
+    }
+});

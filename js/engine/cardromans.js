@@ -134,8 +134,8 @@
     });
 
     // ROM-B07: it narrows as it rises; a wooden gallery under the roof, and a pennant.
-    add('roman/tower/iron', 1.28, K => {
-        const r = 67, top = 59, y1 = 192, at = (x, z) => [x, z], T = { in: r - top }, S = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([x, z]) => K.on([x * 66, 0, z * 66], [z, 0, -x]));
+    add('roman/tower/iron', 1.66, K => {
+        K.shot(234); const r = 67, top = 59, y1 = 192, at = (x, z) => [x, z], T = { in: r - top }, S = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([x, z]) => K.on([x * 66, 0, z * 66], [z, 0, -x]));
         K.walls(-77, 77, 0, 21, -77, 77, 'ashlar'); K.top(-77, 77, 21, -77, 77, 'top'); K.walls(-r - 1, r + 1, 21, 50, -r - 1, r + 1, 'band'); K.walls(-r, r, 50, y1, -r, r, 'plaster', T);
         for (const x of [-1, 1]) for (const z of [-1, 1]) { K.block(x > 0 ? 45 : -73, x > 0 ? 73 : -45, 21, 36, z > 0 ? 45 : -73, z > 0 ? 73 : -45, ['base0', 'base1', 'base2']); K.quoins(x * (r + 1), z * (r + 1), x, z, 50, 172, { h: 14, a: 23, b: 15, lean: 6.6 }); }
         // the gallery
@@ -224,7 +224,7 @@
     add('roman/house/stone', 1, K => { Y.tipi(K, { low: ['hide2', 'hide2', 'hide3', 'hide2', 'hide1', 'hide3', 'hide2', 'hide3', 'hide2', 'hide3'], high: ['hide0', 'hide2', 'hide3', 'hide0', 'hide1', 'hide2', 'hide0', 'hide2', 'hide1', 'hide1'], flaps: [[.4, .3, .62, 'hide0']] }); });
     add('roman/town_center/stone', 1.95, K => { Y.tipi(K, { R: 132, r: 25, h: 172, dw: 29, dh: 72, tops: 7, flaps: [[.9, .26, .6, 'hide0'], [8.8, .2, .6, 'hide0'], [4, .25, .6, 'hide0']] }); K.log([104, 0, 98], [104, 150, 98], 6.4, 5.8, { ends: false }); K.log([76, 132, 100], [132, 138, 100], 5, 4.6); K.rope([104, 134, 99], [0, 1, 0], 7, 12, { t: 3 }); K.ball(104, 160, 98, 8, 'tip'); K.rope([104, 150, 98], [0, 1, 0], 6, 7, { t: 2.4 }); K.cut(K.on([0, 0, 106], [1, 0, 0]), 104, 70, 42, 62, 0, 1.6, 'rag', { two: true }); });
     add('roman/barracks/stone', 1.6, K => { Y.tent(K, { flaps: [[0, .46, .42, 1, 'hide0'], [.5, .82, .4, 1, 'fur']] }); Y.stakes(K, [120, 92], [120, -40], 5, 40, 11.5); Y.spears(K, [[-112, 74, 104], [-122, 48, 118], [-110, 24, 108]]); });
-    add('roman/tower/stone', 1.25, K => { Y.tower(K); });
+    add('roman/tower/stone', 1.42, K => { Y.tower(K); });
     add('roman/farm/stone', 1.28, K => { K.furrows(143, 5, 26); for (const [x, z, s] of [[-118, 60, 1], [-60, 118, .8], [52, 96, .9], [116, 118, 1.5], [88, -40, 1.1], [-88, -96, 1.1], [4, -20, .8]]) K.rock(x, 12, z, 10 * s, 14 * s, 9 * s, x); });
     // ROM-A, the Neolithic: wattle, logs and thatch.
     const cloth = (K, at, x, y, w, h, z) => { K.plate(at, x, y, w, h, z, 1.5, 'cloth', [[0, 0], [1, 0], [1, .9], [.5, 1], [0, .9]]); K.log(at(x - w * .62, y + h, z + 2), at(x + w * .62, y + h, z + 2), 2.8, 2.8); };
@@ -281,8 +281,8 @@
     add('roman/barracks/bronze', 1.5, K => {
         const w = 92, d = 118, eave = 128, F = K.on([0, 0, d + 14], [1, 0, 0]); hall(K, { w, d, eave, top: 188, studs: true, back: 6, post: 14 }); for (const s of [-1, 1]) { const W = K.on([s * w, 0, 0], [0, 0, -s]); for (const z of [62, 0, -62]) { slitR(K, W, -s * (z + 28), 66, .4, 19, 40); } for (const z of [62, 0, -62, -d + 8]) { K.beam([s * (w + 2), 30, z], [s * (w + 2), eave - 6, z], 12, 9, 'post', { ends: false }); block(K, s * (w + 3), z, 13, 17, 36); } K.banner(F, s * (w - 11), 52, 34, 62, 2, 'cloth', { v: .9 }); K.beam([s * 12, eave + 8, d + 3], [s * 40, eave + 26, d + 3], 7, 8, 'beam0', { ends: false }); }
         straw(K, -26, 12, d - 28, 1.05); for (const [x, z, a] of [[22, d - 20, .2], [48, d - 6, .12]]) bare(K, (u, v, t) => K.on([x, 37, z], [1, 0, -a])(u, v, t - v * .25), 24, 5, 'shield2'); K.lamp(-1, -w + 36, 84, d - 6); K.lamp(1, w - 36, 84, d - 6); });
-    add('roman/tower/bronze', 1.3, K => {
-        const r = 70, t = 52, y1 = 104, S = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([x, z]) => K.on([x * 58, 0, z * 58], [z, 0, -x])); K.walls(-r - 4, r + 4, 0, 20, -r - 4, r + 4, 'ashlar'); K.top(-r - 4, r + 4, 20, -r - 4, r + 4, 'top'); K.walls(-r + 2, r - 2, 20, 42, -r + 2, r - 2, 'band', { in: 5 }); K.walls(-r + 7, r - 7, 42, y1, -r + 7, r - 7, 'plaster', { in: 13 }); K.top(-t, t, y1, -t, t, 'top');
+    add('roman/tower/bronze', 1.39, K => {
+        K.shot(203); const r = 70, t = 52, y1 = 104, S = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([x, z]) => K.on([x * 58, 0, z * 58], [z, 0, -x])); K.walls(-r - 4, r + 4, 0, 20, -r - 4, r + 4, 'ashlar'); K.top(-r - 4, r + 4, 20, -r - 4, r + 4, 'top'); K.walls(-r + 2, r - 2, 20, 42, -r + 2, r - 2, 'band', { in: 5 }); K.walls(-r + 7, r - 7, 42, y1, -r + 7, r - 7, 'plaster', { in: 13 }); K.top(-t, t, y1, -t, t, 'top');
         for (const x of [-1, 1]) for (const z of [-1, 1]) { K.block(x > 0 ? 44 : -80, x > 0 ? 80 : -44, 0, 23, z > 0 ? 44 : -80, z > 0 ? 80 : -44, ['base0', 'base1', 'base2']); for (let i = 0; i < 4; i++) { const o = 76 - i * 4.4, a = 31 - i * .8, y = 23 + i * 17; K.block(x > 0 ? o - a : -o, x > 0 ? o : a - o, y, y + 17, z > 0 ? o - a : -o, z > 0 ? o : a - o, S5.concat('base1'), { top: i === 3 ? 'top' : false, in: 1.4 }); } K.beam([x * 48, 88, z * 48], [x * 48, 226, z * 48], 17, 17, 'post', { ends: false }); }
         for (const f of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const A = K.on([f[0] * 55, 0, f[1] * 55], [f[1], 0, -f[0]]); for (const y of [142, 178]) K.beam(A(-65, y, 3), A(65, y, 3), 9, 12, 'beam1'); for (const s of [-1, 1]) { K.beam(A(s * 4, 148, 0), A(s * 38, 172, 0), 5, 7, 'beam0', { ends: false }); K.beam(A(s * 38, 148, -1), A(s * 4, 172, -1), 5, 7, 'beam0', { ends: false }); K.beam(A(s * 40, 112, -4), A(s * 16, 136, -4), 7, 8, 'beam0', { ends: false }); K.beam(A(s * 40, 200, -4), A(s * 18, 222, -4), 7, 8, 'beam0', { ends: false }); } K.beam(A(-60, 224, -5), A(60, 224, -5), 11, 11, 'beam1', { ends: false }); }
         K.top(-54, 54, 146, -54, 54, 'beam1'); K.under(-54, 54, 138, -54, 54, 'fascia'); 

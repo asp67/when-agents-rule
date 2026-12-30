@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1581: the towers stand tall again (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** asp67: "Did the towers shrink in height?" They had. Drawn after their cards (builds 1547 to 1562), the towers of the Iron Age had lost a quarter of their height (roof 8.9 to 6.7 model units, the mean of the seven peoples), while the barracks beside them had grown by a quarter: a tower stood lower than a barracks. Those of the Stone Age had lost 12 %, those of the Bronze Age 7 %.
+
+- **Every tower is larger, in all directions, so that it keeps the shape of its card:** the Iron Age by 30 %, the Stone Age by 14 %, the Bronze Age by 4 to 7 %. The Neolithic towers and the Maya's of the Bronze Age had lost nothing and stay as they were. The mean roof is at 6.3, 5.7, 7.4 and 8.7 now; before the cards it was at 6.3, 5.7, 7.4 and 8.9.
+- **Melee is as before.** A soldier strikes a tower from 4.8 to 5.0 from its middle; the ring that keeps units off a building ends at 4.5 and does not hold for the building a unit attacks. The widest tower reaches 3.9 at a soldier's height. Checked in the rules with every melee unit of all seven peoples, 696 soldiers from all sides, on open ground and with a house on each of the eight sides of the tower: all of them struck it.
+- **A tower's arrows leave through its gallery.** They were drawn from one height for all towers, the middle of the building at 4.6: in the towers of the Bronze and Iron Age that is inside the roof in most cases. Each arrow starts at the edge of the open gallery of its own tower now. Of 2,016 flights tried on the larger towers, 13 touch the building; from the old point it was 1,138.
+- **Tests:** a tower of the Iron Age is higher than the barracks of its people by 15 % at least, no tower comes near the ring, a swordsman reaches a tower from every side, and the arrows leave through the gallery.
+
 ## Build 1580: a standing camera stands still (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

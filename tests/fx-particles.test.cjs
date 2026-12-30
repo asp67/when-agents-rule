@@ -212,6 +212,19 @@ test('a shot goes with its nose along its way, up and down again; a tower shoots
     const units = read('js/units.js') + read('js/civilizations.js'); for (const t of Object.keys(R.SHOTS)) assert.ok(units.includes("id: '" + t + "'"), t);
 });
 
+// Build 1581: what is told of a tower's shot is one height for all towers; it is drawn from the gallery of the tower that stands there.
+test('a tower\'s arrow starts at the edge of its own gallery, towards the target; any other shot as before', () => {
+    const r = read('js/engine/gamerenderer.js'), i = r.indexOf('spawnProjectile(from, to, kind, shooter, timing) {'), end = r.includes('\r\n') ? '\r\n        }\r\n' : '\n        }\n';
+    const scope = { Math, BSCALE: .78, CardHouse: { gallery: (civ, type, age) => civ === 'roman' && type === 'tower' && age === 'iron' ? [7, 2] : null } }; scope.window = scope; vm.createContext(scope);
+    vm.runInContext('class EngineRenderer { ' + r.slice(i, r.indexOf(end, i)) + ' } } EngineRenderer.SHOTS = {}; this.R = EngineRenderer;', scope);
+    const shot = (buildings, kind = 'stone', to = { x: 10, y: 1, z: 30 }) => { const g = Object.assign(new scope.R(), { _projectiles: [], buildings, WHITE: [1, 1, 1] }); g.spawnProjectile({ x: 10, y: 4.6, z: 20 }, to, kind); return g._projectiles[0]; };
+    const T = (o = {}) => ({ type: 'tower', civilization: 'roman', age: 'iron', x: 10, z: 20, ...o });
+    let p = shot([{ type: 'house', x: 10, z: 20 }, T({ x: 40 }), T()]); assert.ok(Math.abs(p.sy - 7 * .78) < 1e-9 && Math.abs(p.sz - 20 - 2 * .78) < 1e-9 && p.sx === 10, [p.sx, p.sy, p.sz].join());
+    p = shot([T()], 'stone', { x: 18, y: 1, z: 28 }); assert.ok(Math.abs(p.sx - 10 - 2 * .78) < 1e-9 && Math.abs(p.sz - 20 - 2 * .78) < 1e-9, 'at the corner of a square gallery');
+    p = shot([T()], 'stone', { x: 10, y: 1, z: 22 }); assert.ok(Math.abs(p.sz - 20.8) < 1e-9, 'never past somebody at its foot: ' + p.sz);
+    for (const q of [shot([]), shot(undefined), shot([T({ civilization: 'greek' })]), shot([T()], 'arrow')]) assert.deepEqual([q.sx, q.sy, q.sz], [10, 4.6, 20]);
+});
+
 // ---- what a unit raises and carries (build 1207) ----------------------------------------
 const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const walk = (F, type, opts, steps = 80, step = 0.2) => {
