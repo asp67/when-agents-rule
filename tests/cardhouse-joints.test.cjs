@@ -38,3 +38,16 @@ test('no ground shows between the shingles and tiles of a roof', () => {
             let roof = 0, hole = 0; for (let o = 0; o < N * N; o++) { if (cover[o]) roof++; if (under[o] > -90 && under[o] > front[o] + .25) hole++; } if (roof > 4000) assert.ok(hole < roof * .008, key + ': ' + hole + ' holes in ' + roof + ' points of shingle'); } }
     assert.ok(roofs >= 40, 'roofs of shingle: ' + roofs);
 });
+
+// Only the outer side of a face is drawn. asp67 saw it on 30 December 2026 on the smoke hole of a Persian hut: its ring of rope
+// had no inner side, so the ground showed through it, and so it was with every empty basket.
+test('a ring of rope and an empty basket have an inner side, too', () => {
+    const R = 24, N = 300; let looked = 0;
+    for (const key of KEYS.filter(k => /(town_center|house|academy|archery_range|barracks|stable)\//.test(k))) { const g = H.get(key).solid, T = Array.from({ length: g.indices.length / 3 }, (_, t) => ({ p: corners(g, t), n: painting(key, g, t) })); if (!T.some(t => t.n === 'rope' || t.n === 'wattle')) continue; looked++;
+        for (const [yaw, pitch] of [[.5, .14], [2.1, .42], [3.9, .75], [5.6, .75]]) { const [ca, sa, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)], X = [ca, 0, -sa], Y = [-sa * sp, cp, -ca * sp], D = [sa * cp, sp, ca * cp], front = new Float32Array(N * N).fill(-99), under = new Float32Array(N * N).fill(-99), who = new Array(N * N);
+            for (const { p, n } of T) { const P = p.map(q => [dot(q, X) * R + N / 2, N * .72 - dot(q, Y) * R, dot(q, D)]), A = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]); if (Math.abs(A) < 1e-6) continue; const Z = A < 0 ? front : under, lo = k => Math.max(0, Math.floor(Math.min(P[0][k], P[1][k], P[2][k]))), hi = k => Math.min(N - 1, Math.ceil(Math.max(P[0][k], P[1][k], P[2][k])));
+                for (let j = lo(1); j <= hi(1); j++) for (let i = lo(0); i <= hi(0); i++) { const u = ((P[1][0] - i) * (P[2][1] - j) - (P[2][0] - i) * (P[1][1] - j)) / A, v = ((P[2][0] - i) * (P[0][1] - j) - (P[0][0] - i) * (P[2][1] - j)) / A, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue; const z = u * P[0][2] + v * P[1][2] + w * P[2][2], o = j * N + i; if (z > Z[o]) { Z[o] = z; if (A > 0) who[o] = n; } } }
+            const seen = {}; for (let o = 0; o < N * N; o++) if (under[o] > front[o] + .3 && under[o] > -90) seen[who[o]] = (seen[who[o]] || 0) + 1;
+            for (const [n, most] of [['rope', .16], ['wattle', .1]]) assert.ok((seen[n] || 0) / R / R < most, key + ': one looks through ' + ((seen[n] || 0) / R / R).toFixed(2) + ' square units of ' + n + ' from ' + yaw + '/' + pitch); } }
+    assert.ok(looked >= 20, 'buildings with rope or wattle: ' + looked);
+});

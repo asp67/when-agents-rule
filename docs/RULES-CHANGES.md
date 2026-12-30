@@ -6,6 +6,22 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1574: rope rings and baskets have an inner side (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+Reported by asp67 on the Persians' Town Center of the Neolithic Age: the ring of rope round the smoke hole had no
+texture inside and one looked through it to the ground. Only the outer side of a face is drawn, and the ring was made
+of outer sides alone.
+
+- The smoke holes of all peoples' round Town Centers have a rope over the rim and down the inner side, and the dark lies at
+  the foot of the ring instead of level with its rim.
+- The same gap was on every tent of the Stone Age, Town Center and house, where the poles come out, and it is closed there.
+- Empty baskets have a woven inside and a floor.
+- Two quivers of the Mayas' Bronze Age archery range hung in the air beside the platform and stand on the ground now.
+- A new test looks into rings and baskets from four sides and fails on the old shapes. 24 to 78 triangles more for each of
+  the 30 designs touched, of 221.
+
 ## Build 1573: savanna on the desert map (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** Looks only: nobody hides in the tall straw, nobody walks slower in it, and no model is told of it. Every tree stands where it stood and holds the wood it held.
