@@ -135,6 +135,7 @@
     const find = `
         varying vec4 vPhotoA, vPhotoB, vPhotoC, vPhotoD; varying vec2 vPhotoE; varying vec3 vPhotoMix;
         uniform sampler2D uPhotoShape;
+        uniform float uBehind;               // how much farther off it counts than it is
         // xy: that point; z: how far along the line.
         vec3 found(vec4 at, vec2 more) {
             vec2 go = vec2(at.w, more.x); float t = 0.0;
@@ -239,7 +240,7 @@
             float cover = t.a;
             if (cover < 0.3) discard;
             // Where the leaf is, not the hull: two crowns grown into each other meet leaf by leaf.
-            float deep = vDepth*(1.0 + dot(vec3(pa.z,pb.z,pc.z),mixed)*vPlace.x);
+            float deep = vDepth*(1.0 + dot(vec3(pa.z,pb.z,pc.z),mixed)*vPlace.x) + uBehind;
             gl_FragDepth = clamp(0.5 - 0.5*vPlace.y + 0.5*vPlace.z/deep, 0.0, 1.0);
             vec4 shape = (sa*mixed.x*ta.a + sb*mixed.y*tb.a + sc*mixed.z*tc.a)/cover;
             vec2 bent = shape.rg*2.0 - 1.0;
@@ -374,6 +375,7 @@
         };
         // Each owner has a sheet of its own; the programs are the same (the bushes', build 1572).
         const owner = () => { const self = {
+            behind: 0,                       // units; for what hangs on it and is drawn itself (a bush's berries)
             prog, shadow, barrel, sheet: null,
             drop() { if (self.sheet) { gl.deleteTexture(self.sheet.colour); gl.deleteTexture(self.sheet.shape); self.sheet = null; } },
             take(key, kinds, partsOf, tile = TILE) {
@@ -442,7 +444,7 @@
             // What both programs are told of the sheet.
             bind(program) {
                 const U = program.uniforms, s = self.sheet;
-                gl.uniform4fv(U.uHull, s.hull); gl.uniform4fv(U.uSlot, s.slots); gl.uniform2fv(U.uSheet, s.scale);
+                gl.uniform4fv(U.uHull, s.hull); gl.uniform4fv(U.uSlot, s.slots); gl.uniform2fv(U.uSheet, s.scale); gl.uniform1f(U.uBehind, self.behind);
                 { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, s.shape); gl.uniform1i(U.uPhotoShape, 8); }
                 gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.colour); gl.uniform1i(U.uTex, 0);
             },

@@ -638,6 +638,7 @@
             // draws every tree itself, to compare.
             this._photos = src.photos ? EngineTreePhotos.create(this.gl, src.prefix) : null;
             this._bushPhotos = this._photos && this._photos.another ? this._photos.another() : null;   // a small sheet of their own (build 1572)
+            if (this._bushPhotos) this._bushPhotos.behind = EngineRenderer.BUSH_PHOTO_BEHIND;
             this._photoPool = null;
             // Without the short programs everything is drawn with the long one; plainGround = false does so to compare.
             this._plainProgs = null;
@@ -2104,7 +2105,7 @@
         // themselves: a cluster goes when it is picked. Eight clusters of five on the outside of
         // its heaps of leaves; from afar (the trunks' TRUNK_NEAR) a cluster is one berry.
         _berryShrub(res, i, rot, e, add, TRS) {
-            const q = k => ((i * 61 + k * 37) % 100) / 100, size = EngineRenderer.BERRY_SHRUB_SIZE * (0.92 + q(1) * 0.18), v = EngineTreePhotos.VARIANTS[i & 1];
+            const q = k => ((i * 61 + k * 37) % 100) / 100, size = EngineRenderer.BERRY_SHRUB_SIZE * (0.92 + q(1) * 0.18), v = EngineTreePhotos.VARIANTS[i & 1], B = EngineRenderer.BERRY_SIZE;
             add('disc', [1.7, 14], 'shadow', TRS(res.x, 0.05, res.z, 0.7, 1, 0.7), true);
             this._bushes([{ kind: 'berry', v: i, x: res.x, z: res.z, size, rot }], e);
             const c = Math.cos(rot), s = Math.sin(rot), turn = ([x, y, z]) => [c * x + s * z, y, c * z - s * x];
@@ -2114,11 +2115,11 @@
                 // Picked a cluster at a time as the bush is used up (b1344): the last first.
                 const stages = [0, EngineRenderer.BERRY_CLUSTERS - k];
                 for (let b = 0; b < 5; b++) {
-                    const a = k * 1.3 + b * 1.571, o = b ? 0.115 : 0.02, r = 0.076 + q(k * 3 + b + 20) * 0.022, x = Math.cos(a) * o, y = Math.sin(a) * o;
+                    const a = k * 1.3 + b * 1.571, o = (b ? 0.115 : 0.02) * B, r = (0.076 + q(k * 3 + b + 20) * 0.022) * B, x = Math.cos(a) * o, y = Math.sin(a) * o;
                     const en = add('sphere', [1, 8, 6], 'berry', TRS(...at.map((p, n) => p + side[n] * x + up[n] * y), r, r, r, rot + k));
                     en.stages = stages;
                     en.noCast = b > 0;
-                    en.far = b ? null : { kind: 'sphere', args: [1, 4, 2], model: TRS(...at, 0.21, 0.19, 0.21, rot + k) };
+                    en.far = b ? null : { kind: 'sphere', args: [1, 4, 2], model: TRS(...at, 0.21 * B, 0.19 * B, 0.21 * B, rot + k) };
                 }
             });
         }
@@ -2651,9 +2652,10 @@
         }
 
         // A chunk's photographs into the frame, or itself where the camera is close enough and its
-        // own trees and bushes are built (a chunk a frame: build). { closing, near, built }.
+        // own trees and bushes are built (a chunk a frame: build; but one right before the camera at
+        // once, or a cut to a close picture shows a blur for as long as the others take). { near, built }.
         _pushPhotos(c, zoom, build, dl) {
-            const closing = this._woodNear(c, zoom), wanted = closing > 0.7 && !c.near && !!build;
+            const closing = this._woodNear(c, zoom), wanted = !c.near && (closing > 3 || (closing > 0.7 && !!build));
             if (wanted) this._buildResourceChunk(c, true);
             const near = closing >= 1 && !!c.near;
             if (!near) {
@@ -6319,6 +6321,9 @@
     EngineRenderer.BUSH_PHOTO_LIGHT = { wild: .9, under: .9, berry: .86 };
     // As wide as the berry bush was before (asp67 had that one made smaller, build 1335).
     EngineRenderer.BERRY_SHRUB_SIZE = .82;
+    EngineRenderer.BERRY_SIZE = .8;
+    // A photograph knows its depth roughly, and swallowed some of the berries hanging on it.
+    EngineRenderer.BUSH_PHOTO_BEHIND = .1;
     // A slow field over the map, 0 to 1, the same for the same place: value noise on a
     // lattice of 70 units, so a stand of one kind is a few dozen trees across.
     // The desert's stones: rust and sand, for its single pebbles and its beds of them.

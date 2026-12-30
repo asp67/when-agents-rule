@@ -129,3 +129,12 @@ test('all photographs of a sheet are one draw, sent again only when something ha
     const now = frame(chunks); assert.equal(now.find(p => p.sheet === 0 && !p.ghost).buf.instances, 10); assert.equal(now.find(p => p.sheet === 1 && !p.ghost).buf.instances, 5);
     assert.equal(frame([]).length, 0);
 });
+
+test('a block right before the camera is built at once, any other when its turn comes', () => {
+    const { R } = load(), P = R.prototype;
+    const push = (closing, build) => { const built = [], r = Object.assign(Object.create(P), { _woodNear: () => closing, _buildResourceChunk: c => { built.push(c); c.near = []; } }), dl = {};
+        const got = r._pushPhotos({ photos: ['photograph'] }, 1, build, dl); return [built.length, got.near, (dl.photos || []).length].join(); };
+    assert.equal(push(4, 0), '1,true,0', 'a cut to a close picture: the bush itself in the first frame');
+    assert.equal(push(2, 0), '0,false,1', 'near, but not its turn: its photograph until then');
+    assert.equal(push(2, 1), '1,true,0'); assert.equal(push(.8, 1), '1,false,1', 'on the way in: built ahead'); assert.equal(push(.5, 1), '0,false,1');
+});
