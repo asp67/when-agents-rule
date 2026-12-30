@@ -22,10 +22,23 @@ def hemapron_p(pos,g,q,p):
     x,y=pos[...,0],pos[...,1]; back=hemin('p.engineer:B',-40,74,42,84)(pos,g,q,p); return mixof(step(-np.abs(x),-58,-56)*(pos[...,2]>0),back,take('p.engineer:F',x*1.05,ip(y,[43.5,80],[42,98])))
 def hemscales(pos,g,q,p): y=pos[...,1]; c=scales(.62)(rounds(pos,70),y); return np.where((y<49)[...,None],gilt((y-43)/6,rounds(pos,70)),c)
 BR=lambda paint,k:(lambda pos,g,q,p:np.clip(paint(pos,g,q,p)*k,0,1))
+# A Persian's beard is rows of small tight curls. Cut whole from the card it was five of them across and two rows,
+# laid from ear to ear: tiles as big as his eyes (asp67, 30 December 2026). So it is put together from single curls
+# of the priest's and the warrior's card. Half a beard, from the middle of the chin (q 0) to the ear; the other half
+# is its mirror image (figurepeoples.js, 'rows'). The strip on the right is half his moustache, from the nose down to its tip.
+CURLS=[('p.priest:F',-17,171,8.6,9),('p.priest:F',3,169.5,8.6,8.6),('p.priest:F',22,172.5,8.4,8.8),('p.priest:F',-36,181.5,8.4,8.6),('p.warrior:F',-10,171.5,7.4,7.6),('p.warrior:F',6.5,170.5,7.8,7.6),('p.warrior:F',24,173,7.8,7.6)]
+def curlrows(cols,rows,pick=(3,1,4,0,6,2,5)):
+    def f_(pos,g,q,p):
+        c=np.clip((q-.02)/.80,0,1)*cols+.5; r=np.clip((p-.02)/.96,0,.9999)*rows; i,j=np.floor(c).astype(int),np.floor(r).astype(int); u,v=(c-i)*2-1,(r-j)*2-1; o=np.zeros(q.shape+(3,),np.float32); n=np.asarray(pick)[(i*3+j*5+i*j)%len(pick)]; m=np.where((i>0)&((i+j)%2>0),-1,1)
+        for k,(w,x,y,a,b) in enumerate(CURLS): o=np.where((n==k)[...,None],take(w,x+u*m*a,y-v*b),o)
+        round_=np.abs(u)**4+np.abs(v)**4; o=o*(1.12-.62*step(round_,.35,1.1)+.16*step(-v,0,1)*(round_<.8))[...,None]      # each a bead of its own: lit from above, dark where they meet
+        o=o*((1.12-.50*np.clip((q-.02)/.80,0,1)**2)*(1-.30*step(-p,-.16,0))*(1-.24*step(p,.72,1)))[...,None]                  # and the whole beard round: lightest over the chin, darker to the ears and under the moustache
+        s=np.clip((p-.03)/.94,0,1); return np.where((q>.848)[...,None],take('p.warrior:F',-9-19*s,202-1.5*s+3-7*np.clip((q-.875)/.11,0,1))*np.array([1.42,1.42,1.46],np.float32),o)
+    return f_
 OWN2.update({**BEARDED,'cap.felt':lambda pos,g,q,p:FELT(q*400,p*84),'cap.ribbed':ribbed(FELT,14),'cone.stripe':cone,'dome.iron':iron,'polos.gold':flutes(26),'polos.cream':flutes(24,False),'lid.gold':lid(26),'lid.cream':lid(24,False),
  'band.rosette':bandround(strip('p.crossbowman:B',0,24.5,229,262),490),'band.diamond':bandround(strip('p.archer:B',0,23.5,211,243),470),'band.griffin':bandround(strip('p.elite_archer:B',-40,40,243,277),480),'band.palmette':bandround(strip('p.priest:B',-36,36,237,268),432),
  'cheek.persian':cheekof('p.elite_archer',[209,214,222,232,245,259],[-12,-13,-13,-9,-2,0],[4,20,34,37,38,39]),'guard.scale':lambda pos,g,q,p:np.where((p>.88)[...,None],gilt((p-.88)/.12,q*190),scales(.62)(q*190,p*52)),
- 'hair.black':hairof('p.priest:B',70,180,236,1.),'curl.black':lock('p.priest:B',4,190,13),'mop.black':mopof('p.worker:B',168,44,70,isdark,1.),'beard.black':beardof('p.priest:F',46,190,150,14),
+ 'hair.black':hairof('p.priest:B',70,180,236,1.),'curl.black':lock('p.priest:B',4,190,13),'mop.black':mopof('p.worker:B',168,44,70,isdark,1.),'beard.black':curlrows(5.5,4),
  'tunic.persian':allround(PURPLE),'tunic.sling':strapped(allround(PURPLE),paint=LEATHERP),'vest.persian':BR(frontof('p.militia:B',0,46,104,160),1.12),'vest.lamellar':BR(frontof('p.crossbowman:B',-4,37,112,160,side=-1),1.12),'scale.bronze':BR(frontof('p.warrior:F',-2,36,106,150),1.1),'scale.persian':BR(frontof('p.champion:F',-2,46,126,163),1.2),
  'apron.persian':onfront(allround(PURPLE),'p.engineer:F',0,.98,(91,150),(121,166),53,(80,152)),'robe.persian':robe_p,
  'hem.diamond':hemin('p.worker:B',-70,48,43,82),'hem.flaps':hemin('p.militia:B',-66,66,39,88),'hem.lamellar':hemin('p.crossbowman:B',-70,-4,38,84),'hem.champion':hemin('p.champion:F',-66,-8,41,100),'hem.lames':hemin('p.elite_archer:F',-46,40,43,100),'hem.scales':hemscales,'hem.apron.persian':hemapron_p,

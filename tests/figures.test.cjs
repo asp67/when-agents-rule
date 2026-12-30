@@ -603,6 +603,17 @@ test('a full beard is closed over a calm mouth, opens with the jaw, and an arche
     for (const key of ['greek/elite_archer', 'persian/elite_archer', 'viking/elite_archer']) { const m = poseOf(key, 'attack', { strike: .9, ready: 1, mood: 1 }), way = M => Math.atan2(M[8], M[10]) * 180 / Math.PI; assert.ok(mesh(key).names.includes('scarf')); assert.ok(Math.abs(way(m.scarf) - way(m.head)) < 15, key + ': the scarf goes round with the head'); assert.ok(Math.abs(way(m.body)) > 60); }
 });
 
+// Laid once from ear to ear, the curls of a Persian's beard were as big as his eyes, and his moustache was a flat strip
+// (asp67, 30 December 2026). The painting is half a beard now, eleven small curls across with its mirror image.
+test('a Persian\'s beard is rows of small curls, and his moustache is thick but leaves the teeth free', () => {
+    const lip = key => { const parts = F.build(1, key), P = parts.find(g => g.name === 'tash').P, mid = P.filter(p => Math.abs(p[0]) > 5 && Math.abs(p[0]) < 16), z = mid.map(p => p[2]), y = mid.map(p => p[1]); return { thick: Math.max(...z) - Math.min(...z), low: Math.min(...y) }; };
+    const greek = lip('greek/worker'), people = KEYS.filter(k => k.startsWith('persian/') && F.WHO[k].beard); assert.equal(people.length, 12);
+    for (const key of people) for (const q of [1, .34]) {
+        const jaw = F.build(q, key).find(g => g.name === 'jaw'), at = x => jaw.T.filter((t, i) => Math.sign(Math.round(jaw.P[i][0])) === x).map(t => t[0].toFixed(3)).sort();
+        assert.deepEqual(at(-1), at(1), key + ': both halves of the beard show the same half of the painting'); assert.ok(Math.max(...jaw.T.map(t => t[0])) < .83, key + ': the strip beside the curls is his moustache');
+        if (q === 1) { const l = lip(key); assert.ok(l.thick > 1.7 * greek.thick, key + ': the moustache is ' + l.thick.toFixed(1) + ' thick'); assert.ok(greek.low - l.low < 1.5, key + ': it hangs ' + (greek.low - l.low).toFixed(1) + ' lower'); }
+    }
+});
 // Whether a man has a full beard was worked out from his whole shape, and a "no" was not remembered: 2.6 ms
 // for every shaven man in every frame, found by the frame cost and by nothing else.
 // One red corner on a dark beard is seen across the field: under soft caps the Persians' scarf came through. Measured

@@ -6,6 +6,18 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1576: small curls for Persian beards (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+asp67 found the Persians' beards flat beside those of Greeks and Vikings, and their pattern too large. The shape was the
+same; the painting was one cut from the card, laid from ear to ear: two rows of curls as big as his eyes, all equally bright.
+
+- The beard is put together from single curls of the priest's and the warrior's card now, eleven across and four rows,
+  lightest over the chin and darker towards the ears. The sheet holds one half, the other is its mirror image.
+- The moustache has strands of its own and is twice as thick. It is no taller, so the bared teeth still show in a fight.
+- 108 triangles more for a Persian seen close up, none from afar.
+
 ## Build 1575: one head size for everyone (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
