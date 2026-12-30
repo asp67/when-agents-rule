@@ -29,7 +29,7 @@
     // The band round the brow, on hair, cap or cloth. high: from its lower edge to its upper one.
     const brow = (k, chart, high, seat = 'auto', half, out = 70) => { const y = 228.5, R = [[0, -6], [.08, 0], [.5, 1.8], [.92, 0], [1, -6]];
         k.grid({ name: 'browband', chart, w: 420, h: 34, k: 1.1, cols: k.N(22, 12), v: [0, .08, .5, .92, 1], keep: true, closed: !half, flip: true, bone: 'head', gate: 'none', seat, shine: seat === 'own' ? 1 : .8, at: (u, j) => { const s = u * 2 - 1; return ringAt(out + R[j][1] - (half && Math.abs(s) > .99 ? 7 : 0), y + high * R[j][0], s * (half ? .52 : 1) * PI); } }); };
-    const disc = (k, high, out = 74) => { const c = ringAt(out, 228.5 + high * .62, 0), n = [0, .30, 1], e = [1, 0, 0], f = norm(cross(norm(n), e));
+    const disc = (k, high, out = 74) => { const c = ringAt(out - (k.near ? 1 : 2.5), 228.5 + high * .62, 0), n = [0, .30, 1], e = [1, 0, 0], f = norm(cross(norm(n), e));
         k.ball('disc', c, n, 14, { deep: .42, big: true, noocc: true }); k.tube('discrim', t => { const a = t * 2 * PI; return [0, 1, 2].map(i => c[i] + 15 * (e[i] * Math.sin(a) + f[i] * Math.cos(a))); }, 3.4, k.near ? 14 : 8, { m: 4, mid: [0, c[1], 40], closed: true, noocc: true }); };
     const feather = (k, chart, src, by = [0, 0, 0]) => { const n = k.near ? 6 : 3, A = add([22, 262, 18], by), Z = add([70, 317, -72], by), H = [2, 10, 14.5, 15, 13, 8, .8], at = t => key(H.map((h, i) => [i / 6, h]), t)[0];
         for (const back of [0, 1]) k.grid({ name: back ? 'quill' : 'feather', chart, w: 40, h: 110, k: 1, cols: 2, v: k.lin(n), keep: true, flip: !!back, bone: 'head', gate: 'none', seat: chart === 'feather' ? 'seat' : 'own', noocc: true, at: (u, j) => { const t = j / n, s = u * 2 - 1, p = [0, 1, 2].map(i => lerp(A[i], Z[i], t)); return [p[0] - 4 * (1 - s * s) * (back ? 1 : 0) - s * at(t) * .52, p[1] + 9 * Math.sin(t * PI) + s * at(t) * .74, p[2] + s * at(t) * .44]; }, uv: (u, j) => [u, j / n], src: (u, j) => src(j / n, (u * 2 - 1) * at(j / n)) }); };
@@ -37,7 +37,7 @@
     // Laurel: leaves in pairs, from the brow backwards on both sides.
     const wreath = (k, at, from, to, n, chart = 'leaf') => { const m = k.near ? n : Math.round(n * .55), len = k.near ? 25 : 38, w = k.near ? 7.6 : 9.5;
         for (const s of [-1, 1]) for (let i = 0; i < m; i++) { const a = lerp(from, to, i / (m - 1)) * D, p = at(a * s), q = at((a + .06) * s), t = norm(add(q, p, -1)), out = norm([p[0], 0, p[2] + 8]), up = cross(out, t);
-            for (const e of [-1, 1]) { const d = norm([0, 1, 2].map(j => t[j] + up[j] * .62 * e + out[j] * .16)), P = [p, [0, 1, 2].map(j => p[j] + d[j] * len * .45 + out[j] * 2.6), add(p, d, len)];
+            for (const e of [-1, 1]) { const d = norm([0, 1, 2].map(j => t[j] + up[j] * .62 * e + out[j] * .16)), P = [[0, 1, 2].map(j => p[j] - out[j] * (k.near ? 5 : 8)), [0, 1, 2].map(j => p[j] + d[j] * len * .45 + out[j] * 2.6), add(p, d, len)];
                 k.sweep('leaf' + s + e + i, P, [[.6, .5], [w, 2.8], [.4, .3]], { chart, w: 22, h: 40, k: 1.3, c: 4, c2: 4, keep: true, A: norm(cross(d, out)), bone: 'head', src: along('priest:L', [-7, 243], [18, 232], [[0, 1], [.35, 6.4], [.75, 5], [1, .6]]) }); } } };
     // The headcloth: two flaps beside the face and one broad cloth behind, wider towards the shoulders.
     const cloth = (k, chart, seat, o = {}) => { const X = t => lerp(69.6, 90, t ** 1.1), B = t => lerp(74.5, 93, t), low = [o.front || 180, o.back || 175], V = k.near ? [0, .2, .4, .6, .8, .94, 1, 1.01] : [0, .35, .7, 1, 1.01];
@@ -116,9 +116,9 @@
     // 2026: "engineers back asset slipped"). It ends below the helmet's guard and the headcloth.
     const beam = (k, w) => {
         // or right across his back, in two loops of rope
-        if (w.beam === 'across') { k.box('beam', [[-84, 148, -64], [84, 148, -64]], [[17, 14], [17, 14]], [0, 1, 0], { chart: 'beam', w: 110, h: 150, k: 1.1, bone: 'body', noocc: false, src: () => ['R', -15, 192] });
-            for (const s of [-1, 1]) k.box('binding' + s, [[44 * s, 148, -64], [54 * s, 148, -64]], [[19.5, 16.5], [19.5, 16.5]], [0, 1, 0], { chart: 'binding', borrow: s > 0, w: 80, h: 22, k: 1.2, bone: 'body', src: () => ['R', -15, 192] }); return; }
-        const a = w.cape ? [14, 45, -74] : [24, 50, -65], b = w.cape ? [-66, 159, -79] : [-53, 144, -70], d = norm(add(b, a, -1)), A = norm(cross(d, [0, 0, 1])), at = t => a.map((x, i) => lerp(x, b[i], t));
+        if (w.beam === 'across') { k.box('beam', [[-84, 148, -59], [84, 148, -59]], [[17, 14], [17, 14]], [0, 1, 0], { chart: 'beam', w: 110, h: 150, k: 1.1, bone: 'body', noocc: false, src: () => ['R', -15, 192] });
+            for (const s of [-1, 1]) k.box('binding' + s, [[44 * s, 148, -59], [54 * s, 148, -59]], [[19.5, 16.5], [19.5, 16.5]], [0, 1, 0], { chart: 'binding', borrow: s > 0, w: 80, h: 22, k: 1.2, bone: 'body', src: () => ['R', -15, 192] }); return; }
+        const a = w.cape ? [14, 45, -67.5] : [24, 50, -62.5], b = w.cape ? [-66, 159, -71] : [-53, 144, -67.5], d = norm(add(b, a, -1)), A = norm(cross(d, [0, 0, 1])), at = t => a.map((x, i) => lerp(x, b[i], t));
         k.box('beam', [a, b], [[12, 11], [12, 11]], A, { chart: 'beam', w: 110, h: 150, k: 1.1, bone: 'body', noocc: false, src: (s, t) => along('engineer:B', [-62, 60], [82, 163.4], 12.5)(s * .9, t) });
         for (const [i, t] of [.30, .72].entries()) k.box('binding' + i, [at(t - .055), at(t + .055)], [[14, 13], [14, 13]], A, { chart: 'binding', w: 80, h: 22, k: 1.2, bone: 'body', src: (s, t2) => along('engineer:B', [-23, 95], [-9, 107], 19)(s * .8, t2) }); };
     // A lantern at the belt: a foot, a roof with a ring to hang it by, four thin bars, and in the open
@@ -183,7 +183,7 @@
         if (held === 'khopesh') { const R = [[86, 6, 0], [88, 7, 0], [122, 6.5, 0]]; sweep('grip', up(R), R.map(r => r[1]), { chart: 'haft', w: 30, h: 110, c: 7, c2: 4, keep: true, bone: 'held', src: along('worker:R', [13, 92], [60, 71], 8) });
             const C = [[118, 5, 7, 0], [135, 4.8, 9, 1], [152, 4.6, 10.5, 4], [170, 4.4, 12, 7], [186, 4.2, 12.5, 6], [200, 3.8, 12, -2], [210, 3.2, 10, -16], [213, 2.2, 6.5, -32], [210, .3, .5, -47]];
             sweep('khopesh', C.map(c => [X, c[0], Z + c[3]]), C.map(c => [c[1], c[2]]), { chart: 'khopesh', w: 40, h: 110, k: 1.2, c: 6, c2: 4, keep: near, bone: 'held', shine: 1, src: (s, t) => { const [x, y, h] = key([[0, 24, 92, 8], [.2, 38, 74, 8], [.45, 58, 57, 9], [.7, 82, 47, 9], [.88, 104, 58, 8], [1, 114, 74, 2]], t), n = key([[0, .7, .7], [.45, .5, .86], [.7, 0, 1], [1, -.9, .4]], t); return ['e.champion:R', x + n[0] * h * s * .85, y + n[1] * h * s * .85]; } });
-            ball('pommel', [X, 82, Z], [0, -1, 0], 8.5, { bone: 'held', big: true, noocc: true }); tube('guard', t => { const a = t * 2 * PI; return [X + 13 * Math.sin(a), 120, Z + 15 * Math.cos(a)]; }, 4.6, near ? 12 : 7, { bone: 'held', closed: true, noocc: true, m: 5, up: [.0001, 1, 0] }); }
+            ball('pommel', [X, 82, Z], [0, -1, 0], 8.5, { bone: 'held', big: true, round: true, noocc: true }); tube('guard', t => { const a = t * 2 * PI; return [X + 13 * Math.sin(a), 120, Z + 15 * Math.cos(a)]; }, 4.6, near ? 12 : 7, { bone: 'held', closed: true, noocc: true, m: 5, up: [.0001, 1, 0] }); }
         if (held === 'sling') { const thong = { chart: 'haft', w: 30, h: 110, c: 5, c2: 3, keep: true, bone: 'held', src: along('worker:R', [13, 92], [60, 71], 8) };
             for (const s of [-1, 1]) sweep('thong' + s, up([[104, 0, 0], [124, 0, 6 * s], [146, 0, 13 * s], [164, 0, 17 * s], [178, 0, 13 * s], [185, 0, 0]]), [[2.6, 2.6], [3, 3], [4, 3.4], [9, 3.6], [11, 3.6], [11, 3.6]], thong);
             ball('slingstone', [X, 168, Z], [1, 0, 0], 12.5, { chart: 'pebble', from: ['e.slinger:F', -92, 53, 12, 12], bone: 'held', big: true, noocc: true }); ball('slingstone2', [X, 168, Z], [-1, 0, 0], 12.5, { chart: 'pebble', from: ['e.slinger:F', -92, 53, 12, 12], bone: 'held', big: true, noocc: true }); }
@@ -242,11 +242,12 @@
         // the wheels, on their axle
         const y = CART.R - LIFT, wood = { chart: 'haft', w: 30, h: 110, keep: true, bone: 'horse', src: along('worker:R', [13, 92], [60, 71], 8) };
         sweep('axle', [[-96, y, Z], [96, y, Z]].map(big), [8, 8], { ...wood, A: [0, 1, 0], c: 6, c2: 4 });
+        for (const s of [-1, 1]) sweep('post' + s, [[80 * s, y, Z], [80 * s, 102, Z]].map(big), [[6, 9], [6, 9]], { ...wood, borrow: true, A: [1, 0, 0], c: 5, c2: 4 });
         const rn = near ? 20 : 12, on = { keep: true, bone: 'wheels', gate: 'none', c: near ? 6 : 4, c2: 4, k: 1 };
         for (const s of [-1, 1]) { const x = 101 * s, at = (a, r) => big([x, y + r * Math.cos(a), Z + r * Math.sin(a)]);
             sweep('rim' + s, Array.from({ length: rn + 1 }, (_, i) => at(i / rn * 2 * PI, CART.R - 9)), Array(rn + 1).fill([14, 9].map(big1 => big1 * H)), { ...on, chart: 'rim', w: 220, h: 34, src: (q, t) => ['e.horse_carriage:L', 70 + (42 + 4.4 * q) * Math.cos(t * 2 * PI), 54 + (42 + 4.4 * q) * Math.sin(t * 2 * PI)] });
             for (let i = 0; i < 8; i++) sweep('spoke' + s + i, [at((i + .5) / 8 * 2 * PI, 8), at((i + .5) / 8 * 2 * PI, CART.R - 14)], [[7, 7.5], [5.5, 6]], { ...on, A: [1, 0, 0], c: near ? 6 : 3, c2: 3, chart: 'spoke', w: 26, h: 46, src: along('e.horse_carriage:L', [60, 54], [33, 54], 3.6) });
-            sweep('hub' + s, [[x - 17 * s, y, Z], [x + 14 * s, y, Z]].map(big), [15 * H, 13 * H], { ...on, A: [0, 1, 0], chart: 'spoke', borrow: true, src: along('e.horse_carriage:L', [60, 54], [33, 54], 3.6) });
+            sweep('hub' + s, [[x - 18 * s, y, Z], [x - 17 * s, y, Z], [x + 14 * s, y, Z]].map(big), [6 * H, 15 * H, 13 * H], { ...on, A: [0, 1, 0], chart: 'spoke', borrow: true, src: along('e.horse_carriage:L', [60, 54], [33, 54], 3.6) });
             k.ball('nave' + s, big([x + 13 * s, y, Z]), [s, 0, 0], 13.5 * H, { chart: 'nave', from: ['e.horse_carriage:L', 70, 54, 10, 10], bone: 'wheels', deep: .7, big: true, noocc: true }); }
         fan(k, 'plume', 'plume', { c: big([0, 238, 100]), up: [0, .985, -.17], out: [0, .17, .985], thick: [1, 0, 0], r: [32 * H, 74 * H], arc: 58, t: [6, 11], bone: 'poll', src: (t, f) => { const q = 4 * t * (1 - t); t = 1 - t; return ['e.horse_carriage:L', lerp(lerp(-113, -72, t), lerp(-129, -61, t), f), lerp(lerp(193, 182, t) + 7 * q, lerp(197, 183, t) + 22 * q, f)]; } });
         k.tube('plumefoot', t => { const a = (t * 2 - 1) * 60 * D, r = 33 * H, c = big([0, 238, 100]); return [0, c[1] + r * (Math.cos(a) * .985 + Math.sin(a) * .17), c[2] + r * (Math.sin(a) * .985 - Math.cos(a) * .17)]; }, 6.5, near ? 10 : 5, { bone: 'poll', mid: big([0, 238, 100]) });

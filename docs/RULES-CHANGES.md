@@ -6,6 +6,23 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1577: nothing hangs in the air on a unit (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+asp67 found a Yamato warrior whose knot of hair stood above his hat, and asked for all units to be checked. The knot had stood
+there since build 1542; the new head size of build 1575 has nothing to do with it. All 129 figures, in the clothes of every age,
+were measured at three finenesses and in six poses for pieces that touch nothing leading to the body, and both trebuchets at rest.
+
+- Closed for everybody to see: the Yamato knots and their cords, the crests of their helmets (they have a gilt holder now), the
+  bow at their workers' brow, the arrows in every quiver seen from playing height (feathers without shafts), the owl and
+  the lotus on the priests' staffs, the engineers' beams, the axle of the chariot (two posts carry the cab).
+- Shields stood 3 to 5 % of a man's height before the fist. A wooden grip joins them.
+- Small gaps at wreaths, plaques, tassels, brow discs, sword blades and pommels are closed too.
+- The Persians' new beards (build 1576) showed one brown stripe down the chin at playing height, as the middle of the
+  painting had no corner there. They show their curls at every distance now.
+- `tests/figure-joints.test.cjs` holds it for every figure.
+
 ## Build 1576: small curls for Persian beards (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

@@ -608,9 +608,11 @@ test('a full beard is closed over a calm mouth, opens with the jaw, and an arche
 test('a Persian\'s beard is rows of small curls, and his moustache is thick but leaves the teeth free', () => {
     const lip = key => { const parts = F.build(1, key), P = parts.find(g => g.name === 'tash').P, mid = P.filter(p => Math.abs(p[0]) > 5 && Math.abs(p[0]) < 16), z = mid.map(p => p[2]), y = mid.map(p => p[1]); return { thick: Math.max(...z) - Math.min(...z), low: Math.min(...y) }; };
     const greek = lip('greek/worker'), people = KEYS.filter(k => k.startsWith('persian/') && F.WHO[k].beard); assert.equal(people.length, 12);
-    for (const key of people) for (const q of [1, .34]) {
+    for (const key of people) for (const q of FINE) {
         const jaw = F.build(q, key).find(g => g.name === 'jaw'), at = x => jaw.T.filter((t, i) => Math.sign(Math.round(jaw.P[i][0])) === x).map(t => t[0].toFixed(3)).sort();
-        assert.deepEqual(at(-1), at(1), key + ': both halves of the beard show the same half of the painting'); assert.ok(Math.max(...jaw.T.map(t => t[0])) < .83, key + ': the strip beside the curls is his moustache');
+        assert.deepEqual(at(-1), at(1), key + ': both halves of the beard show the same half of the painting');
+        // at half the fineness he had eleven columns and no corner on the fold: one brown stripe down his chin (build 1576)
+        assert.ok(at(0).length >= 3, key + ', fineness ' + q + ': the fold of the painting has its own corners'); assert.ok(Math.max(...jaw.T.map(t => t[0])) < .83, key + ': the strip beside the curls is his moustache');
         if (q === 1) { const l = lip(key); assert.ok(l.thick > 1.7 * greek.thick, key + ': the moustache is ' + l.thick.toFixed(1) + ' thick'); assert.ok(greek.low - l.low < 1.5, key + ': it hangs ' + (greek.low - l.low).toFixed(1) + ' lower'); }
     }
 });
