@@ -1504,10 +1504,10 @@
                 if (this._bushPhotos) {
                     // As it has been photographed, and by its side a lower one (build 1572). The same
                     // draws of the dice as below: what is sown after it stays where it was.
-                    const v = Math.floor(Math.abs(x) * 7) % 4, e = this._bushes([{ kind: 'wild', v, x, z, size: s * 1.06, rot: rng() * 6.28 }]);
+                    const v = Math.floor(Math.abs(x) * 7) % 4, e = this._bushes([{ kind: 'wild', v, x, z, size: s * 1.219, rot: rng() * 6.28 }]);
                     if (rng() < 0.7) {
                         const a = rng() * 6.28, d = s * 0.95, s2 = s * (0.45 + rng() * 0.3);
-                        this._bushes([{ kind: 'under', v: v + 1, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, size: s2 * 1.15, rot: rng() * 6.28 }], e);
+                        this._bushes([{ kind: 'under', v: v + 1, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, size: s2 * 1.3225, rot: rng() * 6.28 }], e);
                     }
                     props.push({ x, z, entries: e });
                     return;
@@ -1933,7 +1933,7 @@
                 if (lot < under.share * 100) for (let k = 0; k < 1 + (lot % 2); k++) {
                     const a = rot + 2.1 + k * 2.6, d = (1.0 + ((i * 13 + k * 7) % 10) / 14) * s, r = 0.34 + ((i * 17 + k * 5) % 10) / 40;
                     const ux = res.x + Math.sin(a) * d, uz = res.z + Math.cos(a) * d;
-                    if (this._bushPhotos) { this._bushes([{ kind: 'under', v: i + k, x: ux, z: uz, size: r * 1.15, rot: rot + k * 2 }], e); continue; }
+                    if (this._bushPhotos) { this._bushes([{ kind: 'under', v: i + k, x: ux, z: uz, size: r * 1.3225, rot: rot + k * 2 }], e); continue; }
                     add('leafCrown', [(i + k) % 4, 'shrub'], 'worldFoliage', TRS(ux, r * 0.55, uz, r, r * 0.62, r, rot));
                     if (under.tint) e.opaque[e.opaque.length - 1].tint = under.tint;
                     if (under.snow) {
@@ -6313,15 +6313,16 @@
     EngineRenderer.BUSHES = ['wild', 'under', 'berry'];
     EngineRenderer.BUSH_TILE = 96;
     EngineRenderer.BUSH_LOOK = {
-        summer: { wild: [1.36, 1.4, 1.16], under: [1.08, 1.16, .84], berry: [1.72, 1.72, 1.44] },
-        winter: { wild: [1.36, 1.5, 1.58], under: [.94, 1.08, 1.14], berry: [1.78, 1.88, 1.84], snow: true },
-        desert: { wild: [1.42, 1.4, 1.2], under: [.8, .82, .64], berry: [1.28, 1.28, 1] } };
+        summer: { wild: [1.224, 1.26, 1.044], under: [.972, 1.044, .756], berry: [1.548, 1.548, 1.296] },
+        winter: { wild: [1.224, 1.35, 1.422], under: [.846, .972, 1.026], berry: [1.602, 1.692, 1.656], snow: true },
+        desert: { wild: [1.278, 1.26, 1.08], under: [.72, .738, .576], berry: [1.152, 1.152, .9] } };
     // Its photograph has no shadows of its own leaves on it, and came out lighter than the bush
     // beside it: measured at 22, 42 and 70 degrees on the three lands.
     EngineRenderer.BUSH_PHOTO_LIGHT = { wild: .9, under: .9, berry: .86 };
-    // As wide as the berry bush was before (asp67 had that one made smaller, build 1335).
-    EngineRenderer.BERRY_SHRUB_SIZE = .82;
-    EngineRenderer.BERRY_SIZE = .8;
+    // The bushes' size, their berries' and the greens above are asp67's own setting, found on the
+    // comparison page (30 December 2026).
+    EngineRenderer.BERRY_SHRUB_SIZE = .943;
+    EngineRenderer.BERRY_SIZE = .56;
     // A photograph knows its depth roughly, and swallowed some of the berries hanging on it.
     EngineRenderer.BUSH_PHOTO_BEHIND = .1;
     // A slow field over the map, 0 to 1, the same for the same place: value noise on a
