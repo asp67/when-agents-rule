@@ -10506,6 +10506,23 @@ class UIManager {
         };
     }
 
+    // Who sat on a seat of the survey report, as { name, model }. A questionnaire names only the
+    // model id, and two entries of the library can play the same one, each with its own logo
+    // (build 1582: every seat of a report wore Qwen's). Match and seat are what the model wrote
+    // into its answer, so the record's own are tried as well.
+    _surveyPlayers(evals) {
+        const by = new Map();
+        for (const ev of evals || []) {
+            if (!ev) continue;
+            const player = { name: ev.seatName || '', model: ev.model || '' }, answers = [ev.q1, ev.q2].filter(q => q && typeof q === 'object');
+            for (const match of [ev.matchId, ...answers.map(q => q.match_id)]) for (const seat of [ev.seatId, ...answers.map(q => q.meta && q.meta.seat_id)]) {
+                const key = (match || 'unspecified') + '|' + seat;
+                if (seat && !by.has(key)) by.set(key, player);
+            }
+        }
+        return s => by.get((s.matchId || 'unspecified') + '|' + s.meta.seat_id) || s.meta;
+    }
+
     updateSeatEvaluationSummary(snapshot, rec) {
         const card = document.getElementById('summaryEvalCard');
         if (snapshot || typeof WarSeatSurveyEngine === 'undefined') {
@@ -10560,7 +10577,7 @@ class UIManager {
             if (card) card.style.display = 'none';
             return;
         }
-        this._lastEvalReport = { report, baseId: bundle.baseId };
+        this._lastEvalReport = { report, baseId: bundle.baseId, playerOf: this._surveyPlayers(bundle.evalRecords) };
 
         // Auto-save the complete offline HTML report AND portable re-poolable JSON archive
         // once the single match or final series round finishes, or the series is ended early
@@ -10631,7 +10648,7 @@ class UIManager {
             if (!(opts && opts.auto)) this.showErrorMessage(t('sum.saveNoData'));
             return;
         }
-        const html = WarSeatSurveyEngine.renderHtmlReport(this._lastEvalReport.report, { logo: s => typeof ModelLogos === 'undefined' ? '' : ModelLogos.ofModel(s.meta) });
+        const html = WarSeatSurveyEngine.renderHtmlReport(this._lastEvalReport.report, { logo: s => typeof ModelLogos === 'undefined' ? '' : ModelLogos.ofModel(this._lastEvalReport.playerOf(s)) });
         this._downloadTextBlob(html, 'text/html;charset=utf-8', `war-seat-eval-${this._lastEvalReport.baseId}.html`);
         if (!(opts && opts.auto)) this.showInfoMessage(t('sum.saveDone'));
     }

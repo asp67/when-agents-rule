@@ -57,6 +57,22 @@ test('a recording finds its logos by the model and name it recorded', () => {
     assert.equal(p.L.ofSeat(0), '', 'an unnamed seat is nobody');
 });
 
+// Build 1582: a questionnaire names only the model id. In a series of 30 December the Mistral seat and
+// another entry of the library ran under one id, and the whole survey report wore Qwen's logo.
+test('the survey report finds a seat\'s logo by its name, where two entries play one model id', () => {
+    const p = page(); let got; add(p, { name: 'Compact, old', model: 'compact' }, LOGO); add(p, { name: 'Flash', model: 'compact' }, OTHER); add(p, { name: 'Qwen', model: 'qwen4' }, LOGO);
+    const ev = (match, seat, seatName, model, own = {}) => { const q = { match_id: match, meta: { seat_id: seat, model, ...own } }; return { matchId: match, seatId: seat, seatName, model, q1: q, q2: q }; };
+    // Two rounds in which the seats changed places; in the third the model wrote another seat and name for itself.
+    p.game.arenaSeries = { total: 3, round: 3, _evalRecordedRounds: new Set([3]), _evalProfiles: [], _evalRecords: [ev('m1', 's1', 'Flash', 'compact'), ev('m1', 's2', 'Qwen', 'qwen4'), ev('m2', 's1', 'Qwen', 'qwen4'),
+        ev('m2', 's2', 'Flash #2', 'compact'), ev('m3', 's1', 'Flash', 'compact', { seat_id: 'seat 1', model: 'qwen4' }), { matchId: 'm3', seatId: 's2', seatName: 'Qwen', model: 'qwen4', q1: null }, null] };
+    p.ui.game = p.game; p.ui._downloadTextBlob = () => {}; p.ui.showInfoMessage = () => {};
+    p.scope.WarSeatSurveyEngine = { missingSurveyOf: () => null, evaluateResponses: ({ records }) => ({ seats: records.filter((r, i) => i % 2 === 0).map(r => ({ matchId: r.match_id, meta: r.meta })) }),
+        renderHtmlReport: (report, { logo }) => { got = report.seats.map(s => logo(s)); return ''; } };
+    p.ui.updateSeatEvaluationSummary(false, null); p.ui.downloadSeatEvalHtml({ auto: true });
+    assert.deepEqual([...got], [OTHER, LOGO, LOGO, OTHER, OTHER]);
+    assert.equal(p.L.ofModel(p.ui._lastEvalReport.playerOf({ matchId: 'elsewhere', meta: { model: 'qwen4' } })), LOGO, 'a seat nobody knows still goes by its model');
+});
+
 test('one switch takes every logo off, and is kept', () => {
     const p = page(), a = add(p, { name: 'A', model: 'x' }, LOGO);
     p.game.arenaSpec = { setup: [p.ui.slotToSetupEntry({ civ: 'greek', control: a.id })] };

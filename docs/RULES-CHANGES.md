@@ -6,6 +6,14 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1582: every model has its own logo in the survey report (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** asp67: "it looks like the report draws and shows only one logo for all participants." In a series of Mistral 5 Flash against Qwen4 both wore Qwen's logo in the survey report (OAAT), and the right ones in the match report.
+
+- **The cause:** a questionnaire names only the model id. Two entries of the library can run under one id (here an older Qwen entry under the id the Mistral seat uses as well), and the report took the first one with a logo. The match report goes by the seat's name too.
+- **The survey report goes by name and model now,** taken from the game's own record of the seat, not from what the model wrote about itself. A seat that nobody recorded still goes by its model id.
+- **Test:** two entries under one model id with two logos, seats that change places between the rounds, and a model that writes a wrong seat and model into its answer.
+
 ## Build 1581: the towers stand tall again (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** asp67: "Did the towers shrink in height?" They had. Drawn after their cards (builds 1547 to 1562), the towers of the Iron Age had lost a quarter of their height (roof 8.9 to 6.7 model units, the mean of the seven peoples), while the barracks beside them had grown by a quarter: a tower stood lower than a barracks. Those of the Stone Age had lost 12 %, those of the Bronze Age 7 %.
