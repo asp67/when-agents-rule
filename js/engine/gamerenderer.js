@@ -961,9 +961,11 @@
         // `eye` while looking at the current target. The frame's height follows the
         // distance (fixed field of view), so a subject walking away gets smaller, as it
         // would to a camera on a tripod. Nearer than the close-up limit the eye gives way,
-        // and the pitch stops short of straight down, where lookAt degenerates.
+        // and the pitch stops short of straight down, where lookAt degenerates. The eye's
+        // height is one in the world and the frame's middle stands on the ground: a subject
+        // on a higher hill is looked up at.
         aimFromEye(eye) {
-            const t = this.cameraTarget, ly = this._lookY || 0;
+            const t = this.cameraTarget, ly = (this._lookY || 0) + (this._land ? this._land.at(t.x, t.z) : 0);
             const dx = eye[0] - t.x, dz = eye[2] - t.z, h = Math.hypot(dx, dz);
             if (h > 1e-6) this._yaw = Math.atan2(dx, dz);
             this._pitch = Math.min(1.2, Math.atan2(eye[1] - ly, h));
@@ -5327,7 +5329,8 @@
             const weatherP = !inset && this.weatherMotes !== false && fxLevel >= 1 && !this.replayMode ? this._fx() : null;
             if (weatherP && EngineFx.ambientWeather) {
                 EngineFx.ambientWeather(weatherP, this.cameraTarget, this._halfH, dt, {
-                    theme: this._theme, night: this._nightFactor || 0, level: fxLevel
+                    theme: this._theme, night: this._nightFactor || 0, level: fxLevel,
+                    before: EngineFx.weatherView(this._cam, this.cameraTarget, this._land)
                 });
             }
             const particles = this._particles;
@@ -5787,6 +5790,7 @@
                 // Leaving a close-up: back to the ground and the user's zoom range.
                 const k = Math.min(1, deltaTime * 2);
                 this._lookY = (this._lookY || 0) * (1 - k);
+                if (this._pitch < .09) this._pitch += (.09 - this._pitch) * k;   // the user's lowest tilt
                 if (this._halfH < MIN_HALF) this._halfH += (MIN_HALF - this._halfH) * k;
             }
 

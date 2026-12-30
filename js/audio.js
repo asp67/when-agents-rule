@@ -987,7 +987,8 @@ class WarAudio {
     // (the lens is 20 degrees high): whatever stands on it is near. None of it counts at the
     // usual tilt and above, so nothing changes there; from 10 degrees down all of it does.
     static foreground(pitch) {
-        if(!Number.isFinite(pitch)||pitch<=0)return 0;
+        if(!Number.isFinite(pitch))return 0;
+        pitch=Math.max(pitch,.001);   // looking up at a subject on a hill (build 1580): as flat as it gets
         const lens=Math.PI/18, usual=Math.atan(.5), flat=Math.max(0,Math.min(1,(usual-pitch)/(usual-lens)));
         return flat*(Math.cos(pitch)-Math.sin(pitch)/Math.tan(pitch+lens))/Math.tan(lens);
     }

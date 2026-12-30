@@ -662,6 +662,17 @@
     // - Winter: small crisp drifting snowflakes
     // - Desert: faint low ground-skimming wind dust
     // - Summer: clear by day; sparse tiny low-grass firefly pinpoints at night (non-blooming)
+    // It falls around the point looked at. A camera near the ground whose subject is far off
+    // (one on a tripod, once he has walked away) would look through empty air at it: there
+    // it falls in the picture itself, from the camera to REACH units out (build 1580).
+    // share: how much of it, from 0 (seen from above, or a subject close by) to 1.
+    const REACH = 60;
+    EngineFx.weatherView = (cam, target, land) => {
+        if (!cam || !cam.eye || !cam.dir || !cam.tanHalf || !target) return null;
+        const [x, y, z] = cam.eye, high = y - (land ? land.at(x, z) : 0), flat = Math.hypot(cam.dir[0], cam.dir[2]);
+        const part = v => Math.max(0, Math.min(1, v)), share = part(2 - high / 15) * part((Math.hypot(target.x - x, target.z - z) - 25) / 25);
+        return share > 0 && flat > .1 ? { x, z, dx: cam.dir[0] / flat, dz: cam.dir[2] / flat, wide: cam.tanHalf * (cam.aspect || 1.6), share } : null;
+    };
     EngineFx.ambientWeather = (P, target, halfH, dt, o) => {
         if (!P || !target || !(dt > 0) || !(o && o.level >= 1) || halfH > 95) return 0;
         const theme = o.theme || 'summer', night = o.night || 0;
@@ -675,7 +686,13 @@
         const span = Math.max(20, Math.min(75, halfH * 1.45));
         let emitted = 0;
         for (let i = 0; i < count; i++) {
-            const x = target.x + rand(-span, span), z = target.z + rand(-span, span);
+            let x = target.x + rand(-span, span), z = target.z + rand(-span, span);
+            const b = o.before;
+            if (b && Math.random() < b.share) {
+                // Even over the ground in the picture, and a little upwind of it.
+                const far = Math.sqrt(rand(36, REACH * REACH)), side = rand(-1, 1) * (far * b.wide + 2);
+                x = b.x + b.dx * far - b.dz * side - 4; z = b.z + b.dz * far + b.dx * side - 2;
+            }
             if (theme === 'winter') {
                 // Fine crisp drifting snowflakes (mote sprite shows ~1/3 of quad width)
                 if (P.emit({ ambient: 'weather', x, y: rand(9, 21), z, vx: rand(1.4, 2.8), vy: rand(-2.6, -1.4), vz: rand(0.5, 1.5),

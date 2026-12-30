@@ -888,10 +888,13 @@ class Director {
     }
     // Where the camera of a close-up pose stands: the eye M3D.dimetricView would place
     // for it, with the renderer's 20-degree field of view.
+    // Its height is one in the world (build 1580): measured from the ground under the subject, a
+    // standing camera went up and down with him over every hill.
     closeupEye(pose) {
         const pitch = pose.tilt != null ? pose.tilt : DIR_SHOTS.closeup.pitch, dist = pose.halfH / DIR_LENS;
+        const land = (this.game.renderer && this.game.renderer._land) || null;
         return [pose.x + Math.cos(pitch) * Math.sin(pose.yaw) * dist,
-                (pose.lookY || 0) + Math.sin(pitch) * dist,
+                (land ? land.at(pose.x, pose.z) : 0) + (pose.lookY || 0) + Math.sin(pitch) * dist,
                 pose.z + Math.cos(pitch) * Math.cos(pose.yaw) * dist];
     }
     // A close-up needs a clear line to its subject: a woodcutter faces its tree, so the

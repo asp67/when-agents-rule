@@ -180,7 +180,7 @@
             const shot = this.shots[i], v = RecordedCamera.place(shot, this.step);
             // What the recorded picture showed from side to side stays in a narrower one.
             const wide = shot.aspect && aspect > 0 ? Math.max(1, Math.min(WIDEN, shot.aspect / aspect)) : 1;
-            const pose = { x: v[0], z: v[1], halfH: v[2] * wide, yaw: v[3] * RAD, pitch: Math.max(0.02, Math.min(1.5, v[4] * RAD)),
+            const pose = { x: v[0], z: v[1], halfH: v[2] * wide, yaw: v[3] * RAD, pitch: Math.max(-0.5, Math.min(1.5, v[4] * RAD)),
                 lookY: Math.max(0, Math.min(60, v[5])), closeup: true, exact: true, eye: null, follows: null, focus: null, cut };
             pose.focus = this.focus(shot, pose);
             return pose;

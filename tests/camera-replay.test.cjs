@@ -26,6 +26,11 @@ test('a camera that stood still stands still until it moved, not on the way ther
     near(x(cam, 600), 5); near(x(cam, 640), 5); assert.ok(x(cam, 700) > 5); near(x(cam, 720), 25);
 });
 
+test('a camera that looked up at a unit on a hill does so again (build 1580)', () => {
+    const cam = new Cam([line(1, 0, 80, [[0, 0, 0, 4, 0, -8, 1], [1000, 0, 0, 4, 0, -8, 1]])]);
+    near(cam.pose(40, 500, { perSec: 80 }).pitch, -8 * Math.PI / 180);
+});
+
 test('it turns the short way round', () => {
     const cam = new Cam([line(1, 0, 80, [[0, 0, 0, 40, 350, 25, 0], [1000, 0, 0, 40, 10, 25, 0]])]);
     near(Cam.place(cam.shots[0], 40)[3], 360, 1e-6);

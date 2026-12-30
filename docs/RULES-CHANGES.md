@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1580: a standing camera stands still (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+Two more things went by the subject of a shot and not by the camera, found with the grass of build 1579. asp67: "Fix both."
+
+- A close shot of somebody at work is filmed from where it began, and the camera turns after him. It also went up and down with
+  the ground under his feet, by 1.9 units on average over a walk of 40. Now it keeps its height and looks up at him when he
+  climbs a hill. It still gives way to somebody who walks right up to it. The analyzer shows such a shot the same way.
+- Snow, blown sand and fireflies fell in a square around the subject. Once he had walked away they were dots in the distance and
+  the air before the camera was empty. Close to the ground they now fall in the picture itself, up to 60 units out, and as many
+  as before. Seen from above, and with the subject close by, nothing changes.
+- The sound of what stands before a flat camera is there for one that looks slightly upward, too.
+
 ## Build 1579: the grass stays with the camera (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**

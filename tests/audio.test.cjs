@@ -518,5 +518,5 @@ test('with a flat camera a fight before the viewer is heard; the usual view is a
     r._yaw=Math.PI/2;assert.ok(at(60,0)>.9&&at(0,60)===0,'toward the viewer turns with the camera');
     r._pitch=undefined;r._yaw=0;assert.deepEqual(usual.map(p=>at(...p)),was,'a renderer without a tilt is the usual view');
     // No step on the way down.
-    let last=0;for(let d=26;d>=5;d-=.5){r._pitch=d*Math.PI/180;const g=at(0,45);assert.ok(g>=last-1e-9&&g-last<.12,d+' degrees: '+g);last=g;}
+    let last=0;for(let d=26;d>=-12;d-=.5){r._pitch=d*Math.PI/180;const g=at(0,45);assert.ok(g>=last-1e-9&&g-last<.12,d+' degrees: '+g);last=g;}
 });
