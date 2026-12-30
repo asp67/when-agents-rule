@@ -402,6 +402,45 @@ test('dry-ground pebbles are tiny, static-tagged and deterministic, and drawn on
  assert.equal(r.grassStats.batches,r.grassStats.patches,'and not from the height where they are under a pixel');
 });
 
+// asp67, 30 December 2026: "when the object walks away, the grass in front of the camera starts to vanish".
+// A camera at `eye` that looks at `t`, a point on the ground.
+const looking=(eye,t)=>{const d=[t.x-eye[0],-eye[1],t.z-eye[2]],l=Math.hypot(...d);return {eye,dir:d.map(v=>v/l),tanHalf:Math.tan(Math.PI/18),dist:l};};
+test('the grass stays at the feet of a camera that stands still while its subject walks away',()=>{
+    // On a 16:9 and on an ultrawide screen: how far the picture reaches to the side for each unit forward.
+    for(const tier of ['cinematic','balanced'])for(const wide of [.314,.42]){
+        const {G,renderer,later}=setup();renderer.graphicsQuality=tier;
+        const clutter=new G.Grass(renderer),eye=[0,6,-150];let last=null,held=null;
+        renderer._cull=(x,z,margin)=>z<eye[2]-margin||Math.abs(x)>(z-eye[2])*wide+margin;
+        for(let away=20;away<=300;away+=4){
+            renderer.cameraTarget={x:0,z:eye[2]+away};
+            renderer._cam=looking(eye,renderer.cameraTarget);
+            renderer._halfH=renderer._cam.dist*renderer._cam.tanHalf;
+            const drawn=new Set(clutter.frame());later();for(let i=0;i<(last?3:20);i++){drawn.clear();for(const e of clutter.frame())drawn.add(e);later();}
+            // Every patch in the picture within 60 units of the camera is drawn, at (nearly) its full height.
+            for(let z=eye[2]+6;z<eye[2]+60;z+=G.TILE)for(let x=-40;x<=40;x+=G.TILE){
+                if(Math.abs(x)-G.TILE/2>(z+G.TILE/2-eye[2])*wide)continue;
+                const t=clutter.cache.get(Math.floor(x/G.TILE)+':'+Math.floor(z/G.TILE));
+                if(t&&t.counts[0]<8)continue;   // dry ground has no grass to show
+                assert.ok(t&&drawn.has(t.entry)&&t.entry.model[1]>=.9,`${tier} ${wide}: subject ${away} away, patch at ${x}, ${(z-eye[2])} before the camera: ${t&&drawn.has(t.entry)?t.entry.model[1]:'none'}`);
+            }
+            const now=G.grassFocus(renderer._cam,renderer.cameraTarget,renderer._halfH);
+            if(last)assert.ok(Math.hypot(now.x-last.x,now.z-last.z)<=4.001,'the middle never moves faster than the subject');
+            if(away>=200){if(held)assert.ok(Math.abs(now.z-held.z)<2,'and stands still with the camera');held=now;}
+            last=now;
+        }
+    }
+});
+test('from above the grass keeps its middle at the point looked at',()=>{
+    const {G}=setup();
+    for(const halfH of [6,14,28,45,70,110])for(const pitch of [Math.atan(.5),.8,1.1,1.4]){
+        const dist=halfH/Math.tan(Math.PI/18),eye=[0,Math.sin(pitch)*dist,-Math.cos(pitch)*dist];
+        const f=G.grassFocus(looking(eye,{x:0,z:0}),{x:0,z:0},halfH);
+        assert.ok(Math.hypot(f.x,f.z)<3&&f.low<.15&&f.zoom<=halfH&&f.zoom>halfH*.98,halfH+' at '+pitch+': '+f.z);
+    }
+    // Without a camera (before the first picture) too.
+    assert.deepEqual(plain(G.grassFocus(null,{x:5,z:7},25)),{x:5,z:7,zoom:25,low:0,start:0});
+});
+
 test('clutter beyond the old 100-unit radius fades within the expanded circle',()=>{
  const {G,renderer:r,later}=setup();r._cull=(x,z)=>x!==120||z!==8;
  const grass=new G.Grass(r);grass.cover=()=>1;

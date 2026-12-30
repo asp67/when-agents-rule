@@ -263,6 +263,28 @@
             || side(0,1,w) || side(0,-1,w) || side(1,1,h) || side(1,-1,h));
     }
 
+    // How far a patch is, for its place in the budget and its fade. Seen from above that is its distance from the
+    // point looked at. Close to the ground it is the distance from the camera: one on a tripod stands still while
+    // its subject walks away, and by the subject's distance the ground at the camera's feet lost its grass once he
+    // was 80 to 150 units off (asp67, 30 December 2026). low goes from 0 (the first rule) to 1 (the second), as
+    // soon as the subject is more than KEEP beyond the ground at the lower edge of the picture; the middle then
+    // stays there, start units before the camera. zoom: the half-height a picture around that middle would have.
+    const KEEP = 40, NEAR_EYE = 60, BLEND = 20;
+    function grassFocus(cam, target, halfH, land) {
+        const out = { x: target.x, z: target.z, zoom: halfH, low: 0, start: 0 };
+        if (!cam || !cam.eye || !cam.dir || !cam.tanHalf) return out;
+        const [ex, ey, ez] = cam.eye, dx = ex - target.x, dz = ez - target.z, away = Math.hypot(dx, dz);
+        const high = ey - (land ? land.at(ex, ez) : 0), lower = Math.asin(Math.max(-1, Math.min(1, -cam.dir[1]))) + Math.atan(cam.tanHalf);
+        if (!(away > KEEP) || !(high > 0) || !(lower > .01) || lower > 1.5) return out;
+        const near = high / Math.tan(lower), close = Math.max(0, Math.min(1, 2 - Math.hypot(near, high) / NEAR_EYE));
+        const back = Math.max(0, away - near - KEEP) * close;
+        if (!back) return out;
+        out.x += dx / away * back; out.z += dz / away * back;
+        out.zoom = halfH * Math.hypot(away - back, high) / Math.hypot(away, high);
+        out.low = Math.min(1, back / BLEND); out.start = away - back;
+        return out;
+    }
+
     const entry = (r, buf, blades) => ({ buf, tex: r.tex.terrain, noShadow: true, vegetation: true,
         grassBlades: blades, tint: [1,1,1] });
 
@@ -335,12 +357,18 @@
             const r = this.renderer;
             const stats = r.grassStats = { patches: 0, batches: 0, tufts: 0, triangles: 0, uploaded: 0 };
             const tier = TIERS[r.graphicsQuality];
-            if (!tier || !this.can || r._halfH >= 160 || !r.terrain) return [];
+            if (!tier || !this.can || !r.terrain) return [];
+            const { x, z, zoom, low, start } = grassFocus(r._cam, r.cameraTarget, r._halfH, r._land);
+            const from = low ? r._cam.eye : null;
+            const far = (cx, cz) => {
+                const d = Math.hypot(cx-x, cz-z);
+                return low ? d + (Math.hypot(cx-from[0], cz-from[2]) - start - d) * low : d;
+            };
+            if (zoom >= 160) return [];
             if (!this.tuft) { this.tuft = GLCore.createMeshBuffers(r.gl, tuftMesh(r._theme, r.graphicsQuality)); this.stone = GLCore.createMeshBuffers(r.gl, stoneMesh()); }
             // To the beach, which ends the grass and not a line (b1520; was 10 units inside the map).
             // Beyond the map's square the shore has no fog of its own: the square's rim speaks for it.
             const square = (r.terrain.size || 800) / 2, half = square + SHORE, rim = v => Math.max(1 - square, Math.min(square - 1, v));
-            const x = r.cameraTarget.x, z = r.cameraTarget.z;
             const fow=r._fow ? r._fow() : r.game?.fogOfWar;   // the model's view swaps the fog (gamerenderer._fow)
             if(this.fow!==fow || this.fogVersion!==fow?.visibilityVersion) {
                 this.visibility.clear();this.fow=fow;this.fogVersion=fow?.visibilityVersion;
@@ -365,10 +393,10 @@
                 const near = world.obstacles.filter(o => Math.abs(o.x-c.cx) < TILE/2+o.ex+REACH && Math.abs(o.z-c.cz) < TILE/2+o.ez+REACH);
                 return near.concat(world.resources.filter(o => Math.abs(o.x-c.cx) < TILE/2+o.radius && Math.abs(o.z-c.cz) < TILE/2+o.radius));
             };
-            const candidates = [], RADIUS = tier.radius;
-            for (let tz = Math.floor((z-RADIUS)/TILE); tz <= Math.floor((z+RADIUS)/TILE); tz++) {
-                for (let tx = Math.floor((x-RADIUS)/TILE); tx <= Math.floor((x+RADIUS)/TILE); tx++) {
-                    const cx = (tx+0.5)*TILE, cz = (tz+0.5)*TILE, distance = Math.hypot(cx-x, cz-z);
+            const candidates = [], RADIUS = tier.radius, WINDOW = RADIUS * (1 + .4 * low);   // wider: a camera near the ground sees to the side as well
+            for (let tz = Math.floor((z-WINDOW)/TILE); tz <= Math.floor((z+WINDOW)/TILE); tz++) {
+                for (let tx = Math.floor((x-WINDOW)/TILE); tx <= Math.floor((x+WINDOW)/TILE); tx++) {
+                    const cx = (tx+0.5)*TILE, cz = (tz+0.5)*TILE, distance = far(cx, cz);
                     if (distance >= RADIUS || Math.abs(cx) > half+TILE/2 || Math.abs(cz) > half+TILE/2 || r._cull(cx, cz, 32)) continue;
                     const key=tx+':'+tz;
                     if(!this.visibility.has(key))this.visibility.set(key,visibleRect(fow,rim(cx),rim(cz),TILE/2+.8,TILE/2+.8));
@@ -383,7 +411,7 @@
             const visible = [], fringe = [];
             for (const c of candidates.slice(0, tier.visible)) {
                 c.key = c.tx + ':' + c.tz;
-                c.close = Math.max(0, Math.min(1, (55-r._halfH)/25, (127.5-c.distance)/45));
+                c.close = Math.max(0, Math.min(1, (55-zoom)/25, (127.5-c.distance)/45));
                 (tileInView(r._cam, c.cx, c.cz, r._land?.ceiling || 0) ? visible : fringe).push(c);
             }
             const now = clock();
@@ -477,7 +505,7 @@
                 const t = c.tile;
                 if (!t) continue;
                 flush(t, c.close > 0);
-                const fade = Math.min(1, (160-r._halfH)/70, (edge-c.distance)/(52.5*RADIUS/DRAW_RADIUS));
+                const fade = Math.min(1, (160-zoom)/70, (edge-c.distance)/(52.5*RADIUS/DRAW_RADIUS));
                 if (fade <= 0) continue;
                 // The first picture of a cut has an established centre. Layers
                 // arriving later fill in by stable prefixes, always at full
@@ -501,7 +529,7 @@
                 }
                 // A dry tile may consist entirely of stones. Never scale their
                 // height or upload them when the camera is too far away.
-                if (r._halfH < PEBBLE_HALF_H && c.close > 0) {
+                if (zoom < PEBBLE_HALF_H && c.close > 0) {
                     if (t.pebbles) {
                         t.stones = GLCore.createInstances(r.gl, this.stone, new Float32Array(t.pebbles));
                         t.stoneEntry = entry(r, t.stones, false);
@@ -542,5 +570,5 @@
             return entries;
         }
     }
-    window.EngineGrass = { Grass, instances, spreadState, tileInView, tuftMesh, stoneMesh, visibleRect, TIERS, TILE, TUFTS, INDICES_PER_TUFT, MAX_VISIBLE, MAX_CACHED, DRAW_RADIUS, PEBBLE_HALF_H, STONE_RADIUS, FRINGE, FRINGE_IN };
+    window.EngineGrass = { Grass, instances, spreadState, tileInView, grassFocus, tuftMesh, stoneMesh, visibleRect, TIERS, TILE, TUFTS, INDICES_PER_TUFT, MAX_VISIBLE, MAX_CACHED, DRAW_RADIUS, PEBBLE_HALF_H, STONE_RADIUS, FRINGE, FRINGE_IN };
 })();

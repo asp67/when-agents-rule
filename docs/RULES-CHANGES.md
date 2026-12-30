@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1579: the grass stays with the camera (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+asp67: "Grass is rendered in relation to the camera focused object and not the camera position. When the object walks away, the
+grass in front of the camera starts to vanish." It was so: which patches are drawn, and how high, went by their distance from the
+point looked at. A camera that stands still and follows somebody with its eyes lost the grass at its own feet once he was 70 to
+150 units away.
+
+- Close to the ground a patch now goes by its distance from the camera. However far the subject walks, the grass before the
+  camera stays, on the default graphics and on High.
+- As many patches as before at most, so a far hill has less grass while the camera stands in a meadow.
+- Seen from above it goes by the point looked at, as it always did, and the picture is the same.
+
 ## Build 1578: a quieter light for those who fight (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
