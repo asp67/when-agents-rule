@@ -1652,6 +1652,21 @@
         if (section?.querySelector('.wr-nav')) installViews(section,uiLanguage(),section.dataset.view);
     }
 
+    const reportOptions=metricsHtml=>({lang:uiLanguage(), turn:labels()[16], pressure:help().pressure.note, installHelp, installViews, metricsHtml});
+    const metricsOf=(ui,ledger)=>ledger && typeof ui?.benchBoardHtml==='function'
+        ? ui.benchBoardHtml(ledger, ui.benchSeries?.(ledger), { mini: false, link: null }) : '';
+    // The file behind "Save comparison", made without the page: AutoSave writes it while
+    // the results may show another view, and a series' board need not be open at all.
+    // Null where the button would not be there either (a single seat, no decisions).
+    function offline(ui,{ledger,payload,tag}) {
+        if (!root.WarRecapReport) return null;
+        const host=root.document.createElement('div');
+        host.innerHTML=payload ? ui.benchSeriesFullHtml(payload) : html(ui,ledger);
+        const section=host.querySelector('.war-recap');
+        if (!section?.querySelector('.wr-duel')) return null;
+        return root.WarRecapReport.report(section,{...reportOptions(payload ? '' : metricsOf(ui,ledger)),tag});
+    }
+
     root.document?.addEventListener?.('change',event=>{
         const el=event.target;
         if (el.matches?.('.wr-pick select')) updateComparison(el.closest('.wr-duel'),el);
@@ -1660,14 +1675,10 @@
         const download=event.target.closest?.('.wr-download');
         if (download) {
             const section=download.closest('.war-recap');
-            const ui=root.game?.ui;
+            // By name: `game` is a top-level let, which is never a property of window.
+            const ui=typeof game==='undefined' ? null : game?.ui;
             const ledger=section?.closest('#summaryProfile') ? (ui?._summaryResultLedger || ui?.benchLedger?.()) : null;
-            const metricsHtml=ledger && typeof ui?.benchBoardHtml==='function'
-                ? ui.benchBoardHtml(ledger, ui.benchSeries?.(ledger), { mini: false, link: null })
-                : '';
-            root.WarRecapReport.save(section, {
-                lang:uiLanguage(), turn:labels()[16], pressure:help().pressure.note, installHelp, installViews, metricsHtml
-            });
+            root.WarRecapReport.save(section, reportOptions(metricsOf(ui,ledger)));
             return;
         }
         const el=event.target.closest?.('.wr-levels button');
@@ -1802,7 +1813,7 @@
                 '<small>'+w[7]+' · '+(c?.rated ? esc(c.okNonWait)+' / '+esc(c.rated):'—')+'</small></div>';
         }).join('')+'</div><p>'+w[21]+'</p></div></section>';
     }
-    const api = {mount,remember,installViews,categoryScores,categoryLabels:()=>lang().axes,match,advancement,retries,html,series,paired,seriesModels,rotationEvidence,groupResults};
+    const api = {mount,remember,installViews,categoryScores,categoryLabels:()=>lang().axes,match,advancement,retries,html,series,offline,paired,seriesModels,rotationEvidence,groupResults};
     if (typeof module !== 'undefined' && module.exports) module.exports=api;
     else root.WarRecap=api;
 })(globalThis);

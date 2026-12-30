@@ -6,6 +6,13 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1570: AutoSave keeps the results report (30 December 2026)
+
+**No rule, prompt or model-facing text changed, and the rules fingerprint is the same.**
+
+- **AutoSave** wrote the transcript and the survey, but not the results. It now also saves the HTML report behind "Save comparison": one for every match, and one over the whole series when it ends or is ended early. The file names carry the time of the match and the round, so that rematches no longer pile up as "(1)", "(2)".
+- **"Save comparison" on the results screen** was meant to hold the full board "Scores & costs" since build 1465, but it never found the game and wrote the small table. It holds the board now. The button and AutoSave write the same file.
+
 ## Build 1569: boots and hooves that stand on their spot (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** What changed is how the walk looks.

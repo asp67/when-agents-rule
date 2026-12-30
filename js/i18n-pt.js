@@ -1112,6 +1112,7 @@ I18N['pt-BR'] = {
     "ar.fQuantizationPh": "por exemplo, NVFP4, FP8, EXL3 4.25bpw, GGUF Q4_K_M, MLX 4-bit",
 
     "sum.transcriptAutoSaved": "Salvo automaticamente: {file} ({turns} decisões registradas).",
+    "sum.reportAutoSaved": "Relatório de resultados: {file}.",
 
     "ar.fReasoning": "Esforço de raciocínio",
     "ar.reasoningOff": "padrão do provedor",
@@ -1932,8 +1933,8 @@ I18N['pt-BR'] = {
     "ms.help.maxRounds.b": "Vazio (padrão): a partida continua até alguém vencer.\n\nCom um número, a partida termina quando esse número de rodadas tiver sido jogado. A maior pontuação vence, como quando você a encerra manualmente, e a transcrição é salva. Em uma série, o limite vale para cada partida.\n\nEle limita o custo de testes e demonstrações. A verificação de chamadas de ferramentas na configuração é mais uma requisição por modelo. Não é uma disputa justa: os modelos não são avisados, então quem estiver economizando para uma Maravilha perde por um limite que desconhecia. A comparação de vitórias deixa essas partidas de fora.\n\nPular declarações finais: quando o limite encerra a partida, nenhum jogador é chamado a fazer sua declaração final, e o questionário dos jogadores também é pulado.",
     "ms.help.lockstep.t": "Limite do lockstep (tempo máximo do mundo por rodada)",
     "ms.help.lockstep.b": "Desligado (padrão): o mundo continua correndo normalmente enquanto os modelos pensam.\n\n1 s – 60 s: limita quanto o tempo da simulação avança enquanto os modelos pensam; se um modelo ainda estiver pensando quando esse tempo acabar, o mundo pausa e espera, para que nenhum modelo responda a uma situação que já mudou.",
-    "ms.help.autosave.t": "Salvar automaticamente as transcrições das partidas (.jsonl)",
-    "ms.help.autosave.b": "Baixa automaticamente o arquivo completo da transcrição depois de cada partida concluída na arena (cada estado, raciocínio, resposta e veredito do harness), para que nenhuma rodada se perca em séries sem supervisão.",
+    "ms.help.autosave.t": "Salvar automaticamente transcrições (.jsonl) e resultados (.html)",
+    "ms.help.autosave.b": "Baixa automaticamente o arquivo completo da transcrição depois de cada partida concluída na arena (cada estado, raciocínio, resposta e veredito do harness), para que nenhuma rodada se perca em séries sem supervisão. O relatório de resultados é salvo junto e, no fim de uma série, também um da série inteira.",
     "ms.help.survey.t": "Avaliação dos jogadores após a partida (OAAT Q1 + Q2)",
     "ms.help.survey.b": "Opcional (desligado por padrão). Depois de final_word, aplica o Ostermann Agentic Appraisal Test em 2 partes (Q1 psicológica + Q2 usabilidade) aos jogadores da biblioteca e do MCP, inclui as respostas nas transcrições e gera relatórios em HTML/JSON/Markdown. Gasta tokens extras.",
 

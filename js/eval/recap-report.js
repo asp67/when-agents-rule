@@ -172,7 +172,7 @@
         return wrap.childNodes.length ? wrap.outerHTML : '';
     }
 
-    function report(section, {lang, turn, pressure, installHelp, installViews, metricsHtml: extraMetricsHtml}) {
+    function report(section, {lang, turn, pressure, installHelp, installViews, metricsHtml: extraMetricsHtml, tag}) {
         const doc=section.ownerDocument, locale=language(lang);
         const duel=section.querySelector('.wr-duel');
         const series=duel.dataset.series==='1';
@@ -205,7 +205,7 @@
             '</main><footer>'+text[locale][1]+(series?'':' '+text[locale][2])+'</footer>'+
             '<script nonce="'+token+'">('+installHelp.toString()+')(document);'+
             '('+installViews.toString()+')(document.querySelector(".war-recap"),document.documentElement.lang);<\/script></body></html>';
-        const filename='war-'+(series?'series':'match')+'-'+title.replace(/[^\p{L}\p{N}._-]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,110)+'.html';
+        const filename='war-'+(series?'series':'match')+'-'+title.replace(/[^\p{L}\p{N}._-]+/gu,'-').replace(/^-+|-+$/g,'').slice(0,110)+(tag?'-'+tag:'')+'.html';
         return {html,filename};
     }
 

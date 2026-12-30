@@ -6974,8 +6974,10 @@ class UIManager {
         const rec = this.game.openAIAIManager && this.game.openAIAIManager.transcripts;
         if (rec && !snapshot) { try { rec.flushAll(); } catch (e) {} }
         this.updateTranscriptOffer(snapshot);
-        if (!snapshot && rec && rec.hasData && rec.hasData() && this.autoSaveTranscriptsEnabled() && this._lastAutoSavedMatchId !== rec.matchId) {
+        const autoSave = !snapshot && rec && rec.hasData && rec.hasData() && this.autoSaveTranscriptsEnabled() && this._lastAutoSavedMatchId !== rec.matchId;
+        if (autoSave) {
             this._lastAutoSavedMatchId = rec.matchId;
+            this._autoSaved = { transcript: '', reports: [] };
             this.downloadTranscripts({ auto: true });
         }
         if (!snapshot && this.game && this.game.arenaSeries) {
@@ -6990,6 +6992,47 @@ class UIManager {
         if (this.updateSummaryProfile) this.updateSummaryProfile();
         if (this.updateSummaryReel) this.updateSummaryReel();
         this.renderSummaryChart();
+        if (autoSave) this.autoSaveReports(rec.matchId, this._summaryResultLedger);
+    }
+
+    seriesRoundTag() {
+        const ser = this.game && this.game.arenaSeries;
+        return ser && ser.total > 1 ? `-r${ser.round}of${ser.total}` : '';
+    }
+
+    // AutoSave also keeps the results report, the file behind "Save comparison": one for
+    // every match, one over the series once it is over. Built at once, because the next
+    // round clears the ledger; only the download waits for the ones before it.
+    autoSaveReports(matchId, ledger) {
+        const ser = this.game && this.game.arenaSeries;
+        this.autoSaveReport({ ledger, tag: String(matchId || '').replace(/^match-/, '') + this.seriesRoundTag() }, 1450);
+        if (ser && !(ser.round < ser.total)) this.autoSaveSeriesReport(1950);
+    }
+
+    autoSaveReport(what, wait) {
+        if (typeof WarRecap === 'undefined' || !WarRecap.offline || !(what.ledger || what.payload)) return;
+        try {
+            const file = WarRecap.offline(this, what);
+            if (!file) return;
+            setTimeout(() => this._downloadTextBlob(file.html, 'text/html;charset=utf-8', file.filename), wait);
+            if (this._autoSaved) this._autoSaved.reports.push(file.filename);
+            this.showAutoSaved();
+        } catch (e) { console.warn('[results] auto-save failed', e); }
+    }
+
+    autoSaveSeriesReport(wait) {
+        const payload = this.buildSeriesReportPayload();
+        if (payload) this.autoSaveReport({ payload, tag: `${payload.seed}-${payload.completedMatches}of${payload.totalMatches}` }, wait);
+    }
+
+    // What AutoSave has written for this match, under the results.
+    showAutoSaved() {
+        const note = document.getElementById('summaryTranscriptNote'), saved = this._autoSaved;
+        if (!note || !saved) return;
+        const text = [saved.transcript, saved.reports.length ? t('sum.reportAutoSaved', { file: saved.reports.join(' + ') }) : ''].filter(Boolean).join(' ');
+        if (!text) return;
+        note.style.display = '';
+        note.textContent = text;
     }
 
     // ---- Multi-Match Arena Series summary & flow ----------------------------------
@@ -7246,6 +7289,7 @@ class UIManager {
         series.stopped = true;
         if (this.game.finishSeriesMcpSeats) this.game.finishSeriesMcpSeats();
         this.renderSeriesSummary();
+        if (this.autoSaveTranscriptsEnabled()) this.autoSaveSeriesReport(0);
     }
 
     async startNextSeriesMatch() {
@@ -7899,19 +7943,14 @@ class UIManager {
             const blob = await rec.exportBlob();
             const a = document.createElement('a');
             const url = URL.createObjectURL(blob);
-            const ser = this.game && this.game.arenaSeries;
-            const roundTag = ser && ser.total > 1 ? `-r${ser.round}of${ser.total}` : '';
-            const filename = `${rec.matchId || 'match'}${roundTag}-transcripts.jsonl`;
+            const filename = `${rec.matchId || 'match'}${this.seriesRoundTag()}-transcripts.jsonl`;
             a.href = url;
             a.download = filename;
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 4000);
-            if (opts && opts.auto) {
-                const note = document.getElementById('summaryTranscriptNote');
-                if (note) {
-                    note.style.display = '';
-                    note.textContent = t('sum.transcriptAutoSaved', { file: filename, turns: rec.turnsRecorded() });
-                }
+            if (opts && opts.auto && this._autoSaved) {
+                this._autoSaved.transcript = t('sum.transcriptAutoSaved', { file: filename, turns: rec.turnsRecorded() });
+                this.showAutoSaved();
             }
         } catch (e) {
             console.warn('[transcript] download failed', e);
