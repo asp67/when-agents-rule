@@ -3154,8 +3154,9 @@ class OpenAIAIManager {
                     // hundreds of models played, so it must not be guessable-looking
                     // when it is absent. null means none was configured.
                     model: c ? (OpenAIAIManager.publicModelId(c.model) || null) : 'ki',
-                    // A rule-based seat's anchor style (AI_PROFILES); model seats have none.
-                    ...(c ? {} : { profile: (ai && ai.profile) || 'standard' }),
+                    // A rule-based seat's anchor style (AI_PROFILES) and level (AI_LEVEL_IDS);
+                    // model seats have none. A file without a level predates levels: classic.
+                    ...(c ? {} : { profile: (ai && ai.profile) || 'standard', level: (ai && ai.level) || 'classic' }),
                     // The name the results block will use, so the two agree.
                     name: c ? this._seatNames[i] : null,
                     settings: c ? OpenAIAIManager.publicModelSettings(c, s, sharedPrompt, bedient[i]) : null
@@ -3401,7 +3402,7 @@ class OpenAIAIManager {
         const anchors = ((this.game.aiManager && this.game.aiManager.aiPlayers) || [])
             .filter(ai => !driven.has(ai))
             .map(ai => ({ playerId: ai.id, seat: ai.seat, profile: ai.profile || 'standard',
-                          coreHash, contractIdentical: false }));
+                          ...(ai.level && ai.level !== 'classic' ? { level: ai.level } : {}), coreHash, contractIdentical: false }));
         const record = { type: 'contract', schema: WarConditions.SCHEMA, rulesId: WarConditions.RULES_ID,
                          coreHash, harnessHash, coreFiles: WarConditions.CORE_FILES, seats, anchors, texts };
         if (this.transcripts.matchMeta && typeof WarEval !== 'undefined') {

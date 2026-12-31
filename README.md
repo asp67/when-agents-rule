@@ -519,6 +519,7 @@ js/
 ├── mcp-link.js         # an MCP seat's link to the local hub
 ├── mcp-ui.js           # MCP library entries, the setup assistant, seat readiness
 ├── ai.js               # rule-based AI opponent
+├── ai-hard.js          # the turn of a rule-based seat at the Hard level
 ├── ui.js               # menus, model library, spectator dashboard, analyzer UI
 ├── hud-icons.js        # the pictures in the resource row
 ├── menu-studio.js      # draws the menus, the library and the seat list (css/menu-studio.css)

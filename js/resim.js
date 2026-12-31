@@ -65,7 +65,8 @@ var WarResim = {
     spec(header) {
         return {
             setup: (header.players || []).map(p => Object.assign({ civ: p.civ, type: 'ki' },
-                p.model === 'ki' && p.profile ? { profile: p.profile } : {})),
+                p.model === 'ki' && p.profile ? { profile: p.profile } : {},
+                p.model === 'ki' && p.level ? { level: p.level } : {})),   // absent before levels: classic
             seed: header.mapSeed, difficulty: header.difficulty || 'easy', turnBased: false,
             mapSize: header.mapSize || 800,
             // The live game's normal pace (Game.NORMAL_SIM_SPEED, 2 since build 1020): the

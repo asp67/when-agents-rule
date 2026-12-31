@@ -86,6 +86,9 @@ class TranscriptRecorder {
             { players: (players || []).map(p => ({
                 id: p.id, seat: p.seat, civ: p.civilization,
                 model: p.model || null, name: p.name || null,
+                // A rule-based seat's style and level: without them a replay seats the
+                // standard, classic brain and leaves the match it is replaying.
+                ...(p.profile ? { profile: p.profile } : {}), ...(p.level ? { level: p.level } : {}),
                 // How this seat was configured. One named field rather than spreading p,
                 // so this stays a whitelist: the caller decides what is publishable (see
                 // OpenAIAIManager.publicModelSettings, which excludes auth and endpoint)

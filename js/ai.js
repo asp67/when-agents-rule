@@ -93,6 +93,42 @@ const AI_PROFILES = Object.freeze({
 });
 const AI_PROFILE_IDS = Object.keys(AI_PROFILES);
 
+// How WELL a rule-based seat plays, apart from its style and from the map's own
+// difficulty (DIFFICULTY_MODS): any level goes with any style. No level changes a rule,
+// a price, a unit or what a seat sees, and none is given a resource.
+//
+//   easy     the same brain with smaller numbers: slower to decide, a smaller economy
+//            and an army of armyMax at most (EASY_KNOBS over its style's row). Small
+//            numbers alone are not weaker where food is short: whoever wants less has
+//            its army sooner. It does not strike first: its
+//            army marches once the seat has been hit, for a rival's Wonder, or when
+//            calmMs of game time have passed in peace
+//   normal   what a new seat is offered: the same brain and the same row, but it looks for
+//            the food it lacks, has farms and a barracks before a seventh worker when food
+//            is short, and keeps its farms worked
+//   classic  the brain as it was before levels: its style's row itself, the same object. A
+//            file without a level, a demoted model's seat and the campaign play it
+//   hard     its own turn (js/ai-hard.js), steered by its style's row and HARD_KNOBS
+const EASY_KNOBS = Object.freeze({
+    standard: Object.freeze({ thinkMs: 6000, workers: 10, farms: 2, houses: 1, militaryAt: 10, attackAt: 3, armyMax: 3, calmMs: 3600000 }),
+    turtle:   Object.freeze({ thinkMs: 6000, workers: 11, farms: 2, houses: 1, militaryAt: 11, attackAt: 3, armyMax: 3, calmMs: 3600000, towers: 1 }),
+    legion:   Object.freeze({ thinkMs: 6000, workers: 10, farms: 2, houses: 1, militaryAt: 10, attackAt: 3, armyMax: 3, calmMs: 3600000 }),
+    raider:   Object.freeze({ thinkMs: 5000, workers: 9, farms: 1, houses: 1, militaryAt: 9, attackAt: 2, armyMax: 2, calmMs: 3000000 })
+});
+// The think clock is the style's own: hard decides better, not more often.
+const HARD_KNOBS = Object.freeze({
+    standard: Object.freeze({ workers: 40, farms: 18, houses: 18, militaryAt: 12, attackAt: 18, wonderArmy: 30 }),
+    turtle:   Object.freeze({ workers: 46, farms: 20, houses: 18, militaryAt: 14, attackAt: 32, wonderArmy: 30, towers: 4 }),
+    legion:   Object.freeze({ workers: 40, farms: 18, houses: 18, militaryAt: 12, attackAt: 24, wonderArmy: 30 }),
+    raider:   Object.freeze({ workers: 32, farms: 15, houses: 18, militaryAt: 10, attackAt: 10, wonderArmy: 30, towers: 1 })
+});
+const AI_LEVEL_IDS = Object.freeze(['easy', 'normal', 'hard', 'classic']);
+const AI_LEVEL_PROFILES = (() => {
+    const over = knobs => Object.freeze(Object.fromEntries(AI_PROFILE_IDS.map(id =>
+        [id, Object.freeze(Object.assign({}, AI_PROFILES[id], knobs[id]))])));
+    return Object.freeze({ easy: over(EASY_KNOBS), normal: AI_PROFILES, classic: AI_PROFILES, hard: over(HARD_KNOBS) });
+})();
+
 // What beats what: the combat multiplier's hard counters (Game.combatMultiplier).
 const COUNTER_OF = Object.freeze({ infantry: 'ranged', ranged: 'cavalry', cavalry: 'infantry' });
 
@@ -104,7 +140,15 @@ class AIManager {
     }
 
     static profileIds() { return AI_PROFILE_IDS.slice(); }
-    profileOf(ai) { return AI_PROFILES[ai && ai.profile] || AI_PROFILES.standard; }
+    static levelIds() { return AI_LEVEL_IDS.slice(); }
+    // What the setup offers a seat nobody has chosen a level for.
+    static offeredLevel() { return 'normal'; }
+    // A known level, else the classic one: a seat from before levels existed, and a model's.
+    static levelId(value) { return AI_LEVEL_IDS.includes(value) ? value : 'classic'; }
+    profileOf(ai) {
+        const rows = AI_LEVEL_PROFILES[AIManager.levelId(ai && ai.level)];
+        return rows[ai && ai.profile] || rows.standard;
+    }
 
     markAsOpenAIControlled(aiPlayerId) {
         this.openAIControlled.add(aiPlayerId);
@@ -118,7 +162,7 @@ class AIManager {
         this.openAIControlled.clear();
     }
 
-    addAIPlayer(civilization, difficulty = 'medium', profile = 'standard') {
+    addAIPlayer(civilization, level = 'classic', profile = 'standard') {
         const resources = new ResourceManager();
         resources.food = 200;
         resources.wood = 200;
@@ -130,7 +174,8 @@ class AIManager {
             id: (this.game && this.game.rand) ? WarRng.id('ai_', () => this.game.rand(null, 'player-id'))
                 : 'ai_' + Math.random().toString(36).substr(2, 9), // rng-exempt: no game at all (fixtures, tools)
             civilization: civilization,
-            difficulty: difficulty,
+            // How well the brain plays this seat (AI_LEVEL_IDS).
+            level: AIManager.levelId(level),
             // The anchor style this seat plays when the brain has it (AI_PROFILES).
             profile: AI_PROFILES[profile] ? profile : 'standard',
             // Its own think clock, born at zero with the seat: the brain's beat belongs
@@ -264,6 +309,7 @@ class AIManager {
 
     // ---- Per-turn priority brain ---------------------------------------------
     runTurn(ai) {
+        if (ai.level === 'hard') { this.runHardTurn(ai); return; }   // js/ai-hard.js
         const P = this.profileOf(ai);
         const r = ai.resources;
         const workers = ai.units.filter(u => u.type === 'worker');
@@ -285,14 +331,19 @@ class AIManager {
         }
 
         // 2) ECONOMY: grow the worker base toward a target while there is pop room.
-        if (workers.length < P.workers && popFree > 0) {
+        // With little food, Normal stops at six until it has two farms and a barracks:
+        // one more worker at a time ate every load, and nothing else was ever built.
+        const holds = ai.level === 'normal' && workers.length >= 6 && r.food < 150 &&
+            (ai.buildings.filter(b => b.type === 'farm').length < Math.min(2, P.farms) || !ai.buildings.some(b => b.type === 'barracks'));
+        if (workers.length < P.workers && popFree > 0 && !holds) {
             const tc = ai.buildings.find(b => b.type === 'town_center' && !b.underConstruction && !b.isProducing);
             if (tc) this.trainUnit(ai, 'worker', tc);
         }
 
         // 3) FOOD SECURITY: a couple of farms once the base is going, so food never
         //    dries up (farms regenerate and their builder becomes the farmer).
-        if (workers.length >= 5 && ai.buildings.filter(b => b.type === 'farm').length < P.farms) {
+        const farmsNow = ai.level === 'normal' && !ai.buildings.some(b => b.type === 'barracks') ? Math.min(2, P.farms) : P.farms;
+        if (workers.length >= 5 && ai.buildings.filter(b => b.type === 'farm').length < farmsNow) {
             this.buildStructure(ai, 'farm');
         }
 
@@ -312,7 +363,8 @@ class AIManager {
 
         // 8) TRAIN MILITARY once the economy is on its feet (or immediately if a
         //    rival Wonder must be answered).
-        if (popFree > 0 && (workers.length >= P.militaryAt || enemyWonder)) {
+        const armyFull = P.armyMax && !enemyWonder && military.length >= P.armyMax;
+        if (popFree > 0 && !armyFull && (workers.length >= P.militaryAt || enemyWonder)) {
             this.trainMilitary(ai);
         }
 
@@ -321,10 +373,18 @@ class AIManager {
 
         // 9) COMMAND THE ARMY: rush a rival Wonder, attack visible enemies, or push
         //    scouts/forces into the dark to find them.
-        this.commandArmy(ai, military, enemyWonder);
+        if (!P.calmMs || enemyWonder || !this.atPeace(ai, P)) this.commandArmy(ai, military, enemyWonder);
 
         // 10) Keep revealing the map (esp. when a needed resource isn't discovered).
         this.exploreMap(ai);
+    }
+
+    // Has nobody touched this seat yet, and is the match still young (calmMs)? Counted in
+    // the seat's own thinks, so it reads no clock.
+    atPeace(ai, P) {
+        ai._calmThinks = (ai._calmThinks || 0) + 1;
+        if (ai.units.some(u => u._lastDamageTime != null) || ai.buildings.some(b => b._lastDamageTime != null)) ai._provoked = true;
+        return !ai._provoked && ai._calmThinks * P.thinkMs < P.calmMs;
     }
 
     // ---- Workers / resources (fog-limited) -----------------------------------
@@ -380,6 +440,24 @@ class AIManager {
         });
         this.assignWorkersToHarvest(ai);
         this.rebalanceWorkers(ai);
+        if (ai.level === 'normal') this.staffFarm(ai);
+    }
+
+    // A farm feeds only while someone works it, and its builder may have gone back to its
+    // node: one free farm per think gets the nearest worker with empty hands.
+    staffFarm(ai) {
+        const farm = ai.buildings.find(b => b.type === 'farm' && !b.underConstruction && b.health > 0 && !this.game.farmFarmer(b));
+        if (!farm) return;
+        let hand = null, near = Infinity;
+        for (const u of ai.units) {
+            if (u.type !== 'worker' || u.farmRef || u.isBuilding || u.carryingResource || u.task === 'building') continue;
+            const d = WarMath.hypot(u.x - farm.x, u.z - farm.z);
+            if (d < near) { near = d; hand = u; }
+        }
+        if (!hand) return;
+        hand.isHarvesting = false; hand.harvestTarget = null; hand.harvestAmount = 0;
+        farm.assignedWorker = hand; hand.farmRef = farm; hand.task = 'farm_work';
+        hand.isMoving = true; hand.targetX = farm.x; hand.targetZ = farm.z;
     }
 
     assignWorkersToHarvest(ai) {
@@ -407,7 +485,7 @@ class AIManager {
         const r = ai.resources;
         const types = ['food', 'wood', 'stone', 'gold'];
         const threshold = { food: 150, wood: 120, stone: 60, gold: 60 };
-        const minWhenShort = { food: 2, wood: 2, stone: 1, gold: 1 };
+        const minWhenShort = ai.level === 'normal' ? { food: ai.buildings.filter(b => b.type === 'farm' && b.assignedWorker).length < 2 ? 5 : 2, wood: 5, stone: 1, gold: 1 } : { food: 2, wood: 2, stone: 1, gold: 1 };
 
         // Group active harvesters by the resource they're gathering.
         const byType = { food: [], wood: [], stone: [], gold: [] };
@@ -429,7 +507,7 @@ class AIManager {
             let donorType = null, donorCount = 0;
             for (const dt of types) {
                 if (dt === t || r[dt] < threshold[dt]) continue;
-                if (byType[dt].length > donorCount && byType[dt].length > minWhenShort[dt]) {
+                if (byType[dt].length > donorCount && byType[dt].length > (ai.level === 'normal' ? 1 : minWhenShort[dt])) {
                     donorCount = byType[dt].length; donorType = dt;
                 }
             }
@@ -460,7 +538,13 @@ class AIManager {
         const idleWorker = ai.units.find(u => u.type === 'worker' &&
             !u.isMoving && !u.isHarvesting && !u.carryingResource && !u.isBuilding &&
             !u.farmRef && u.task !== 'building' && u.task !== 'farm_work');
-        const scout = idleMilitary || idleWorker;
+        let scout = idleMilitary || idleWorker;
+        // Normal does not wait for an idle hand when the resource it lacks is nowhere in
+        // sight: one worker leaves its node to look, one at a time.
+        if (!scout && !haveWanted && ai.level === 'normal' && !ai.units.some(u => u.task === 'scouting')) {
+            scout = ai.units.find(u => u.type === 'worker' && u.task === 'harvesting' && !u.carryingResource && !u.isBuilding && !u.farmRef);
+            if (scout) { scout.isHarvesting = false; scout.harvestTarget = null; scout.harvestAmount = 0; }
+        }
         if (!scout) return;
 
         ai._exploreTimer = 0;
@@ -488,14 +572,14 @@ class AIManager {
     }
 
     // ---- Research (delegated to the game's timed system) ----------------------
-    maybeStartResearch(ai) {
-        if (ai.currentResearch) return; // the game advances/completes it
+    // Every tech this seat may start now, price aside.
+    availableTechs(ai) {
         const civ = getCivilization(ai.civilization);
         const techs = civ.techTree || {};
         const ageOrder = ['stone', 'neolithic', 'bronze', 'iron'];
         const curAge = ageOrder.indexOf(ai.age);
 
-        const available = Object.keys(techs).filter(id => {
+        return Object.keys(techs).filter(id => {
             const tech = techs[id];
             if (ai.researchedTechs[id]) return false;
             // The rule-based seat builds no trebuchets, so it does not pay for the
@@ -508,21 +592,43 @@ class AIManager {
             const at = tech.researchAt || 'town_center';
             return ai.buildings.some(b => b.type === at && !b.underConstruction);
         });
+    }
+
+    techCost(ai, tech) {
+        const mult = ai.techCostMultiplier || 1;
+        return {
+            food: Math.floor((tech.cost.food || 0) * mult),
+            wood: Math.floor((tech.cost.wood || 0) * mult),
+            stone: Math.floor((tech.cost.stone || 0) * mult),
+            gold: Math.floor((tech.cost.gold || 0) * mult)
+        };
+    }
+
+    startResearch(ai, id, tech) {
+        this.spend(ai, this.techCost(ai, tech));
+        ai.currentResearch = { techId: id, progress: 0, duration: tech.researchTime || 15000 };
+    }
+
+    maybeStartResearch(ai) {
+        if (ai.currentResearch) return; // the game advances/completes it
+        const techs = getCivilization(ai.civilization).techTree || {};
+        const available = this.availableTechs(ai);
         // Unlock techs first (they open new buildings/units), then the rest.
         available.sort((a, b) => (techs[b].unlocks ? 1 : 0) - (techs[a].unlocks ? 1 : 0));
 
+        // Normal: what feeds it and what defends it first, whatever order the civilization lists.
+        if (ai.level === 'normal') {
+            const FIRST = ['farm', 'house', 'barracks'], at = id => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length);
+            available.sort((a, b) => at(a) - at(b));
+            // And it saves for them: nothing else is bought while one of them waits.
+            const next = available.find(id => FIRST.includes(id));
+            if (next) available.splice(0, available.length, next);
+        }
         for (const id of available) {
-            const tech = techs[id];
-            const mult = ai.techCostMultiplier || 1;
-            const cost = {
-                food: Math.floor((tech.cost.food || 0) * mult),
-                wood: Math.floor((tech.cost.wood || 0) * mult),
-                stone: Math.floor((tech.cost.stone || 0) * mult),
-                gold: Math.floor((tech.cost.gold || 0) * mult)
-            };
-            if (!this.canAfford(ai, cost)) continue;
-            this.spend(ai, cost);
-            ai.currentResearch = { techId: id, progress: 0, duration: tech.researchTime || 15000 };
+            // Normal buys no improvement before its barracks: the wood is for that.
+            if (ai.level === 'normal' && !techs[id].unlocks && !ai.buildings.some(b => b.type === 'barracks')) continue;
+            if (!this.canAfford(ai, this.techCost(ai, techs[id]))) continue;
+            this.startResearch(ai, id, techs[id]);
             return; // one research at a time
         }
     }
@@ -939,11 +1045,17 @@ class AIManager {
         // The same tower rule every seat meets (b1110): none near an enemy Town Center.
         if (buildingType === 'tower' && this.game.towerSiteBlockedBy && this.game.towerSiteBlockedBy(ai.id, pos.x, pos.z)) return;
 
+        this.startSite(ai, def, buildingType, pos);
+    }
+
+    // Pay for a site at a spot already found clear, and send a builder.
+    startSite(ai, def, buildingType, pos) {
         this.spend(ai, def.cost);
         const building = createBuilding(buildingType, pos.x, pos.z, ai.id, ai.civilization, { underConstruction: true, age: ai.age });
         ai.buildings.push(building);
         this.game.renderer.addBuilding(building);
         this.game.assignBuilderTo(ai, building, { forceBorrow: true });
+        return building;
     }
 
     trainUnit(ai, unitType, building) {

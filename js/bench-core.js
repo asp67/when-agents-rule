@@ -133,7 +133,7 @@ function startFixture(realm, civs, mapSeed = null) {
     g.terrain.isOnLand = () => true;
     g.aiManager.aiPlayers = [];
     civs.forEach((civ, i) => {
-        const ai = g.aiManager.addAIPlayer(civ, 'medium');
+        const ai = g.aiManager.addAIPlayer(civ);
         ai.seat = i;
         ai.age = 'bronze';
     });

@@ -21,14 +21,14 @@ var WarManifest = Object.freeze({
         'js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js',
         'js/civilizations.js', 'js/buildings.js', 'js/units.js', 'js/resources.js',
         'js/terrain.js', 'js/fogofwar.js', 'js/simulation/position-rules.js',
-        'js/ai.js', 'js/game.js', 'js/standing-orders.js',
+        'js/ai.js', 'js/ai-hard.js', 'js/game.js', 'js/standing-orders.js',
     ]),
     harness: 'js/openai-ai.js',
     vm: Object.freeze([
         'js/simulation/rng.js', 'js/simulation/math.js', 'js/simulation/island.js',
         'js/civilizations.js', 'js/buildings.js', 'js/units.js', 'js/resources.js',
         'js/terrain.js', 'js/fogofwar.js', 'js/simulation/position-rules.js', 'js/ai.js',
-        'js/sha256.js', 'js/conditions.js', 'js/eval/snapshot.js', 'js/openai-ai.js',
+        'js/ai-hard.js', 'js/sha256.js', 'js/conditions.js', 'js/eval/snapshot.js', 'js/openai-ai.js',
         'js/game.js', 'js/standing-orders.js',
     ]),
 });
