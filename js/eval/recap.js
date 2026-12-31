@@ -186,6 +186,11 @@
         return scores;
     }
 
+    // The built-in opponent is recorded as "ki". A newcomer's first match is against it, and
+    // the headline read "Winner · ki".
+    const seatName = s => s.model === 'ki' && (!s.name || s.name === 'ki')
+        ? (typeof globalThis.t === 'function' ? globalThis.t('opp.ruleBased') : 'Rule-based AI') : s.name || s.model;
+
     function match(ledger) {
         if (!ledger || !ledger.results) return null;
         const rows = ledger.results.ranking || [];
@@ -200,7 +205,7 @@
                 nextTurn[turns[i-1].turn]=turns[i].turn;
             const scores = categoryScores(s);
             return {
-                name: s.name || s.model || s.id, model: s.model, id: s.id, seat: s.seat, civ: s.civ,
+                name: seatName(s) || s.id, model: s.model, id: s.id, seat: s.seat, civ: s.civ,
                 decisions: s.decisions, rank: number(row.rank), winner: !!row.winner,
                 warmup: !!s.warmup, scores, index: number(s.index?.value), battles: number(t.battles),
                 lead: s.strategy?.leadShare==null ? null : number(100*s.strategy.leadShare),
@@ -1774,7 +1779,7 @@
         };
         // Pool each available difficulty once. Only numerical summaries travel
         // with the picker. A seat can belong to a different model every round.
-        const out=models.map(s=>({name:s.name || s.model || '?',model:s.model,
+        const out=models.map(s=>({name:seatName(s) || '?',model:s.model,
             history:Array.isArray(s.history) ? s.history.map(entry) : []}));
         const summary=s=>Number.isFinite(s?.pooled?.index) ?
             {index:s.pooled.index,rating:number(s.plRating)??1500,firsts:number(s.firsts)??0} : null;
@@ -1808,7 +1813,7 @@
         const save=panel ? saveButton([onlyLevel,seed,payload.scale]) : '';
         return '<section class="war-recap">'+save+'<h3>'+w[18]+'</h3>'+panel+'<div class="wr-totals"><h4>'+help().overall+'</h4><div class="wr-facts">'+p.models.map(s=>{
             const c=s.counts;
-            return '<div'+explain(help().record)+'><strong>'+esc(s.name || s.model)+'</strong><b>'+w[19]+' '+esc(s.firsts)+' / '+esc(s.matches)+'</b>'+
+            return '<div'+explain(help().record)+'><strong>'+esc(seatName(s))+'</strong><b>'+w[19]+' '+esc(s.firsts)+' / '+esc(s.matches)+'</b>'+
                 '<small>'+w[20]+' · '+(Array.isArray(s.places)?s.places.map(place=>esc(typeof place === 'number' ? place : place?.rank)).join(' → '):'—')+'</small>'+
                 '<small>'+w[7]+' · '+(c?.rated ? esc(c.okNonWait)+' / '+esc(c.rated):'—')+'</small></div>';
         }).join('')+'</div><p>'+w[21]+'</p></div></section>';

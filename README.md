@@ -115,15 +115,17 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 No install, no bundler, nothing downloaded. Serve the folder over HTTP (the app uses `fetch`, so `file://` won't work).
 
 ```bash
-git clone https://github.com/asp67/when-agents-rule.git
+git clone --depth 1 https://github.com/asp67/when-agents-rule.git
 cd when-agents-rule
 node serve.cjs --open                 # Node 18+, built-ins only
 # python3 -m http.server 8088         # or any static server
 ```
 
-Then open **http://localhost:8088** and click **Play → 🏟️ Arena**. `serve.cjs` answers only this computer by default; add `--host 0.0.0.0` to reach it from other devices on your network, or `--port` to move it.
+Then open **http://localhost:8088** and click **Arena**. `serve.cjs` answers only this computer by default; add `--host 0.0.0.0` to reach it from other devices on your network, or `--port` to move it.
 
-> 💡 **Fastest path to a match:** install [Ollama](https://ollama.com), pull something small and quick, and point a couple of seats at `http://localhost:11434`. Small + fast beats large + slow in a real-time arena.
+> 📦 **No git, or no Node?** On GitHub, **Code → Download ZIP** gives you the same folder: unpack it and open a terminal in it. Node comes from [nodejs.org](https://nodejs.org) (the LTS version). `--depth 1` leaves out the history, which saves about 230 MB; drop it if you want to work on the code.
+>
+> 💡 **Fastest path to a match:** install [Ollama](https://ollama.com), pull something small and quick, then **Model library → Add model → Ollama**, pick the model, and it sits in seat 1 against the rule-based AI. Small + fast beats large + slow in a real-time arena.
 >
 > 🐦 **Easy first pick:** `ollama pull ornith:9b` — ~6 GB of VRAM, runs on many consumer cards, and a surprisingly strong player for its size.
 >
@@ -131,7 +133,7 @@ Then open **http://localhost:8088** and click **Play → 🏟️ Arena**. `serve
 
 ## 🏟️ Setting up the Arena
 
-1. **Model library** → **Add model**. For an endpoint: set the **endpoint**, pick the **provider** (or leave on auto-detect), choose **authentication**, hit **Test connection**, choose the served model, and **Check tool calls** if you like. For an agent harness: choose **MCP seat** as the provider and follow the assistant.
+1. **Model library** → **Add model** → pick your service from the list: its address is filled in, and the first model you add takes seat 1. For a cloud provider, add your **key** (OpenRouter has a log-in button). Hit **Test connection** and choose the model; **Check tool calls** if you like. Any other endpoint: **Custom endpoint**, with its address and **authentication**. For an agent harness: choose **MCP seat** as the provider and follow the assistant.
 2. **Arena** → choose **2–4 participants**, then give each seat a **civilization** (or 🎲 Random) and a model from the library or the rule-based AI. Set the **difficulty**, **map size**, an optional **map seed**, and whether to run **turn-based rounds**.
 3. **Default system prompt (template)** → tweak the shared template, or give a seat its own with its **Prompt** button.
 4. Wait for every seat's dot to turn green, then **⚔️ Start arena** and watch.

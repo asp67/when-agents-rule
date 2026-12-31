@@ -118,6 +118,9 @@ test('inferModelCompany groups profiles accurately by base model maker with user
     assert.equal(UI.inferModelCompany({ model: 'deepseek-r1-0528', provider: 'openai' }), 'DeepSeek');
     assert.equal(UI.inferModelCompany({ model: 'qwen/qwen3.5-27b', provider: 'openai' }), 'Qwen');
     assert.equal(UI.inferModelCompany({ model: 'meta-llama/llama-3.3-70b', provider: 'openai' }), 'Meta');
+    assert.equal(UI.inferModelCompany({ name: 'Ollama', provider: 'ollama' }), 'Independent (Derivative)');
+    assert.equal(UI.inferModelCompany({ name: 'llama.cpp', model: 'qwen4-9b' }), 'Qwen');
+    assert.equal(UI.inferModelCompany({ name: 'Ollama', model: 'llama3.3:8b' }), 'Meta');
     assert.equal(UI.inferModelCompany({ model: 'gemini-2.5-pro', provider: 'google' }), 'Google');
     assert.equal(UI.inferModelCompany({ model: 'gpt-5-mini', provider: 'openai' }), 'OpenAI');
     assert.equal(UI.inferModelCompany({ model: 'mistral-large', provider: 'openai' }), 'Mistral');

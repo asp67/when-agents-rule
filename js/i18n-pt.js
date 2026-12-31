@@ -10,7 +10,7 @@ I18N['pt-BR'] = {
     "common.tutorial": "Tutorial",
     "common.back": "Voltar",
 
-    "an.backResults": "← Resultados",
+    "an.backResults": "Resultados",
 
     "common.toGame": "▶ Ir para o jogo",
     "common.mainMenu": "Menu principal",
@@ -247,7 +247,7 @@ I18N['pt-BR'] = {
     "tut.wonder.h": "🏛️ Maravilha",
     "tut.wonder.body": "<ul><li>Pode ser construída na <b>Idade do Ferro</b>; é muito cara (um projeto de fim de jogo).</li><li>Quando fica pronta, uma <b>contagem regressiva para a vitória</b> aparece no topo da tela.</li><li>Uma Maravilha é visível para TODOS e é uma <b>ameaça existencial</b>: os oponentes vão atacá-la. Defenda-a com todo o seu exército.</li></ul>",
     "tut.models.h": "🤖 Arena: conectar modelos",
-    "tut.models.body": "<p>Na <b>Arena</b>, 2–4 IAs lutam entre si enquanto você assiste. Em <b>Biblioteca de modelos</b> você conecta quantos modelos quiser:</p><ul><li><b>Protocolo/provedor:</b> detecção automática, ou compatível com OpenAI (OpenAI, vLLM, LM&nbsp;Studio, LiteLLM, Groq, OpenRouter …), <b>Anthropic</b> (Claude), <b>Ollama</b>, <b>Google</b> (Gemini).</li><li><b>Endpoint:</b> por exemplo, <code>http://localhost:11434</code> (Ollama), <code>https://api.anthropic.com/v1</code> (Claude).</li><li><b>Autenticação:</b> nenhuma · chave de API (Bearer) · segredo no cabeçalho · Basic · OAuth2, conforme o serviço.</li><li><b>Testar conexão</b> carrega os modelos disponíveis; depois escolha um (ou digite o ID do modelo).</li><li><b>Máx. de tokens / resposta:</b> limita apenas o tamanho da resposta (não a visão do jogo). Menor = mais rápido em modelos locais; modelos de raciocínio precisam de mais.</li><li>Os cartões podem ser recolhidos e expandidos: mantenha a visão geral, abra um modelo, ajuste-o e recolha-o de novo.</li></ul><p class=\"tut-tip\">💡 Dica: grátis e local com o <b>Ollama</b>. Um modelo pequeno e rápido (por exemplo, <code>qwen2.5:7b</code>) funciona melhor na arena em tempo real.</p>",
+    "tut.models.body": "<p>Na <b>Arena</b>, 2–4 IAs lutam entre si enquanto você assiste. Em <b>Biblioteca de modelos</b> você conecta quantos modelos quiser:</p><ul><li><b>O jeito mais rápido de começar:</b> clique em <b>Adicionar modelo</b> e escolha seu serviço na lista. O endereço já vem preenchido, e seu primeiro modelo vira automaticamente o jogador 1.</li><li><b>Protocolo/provedor:</b> detecção automática, ou compatível com OpenAI (OpenAI, vLLM, LM&nbsp;Studio, LiteLLM, Groq, OpenRouter …), <b>Anthropic</b> (Claude), <b>Ollama</b>, <b>Google</b> (Gemini).</li><li><b>Endpoint:</b> por exemplo, <code>http://localhost:11434</code> (Ollama), <code>https://api.anthropic.com/v1</code> (Claude).</li><li><b>Autenticação:</b> nenhuma · chave de API (Bearer) · segredo no cabeçalho · Basic · OAuth2, conforme o serviço.</li><li><b>Testar conexão</b> carrega os modelos disponíveis; depois escolha um (ou digite o ID do modelo).</li><li><b>Máx. de tokens / resposta:</b> limita apenas o tamanho da resposta (não a visão do jogo). Menor = mais rápido em modelos locais; modelos de raciocínio precisam de mais.</li></ul><p class=\"tut-tip\">💡 Dica: grátis e local com o <b>Ollama</b>. Um modelo pequeno e rápido (por exemplo, <code>ornith:9b</code>) funciona melhor na arena em tempo real.</p>",
     "tut.spectate.h": "🏟️ Arena: escalação e como assistir",
     "tut.spectate.body": "<ul><li><b>2–4 jogadores:</b> escolha o número de participantes e, para cada um, uma civilização e um controlador: um modelo da biblioteca ou a <b>IA baseada em regras</b>.</li><li><b>Prompt de sistema por jogador:</b> cada jogador LLM pode ter seu próprio prompt; teste, por exemplo, agressivo contra defensivo. Um modelo de prompt pode ser \"aplicado a todos\".</li><li><b>Assistir:</b> cada modelo pensa de forma independente (modelos mais rápidos agem com mais frequência). A <b>classificação</b> mostra estatísticas ao vivo; clique em um cartão para apontar a câmera para aquela base.</li><li><b>Dar conselhos:</b> pelo campo de texto no fim de cada cartão você envia ao modelo uma dica para a próxima jogada.</li><li>As <b>decisões da IA</b> (à esquerda) mostram cada jogada; as ações rejeitadas são marcadas. No final aparece a <b>avaliação dos modelos</b> (erros, latência, tática).</li></ul>",
 
@@ -1160,6 +1160,13 @@ I18N['pt-BR'] = {
     "ar.err.timeout": "Tempo esgotado: endpoint inacessível.",
     "ar.err.network": "A conexão falhou: {detail} (CORS? Endpoint fora do ar?)",
     "ar.err.cors": "O endpoint RESPONDEU, mas o navegador bloqueou a resposta: ele não envia o cabeçalho CORS para esta página. Não é uma queda: permita esta origem no endpoint (Ollama: OLLAMA_ORIGINS, vLLM: --allowed-origins, LM Studio: ativar CORS) ou coloque um pequeno proxy na frente dele.",
+    "seat.why_noKey": "ainda sem chave",
+    "seat.setupWhy": "{why}: clique para configurar",
+    "seat.setUp": "Configurar {seat}",
+    "ar.checkNeedsKey": "{name} precisa da sua chave ou do login antes que este modelo possa jogar. Adicione na entrada da biblioteca.",
+    "ar.testOkNoKey": "Endereço encontrado, {n} modelo(s). Para jogar, {name} ainda precisa da sua chave ou do login: adicione abaixo e teste de novo.",
+    "ar.testOllamaEmpty": "O Ollama está rodando, mas ainda não tem nenhum modelo. Digite em um terminal: ollama pull ornith:9b. Depois clique em Testar conexão de novo.",
+    "ar.err.offlineOllama": "O Ollama não responde. Ele está instalado (ollama.com) e aberto? Inicie-o e clique em Testar conexão de novo.",
     "ar.err.offline": "Nenhuma resposta: nada está escutando nesse endereço. Verifique se o endpoint está rodando, se a porta está certa e se o túnel, caso haja um, continua ativo. (Não é um problema de CORS: com um bloqueio de CORS, o endpoint ainda responde.)",
     "ar.controlKi": "🤖 IA baseada em regras",
     "ar.style.standard": "Padrão",

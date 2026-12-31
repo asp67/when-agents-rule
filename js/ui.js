@@ -595,6 +595,8 @@ class UIManager {
         if (campaign && !this._campaignConfig) this._campaignConfig = this.loadCampaignConfig();
         this.applySetupLabels(campaign);
         this.renderSetupOptions();
+        // A check that failed is run again on every visit: the server may be on by now.
+        if (typeof this.forgetFailedSeatChecks === 'function') this.forgetFailedSeatChecks();
         this.renderArenaSlots();
         this.updateLibrarySummary();
         const ta = document.getElementById('arenaSharedPrompt');
@@ -1206,7 +1208,8 @@ class UIManager {
         if (m.provider === 'mcp') return 'Agent Harnesses';
         // By name only: a bare version ("v4", "r1") belongs to many families, and the
         // company field is there for a model whose name says nothing.
-        const s = `${m.model || ''} ${m.name || ''} ${m.endpoint || ''}`.toLowerCase();
+        // Ollama and llama.cpp are servers, not Meta's Llama.
+        const s = `${m.model || ''} ${m.name || ''} ${m.endpoint || ''}`.toLowerCase().replace(/ollama|llama[._-]?cpp/g, ' ');
         if (m.provider === 'anthropic' || /claude|anthropic/.test(s)) return 'Anthropic';
         if (/deepseek/.test(s)) return 'DeepSeek';
         if (m.provider === 'google' || /gemini|gemma|google/.test(s)) return 'Google';
@@ -1789,7 +1792,11 @@ class UIManager {
     // see is the order of the text you see — deriving it twice is how a list ends
     // up sorted by something the reader cannot see.
     modelDisplayName(m, n) {
-        return (m.name && m.name.trim()) ? m.name : `${t('ar.unnamed')} ${n || m.id}`;
+        // Its own name, else the model it runs, else the service it was added from.
+        if (m.name && m.name.trim()) return m.name;
+        if ((m.model || '').trim()) return m.model.trim();
+        const P = UIManager.MODEL_PRESETS, from = P.local.concat(P.cloud).find(p => p.endpoint === m.endpoint);
+        return from ? from.name : `${t('ar.unnamed')} ${n || m.id}`;
     }
 
     // A VIEW setting, not a property of the catalog. It lives in its own storage key
@@ -2339,12 +2346,60 @@ class UIManager {
         return `<option value="">${e(t('ar.addPreset'))}</option>` + group(t('ar.presetLocal'), P.local) + group(t('ar.presetCloud'), P.cloud);
     }
 
+    // A cloud provider lists its models to anyone who asks and refuses only the first turn:
+    // OpenRouter answered a connection test without a key with a green "Connected". So
+    // whether something to sign in with is there is asked separately.
+    static hasCredentials(auth) {
+        const a = auth || {}, has = v => !!String(v || '').trim();
+        if (a.type === 'bearer') return has(a.key);
+        if (a.type === 'basic') return has(a.username) || has(a.password);
+        if (a.type === 'header') return (a.headers || []).some(h => h && has(h.name) && has(h.value));
+        if (a.type === 'oauth') return has(a.accessToken) || has(a.refreshToken);
+        return false;
+    }
+    // The preset of the cloud provider an entry points at, or null.
+    static cloudPresetOf(m) {
+        const host = u => { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } };
+        const h = host((m && m.endpoint) || '');
+        return (h && UIManager.MODEL_PRESETS.cloud.find(p => host(p.endpoint) === h)) || null;
+    }
+    keyMissing(m) {
+        return !!m && m.provider !== 'mcp' && !UIManager.hasCredentials(m.auth) && !!UIManager.cloudPresetOf(m);
+    }
+
+    // A tool-call check counts for the connection it ran against. With another key, model or
+    // address it is out of date: the entry said "key refused" until it was checked again by hand.
+    currentCheck(m) {
+        const c = m && m._check;
+        return (c && c.key && typeof this.seatCheckKey === 'function' && c.key !== this.seatCheckKey(m)) ? null : (c || null);
+    }
+
+    // The first run puts one empty entry into the library and gives it seat 1. Whatever is
+    // added first takes its place, seat included: it used to stay beside the new model and
+    // keep the seat, so the arena still said "no model" after one had been added.
+    isBlankModel(m) {
+        return !!m && m.provider !== 'mcp' && !UIManager.hasCredentials(m.auth)
+            && ['name', 'endpoint', 'model', 'company', 'logo'].every(k => !String(m[k] || '').trim());
+    }
+    placeNewModel(m) {
+        const cfg = this._arenaConfig, i = cfg.models.findIndex(x => this.isBlankModel(x));
+        if (i < 0) { cfg.models.push(m); return; }
+        const old = cfg.models[i].id;
+        cfg.models[i] = m;
+        (cfg.slots || []).forEach(s => { if (s.control === old) s.control = m.id; });
+        if (this._campaignConfig) {
+            let moved = false;
+            this._campaignConfig.slots.forEach(s => { if (s.control === old) { s.control = m.id; moved = true; } });
+            if (moved) this.saveCampaignConfig();
+        }
+    }
+
     addArenaModel(presetKey) {
         if (presetKey === 'mcp') {
             const m = this.makeArenaModel({ name: 'MCP Seat', endpoint: 'http://127.0.0.1:8765', provider: 'mcp', company: 'Agent Harnesses' });
             m.harness = 'claude-code';
             if (typeof this.mcpNewToken === 'function') m.mcpToken = this.mcpNewToken();
-            this._arenaConfig.models.push(m);
+            this.placeNewModel(m);
             this._msSelectedModelId = m.id;
             this._msEditing = true;
             this.saveArenaConfig();
@@ -2354,9 +2409,10 @@ class UIManager {
             return;
         }
         const P = UIManager.MODEL_PRESETS, preset = presetKey ? P.local.concat(P.cloud).find(p => p.key === presetKey) : null;
-        const m = this.makeArenaModel(preset ? { name: preset.name, endpoint: preset.endpoint, provider: preset.provider } : {});
+        // No name from the service: two models from one Ollama both played as "Ollama".
+        const m = this.makeArenaModel(preset ? { endpoint: preset.endpoint, provider: preset.provider } : {});
         if (preset && preset.auth) m.auth.type = preset.auth;
-        this._arenaConfig.models.push(m);
+        this.placeNewModel(m);
         this._msSelectedModelId = m.id;
         this._msEditing = true;
         this.saveArenaConfig();
@@ -2399,7 +2455,7 @@ class UIManager {
     removeArenaModel(id) {
         const m = this.getArenaModel(id);
         if (!m) return;
-        const name = (m.name && m.name.trim()) ? m.name : t('ar.unnamed');
+        const name = this.modelDisplayName(m, this._arenaConfig.models.indexOf(m) + 1);
         this.showConfirm(
             t('dlg.deleteModelBody', { name: this.escapeHtml(name) }),
             () => this.doRemoveArenaModel(id),
@@ -2597,10 +2653,12 @@ class UIManager {
         const statusEl = () => document.getElementById('modelStatus-' + id);
         if (!entry.connection) { this.showErrorMessage(t('ar.checkNeedsEndpoint')); return; }
         if (!entry.connection.model) { this.showErrorMessage(t('ar.checkNeedsModel')); return; }
+        if (this.keyMissing(m)) { this.showErrorMessage(t('ar.checkNeedsKey', { name: UIManager.cloudPresetOf(m).name })); return; }
         m._status = { cls: 'pending', text: t('ar.checking') };
         if (statusEl()) { statusEl().className = 'test-status pending'; statusEl().textContent = t('ar.checking'); }
+        const key = typeof this.seatCheckKey === 'function' ? this.seatCheckKey(m) : null;
         const r = await OpenAIAIManager.checkToolCalling(entry.connection);
-        m._check = { ok: r.ok, code: r.code, via: r.via || null, latencyMs: r.latencyMs, at: Date.now() };
+        m._check = { ok: r.ok, code: r.code, via: r.via || null, latencyMs: r.latencyMs, at: Date.now(), key };
         const text = t('ar.check_' + r.code, { s: (r.latencyMs / 1000).toFixed(1), tool: r.tool || '', status: r.status || '', detail: r.detail || '', keys: r.keys || '' });
         m._status = { cls: r.ok ? 'ok' : 'err', text };
         const el = statusEl();
@@ -2638,7 +2696,9 @@ class UIManager {
             if ((m.contextSize === '' || m.contextSize == null) && detected) m.contextSize = Math.min(65536, detected);
             const n = m.availableModels.length;
             const provNote = res.provider ? ` [${res.provider}]` : '';
-            m._status = { cls: 'ok', text: n ? t('ar.testOk', { prov: provNote, n }) : t('ar.testOkNoList', { prov: provNote }) };
+            m._status = this.keyMissing(m) ? { cls: 'pending', code: 'noKey', text: t('ar.testOkNoKey', { n, name: UIManager.cloudPresetOf(m).name }) }
+                : (!n && res.provider === 'ollama') ? { cls: 'err', code: 'noModels', text: t('ar.testOllamaEmpty') }
+                : { cls: 'ok', text: n ? t('ar.testOk', { prov: provNote, n }) : t('ar.testOkNoList', { prov: provNote }) };
             // Ask the endpoint what it can do, now that we know it answers at all. It is
             // a handful of GETs against routes that either exist or 404 -- measured at 6
             // to 33ms across llama.cpp, SGLang and vLLM -- and it never throws, so the
@@ -2654,8 +2714,9 @@ class UIManager {
         } else {
             // errorCode maps to a localized ar.err.* message; fall back to the raw
             // (English) error string for anything unmapped.
-            const msg = res.errorCode ? t('ar.err.' + res.errorCode, { detail: res.errorDetail || '' }) : res.error;
-            m._status = { cls: 'err', text: '✗ ' + msg };
+            const ollamaOff = res.errorCode === 'offline' && (res.provider === 'ollama' || /^https?:\/\/(localhost|127\.0\.0\.1):11434\b/.test(m.endpoint));
+            const msg = ollamaOff ? t('ar.err.offlineOllama') : res.errorCode ? t('ar.err.' + res.errorCode, { detail: res.errorDetail || '' }) : res.error;
+            m._status = { cls: 'err', code: res.errorCode || null, text: '✗ ' + msg };
         }
         this.saveArenaConfig();
         this.renderArenaLibrary();
@@ -2737,7 +2798,7 @@ class UIManager {
                 libraryUid: m.uid,
                 // "Check tool calls" result for this entry, if run this session; recorded
                 // in the transcript header so a reader knows the seat was verified.
-                preflight: m._check ? { ok: m._check.ok, code: m._check.code, via: m._check.via, latencyMs: m._check.latencyMs } : null,
+                preflight: (c => c ? { ok: c.ok, code: c.code, via: c.via, latencyMs: c.latencyMs } : null)(this.currentCheck(m)),
                 auth: this.cleanAuth(m.auth)
             }
         };
@@ -2749,8 +2810,9 @@ class UIManager {
     // not failed one. Played as a one-off spec, so the saved arena setup is untouched.
     quickMatchModel() {
         const ms = ((this._arenaConfig && this._arenaConfig.models) || [])
-            .filter(m => (m.endpoint || '').trim() && (m.model || '').trim());
-        return ms.find(m => m._check && m._check.ok) || ms.find(m => !m._check) || null;
+            .filter(m => (m.endpoint || '').trim() && (m.model || '').trim() && !this.keyMissing(m));
+        const check = m => this.currentCheck(m);
+        return ms.find(m => check(m) && check(m).ok) || ms.find(m => !check(m)) || null;
     }
 
     quickMatch() {

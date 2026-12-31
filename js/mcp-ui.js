@@ -456,7 +456,7 @@
             const c = this._seatChecks && this._seatChecks.get(this.seatCheckKey(m));
             if (!c) return { cls: 'idle', text: t('seat.unchecked') };
             if (c.state === 'checking') return { cls: 'pending', text: t('seat.checking') };
-            return c.ok ? { cls: 'ok', text: t('seat.ready') } : { cls: 'err', text: c.word || t('seat.failed'), title: c.text };
+            return c.ok ? { cls: 'ok', text: t('seat.ready') } : { cls: 'err', text: c.word || t('seat.failed'), title: c.text, setup: !!c.setup };
         },
         // The few words a seat's dot shows when its check failed: what stands in the way,
         // not one "no tool call" over a refused key or a server that is off.
@@ -465,14 +465,46 @@
             return (r && known.includes(r.code)) ? t('seat.why_' + r.code, { status: r.status || '' }) : t('seat.why_other');
         },
         checkFailWord(r) { return t('seat.failedWhy', { why: this.checkFailWhy(r) }); },
-        // A check belongs to the connection it ran against: change the model or address,
-        // and the seat is unchecked again.
-        seatCheckKey(m) { return [m.id, m.endpoint, m.model, m.provider].join('|'); },
+        // The same few words for a connection test that failed.
+        connectionFailWhy(status) {
+            const code = { offline: 'network', network: 'network', timeout: 'network', cors: 'network', http: 'http', httpAuth: 'auth', authFailed: 'auth' }[status && status.code];
+            return status && status.code === 'noModels' ? t('seat.noModel') : t('seat.why_' + (code || 'other'), { status: '' });
+        },
+        // A check belongs to the connection it ran against: change the model, the address or
+        // the key, and the seat is unchecked again. The key is in here as a number, not as text.
+        seatCheckKey(m) {
+            let h = 0;
+            const a = Object.assign({}, m.auth, { tokenExp: 0, _token: '', _tokenExp: 0 });
+            for (const ch of JSON.stringify(a)) h = (h * 31 + ch.codePointAt(0)) | 0;
+            return [m.id, m.endpoint, m.model, m.provider, h].join('|');
+        },
+        forgetFailedSeatChecks() {
+            if (this._seatChecks) for (const [key, c] of [...this._seatChecks]) if (c.state === 'done' && !c.ok) this._seatChecks.delete(key);
+        },
         seatReadyHtml(slot, i) {
             const r = this.seatReadiness(slot, i);
             const e = s => this.escapeHtml(String(s == null ? '' : s));
-            const retry = r.cls === 'err' && slot.control !== 'ki' ? ` onclick="event.stopPropagation(); game.ui.retrySeatCheck(${i})"` : '';
+            const retry = r.cls !== 'err' || slot.control === 'ki' ? '' : r.setup
+                ? ` onclick="event.stopPropagation(); game.ui.openSeatModel(${i})"`
+                : ` onclick="event.stopPropagation(); game.ui.retrySeatCheck(${i})"`;
             return `<span class="seat-ready ${r.cls}" id="seatReady${i}" title="${e(r.title || r.text)}"${retry}><span class="seat-dot"></span><span class="seat-word">${e(r.text)}</span></span>`;
+        },
+        // What is missing can only be filled in at the entry: go there instead of asking again.
+        openSeatModel(i) {
+            const slot = this.setupSlots()[i];
+            if (!slot || slot.control === 'ki') return;
+            const m = this.getArenaModel(slot.control);
+            this._msSelectedModelId = slot.control;
+            this._msEditing = true;
+            const shown = this.showModelLibrary();
+            // Nothing in it yet: the list of services to choose from, not an empty form.
+            if (this.isBlankModel(m) && typeof this.msOpenAddModal === 'function') Promise.resolve(shown).then(() => this.msOpenAddModal());
+            return shown;
+        },
+        // The first seat that waits for its entry to be filled in, or -1.
+        seatToSetUp() {
+            if (this._setupMode === 'campaign') return -1;
+            return this.setupSlots().slice(0, this.setupSlotCount()).findIndex((slot, i) => !!this.seatReadiness(slot, i).setup);
         },
         retrySeatCheck(i) {
             const slot = this.setupSlots()[i];
@@ -504,15 +536,14 @@
                 const key = this.seatCheckKey(m);
                 if (this._seatChecks.has(key)) return;
                 const entry = this.slotToSetupEntry(slot);
-                if (!entry.connection || !entry.connection.model) {
-                    this._seatChecks.set(key, { state: 'done', ok: false, word: t('seat.noModel'), text: t(entry.connection ? 'ar.checkNeedsModel' : 'ar.checkNeedsEndpoint') });
-                    return;
-                }
+                const missing = (why, text) => this._seatChecks.set(key, { state: 'done', ok: false, setup: true, word: t('seat.setupWhy', { why }), text });
+                if (!entry.connection || !entry.connection.model) return void missing(t('seat.noModel'), t(entry.connection ? 'ar.checkNeedsModel' : 'ar.checkNeedsEndpoint'));
+                if (this.keyMissing(m)) return void missing(t('seat.why_noKey'), t('ar.checkNeedsKey', { name: UIManager.cloudPresetOf(m).name }));
                 this._seatChecks.set(key, { state: 'checking' });
                 OpenAIAIManager.checkToolCalling(entry.connection).then(r => {
                     const text = t('ar.check_' + r.code, { s: ((r.latencyMs || 0) / 1000).toFixed(1), tool: r.tool || '', status: r.status || '', detail: r.detail || '', keys: r.keys || '' });
                     this._seatChecks.set(key, { state: 'done', ok: !!r.ok, text, word: r.ok ? null : this.checkFailWord(r) });
-                    m._check = { ok: r.ok, code: r.code, via: r.via || null, latencyMs: r.latencyMs, at: Date.now() };
+                    m._check = { ok: r.ok, code: r.code, via: r.via || null, latencyMs: r.latencyMs, at: Date.now(), key };
                     this.refreshSeatDots();
                 });
             });

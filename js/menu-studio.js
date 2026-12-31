@@ -681,6 +681,7 @@
             const size = this.setupMapSize();
             const p = this.msPromptComparability();
             const blocked = !campaign && typeof this.arenaStartBlocked === 'function' ? this.arenaStartBlocked() : [];
+            const fix = blocked.length && typeof this.seatToSetUp === 'function' ? this.seatToSetUp() : -1;
             const total = this.setupSeriesCount();
             const timing = campaign ? '' : (this.turnBasedEnabled()
                 ? `${t('an.turnBased')} · ${this.roundTimeoutSeconds()}s`
@@ -690,7 +691,8 @@
                 <span class="ms-row" style="gap:5px">${this.msMapSizeIcon(size)}<span class="ms-sub">${size}</span></span>
                 <span class="ms-sub">· ${campaign ? e(t('cmp.count')) + ': ' + this.setupSlotCount() : `${total}× · ${e(timing)}`}</span>
                 ${p.nonStandard ? `<span class="ms-pill ${p.customSeats.length ? 'bad' : 'warn'}">${this.msUiIcon('warn')} ${e(t('ms.nonComparable'))}</span>` : ''}
-                ${blocked.length ? `<span class="ms-pill bad">${e(t('ar.startBlocked', { seats: blocked.join(', ') }))}</span>` : ''}`;
+                ${blocked.length ? `<span class="ms-pill bad">${e(t('ar.startBlocked', { seats: blocked.join(', ') }))}</span>` : ''}${fix >= 0
+                    ? `<button type="button" class="ms-btn small primary" onclick="game.ui.openSeatModel(${Number(fix)})">${e(t('seat.setUp', { seat: t('ar.slot', { n: fix + 1 }) }))}</button>` : ''}`;
         },
 
         msRenderArenaSlots() {
@@ -845,8 +847,10 @@
                     }
                     return ['dim', t('seat.hubDown')];
                 }
-                if (m._check && m._check.ok) return ['ok', t('seat.ready')];
-                if (m._status && m._status.cls === 'err') return ['bad', t('seat.failed')];
+                const check = this.currentCheck(m);
+                if (check && check.ok) return ['ok', t('seat.ready')];
+                if (this.keyMissing(m)) return ['warn', t('seat.why_noKey')];
+                if (m._status && m._status.cls === 'err') return ['bad', this.connectionFailWhy(m._status)];
                 if (m._status && m._status.cls === 'ok') return ['ok', t('ms.connected')];
                 return (m.endpoint && m.model) ? ['dim', t('seat.unchecked')] : ['warn', t('ar.notConfigured')];
             };
@@ -1250,10 +1254,12 @@
                 }
                 return ['dim', t('seat.hubDown')];
             }
-            if (m._check && m._check.ok) return ['ok', t('lu.checked')];
-            if (m._check && !m._check.ok) return ['bad', this.checkFailWhy ? this.checkFailWhy(m._check) : t('seat.failed')];
+            const check = this.currentCheck(m);
+            if (check && check.ok) return ['ok', t('lu.checked')];
+            if (this.keyMissing(m)) return ['warn', t('seat.why_noKey')];
+            if (check && !check.ok) return ['bad', this.checkFailWhy ? this.checkFailWhy(check) : t('seat.failed')];
             if (m._status && m._status.cls === 'ok') return ['ok', t('ms.connected')];
-            if (m._status && m._status.cls === 'err') return ['bad', t('seat.failed')];
+            if (m._status && m._status.cls === 'err') return ['bad', this.connectionFailWhy ? this.connectionFailWhy(m._status) : t('seat.failed')];
             if (m._status && m._status.cls === 'pending') return ['warn', t('ar.testing')];
             if (!m.endpoint || !m.model) return ['warn', t('ar.notConfigured')];
             return ['dim', t('seat.unchecked')];
@@ -1535,6 +1541,19 @@
             const sampleActive = ['temperature', 'topP', 'topK', 'minP', 'presencePenalty', 'repetitionPenalty'].filter(k => String(m[k] || '').trim() !== '').length;
             const company = UIManager.inferModelCompany(m);
             const openId = k => this._msOpenFolds.has(k) ? 'open' : '';
+            // The form in the order it is filled in: a cloud provider wants the key before the
+            // model, a server of your own mostly none at all.
+            const cloud = !!UIManager.cloudPresetOf(m);
+            const authHtml = `<div class="ms-field"><label class="ms-field-label">${e(t('ar.fAuth'))}</label>
+                    <select class="ms-select" data-ms-m="${m.id}" data-ms-mf="authType">
+                        <option value="none" ${selAuth('none')}>${e(t('ar.authNone'))}</option>
+                        <option value="bearer" ${selAuth('bearer')}>${e(t('ar.authBearer'))}</option>
+                        <option value="header" ${selAuth('header')}>${e(t('ar.authHeader'))}</option>
+                        <option value="basic" ${selAuth('basic')}>${e(t('ar.authBasic'))}</option>
+                        <option value="oauth" ${selAuth('oauth')}>${e(t('ar.authOauth'))}</option>
+                    </select>
+                </div>
+                ${this.renderAuthFields(m)}`;
 
             return `
             <details class="ms-fold" data-ms-fold="insp:identity" ${openId('insp:identity')}>
@@ -1545,11 +1564,11 @@
                         <div class="ms-field" data-help-group="company"><span class="ms-field-label"><span>${e(t('ms.company'))}</span>${this.msTipBtn('company')}</span>
                             <input type="text" class="ms-input" list="warCompanyPresets" value="${e(m.company)}" data-ms-m="${m.id}" data-ms-mf="company" placeholder="${e(company)}"></div>
                     </div>
-                    ${this.msLogoField(m)}
                     <div class="ms-g2">
                         <div class="ms-field"><label class="ms-field-label">${e(t('ar.fProvider'))}</label><select class="ms-select" data-ms-m="${m.id}" data-ms-mf="provider">${this.providerOptionsHtml(m)}</select></div>
                         <div class="ms-field"><label class="ms-field-label">${e(t('ar.fEndpoint'))}</label><input type="text" class="ms-input mono" value="${e(m.endpoint)}" data-ms-m="${m.id}" data-ms-mf="endpoint" placeholder="https://api.example.com/v1"></div>
                     </div>
+                    ${cloud ? authHtml : ''}
                     <div class="ms-field">
                         <label class="ms-field-label">${e(t('ar.fModelSelect'))} ${modelNote}</label>
                         <div class="mdl-combo">
@@ -1558,20 +1577,12 @@
                             <div class="mdl-pop" id="mdlPop-${m.id}" hidden></div>
                         </div>
                     </div>
+                    ${cloud ? '' : authHtml}
                     <div class="ms-g2" data-help-group="archival">
                         <div class="ms-field"><span class="ms-field-label"><span>${e(t('ar.fModelVersion'))}</span>${this.msTipBtn('archival')}</span><input type="text" class="ms-input" value="${e(m.modelVersion)}" data-ms-m="${m.id}" data-ms-mf="modelVersion" placeholder="${e(t('ar.fModelVersionPh'))}"></div>
                         <div class="ms-field"><label class="ms-field-label">${e(t('ar.fQuantization'))}</label><input type="text" class="ms-input" list="warQuantPresets" value="${e(m.quantization)}" data-ms-m="${m.id}" data-ms-mf="quantization" placeholder="${e(t('ar.fQuantizationPh'))}"></div>
                     </div>
-                    <div class="ms-field"><label class="ms-field-label">${e(t('ar.fAuth'))}</label>
-                        <select class="ms-select" data-ms-m="${m.id}" data-ms-mf="authType">
-                            <option value="none" ${selAuth('none')}>${e(t('ar.authNone'))}</option>
-                            <option value="bearer" ${selAuth('bearer')}>${e(t('ar.authBearer'))}</option>
-                            <option value="header" ${selAuth('header')}>${e(t('ar.authHeader'))}</option>
-                            <option value="basic" ${selAuth('basic')}>${e(t('ar.authBasic'))}</option>
-                            <option value="oauth" ${selAuth('oauth')}>${e(t('ar.authOauth'))}</option>
-                        </select>
-                    </div>
-                    ${this.renderAuthFields(m)}
+                    ${this.msLogoField(m)}
                 </div>
             </details>
 

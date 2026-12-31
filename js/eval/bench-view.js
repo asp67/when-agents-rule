@@ -8,6 +8,8 @@
     const P = UIManager.prototype;
     const DIMS = WarEval.SCORED;
     const TREND_SEC = 600;
+    // The built-in opponent is recorded as "ki"; on screen it has a name.
+    const seatName = s => s.model === 'ki' && (!s.name || s.name === 'ki') ? t('opp.ruleBased') : s.name || s.model || s.id;
     const clock = sec => sec == null ? '–' : Math.floor(sec / 60) + ':' + String(Math.floor(sec) % 60).padStart(2, '0');
     const share = v => v == null ? '–' : (v * 100).toFixed(v > 0.9995 || v < 0.0005 ? 0 : 1) + ' %';
     const clamp100 = v => Math.max(0, Math.min(100, v));
@@ -97,7 +99,7 @@
                 key, warmup,
                 seats: seats.map(s => ({
                     id: s.id, seat: s.seat, civ: s.civ,
-                    name: s.name || s.model || s.id,
+                    name: seatName(s),
                     score: s[key].score, raw: rawOf(key, s), n: chances(key, s)
                 }))
             }));
@@ -112,7 +114,7 @@
                     const pw = (m.passiveWaits || 0) + ' ' + t('bench.unitPw');
                     return {
                         id: s.id, seat: s.seat, civ: s.civ,
-                        name: s.name || s.model || s.id,
+                        name: seatName(s),
                         score: bw, disp: m.bwUtil != null ? Math.round(bw) + '%' : String(Math.round(bw)),
                         batch: m.batch,
                         n: s.decisions,
@@ -135,7 +137,7 @@
                     ].filter(Boolean);
                     return {
                         id: s.id, seat: s.seat, civ: s.civ,
-                        name: s.name || s.model || s.id,
+                        name: seatName(s),
                         n: d.decisions,
                         score, raw: parts.join(' · ')
                     };
@@ -599,7 +601,7 @@
         this.benchKeepThinking(data);
         const ink = s => this.legibleColor ? this.legibleColor(this.identityHex ? this.identityHex(s.id, s.civ, s.seat) : '#cccccc') : '#cccccc';
         const dot = s => this.teamDotHtml ? this.teamDotHtml(s.seat, mini ? 9 : 12) : '';
-        const name = s => s.name || s.model || s.id;
+        const name = s => seatName(s);
         const series = s => data.seats[s.id] || { score: { t: [] }, rates: { t: [], sec: [], tok: [], refused: [] } };
         const W = mini ? 100 : 320, most = mini ? 50 : 200;
         const cells = make => seats.map(s => `<div class="bb-col" style="--civ:${esc(ink(s))}">${make(s)}</div>`).join('');
@@ -1113,7 +1115,7 @@
                     !Number.isFinite(perOrder)?{}:{value:perOrder,display:String(Math.round(perOrder)),
                         detail:t('share.totalOutput',{n:tokens.completionTotal.toLocaleString(typeof getUiLang==='function'?getUiLang():'en')})}];
             }
-            return {name:s.name || s.model || s.id, rank:row?.rank, winner:!!row?.winner, note:notes.join(' · '),cells};
+            return {name:seatName(s), rank:row?.rank, winner:!!row?.winner, note:notes.join(' · '),cells};
         }).sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
         const mode=match.mode ? t('bench.mode.'+match.mode) : '';
         return {
@@ -1131,7 +1133,7 @@
         if (!seats.length) return null;
         if (axis==='performance' || axis==='tools' || axis==='skills') return matchComparison(ledger,profile,seats,axis);
         const ink = s => this.legibleColor ? this.legibleColor(this.identityHex ? this.identityHex(s.id, s.civ, s.seat) : '#cccccc') : '#cccccc';
-        const name = s => s.name || s.model || s.id;
+        const name = s => seatName(s);
         const cost = s => {
             const e = s.efficiency || {};
             if (axis !== 'speed' && e.tokens?.n !== s.decisions) return null;
@@ -1223,7 +1225,7 @@
         const then = (id, key) => { const s = past && past.seats.find(x => x.id === id); return s && s[key] ? s[key].score : null; };
         const ink = s => this.legibleColor ? this.legibleColor(this.identityHex ? this.identityHex(s.id, s.civ, s.seat) : '#cccccc') : '#cccccc';
         const dot = s => this.teamDotHtml ? this.teamDotHtml(s.seat, 10) : '';
-        const label = s => esc(s.name || s.model || s.id);
+        const label = s => esc(seatName(s));
         const open = (s, turn) => turn == null || !link ? '' : ` onclick="event.stopPropagation(); game.ui.benchOpenTurn(${this.jsArg(s.id)}, ${Number(turn)})" title="${esc(t(link))}"`;
         const seatOf = id => seats.find(s => s.id === id);
         let right = '';

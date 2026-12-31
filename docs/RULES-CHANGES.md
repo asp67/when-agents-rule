@@ -6,6 +6,19 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1584: a first match without getting stuck (31 December 2026)
+
+**No rule or prompt changed, and the rules fingerprint is the same.** WAR was downloaded and set up the way a newcomer does it, from an empty browser to the results page, and every place where that got stuck was noted and mended.
+
+- **The start button was grey and led nowhere.** While a seat has no model, or no key, the bar beside it now has a button "Set up Slot 1" that opens that seat's entry, and for an empty one the list of services to choose from. The red dot of the seat does the same.
+- **The first model added takes the empty seat.** The empty entry of a first start stayed in seat 1, and the new model sat beside it in the library.
+- **The messages name what is missing.** OpenRouter without a key was shown as connected, because it lists its models to anybody. Ollama that is not running, Ollama without a model and a key not entered yet each say so now.
+- **A check counts for the connection it ran against.** After a new key, or a server started since, the seat kept its old verdict until somebody asked again.
+- **A model plays under its own name.** One added from the list of services was called "Ollama" or "OpenRouter" in the match, two of them alike. A name somebody typed in stays.
+- **The built-in opponent has a name** on the results page, in the comparison and in the analyzer. The headline of a first match read "Winner · ki". Recordings are as before.
+- **README and tutorial:** a way without git, a shorter download, the buttons as they are called today, and a starter model that exists.
+- **Tests:** `tests/first-setup.test.cjs`.
+
 ## Build 1583: a seat is out once its way to a fighting unit is blocked (31 December 2026)
 
 **Rules change (elimination); the rules fingerprint moves, so season results start anew. The prompt stays `agents-rule-v120`.** asp67, about a seat with one worker, nothing standing and 32 food that stayed in the match: "As long as a seat can legally obtain a fighting unit it is still in, as soon as the route to a fighting unit is blocked and no more fighting units are on the map, the seat is out." The system prompt has told the seats exactly that since build 1447; the game did not do it.
