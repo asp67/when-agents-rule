@@ -13,7 +13,8 @@ function board(amount) {
     m.addBuilding(a, 'town_center', 0, 0); m.addBuilding(b, 'town_center', 60, 0);
     m.scripted(a); m.scripted(b);                              // no rule-based brain sends anyone here
     const node = { type: 'wood', x: 30, z: 0, amount };
-    m.game.terrain.resources.push(node);
+    // Food and wood far away: with none left on the map a seat is out (b1583).
+    m.game.terrain.resources.push(node, { type: 'food', x: -500, z: 500, amount: 500 }, { type: 'wood', x: -500, z: 480, amount: 500 });
     const said = [];
     const log = m.game.logPlayerEvent;
     m.game.logPlayerEvent = function (p, text) { said.push([p.id, text]); return log.apply(this, arguments); };

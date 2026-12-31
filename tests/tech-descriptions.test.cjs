@@ -61,7 +61,7 @@ test('a research that raises what a worker gathers says so of every resource, an
         // Measured: one load of each resource, with the research and without.
         const load = (w, type) => {
             const node = { type, x: -60, z: 40, amount: 500 };          // a fixture's map is bare
-            w.m.game.terrain.resources.push(node);
+            w.m.game.terrain.resources.push(node, ...[{ type: 'food', x: -500, z: 500, amount: 500 }, { type: 'wood', x: -500, z: 480, amount: 500 }]);   // without food and wood a seat is out (b1583)
             const worker = w.m.addUnit(w.a, 'worker', node.x, node.z);
             Object.assign(worker, { task: 'harvesting', harvestTarget: node, isHarvesting: true, isMoving: false, harvestTimer: 0 });
             let ms = 0;

@@ -78,7 +78,7 @@ test('a worker hit on its way home with a load delivers it, then goes back to it
     const g = m.game, w = m.tags.scout, raider = m.tags.raider, owner = m.seats[0];
     raider.speed = 0;
     const node = { type: 'stone', x: -38, z: 2, amount: 400, id: 'stone-1' };
-    g.terrain.resources.push(node);
+    g.terrain.resources.push(node, ...[{ type: 'food', x: -500, z: 500, amount: 500 }, { type: 'wood', x: -500, z: 480, amount: 500 }]);   // without food and wood a seat is out (b1583)
     w.task = 'carrying'; w.harvestTarget = node; w.carryingResource = true; w.carryingResourceType = 'stone'; w.harvestAmount = 10;
     w.isMoving = true; w.targetX = -60; w.targetZ = 0;
     const stone = owner.resources.stone;

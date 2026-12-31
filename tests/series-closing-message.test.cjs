@@ -42,7 +42,7 @@ test('outside a series nothing changes', async () => {
 // how. With a rival's Wonder counting down, it wrote that the Wonder had won.
 test('the closing message says how the match was decided', async () => {
     const said = async extra => { const s = await stubSeat({ reply: SAID }); await s.mgr.askFinalWord(s.c, 'ended', extra); return s.lastSent(); };
-    assert.match(await said({ won: false, winner: 'viking-1', reason: 'last_standing' }), /You did not win\. viking-1 took it\. You were eliminated: nothing you had left could fight/);
+    assert.match(await said({ won: false, winner: 'viking-1', reason: 'last_standing' }), /You did not win\. viking-1 took it\. You were eliminated: you had no unit that can fight and no way left to get one\./);
     assert.match(await said({ won: true, winner: 'viking-1', reason: 'last_standing' }), /You WON as \w+\. Every rival has been eliminated\./);
     assert.match(await said({ won: false, winner: 'viking-1', reason: 'wonder' }), /viking-1 took it\. viking-1 held a Wonder for the required time\./);
     assert.match(await said({ won: true, winner: 'viking-1', reason: 'wonder' }), /You WON as \w+\. Your Wonder stood for the required time\./);

@@ -1,17 +1,17 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 function setup(){
- const scope={console:{log(){}},getBuildingDef:()=>({cost:{stone:100}}),
-  getUnitDefFor:(_,id)=>id==='scout_cavalry'?{tier:'neolithic',cost:{food:100,gold:50}}:null,
-  getCivilization:()=>({name:'Yamato',color:1})};
+ const scope={console:{log(){}}};
  vm.createContext(scope);
+ // The real civilizations, buildings and units: who is out is a question to them all (b1583).
+ for(const f of ['simulation/math.js','civilizations.js','buildings.js','units.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../js',f),'utf8'),scope);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/game.js'),'utf8'),scope);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/openai-ai.js'),'utf8'),scope);
  const game=Object.create(vm.runInContext('Game.prototype',scope));
- const funds={food:200,gold:100,stone:0};
- const ai={id:'a',civilization:'yamato',age:'iron',units:[],buildings:[],resources:{hasResources:cost=>Object.entries(cost).every(([k,v])=>(funds[k]||0)>=v)}};
+ const funds={food:200,wood:100,gold:100,stone:0};   // a scout is 150 food and 80 wood
+ const ai={id:'a',civilization:'yamato',age:'iron',units:[],buildings:[],researchedTechs:{},resources:funds};
  const stable={owner:'a',type:'stable',health:50,underConstruction:true};
  const worker={owner:'a',type:'worker',health:50,task:'building',buildTarget:stable};
- ai.units.push(worker);ai.buildings.push(stable);
+ ai.units.push(worker);ai.buildings.push(stable,{owner:'a',type:'house',health:50});
  const manager=Object.create(vm.runInContext('OpenAIAIManager.prototype',scope));
  Object.assign(manager,{game,askFinalWord(){},abortLanes(){},commitDecision(){},decisionLog:[],maxLogEntries:400});
  const controller={aiPlayer:ai,id:'a'};controller.seat=controller;
@@ -26,20 +26,20 @@ test('last finished trainer can fall while a staffed affordable stable keeps the
  assert.equal(h.game.isPlayerEliminated(h.ai),false);
  assert.equal(h.controller.defeated,undefined);
 });
-// The rule since 1 Oct 2026 (asp67): out once nothing on the field can fight or build, and
-// no building can actively produce such a unit (unfinished, or unable to pay for one).
+// A site is a way to a fighting unit only with a worker to finish it and, since 31 Dec 2026
+// (b1583), with the price of a unit after it.
 test('a site counts while any worker could finish it; with no worker, or no site and no means, the seat is out',()=>{
  for(const [label,change,out] of [
   ['its builder dead',h=>h.worker.health=0,true],
   ['the site destroyed and nothing affordable',h=>h.stable.health=0,true],
   ['its builder idle: it can still finish it',h=>h.worker.task='idle',false],
   ['its builder on another job',h=>h.worker.buildTarget={},false],
-  ['no gold for a unit yet: the site still stands',h=>h.funds.gold=0,false],
+  ['no food for a unit, and no Town Center to gather any into',h=>h.funds.food=0,true],
  ]){const h=setup();change(h);assert.equal(h.game.isPlayerEliminated(h.ai),out,label);}
 });
 test('paid military production keeps a penniless player alive until the unit emerges',()=>{
  const h=setup();h.ai.units=[];h.stable.underConstruction=false;
- h.stable.isProducing=true;h.stable.productionType='scout_cavalry';h.funds.food=h.funds.gold=0;
+ h.stable.isProducing=true;h.stable.productionType='scout_cavalry';h.funds.food=h.funds.wood=h.funds.gold=0;
  assert.equal(h.game.isPlayerEliminated(h.ai),false);
  h.stable.isProducing=false;h.ai.units.push({type:'scout_cavalry',health:100});
  assert.equal(h.game.isPlayerEliminated(h.ai),false);
@@ -94,7 +94,7 @@ test('opponent snapshots expose defeat independently of discovery, including hum
 // 1 Oct 2026: an unfinished Town Center kept a seat in the match with no one building it,
 // and a priest -- which can neither fight nor build -- counted as an army.
 test('an unfinished Town Center keeps a seat in only while it has a worker; a Town Center needs a worker or food',()=>{
- const h=setup();h.ai.buildings=[];h.funds.food=h.funds.gold=h.funds.stone=0;
+ const h=setup();h.ai.buildings=[];h.funds.food=h.funds.wood=h.funds.gold=h.funds.stone=0;
  const tc={owner:'a',type:'town_center',health:300,underConstruction:true};h.ai.buildings.push(tc);
  h.worker.buildTarget=tc;h.worker.task='harvesting';
  assert.equal(h.game.isPlayerEliminated(h.ai),false,'a worker who could finish it keeps the seat in');
@@ -109,7 +109,7 @@ test('an unfinished Town Center keeps a seat in only while it has a worker; a To
 });
 
 test('priests and towers are no army; a paid unit in training is',()=>{
- const g=setup();g.ai.buildings=[{type:'tower',health:500}];g.ai.units=[{type:'priest',unitType:'support',health:80}];g.funds.food=g.funds.gold=0;
+ const g=setup();g.ai.buildings=[{type:'tower',health:500}];g.ai.units=[{type:'priest',unitType:'support',health:80}];g.funds.food=g.funds.wood=g.funds.gold=0;
  assert.equal(g.game.isPlayerEliminated(g.ai),true,'priests and a tower cannot play on');
  g.ai.units.push({type:'warrior',unitType:'infantry',health:40});
  assert.equal(g.game.isPlayerEliminated(g.ai),false,'a soldier can');
@@ -127,7 +127,6 @@ test('a trainer and a full bank do not keep a seat in without a population slot'
     const g = m.game, ai = m.seats[0];
     g.recomputeMaxPopulation(ai);
     assert.equal(ai.resources.maxPopulation, 0, 'no house, no Town Center: no slot');
-    assert.equal(g.canAffordAnyMilitary(ai), true, 'it can pay for archers');
     assert.equal(g.isPlayerEliminated(ai), true, 'and still it cannot play');
     // A house gives room: in again.
     m.addBuilding(ai, 'house', 20, 0);

@@ -4313,6 +4313,23 @@ class Game {
     // more, by how little of it was built. Paid by destroy_building alone:
     // OpenAIAIManager.demolitionRefund.
     static get DEMOLITION_KEEP() { return 0.25; }
+    // The refund itself, as an amount of each resource: (1 - built) + built * the share kept
+    // of the price, all of an unbegun trebuchet site's. Asked by the order that pays it and
+    // by the check of who is out (wayToFighter), so the two cannot disagree.
+    static demolitionValue(owner, building) {
+        const out = { food: 0, wood: 0, stone: 0, gold: 0 };
+        let full = null, share = 1;
+        if (building._prepaid && Game.hiddenSite(building)) full = building._prepaid;
+        else {
+            const civ = getCivilization(owner.civilization);
+            const def = getBuildingDef(building.type) || ((civ && civ.uniqueBuildings) || []).find(b => b.id === building.type);
+            const built = building.underConstruction ? Math.min(1, Math.max(0, (building.buildProgress || 0) / (building.buildTime || 10000))) : 1;
+            full = def ? buildingCost(def, owner.age) : null;
+            share = (1 - built) + built * Game.DEMOLITION_KEEP;
+        }
+        if (full) for (const k of Object.keys(out)) out[k] = Math.floor((full[k] || 0) * share + 1e-9);
+        return out;
+    }
 
     // Demolish one of `owner`'s own buildings and free any farmer. The population
     // bonus is reversed inside destroyTarget (one source for demolition AND
@@ -6887,8 +6904,8 @@ class Game {
         }
 
         // Check if all AI players are defeated — SAME elimination rule as the arena
-        // (isPlayerEliminated: no army, no affordable military production, no TC and
-        // no way to rebuild one). Previously campaign required razing every last
+        // (isPlayerEliminated: no unit that can fight and no way left to get one).
+        // Previously campaign required razing every last
         // unit/building, so games dragged on hunting one fleeing worker while the
         // identical board state would already have ended an arena match.
         const activeAI = this.aiManager.aiPlayers.filter(ai => !this.isPlayerEliminated(ai));
@@ -6907,114 +6924,173 @@ class Game {
         }
     }
 
-    // A player is ELIMINATED once it can no longer actively play (asp67, 1 Oct 2026): no
-    // unit on the field that can fight or build something, and no building that can
-    // actively produce such a unit -- because it is unfinished, or cannot pay for one.
-    // One rule for arena win detection AND for retiring a defeated model's pipeline, so
-    // the two never disagree. Still in with any of:
-    //   1. a unit that can fight: anything but workers and priests (a priest can
-    //      neither fight nor build);
-    //   2. a unit already paid for and in training;
-    //   3. a finished building that can produce such a unit and pay for one now: a
-    //      Town Center a worker, a trainer one of its units of this age;
-    //   4. a worker that can build something: a producing building's foundation to
-    //      finish, the resources for a Town Center or a trainer, or a finished Town
-    //      Center to gather into until it has them.
-    // Not: an unfinished site with no worker left, a Town Center with no worker and no
-    // food for one, towers, or a Wonder alone.
+    // Who is out (asp67, 31 Dec 2026, b1583): "As long as a seat can legally obtain a
+    // fighting unit it is still in, as soon as the route to a fighting unit is blocked and
+    // no more fighting units are on the map, the seat is out."
     //
-    // Producing needs a free population slot as well as the price (asp67, b1054). GLM had
-    // lost every building but an archery range, with the bank for archers and not one
-    // slot to put one in, and was kept in the match by rule 3. Without room, a seat is in
-    // only if it can climb back: a worker who can found a Town Center or build a house it
-    // may build, or a Town Center site to finish.
+    // One rule for everything that asks: arena win detection, the campaign, retiring a
+    // defeated model's pipeline, the scoreboards. It used to be a list of cases (1 Oct,
+    // b1054, b1269), and each case asked for one price instead of the whole way: a worker
+    // with the price of a house kept a seat in that could never pay for a barracks after
+    // it, and so did the price of a barracks its seat had never researched. In 12 of 554
+    // recorded matches a seat was held in like that, for up to 22 minutes; none of them
+    // ever had a fighting unit again.
     isPlayerEliminated(ai) {
         if (!ai || ai._eliminated) return true;
-        const units = (ai.units || []).filter(u => u.health > 0);
-        if (units.some(u => u.type !== 'worker' && u.unitType !== 'support' && u.unitType !== 'siege')) return false;   // 1
-        const buildings = (ai.buildings || []).filter(b => b.health > 0);
-        if (buildings.some(b => !b.underConstruction && b.isProducing && b.productionType)) return false;   // 2
-        const cap = ai.resources && ai.resources.maxPopulation;
-        const room = typeof cap !== 'number' || cap > Game.populationOf(units);   // no cap known: not the gate
-        if (room && this.canAffordAnyMilitary(ai)) return false;   // 3, trainers
-        const can = cost => !!(ai.resources && cost && ai.resources.hasResources(cost));
-        const def = id => (typeof getUnitDefFor === 'function' ? getUnitDefFor(ai.civilization, id) : null);
-        const workerCost = (def('worker') || {}).cost || { food: 50 };
-        const townCenter = buildings.some(b => b.type === 'town_center' && !b.underConstruction);
-        if (townCenter && room && can(workerCost)) return false;   // 3, Town Center
-        if (!units.some(u => u.type === 'worker')) return true;   // nobody left to build: out
-        const producer = b => b.type === 'town_center' || this.militaryOptions(ai, b.type).length > 0;
-        if (buildings.some(b => b.underConstruction && (b.type === 'town_center' || (room && producer(b))))) return false;   // 4, a site to finish
-        if (townCenter) return false;   // 4, gathers into it
-        const bdef = t => (typeof getBuildingDef === 'function' ? getBuildingDef(t) : null);
-        const tcCost = (bdef('town_center') || {}).cost || { food: 100, wood: 100, stone: 100, gold: 100 };
-        if (can(tcCost)) return false;   // 4, can found a Town Center
-        if (room) {
-            for (const t of ['barracks', 'archery_range', 'stable']) if (can((bdef(t) || {}).cost)) return false;   // 4, a trainer
-        } else {
-            const house = bdef('house');   // 4, a house to make room
-            if (house && can(house.cost) && (!house.requiresTech || (ai.researchedTechs && ai.researchedTechs[house.requiresTech]))) return false;
-        }
-        return true;
+        return !this.hasFighter(ai) && !this.wayToFighter(ai);
     }
 
-    // The military units a building trains for this owner at its age (civ uniques in,
-    // excluded units out). Falls back to the standard table where the rules files that
-    // know it are not loaded.
+    // A unit that can fight, on the field or paid for and in training. Not a worker, not a
+    // priest, not a trebuchet, which answers towers and nothing else.
+    hasFighter(ai) {
+        if ((ai.units || []).some(u => u && u.health > 0 && u.type !== 'worker'
+            && u.unitType !== 'support' && u.unitType !== 'siege')) return true;
+        return (ai.buildings || []).some(b => b && b.health > 0 && !b.underConstruction && b.isProducing
+            && Game.isFighterId(ai.civilization, b.productionType));
+    }
+    static isFighterId(civilization, id) {
+        const def = id ? getUnitDefFor(civilization, id) : null;
+        return !!def && def.type !== 'worker' && def.type !== 'support' && def.type !== 'siege';
+    }
+
+    // The fighting units a building trains for this owner at its age (civ uniques in,
+    // excluded units out).
     militaryOptions(ai, type) {
-        let ids = null;
-        if (typeof getTrainOptionsForBuilding === 'function') ids = getTrainOptionsForBuilding(type, ai.age || 'stone', ai.civilization);
-        else ids = ({ barracks: ['militia', 'warrior', 'champion'], archery_range: ['archer', 'crossbowman', 'elite_archer'],
-            stable: ['scout_cavalry', 'cavalry', 'heavy_cavalry'] })[type] || [];
-        return (ids || []).filter(id => id !== 'worker');
+        return (getTrainOptionsForBuilding(type, ai.age || 'stone', ai.civilization) || [])
+            .filter(id => Game.isFighterId(ai.civilization, id));
     }
 
-    // 3 for trainers: a FINISHED building that can train one of its units of this age
-    // and pay for it now. (Foundations count through the workers who can finish them.)
-    canAffordAnyMilitary(ai) {
-        if (!ai || !ai.buildings || !ai.resources) return false;
-        const ageOrder = ['stone', 'neolithic', 'bronze', 'iron'];
-        const aIdx = ageOrder.indexOf(ai.age);
-        for (const b of ai.buildings) {
-            if (!(b.health > 0) || b.underConstruction) continue;
-            for (const uid of this.militaryOptions(ai, b.type)) {
-                const def = (typeof getUnitDefFor === 'function') ? getUnitDefFor(ai.civilization, uid) : null;
-                if (!def) continue;
-                if (ageOrder.indexOf(def.tier || 'stone') > aIdx) continue; // not available at this age
-                // A unit behind a research of its own (the engineer, the Maya's scout)
-                // may not be trained without it, so its price alone is not "can pay for
-                // one now" (b1269): the research is done, or under way and so paid, or
-                // can be started this moment and paid together with the unit.
-                const tech = (typeof unitTechMissing === 'function') ? unitTechMissing(ai, uid) : null;
-                if (!tech) { if (ai.resources.hasResources(def.cost)) return true; continue; }
-                if (ai.currentResearch && ai.currentResearch.techId === tech) { if (ai.resources.hasResources(def.cost)) return true; continue; }
-                const both = this.researchPriceIfStartable(ai, tech);
-                if (both && ai.resources.hasResources(Game.sumCosts(both, def.cost))) return true;
+    // What a civilization's way to a fighting unit can lead through: the buildings that
+    // train one, the research that opens those buildings and units, the buildings that
+    // research is done in, and what feeds them all -- a Town Center, a house, a farm.
+    static fighterRoad(civilization) {
+        const known = Game._fighterRoads || (Game._fighterRoads = {});
+        if (known[civilization]) return known[civilization];
+        const civ = getCivilization(civilization), tree = (civ && civ.techTree) || {};
+        const fighters = type => (getTrainOptionsForBuilding(type, 'iron', civilization) || [])
+            .filter(id => Game.isFighterId(civilization, id));
+        const buildings = new Set(), techs = new Set();
+        const needTech = id => {
+            if (!id || !tree[id] || techs.has(id)) return;
+            techs.add(id);
+            (tree[id].requires || []).forEach(needTech);
+            needBuilding(tree[id].researchAt || 'town_center');
+        };
+        const needBuilding = type => {
+            const def = getBuildingDef(type);
+            if (!def || buildings.has(type) || (def.requiresTech && !tree[def.requiresTech])) return;
+            buildings.add(type);
+            needTech(def.requiresTech);
+        };
+        ['town_center', 'house', 'farm'].forEach(needBuilding);
+        const trainers = Object.keys(BUILDING_TRAIN_TIERS).filter(type => fighters(type).length);
+        trainers.forEach(needBuilding);
+        for (const type of trainers) for (const id of fighters(type)) needTech(getUnitDefFor(civilization, id).requiresTech);
+        return known[civilization] = { tree, trainers: trainers.filter(type => buildings.has(type)),
+            buildings: Array.from(buildings), techs: Array.from(techs) };
+    }
+
+    // Can this seat still get a fighting unit by anything the rules let it do? A search
+    // through its legal steps -- research, the next age, a building, a worker, demolishing
+    // -- with what it has, every step paid from what the steps before it left.
+    //   - With a Town Center and a worker it can gather: whatever still lies on the map (or
+    //     grows on a farm) is no limit. Without both, its stockpile is all there will be.
+    //   - A site counts as its building while the seat has a worker to finish it.
+    //   - A research or an age under way is paid for and comes, whatever falls meanwhile;
+    //     the next age needs no building at all.
+    //   - Room is one population slot, a house or a Town Center: a full one can be emptied.
+    //   - Demolishing returns part of a price (b1440), all of an unbegun site's. Only a
+    //     model's seat has that order, and never for its last Town Center.
+    // Returns those steps, the last one the training, or null.
+    wayToFighter(ai) {
+        if (!ai || !ai.resources) return null;
+        const KINDS = ['food', 'wood', 'stone', 'gold'], AGES = ['stone', 'neolithic', 'bronze', 'iron'];
+        // Is any of it left on the map? A bare board has no nodes to run out of.
+        const nodes = this.terrain && this.terrain.resources, onMap = [];
+        const gatherable = i => onMap[i] !== undefined ? onMap[i]
+            : (onMap[i] = !nodes || !nodes.length || nodes.some(n => n.type === KINDS[i] && !(n.amount <= 0)));
+        // Nearly every seat, nearly always, and asked at every step of a match: a Town
+        // Center, a worker, and food and wood to gather. Barracks, militia and their
+        // research cost nothing else, for every civilization
+        // (tests/elimination-routes.test.cjs), so there is nothing to search.
+        if ((ai.buildings || []).some(b => b && b.type === 'town_center' && b.health > 0 && !b.underConstruction)
+            && (ai.units || []).some(u => u && u.type === 'worker' && u.health > 0) && gatherable(0) && gatherable(1)) return ['gather'];
+
+        const list = cost => KINDS.map(k => (cost && cost[k]) || 0);
+        const road = Game.fighterRoad(ai.civilization), ownTechs = ai.researchedTechs || {};
+        const standing = (ai.buildings || []).filter(b => b && b.health > 0);
+        const workers = (ai.units || []).filter(u => u && u.health > 0 && u.type === 'worker');
+        const demolishes = !!(this.aiManager && this.aiManager.openAIControlled && this.aiManager.openAIControlled.has(ai.id));
+
+        const bank = list(ai.resources), kept = {};
+        const pay = (from, amounts, sign) => from.map((v, i) => v + sign * amounts[i]);
+        let spare = [0, 0, 0, 0];
+        // One building of each kind that matters stays, a finished one before a site and
+        // then the one worth least; the others are worth what demolishing them returns.
+        for (const b of standing) {
+            const it = { done: !b.underConstruction, back: demolishes ? list(Game.demolitionValue(ai, b)) : [0, 0, 0, 0] };
+            if (!road.buildings.includes(b.type)) { spare = pay(spare, it.back, 1); continue; }
+            const had = kept[b.type], sum = x => x.back.reduce((n, v) => n + v, 0);
+            const better = !had || (it.done !== had.done ? it.done : sum(it) < sum(had));
+            if (had) spare = pay(spare, better ? had.back : it.back, 1);
+            if (better) kept[b.type] = it;
+        }
+        // Goods on the way to a Town Center that stands.
+        if (kept.town_center && kept.town_center.done) for (const u of workers) {
+            const i = u.carryingResource && u.harvestAmount > 0 ? KINDS.indexOf(u.carryingResourceType) : -1;
+            if (i >= 0) spare[i] += u.harvestAmount;
+        }
+
+        const first = { steps: [], bank: pay(bank, spare, 1),
+            age: AGES.indexOf((ai.currentAgeUpgrade && ai.currentAgeUpgrade.targetAge) || ai.age || 'stone'),
+            techs: new Set(road.techs.filter(id => ownTechs[id] || (ai.currentResearch && ai.currentResearch.techId === id))),
+            stands: new Set(Object.keys(kept)),
+            worker: workers.length > 0 || standing.some(b => !b.underConstruction && b.isProducing && b.productionType === 'worker') };
+        const open = [first], seen = new Set();
+        while (open.length) {
+            const s = open.pop(), key = s.steps.slice().sort().join();
+            if (seen.has(key)) continue;   // the same steps in another order: the same place
+            seen.add(key);
+            const has = type => s.stands.has(type) && (s.worker || !kept[type] || kept[type].done);
+            if (s.worker && has('town_center')) s.bank = s.bank.map((v, i) => gatherable(i) || (i === 0 && has('farm')) ? Infinity : v);
+            const can = cost => cost.every((v, i) => s.bank[i] >= v);
+
+            if (has('house') || has('town_center')) for (const type of road.trainers) {
+                if (!has(type)) continue;
+                for (const id of this.militaryOptions({ civilization: ai.civilization, age: AGES[s.age] }, type)) {
+                    const def = getUnitDefFor(ai.civilization, id);
+                    if ((!def.requiresTech || s.techs.has(def.requiresTech)) && can(list(def.cost))) return s.steps.concat('train ' + id);
+                }
+            }
+
+            const next = [];
+            const step = (id, cost, change) => { if (can(cost)) next.push({ id, cost, change }); };
+            for (const id of road.techs) {
+                const tech = road.tree[id];
+                if (s.techs.has(id) || !has(tech.researchAt || 'town_center') || AGES.indexOf(tech.requiredAge || 'stone') > s.age
+                    || (tech.requires || []).some(r => !(s.techs.has(r) || ownTechs[r]))) continue;
+                step('research ' + id, list(tech.cost).map(v => Math.floor(v * (ai.techCostMultiplier || 1))), n => n.techs.add(id));
+            }
+            if (s.age < AGES.length - 1) step('age ' + s.age, list(AGE_COSTS[AGES[s.age + 1]]), n => { n.age++; });
+            if (s.worker) for (const type of road.buildings) {
+                const def = getBuildingDef(type);
+                if (s.stands.has(type) || s.steps.includes('demolish ' + type) || (def.requiresTech && !s.techs.has(def.requiresTech))
+                    || AGES.indexOf(effectiveBuildingAge(ai.civilization, def)) > s.age) continue;
+                step('build ' + type, list(buildingCost(def, AGES[s.age])), n => n.stands.add(type));
+            } else if (has('town_center')) step('worker', list(getUnitDefFor(ai.civilization, 'worker').cost), n => { n.worker = true; });
+            // A step that costs nothing it could run short of closes no other way: take it.
+            const free = next.find(n => n.cost.every((v, i) => !v || s.bank[i] === Infinity));
+            if (!free && demolishes) for (const type of Object.keys(kept))
+                if (type !== 'town_center' && s.stands.has(type) && kept[type].back.some(v => v > 0))
+                    step('demolish ' + type, kept[type].back.map(v => -v), n => n.stands.delete(type));
+            for (const n of free ? [free] : next) {
+                const to = { steps: s.steps.concat(n.id), bank: pay(s.bank, n.cost, -1), age: s.age,
+                    techs: new Set(s.techs), stands: new Set(s.stands), worker: s.worker };
+                n.change(to);
+                open.push(to);
             }
         }
-        return false;
-    }
-
-    // What a research would cost this owner if it could start it now, or null if it
-    // cannot: no such tech, an age or a prerequisite missing, its building not standing
-    // finished, or another research running (one at a time).
-    researchPriceIfStartable(ai, techId) {
-        const civ = (typeof getCivilization === 'function') ? getCivilization(ai.civilization) : null;
-        const tech = civ && civ.techTree && civ.techTree[techId];
-        if (!tech || ai.currentResearch) return null;
-        const ages = ['stone', 'neolithic', 'bronze', 'iron'];
-        if (tech.requiredAge && ages.indexOf(tech.requiredAge) > ages.indexOf(ai.age)) return null;
-        if ((tech.requires || []).some(req => !(ai.researchedTechs && ai.researchedTechs[req]))) return null;
-        const at = tech.researchAt || 'town_center';
-        if (!(ai.buildings || []).some(b => b.type === at && b.health > 0 && !b.underConstruction)) return null;
-        const mult = ai.techCostMultiplier || 1, price = {};
-        for (const k of ['food', 'wood', 'stone', 'gold']) price[k] = Math.floor(((tech.cost && tech.cost[k]) || 0) * mult);
-        return price;
-    }
-    static sumCosts(a, b) {
-        const out = {};
-        for (const k of ['food', 'wood', 'stone', 'gold']) out[k] = ((a && a[k]) || 0) + ((b && b[k]) || 0);
-        return out;
+        return null;
     }
 
     // Decide the arena: a held wonder, last player standing, or wipeout.

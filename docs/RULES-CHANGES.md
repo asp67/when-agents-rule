@@ -6,6 +6,23 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1583: a seat is out once its way to a fighting unit is blocked (31 December 2026)
+
+**Rules change (elimination); the rules fingerprint moves, so season results start anew. The prompt stays `agents-rule-v120`.** asp67, about a seat with one worker, nothing standing and 32 food that stayed in the match: "As long as a seat can legally obtain a fighting unit it is still in, as soon as the route to a fighting unit is blocked and no more fighting units are on the map, the seat is out." The system prompt has told the seats exactly that since build 1447; the game did not do it.
+
+- **What was wrong:** the check was a list of cases, and each asked for one price instead of the whole way. A worker with the price of a house (30 food, 20 wood) kept a seat in that could never pay for barracks after it. The price of barracks, an archery range or a stable did so too if the seat had never researched them and had no Town Center left to do it in. A priest in training counted as an army on its way.
+- **It also put seats out too early:** with barracks standing and the exact price of a house and a hoplite, a seat was out the moment it had paid for the house. The research of a building already paid for, an age under way, the next age itself and what demolishing returns were not counted at all.
+- **Now the whole way is searched** (`wayToFighter`): everything the seat may still do, in any order, each step paid from what the steps before it left. Research, the next age (it needs no building), buildings, a worker, demolishing, and at the end the unit. It is in if one such way ends with a unit that can fight, and out if none does.
+  - With a Town Center and a worker it can gather, so only what is used up on the whole map limits it. A farm grows food.
+  - A site counts as its building while there is a worker to finish it.
+  - One population slot is room: a full population can be thinned out with `delete_unit`. No slot at all, without a house or a Town Center, is a block.
+  - What demolishing returns (build 1440) counts for the seats that have the order: the models'. The last Town Center cannot be demolished.
+- **As before:** a trebuchet, a priest, a worker, a tower or a Wonder alone keeps nobody in; an engineer does. One rule decides everywhere: arena, series, campaign, benchmark, replay.
+- **Checked against the game itself:** 3,752 random cornered seats. On 890 of those with a way, that way was walked with real orders, and each ended with a soldier. 2,611 without one were played on with random legal orders, and none came by a soldier.
+- **Checked against the record:** 119,000 turns of 554 matches. 12 seats had been held in by the old check, from 20 seconds to 22 minutes. None of them, and no other seat the new check calls out, had a fighting unit again. Replayed from its recording, asp67's match of that night ends at 10:03 instead of 17:47, and is identical up to there.
+- **The closing message** of an eliminated seat says "you had no unit that can fight and no way left to get one". It said that nothing it had left could build, which is not the question.
+- **Tests:** `tests/elimination-routes.test.cjs`; `tests/elimination.test.cjs` runs on the real civilizations, buildings and units now.
+
 ## Build 1582: every model has its own logo in the survey report (30 December 2026)
 
 **No rule, prompt or model-facing text changed, and the rules fingerprint is the same.** asp67: "it looks like the report draws and shows only one logo for all participants." In a series of Mistral 5 Flash against Qwen4 both wore Qwen's logo in the survey report (OAAT), and the right ones in the match report.

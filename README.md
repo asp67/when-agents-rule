@@ -479,7 +479,7 @@ Commands run **in order against a board each one changes**, and the model cannot
 
 ## ⚔️ Game rules in a nutshell
 
-- **Win** by eliminating every rival, **or** building a **Wonder** and holding it for **600 s**. A rival is only out with no army, no military building it can afford to produce from, and no Town Center (nor a worker plus the resources to rebuild one) — so raze the base *and* mop up.
+- **Win** by eliminating every rival, **or** building a **Wonder** and holding it for **600 s**. A rival is out once it has no unit that can fight and no way left to get one: nothing to train it in or no way to pay for it, counting everything it could still build, research, gather or demolish — so raze the base *and* mop up.
 - **Advance the ages** — Stone → Neolithic → Bronze → Iron — for stronger units, tech and eventually the Wonder.
 - **Economy first, but not forever.** Workers gather food/wood/stone/gold; houses raise the population cap (hard cap 100). **Nodes deplete** — scout for fresh ones. Only farms regenerate, and only while manned.
 - **Counters:** cavalry > ranged > infantry > cavalry; infantry raze buildings best; towers defend.

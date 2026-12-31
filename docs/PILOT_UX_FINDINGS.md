@@ -13,7 +13,7 @@ Each finding was checked again against the code and 17 recorded matches (about 6
 | ID | Verdict | Why |
 | :---: | :--- | :--- |
 | F1, text | **Built** (1447), reworded | The old text named the wrong condition. The wording proposed below hints at strategy. |
-| F1, rule | **Closed, stays as it is** (asp67, 19 December) | The cited match was no deadlock: Yamato held 3,359 food and 1,652 wood throughout, waited about 40 minutes, then built barracks and 17 militia. The real gap occurred in 1 of 17 matches, for about 4 minutes. The proposal also overlooks that demolishing returns resources (Build 1440). |
+| F1, rule | **Built** (1583, 31 December), after being closed on 19 December | Counted over all 554 recorded matches it was 12, one of them for 22 minutes, and asp67 ruled: out as soon as the way to a fighting unit is blocked. Demolition refunds count. What was said on 19 December: | The cited match was no deadlock: Yamato held 3,359 food and 1,652 wood throughout, waited about 40 minutes, then built barracks and 17 militia. The real gap occurred in 1 of 17 matches, for about 4 minutes. The proposal also overlooks that demolishing returns resources (Build 1440). |
 | F2 | **Built** (1447) | 53 % of battle reports listed more units lost than involved. |
 | F3 | **Built** (1447), smaller | `buildSecondsRemaining` is `null` while nobody builds. No extra flag, no event. |
 | F4 | **Built** (hub 0.3.10), changed | `wait_for_turn` always brings the full message. "Once only" would lose it with a dropped call. |

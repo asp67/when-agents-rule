@@ -20,6 +20,8 @@ function village() {
     Object.assign(worker, { task: 'farm_work', farmRef: farm }); farm.assignedWorker = worker;
     // Gold a few steps away that this seat has never seen.
     g.terrain.resources.push({ type: 'gold', x: -70, z: 6, amount: 500 });
+    // Food and wood out of everyone's reach: on a map of gold alone the seat would be out (b1583).
+    g.terrain.resources.push(...[{ type: 'food', x: -500, z: 500, amount: 500 }, { type: 'wood', x: -500, z: 480, amount: 500 }]);
     a._knownResIdx = new Set();
     const job = u => vm.runInContext('OpenAIAIManager', m.context).workerJob(g, u);
     return { m, g, a, farm, worker, job };

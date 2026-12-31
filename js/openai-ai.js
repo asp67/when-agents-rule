@@ -7325,7 +7325,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         if (reason === 'wonder') return won ? ' Your Wonder stood for the required time.'
             : ` ${winner || 'The winner'} held a Wonder for the required time.`;
         if (reason === 'last_standing') return won ? ' Every rival has been eliminated.'
-            : ' You were eliminated: nothing you had left could fight, build, or train a unit that could.';
+            : ' You were eliminated: you had no unit that can fight and no way left to get one.';
         if (reason === 'mutual_destruction') return ' Nobody was left standing.';
         if (reason === 'manual') return ' The match was stopped before anyone had met a win condition; the highest power score decided it.';
         return '';
@@ -10915,20 +10915,10 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
     // A trebuchet site not begun is that refund already (its _prepaid, in full); it is
     // taken here so it is said once and paid once.
     demolitionRefund(ai, game, building) {
-        const share = Game.DEMOLITION_KEEP, out = { food: 0, wood: 0, stone: 0, gold: 0 };
-        let full = null, frac = 1;
-        if (building._prepaid && Game.hiddenSite(building)) { full = building._prepaid; building._prepaid = null; }
-        else {
-            const def = this.buildingDefFor(ai, building.type);
-            full = def ? ((typeof buildingCost === 'function') ? buildingCost(def, ai.age) : def.cost) : null;
-            const built = building.underConstruction ? Math.min(1, Math.max(0, (building.buildProgress || 0) / (building.buildTime || 10000))) : 1;
-            frac = (1 - built) + built * share;
-        }
-        if (!full || !ai.resources) return out;
-        for (const k of Object.keys(out)) {
-            out[k] = Math.floor((full[k] || 0) * frac + 1e-9);
-            if (out[k] > 0) ai.resources[k] += out[k];
-        }
+        const out = Game.demolitionValue(ai, building);
+        if (building._prepaid && Game.hiddenSite(building)) building._prepaid = null;
+        if (!ai.resources) return out;
+        for (const k of Object.keys(out)) if (out[k] > 0) ai.resources[k] += out[k];
         if (ai.resources.onResourcesChanged) ai.resources.onResourcesChanged();
         return out;
     }
@@ -11474,7 +11464,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         if (this.turnBased) { this.updateTurnBased(now, pausing); return; }
 
         for (const controller of this.aiControllers) {
-            if (this.isControllerDefeated(controller)) {                       // lost its last Town Center
+            if (this.isControllerDefeated(controller)) {                       // out of the match
                 if (!controller.defeated) this.markDefeated(controller);       // stop it (once)
                 continue;
             }
@@ -11493,9 +11483,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
     }
 
     // A defeated model must stop sending requests. "Defeated" uses the SAME rule as
-    // arena win detection (game.isPlayerEliminated): no army, no military building it
-    // can afford to produce from, and no Town Center nor the means to rebuild one — so
-    // controller-stop and the last-player-standing check never disagree.
+    // arena win detection (game.isPlayerEliminated): no unit that can fight and no way
+    // left to get one — so controller-stop and the last-player-standing check never
+    // disagree.
     isControllerDefeated(controller) {
         const ai = controller && controller.aiPlayer;
         if (!ai) return true;
