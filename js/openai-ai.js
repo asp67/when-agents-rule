@@ -2409,6 +2409,10 @@ class OpenAIAIManager {
         if (!opts.omitReasoningSummary && /reasoning[ ._]summar/i.test(e)) {
             add.omitReasoningSummary = true;
         }
+        // Models before GPT-5.6 cache by themselves and do not know the marks (b1588).
+        if (!opts.omitCacheMarks && /prompt_cache_(options|breakpoint)/i.test(e)) {
+            add.omitCacheMarks = true;
+        }
         // Only when the complaint is ABOUT temperature — "unsupported value", "does not
         // support", "only the default (1)". A 400 that merely mentions the word while
         // objecting to something else must not silently drop a setting the user chose.
@@ -2485,6 +2489,23 @@ class OpenAIAIManager {
         if (!reply || reply.role !== 'assistant' || !reply.content || !reply.content.length) return;
         const blocks = Array.isArray(reply.content) ? reply.content : [{ type: 'text', text: String(reply.content) }];
         reply.content = blocks.map((b, i) => i === blocks.length - 1 ? Object.assign({}, b, { cache_control }) : b);
+    }
+
+    // OpenAI caches by itself only up to the end of the newest message, and that is the one
+    // that changes: this turn's state is a short recap the next turn. In asp67's match of
+    // 31 December, GPT-6.3 Astra read nothing of its history from the cache in 125 turns and
+    // paid to write all of it again each time, $52 in place of about $12 (b1588). So the
+    // marks are set by hand, after the results of every turn, as OpenAI's guide does for
+    // agents. All of them stay in place: a mark that moved on would change what came before.
+    static markOpenAICache(body) {
+        body.prompt_cache_options = { mode: 'explicit' };
+        body.input = body.input.map((item, i, all) => {
+            if (item.type !== 'function_call_output') return item;
+            const text = { type: 'input_text', text: item.output };
+            const next = all[i + 1];
+            if (next && next.type !== 'function_call_output') text.prompt_cache_breakpoint = { mode: 'explicit' };
+            return Object.assign({}, item, { output: [text] });
+        });
     }
 
     static _buildChatRequest(provider, endpoint, modelId, systemPrompt, turns, opts = {}) {
@@ -2619,6 +2640,7 @@ class OpenAIAIManager {
         // Reasoning models on the real OpenAI API rename the reply cap and refuse any
         // temperature but the default. Both flags are set by adaptToApiError after the
         // endpoint has said so itself, never guessed from the model name.
+        if (responses && !opts.omitCacheMarks) OpenAIAIManager.markOpenAICache(body);
         body[responses ? 'max_output_tokens' : opts.useMaxCompletionTokens ? 'max_completion_tokens' : 'max_tokens'] = maxTokens;
         if (!opts.omitTemperature) put(body, 'temperature', temperature);
         if (!opts.omitTopP) put(body, 'top_p', topP);
@@ -2933,6 +2955,7 @@ class OpenAIAIManager {
                 const fix = OpenAIAIManager.adaptToApiError(names, text, conn) || {};
                 if (fix.useMaxCompletionTokens) names.useMaxCompletionTokens = true;
                 else if (fix.omitReasoningSummary) names.omitReasoningSummary = true;
+                else if (fix.omitCacheMarks) names.omitCacheMarks = true;
                 else if (soft && fix.omitTools && !noTools) noTools = true;
                 else break;
                 ({ res, text } = noTools ? await send(bareSystem, bareTurns, true) : await send(system, turns, false));

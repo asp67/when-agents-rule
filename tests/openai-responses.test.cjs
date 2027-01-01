@@ -23,7 +23,7 @@ const HIGH = { reasoning: 'high', thinkingSend: 'openai', maxTokens: 32768 };
 // What OpenAI refuses, as it does: unknown fields, a nested tool, a result without its call
 // and a call without its result.
 function refusalOf(body) {
-    const known = ['model', 'instructions', 'input', 'store', 'max_output_tokens', 'temperature', 'top_p', 'tools', 'tool_choice', 'reasoning'];
+    const known = ['model', 'instructions', 'input', 'store', 'max_output_tokens', 'temperature', 'top_p', 'tools', 'tool_choice', 'reasoning', 'prompt_cache_options'];
     const extra = Object.keys(body).find(k => !known.includes(k));
     if (extra) return `Unknown parameter: '${extra}'.`;
     for (const t of body.tools || []) if (t.type !== 'function' || !t.name || t.function || !t.parameters) return "Missing required parameter: 'tools[0].name'.";
@@ -54,7 +54,8 @@ test('a turn: tools and "high" in one request, calls and results as items of the
     assert.deepEqual([b.model, b.instructions, b.max_output_tokens, b.store, b.tool_choice], [ASTRA, 'sys', 32768, false, 'auto']);
     assert.deepEqual(b.input, [{ role: 'user', content: 'state' }, { role: 'assistant', content: 'On it.' },
         { type: 'function_call', call_id: 'c1', name: 'plan', arguments: '{"objective":"x"}' }, { type: 'function_call', call_id: 'c2', name: 'wait', arguments: '{}' },
-        { type: 'function_call_output', call_id: 'c1', output: 'OK' }, { type: 'function_call_output', call_id: 'c2', output: 'OK - waited' },
+        { type: 'function_call_output', call_id: 'c1', output: [{ type: 'input_text', text: 'OK' }] },
+        { type: 'function_call_output', call_id: 'c2', output: [{ type: 'input_text', text: 'OK - waited', prompt_cache_breakpoint: { mode: 'explicit' } }] },
         { role: 'user', content: 'next state' }]);
     // The very tools every other seat gets, and not rewritten by OpenAI.
     assert.deepEqual(b.tools.map(t => [t.name, t.description, t.parameters]), plain(M.TOOLS).map(t => [t.function.name, t.function.description, t.function.parameters]));
@@ -129,6 +130,21 @@ test('the tool check passes on the first request, and again without a refused su
     }
 });
 
+test('a model from before the cache marks is asked again without them', async () => {
+    const M = load(), no = "Unknown parameter: 'prompt_cache_options'.";
+    assert.deepEqual(plain(M.adaptToApiError({}, no, {})), { omitCacheMarks: true });
+    const b = plain(M.buildChatRequest('openai', OPENAI, 'gpt-5.5', 's', TURNS, { ...HIGH, omitCacheMarks: true }).body);
+    assert.equal(JSON.stringify(b).includes('prompt_cache'), false);
+    assert.equal(b.input[4].output, 'OK');
+    // No other endpoint sees them.
+    for (const e of ['https://openrouter.ai/api/v1', 'http://localhost:8080/v1']) assert.equal(JSON.stringify(M.buildChatRequest('openai', e, 'm', 's', TURNS, HIGH).body).includes('prompt_cache'), false);
+    let asked = 0;
+    const C = load({ fetch: async (url, init) => { asked++; const bad = init.body.includes('prompt_cache');
+        return { ok: !bad, status: bad ? 400 : 200, text: async () => JSON.stringify(bad ? { error: { message: no } } : reply([CALL])) }; } });
+    const r = await C.checkToolCalling({ endpoint: OPENAI, model: 'gpt-5.5', provider: 'auto', auth: { type: 'none' }, maxTokens: 1024, reasoning: 'high' }, 5000);
+    assert.deepEqual([r.ok, asked], [true, 2]);
+});
+
 test('a whole scenario is played over it, on high in every round', async () => {
     const s = S.loadAll().find(x => x.id === 'strike-01'), bodies = [];
     const CFG = { name: 'astra', endpoint: OPENAI, model: ASTRA, maxTokens: 4096, reqOpts: { reasoning: 'high' } };
@@ -148,6 +164,18 @@ test('a whole scenario is played over it, on high in every round', async () => {
     assert.equal(JSON.parse(lines[lines.length - 1]).score.success.k, 1, 'its orders are carried out');
     assert.ok(bodies.length > 1 && bodies.every(b => b.reasoning.effort === 'high'));
     const last = bodies[bodies.length - 1].input;
+    // What OpenAI reads from its cache: everything up to a mark that the request before also
+    // carried. Only the newest message may change from one turn to the next (b1588).
+    const marked = b => b.input.map((x, i) => JSON.stringify(x).includes('prompt_cache_breakpoint') ? i : -1).filter(i => i >= 0);
+    bodies.forEach((b, i) => {
+        assert.deepEqual(b.prompt_cache_options, { mode: 'explicit' });
+        assert.equal(marked(b).length, i, 'one mark for each turn played');
+        if (!i) return;
+        const end = marked(b)[i - 1];
+        assert.equal(end, b.input.length - 2, 'the mark sits right before the newest message');
+        if (i > 1) assert.deepEqual(b.input.slice(0, marked(bodies[i - 1])[i - 2] + 1), bodies[i - 1].input.slice(0, marked(bodies[i - 1])[i - 2] + 1), 'round ' + (i + 1));
+        assert.deepEqual([b.tools, b.instructions, b.reasoning], [bodies[0].tools, bodies[0].instructions, bodies[0].reasoning]);
+    });
     assert.ok(last.some(i => i.type === 'function_call') && last.some(i => i.type === 'function_call_output'), 'it sees its earlier orders and what came of them');
     assert.deepEqual((await B.verify(lines)).problems, []);
 });

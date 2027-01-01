@@ -6,6 +6,15 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1588: OpenAI's cache is marked by hand (31 December 2026)
+
+**No rule or prompt changed. The model reads the same text as before; only the bill changes.** The harness half of the fingerprint moves; the simulation half, which season results go by, does not.
+
+- **What was wrong:** OpenAI caches by itself up to the end of the newest message. In WAR that is the current state, which is a short recap one turn later, so nothing after the tools was ever read from the cache. In a match of 31 December GPT-6.3 Astra sent 5.45 million tokens in 125 turns and had 0.31 million of them from the cache: about $52, where about $12 would have done.
+- **Now** the results of every turn carry a mark, as OpenAI's guide does for agents, and everything up to the last one is read from the cache.
+- **Models from before GPT-5.6** do not know the marks. They are asked again without them.
+- **Tests:** `tests/openai-responses.test.cjs`.
+
 ## Build 1587: Gemini's thinking counts as output (31 December 2026)
 
 **No rule or prompt changed, and nothing a model is sent.** The harness half of the fingerprint moves; the simulation half, which season results go by, does not.
