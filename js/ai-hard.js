@@ -60,6 +60,13 @@ Object.assign(AIManager.prototype, {
         v.nodes = this.hardNodes(ai, v);
         v.later = [];
         this.handFor(ai, 1); this.hardArmy(ai, v);
+        if (!v.tcs.length) {
+            this.handFor(ai, BOT_HAND); this.withoutTown(ai);
+            this.hardSeek(ai, v);
+            for (const walk of v.later) walk();
+            return;
+        }
+        ai._lastStand = false;
         // Food or wood nowhere in reach: looking for it comes before buying.
         const lost = this.hardLacks(v) || this.hardPoor(ai, v);
         if (lost) { this.handFor(ai, 1); this.hardScout(ai, v); }
@@ -459,15 +466,6 @@ Object.assign(AIManager.prototype, {
         const rich = !!ai._hand && r.food > 400 + (age.food || 0) && r.wood > 250 + (age.wood || 0);
         const grown = n => nw >= Math.min(n, most) || rich;
 
-        // No Town Center: nothing is delivered, so a new one before anything else.
-        if (!v.tcs.length) {
-            const def = getBuildingDef('town_center');
-            if (nw && !sites('town_center') && ask(def.cost, true)) {
-                const p = this.hardSpot(ai, 'town_center', v.home, 4, 60);
-                if (p) this.hardBuild(ai, v, 'town_center', p);
-            }
-        }
-
         // Under attack and the weaker side: soldiers first.
         const pressed = v.raid.length > 0 && v.power < v.raidPower * 1.3;
         if (pressed) room -= this.hardTrain(ai, v, bank, need, room, true);
@@ -619,10 +617,11 @@ Object.assign(AIManager.prototype, {
         const guess = lead && h.foe[lead.owner] ? h.foe[lead.owner].power : 0;
 
         if (h.army === 'home') {
-            const hunting = !places.length && !v.raid.length && army.length >= Math.max(P.attackAt, h.mustered);
+            // With nobody left to come (withoutTown), as many as there are.
+            const enough = ai._lastStand ? 1 : Math.max(P.attackAt, h.mustered);
+            const hunting = !places.length && !v.raid.length && army.length >= enough;
             if (!v.raid.length && !hunting) gather(army);
-            const enough = Math.max(P.attackAt, h.mustered);
-            const full = ai.resources.population >= MAX_POPULATION_CAP - 3;
+            const full = ai._lastStand || ai.resources.population >= MAX_POPULATION_CAP - 3;
             if (v.raid.length || !(army.length >= enough || full)) return;
             if (!places.length) { this.hardSearch(ai, v, army); return; }
             if (!full && v.power < guess * HARD_RULES.adviseAbove) return;
@@ -644,7 +643,8 @@ Object.assign(AIManager.prototype, {
         const towers = v.known.filter(e => e.type === 'tower' && !e.underConstruction && near(e, core, 26));
         const facing = this.hardStrength(theirs) + towers.length * 90;
 
-        if (h.army === 'strike' && theirs.length && this.hardStrength(mine) < facing * HARD_RULES.retreatBelow) {
+        if (h.army === 'retreat' && ai._lastStand) go('strike');
+        if (h.army === 'strike' && theirs.length && !ai._lastStand && this.hardStrength(mine) < facing * HARD_RULES.retreatBelow) {
             go('retreat');
             // Not again with so few.
             h.mustered = Math.min(60, Math.max(P.attackAt, Math.ceil(force.length * 1.3)));

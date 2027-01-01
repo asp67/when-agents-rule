@@ -33,6 +33,8 @@ Easy, Normal and Hard play with a model's hands (build 1592). Without a limit th
 - **With no model left to ask** in a turn-based match (all out, paused or away) there are no rounds, and these seats go by the real-time clock.
 - **One difference remains:** a model decides on the state it was sent when the round opened, a rule-based seat on the board as it stands when the round closes.
 
+- **Without a Town Center** these three found a new one if they can pay it. If they cannot, they turn what is left in store into soldiers and march with them (build 1594). Classic does nothing of its own then.
+
 Classic keeps its own clock and its unlimited hands in both modes, so nothing recorded or measured with it changes.
 
 ### Measured at builds 1592 and 1593

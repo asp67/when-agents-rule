@@ -6,6 +6,20 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1594: a rule-based seat without a Town Center founds a new one or fights with what it has (1 January 2027)
+
+**Easy, Normal and Hard change, and only while they have no Town Center. Classic, the prompt and everything a model is sent are unchanged.** The simulation half of the fingerprint moves, so season results start anew.
+
+Seen by asp67 in two matches of the day. A Normal seat stood for over an hour with 6 workers, 2 soldiers, 4480 food, 415 wood, 100 stone and 20 gold. In the second match a Hard seat stood with 20 workers, 6380 food, 2010 wood and 10 stone, and a Normal one could have paid for a new Town Center and never built it.
+
+- **Why they stood still:** a Town Center costs 100 of everything, and without one nothing is delivered, so what was missing never came. Easy and Normal built nothing at all without a Town Center to build around, not even the Town Center, and trained no soldier with fewer than nine to fourteen workers. Hard founded a new one if it could pay, and otherwise held its price back for good. And every army waited for a size it could no longer reach.
+- **A new Town Center comes first** if it can be paid and a worker is left: where the last one stood, or beside the nearest known node out of reach of the enemies the seat sees and the enemy buildings it knows. While no place is safe, its price stays in the store.
+- **If it cannot be paid, the whole store becomes soldiers:** a building that trains them, houses to hold them, and everyone who can be paid. A full store raises a second and a third barracks, because a building trains one soldier at a time. The first seat above gets nine more soldiers that way, the second about sixty.
+- **When no more can come, the army marches as it is** and does not turn back. Waiting wins nothing then.
+- **The same limits as ever:** three commands a turn, the prices, sight and gates of everybody, and Easy's three soldiers at most.
+- **Measured:** 96 matches of four seats, two with this brain and two with that of build 1593, at the same level and style. With a minute between turns, Normal lost its last Town Center 24 times on each side: the new brain founded another one 6 times and still won 5 of those matches, the old one neither ever. Seats without a Town Center stood still with a full store for 197 minutes in all before, and for none now. It is a way out of a standstill and no general gain in strength: the new brain won 50 of the 96. In real time a fallen Normal seat is still out after two minutes in the median, because the enemy is already there. Hard lost its last Town Center only twice on each side, so for Hard the evidence is the tests and the store of the match above.
+- **Tests:** `tests/bot-without-town.test.cjs`.
+
 ## Build 1593: Hard founds a second Town Center early when turns are rare (1 January 2027)
 
 **Only the level Hard changes, and only in turn-based matches with long rounds. Real time, the other levels, the prompt and everything a model is sent are unchanged.** The simulation half of the fingerprint moves together with build 1592.

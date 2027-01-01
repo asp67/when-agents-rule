@@ -387,6 +387,8 @@ class AIManager {
         let looked = false;
         if (hand) {
             this.handFor(ai, 1); atWar();
+            if (!this.hasTown(ai)) { this.handFor(ai, BOT_HAND); this.withoutTown(ai); return; }
+            ai._lastStand = false;
             looked = !this.findKnownResource(ai, ai.buildings[0] || { x: 0, z: 0 }, this.neededResourceType(ai));
             if (looked) { this.handFor(ai, 1); this.exploreMap(ai); }
             this.handFor(ai, 1);
@@ -899,7 +901,7 @@ class AIManager {
         if (!military.length) return;
         // Only commit the army when it's a real force, unless a Wonder must be razed.
         const P = this.profileOf(ai);
-        const ready = military.length >= P.attackAt || (enemyWonder && military.length >= 1);
+        const ready = military.length >= P.attackAt || ((enemyWonder || ai._lastStand) && military.length >= 1);
         if (!ready) return;
 
         const origin = military[0];
@@ -1133,6 +1135,90 @@ class AIManager {
         if (buildingType === 'tower' && this.game.towerSiteBlockedBy && this.game.towerSiteBlockedBy(ai.id, pos.x, pos.z)) return;
 
         this.startSite(ai, def, buildingType, pos);
+    }
+
+    hasTown(ai) { return ai.buildings.some(b => b.type === 'town_center' && !b.underConstruction && b.health > 0); }
+
+    // ---- Without a Town Center -------------------------------------------------
+    // Nothing can be delivered then, so what is in store is all there will be. A new Town
+    // Center comes first if it can be paid and someone is left to build it. If not, it never
+    // will be, and the whole store goes into soldiers: a building that trains them, houses to
+    // hold them, and everyone who can be paid. When no more can come, waiting wins nothing
+    // and the army marches as it is (_lastStand). For the levels; classic does neither.
+    withoutTown(ai) {
+        const g = this.game, r = ai.resources, P = this.profileOf(ai), KINDS = ['food', 'wood', 'stone', 'gold'];
+        const stand = ai.buildings.filter(b => b.health > 0), workers = ai.units.filter(u => u.type === 'worker' && u.health > 0);
+        const sites = type => stand.filter(b => b.type === type && b.underConstruction).length;
+        // A site whose builder fell gets another one.
+        for (const s of stand) {
+            if (!s.underConstruction || workers.some(w => w.buildTarget === s) || !workers.some(w => w.task !== 'building')) continue;
+            if (!this.mayOrder(ai)) return;
+            g.assignBuilderTo(ai, s, { forceBorrow: true });
+        }
+        const town = getBuildingDef('town_center'), can = workers.length > 0 && this.canAfford(ai, town.cost);
+        let site = sites('town_center') > 0;
+        if (!site && can) {
+            const spot = this.safeSpot(ai, 'town_center', stand, workers);
+            site = !!spot && !!this.startSite(ai, town, 'town_center', spot);
+        }
+        // With a site up, the first workers' food stays; while it waits for a safe place, its price.
+        const keep = site ? { food: 150 } : can ? town.cost : {};
+        const left = (...costs) => KINDS.every(t => r[t] - (keep[t] || 0) >= costs.reduce((n, c) => n + (c[t] || 0), 0));
+        const fights = type => g.militaryOptions(ai, type).filter(id => !unitTechMissing(ai, id)).map(id => ({ id, cost: getUnitDefFor(ai.civilization, id).cost }));
+        const soldier = b => {
+            const best = this.getUnitToTrain(ai, b), list = fights(b.type).reverse();
+            return [...list.filter(u => u.id === best), ...list].find(u => left(u.cost));
+        };
+        const trainers = stand.filter(b => b.canTrain && b.type !== 'town_center' && fights(b.type).length);
+        const military = ai.units.filter(u => u.health > 0 && u.type !== 'worker' && u.unitType !== 'support').length;
+        let most = P.armyMax ? P.armyMax - military - trainers.filter(b => b.isProducing).length : Infinity;
+        for (const b of trainers) {
+            if (b.underConstruction || b.isProducing || most <= 0) continue;
+            const u = soldier(b);
+            if (u && this.trainUnit(ai, u.id, b)) most--;
+        }
+        const raise = type => {
+            const spot = this.safeSpot(ai, type, stand, workers);
+            return !!spot && !!this.startSite(ai, getBuildingDef(type), type, spot);
+        };
+        const house = getBuildingDef('house'), roomy = this.mayBuild(ai, house) && workers.length > 0 && !site;
+        const free = () => r.maxPopulation + house.popBonus * sites('house') - r.population - Game.populationInTraining(ai);
+        // Somewhere to train, if a soldier and his bed can still be paid after it. Not with a
+        // Town Center on its way: the store is for what comes after it then.
+        const trainer = enough => {
+            if (!site && workers.length && most > 0) for (const type of ['barracks', 'archery_range', 'stable']) {
+                const def = getBuildingDef(type);
+                if (!this.mayBuild(ai, def) || (free() <= 0 && !roomy) || !fights(type).some(u => enough(def.cost, u.cost))) continue;
+                raise(type);
+                return true;
+            }
+            return false;
+        };
+        const hope = trainers.length > 0 || trainer((site, unit) => left(site, free() > 0 ? {} : house.cost, unit));
+        // Beds for the next five who can be paid.
+        const cheap = hope && most > 0 ? (trainers.length ? trainers.flatMap(b => fights(b.type)) : fights('barracks')).filter(u => left(u.cost)) : [];
+        const pays = cheap.length ? Math.min(5, most, Math.max(...cheap.map(u => Math.min(...KINDS.map(t => u.cost[t] > 0 ? Math.floor((r[t] - (keep[t] || 0)) / u.cost[t]) : Infinity))))) : 0;
+        for (let n = 0; n < 2 && pays > Math.max(0, free()) && roomy && left(house.cost); n++) if (!raise('house')) break;
+        // One building trains one at a time: a full store wants a second and a third.
+        if (trainers.length && trainers.length < 3 && most > 5 && trainers.every(b => b.isProducing)) {
+            const squad = 12 * trainers.length, times = (cost, n) => Object.fromEntries(Object.entries(cost).map(([t, c]) => [t, c * n]));
+            trainer((site, unit) => left(site, times(unit, squad), times(house.cost, Math.ceil(squad / house.popBonus))));
+        }
+        ai._lastStand = !site && !can && !(pays > 0 && (free() > 0 || (roomy && left(house.cost)))) && !trainers.some(b => b.isProducing);
+    }
+    // Where to build without a base: where the last one stood, or else beside the nearest
+    // node it knows, and out of reach of every enemy it knows of.
+    safeSpot(ai, type, stand, workers) {
+        const res = (this.game.terrain && this.game.terrain.resources) || [], at = workers[0];
+        const foes = this.visibleEnemyTargets(ai).filter(e => !e.unitType || this.isFighter(e));
+        const unsafe = (x, z) => foes.some(e => WarMath.hypot(e.x - x, e.z - z) < 50);
+        const nodes = [...ai._knownResIdx].map(i => res[i]).filter(n => n && n.amount > 0)
+            .map(n => ({ n, d: WarMath.hypot(n.x - at.x, n.z - at.z) })).sort((a, b) => a.d - b.d).map(e => e.n);
+        for (const p of [stand[0] || at, ...nodes].filter(p => !unsafe(p.x, p.z)).slice(0, 8)) {
+            const spot = this.hardSpot(ai, type, p, 9.6, 40, unsafe);
+            if (spot) return spot;
+        }
+        return null;
     }
 
     // Pay for a site at a spot already found clear, and send a builder. Null when the
