@@ -31,6 +31,7 @@ const HARD_RULES = Object.freeze({
     nearNode: 45,                   // a node this close to a Town Center needs no new one
     farNode: 230,                   // a Town Center is founded no farther out than this
     townCenters: 4,
+    goldFrom: 4, secondFrom: 6,      // workers at which, with rare turns, gold is looked for and a second one founded
     danger: 45,                     // nobody is sent to gather this near a known enemy building
     alarm: 60,                      // an enemy this near a building of ours is a raid
     local: 45,                      // who counts as being in the same fight
@@ -60,7 +61,7 @@ Object.assign(AIManager.prototype, {
         v.later = [];
         this.handFor(ai, 1); this.hardArmy(ai, v);
         // Food or wood nowhere in reach: looking for it comes before buying.
-        const lost = this.hardLacks(v);
+        const lost = this.hardLacks(v) || this.hardPoor(ai, v);
         if (lost) { this.handFor(ai, 1); this.hardScout(ai, v); }
         this.handFor(ai, 1); this.hardGather(ai, v);
         this.handFor(ai, BOT_HAND); this.hardSpend(ai, v);
@@ -147,10 +148,19 @@ Object.assign(AIManager.prototype, {
     // soldier looks for the rivals, by the exploration summary every seat has.
     hardReach(v, t) { return v.nodes[t].some(e => e.d < HARD_RULES.farNode * 0.7); },
     hardLacks(v) { return !this.hardReach(v, 'wood') || (!this.hardReach(v, 'food') && v.count('farm') < 2); },
+    // How many gatherers three commands a turn can spend for, and whether that is fewer than
+    // the style wants: turns are rare then, and every command counts.
+    hardMost(ai, v) { return Math.min(v.P.workers, Math.max(14, Math.round(1200000 / (ai._turnMs || v.P.thinkMs)))); },
+    hardSlow(ai, v) { return this.hardMost(ai, v) < v.P.workers; },
+    // With rare turns the gold for a second Town Center is looked for early.
+    hardPoor(ai, v) {
+        return this.hardSlow(ai, v) && v.workers.length >= HARD_RULES.goldFrom && v.stand.filter(b => b.type === 'town_center').length < 2 &&
+            ai.resources.gold < 100 && !v.nodes.gold.some(e => e.d < HARD_RULES.farNode);
+    },
     hardScout(ai, v) {
-        const h = v.h, basic = this.hardLacks(v);
+        const h = v.h, basic = this.hardLacks(v), poor = this.hardPoor(ai, v);
         const rare = !this.hardReach(v, 'stone') || !this.hardReach(v, 'gold');
-        let want = v.workers.length < 3 ? 0 : basic ? 2 : rare && v.workers.length >= 7 ? (v.workers.length >= 16 ? 2 : 1) : 0;
+        let want = v.workers.length < 3 ? 0 : basic ? 2 : poor ? 1 : rare && v.workers.length >= 7 ? (v.workers.length >= 16 ? 2 : 1) : 0;
         if (v.raid.length) want = 0;
         const byId = new Map(v.workers.map(w => [w.id, w]));
         for (const id of Object.keys(h.scouts)) {
@@ -160,23 +170,27 @@ Object.assign(AIManager.prototype, {
             want--;
             const moved = WarMath.hypot(w.x - s.x, w.z - s.z);
             s.x = w.x; s.z = w.z;
-            if ((!w.isMoving || moved < 1) && this.mayOrder(ai)) this.hardNextLeg(v, w);
+            if ((!w.isMoving || moved < 1) && this.mayOrder(ai)) this.hardNextLeg(ai, v, w);
         }
         while (want-- > 0) {
             const w = this.hardSpare(ai, v, v.home);
             if (!w || !this.mayOrder(ai)) break;
             this.hardRelease(w);
             h.scouts[w.id] = { x: w.x, z: w.z };
-            this.hardNextLeg(v, w);
+            this.hardNextLeg(ai, v, w);
         }
     },
     // The next point of the widening rings that lies on land. One count for the seat, so
     // two scouts share the way instead of walking it twice.
-    hardNextLeg(v, w) {
-        const RINGS = [[52, 7], [88, 10], [126, 13], [168, 16], [214, 20], [264, 24]], t = this.game.terrain;
+    hardNextLeg(ai, v, w) {
+        // With rare turns a leg is as long as what a worker walks between two of them, and the
+        // way starts where gold and stone lie: nobody has a command for every forty steps.
+        const far = !this.hardLacks(v) && this.hardSlow(ai, v), step = 3 * ai._turnMs / 1000, leg = far ? 'farLeg' : 'leg';
+        const RINGS = far ? [126, 190, 250].map(r => [r, Math.max(4, Math.ceil(2 * Math.PI * r / step))])
+            : [[52, 7], [88, 10], [126, 13], [168, 16], [214, 20], [264, 24]], t = this.game.terrain;
         const total = RINGS.reduce((a, r) => a + r[1], 0), a0 = WarMath.atan2(v.front.z, v.front.x);
         for (let tries = 0; tries < total; tries++) {
-            let k = (v.h.leg = (v.h.leg == null ? 0 : v.h.leg + 1)) % total, ring = 0;
+            let k = (v.h[leg] = (v.h[leg] == null ? 0 : v.h[leg] + 1)) % total, ring = 0;
             while (k >= RINGS[ring][1]) { k -= RINGS[ring][1]; ring++; }
             const a = a0 + k / RINGS[ring][1] * 2 * Math.PI;
             const x = v.home.x + WarMath.cos(a) * RINGS[ring][0], z = v.home.z + WarMath.sin(a) * RINGS[ring][0];
@@ -440,7 +454,7 @@ Object.assign(AIManager.prototype, {
         // for: everyone in real time, twenty with a minute between turns. And once the store
         // holds the next age and several purchases more, another one brings nothing: the age,
         // soldiers and places to train them come first.
-        const most = Math.min(P.workers, Math.max(14, Math.round(1200000 / (ai._turnMs || P.thinkMs)))), slow = most < P.workers;
+        const most = this.hardMost(ai, v), slow = this.hardSlow(ai, v);
         const next = this.getNextAge(ai.age), age = (next && !ai.currentAgeUpgrade && AGE_COSTS[next]) || {};
         const rich = !!ai._hand && r.food > 400 + (age.food || 0) && r.wood > 250 + (age.wood || 0);
         const grown = n => nw >= Math.min(n, most) || rich;
@@ -458,6 +472,14 @@ Object.assign(AIManager.prototype, {
         const pressed = v.raid.length > 0 && v.power < v.raidPower * 1.3;
         if (pressed) room -= this.hardTrain(ai, v, bank, need, room, true);
 
+        // A Town Center trains one worker at a time and nothing waits in line: with a minute
+        // between turns that is one worker a turn. So then the second comes early.
+        const early = slow && v.count('town_center') < 2;
+        const moreTowns = from => {
+            if (v.count('town_center') >= HARD_RULES.townCenters || nw < from || sites('town_center') || v.raid.length) return;
+            const p = this.hardOutpost(ai, v) || early && this.hardSpot(ai, 'town_center', v.home, HARD_RULES.blockFrom, HARD_RULES.blockTo);
+            if (p && ask(getBuildingDef('town_center').cost, v.count('town_center') < 3)) this.hardBuild(ai, v, 'town_center', p);
+        };
         const farms = v.count('farm'), staffed = v.workers.filter(w => w.farmRef).length;
         research('farm', true);
         if (room > 0 && nw < most && !rich) for (const tc of v.tcs) {
@@ -466,6 +488,7 @@ Object.assign(AIManager.prototype, {
             if (this.trainUnit(ai, 'worker', tc)) room--;
         }
         if (!rich && !(slow && r.food > 1000 + (age.food || 0)) && farms < P.farms && farms <= staffed + 1 && farms < Math.max(nw * 0.3, Math.min(nw * 0.6, h.foodHands || 0))) build('farm', farms < 6, nw >= 12 ? 2 : 1);
+        if (early) moreTowns(HARD_RULES.secondFrom);
         if (nw + ns >= 6) research('house', true);
         const beds = r.maxPopulation + 5 * sites('house');
         if (beds < MAX_POPULATION_CAP && beds - r.population - training <= 2 + Math.floor((nw + ns) / 8)) build('house', true, nw >= 20 ? 2 : 1);
@@ -487,10 +510,7 @@ Object.assign(AIManager.prototype, {
         const guard = Math.max(rich ? 8 : 0, nw < P.militaryAt ? 0 : Math.min(P.attackAt, 3 + Math.floor((nw - P.militaryAt) * 0.5)));
         if (!pressed && ns < guard) room -= this.hardTrain(ai, v, bank, need, room, true, guard - ns);
 
-        if (v.count('town_center') < HARD_RULES.townCenters && nw >= 14 && !sites('town_center') && !v.raid.length) {
-            const p = this.hardOutpost(ai, v);
-            if (p && ask(getBuildingDef('town_center').cost, v.count('town_center') < 3)) this.hardBuild(ai, v, 'town_center', p);
-        }
+        if (!early) moreTowns(14);
         if (!rich && ns >= guard) ageUp();
         if (grown(16)) {
             for (const id of ['longbow', 'horseback', 'academy']) research(id, false);

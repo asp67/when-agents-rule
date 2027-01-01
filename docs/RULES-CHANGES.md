@@ -6,6 +6,16 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1593: Hard founds a second Town Center early when turns are rare (1 January 2027)
+
+**Only the level Hard changes, and only in turn-based matches with long rounds. Real time, the other levels, the prompt and everything a model is sent are unchanged.** The simulation half of the fingerprint moves together with build 1592.
+
+- **Why:** a building trains one unit at a time and nothing waits in line. With a minute or more between turns, a seat with one Town Center therefore gets one worker a turn at most, whatever it can pay. Hard founded its second one only from the fourteenth worker on, and then lacked the gold: it starts with 50 of the 100, and its three commands were used up before it ever looked for a gold mine. In 12 matches it came once, at minute 36.
+- **Now, with so few turns that not all its workers could be kept busy:** from the fourth worker on, one of them looks for gold, and that comes before buying. Its ways are as long as what a worker walks between two turns, and they start where gold and stone usually lie. From the sixth worker on, Hard saves for the second Town Center and founds it beside the gold.
+- **Tried and left out:** the second one at home (won 14 of 48 against the one beside the gold), thirty workers instead of twenty (19 of 48), a second or third barracks earlier (24 of 48 each).
+- **Measured:** new Hard against the Hard of build 1592, 72 matches each: 56 won with a minute between turns, 57 with 90 seconds, 40 with two minutes, which is no certain gain. Six real-time matches played again came out the same to the last number. More in `docs/ANCHORS.md`.
+- **Tests:** `tests/bot-hand.test.cjs`.
+
 ## Build 1592: levels for the rule-based AI, and a model's three commands a turn (1 January 2027)
 
 **The simulation half of the fingerprint moves, so season results start anew. The prompt and everything a model is sent are unchanged, and so is the rule-based AI as it was: it is the level called Classic.**

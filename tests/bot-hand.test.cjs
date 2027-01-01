@@ -190,6 +190,28 @@ test('a turn-based match with limited seats replays to every recorded hash, and 
     assert.match(lost.problem, /not in this match/);
 });
 
+test('with a minute between turns Hard founds a second Town Center early and trains two workers in one turn', async () => {
+    // A Town Center trains one worker at a time and nothing waits in line, so with one of
+    // them nobody ever gets more than one worker a turn.
+    const m = new GoldenMatch({ seed: 7, hidden: true, normalSpeed: 2 });
+    await m.startArena({ seats: [{ civ: 'greek', type: 'ki', level: 'hard', profile: 'standard' }, { civ: 'persian', type: 'ki', level: 'easy', profile: 'turtle' }], seed: 'bl-1', difficulty: 'easy' });
+    const mgr = m.game.aiManager, ai = mgr.aiPlayers[0], towns = f => ai.buildings.filter(b => b.type === 'town_center' && f(b));
+    mgr.setRounds(true);
+    let second = null, twice = 0, paid = 0;
+    for (let minute = 1; minute <= 24; minute++) {
+        m.advance(60000);
+        const before = towns(b => b.isProducing).length, stone = ai.resources.stone, sites = towns(() => true).length;
+        mgr.roundTurn(ai);
+        assert.ok(ai._hand.given.length <= 3, 'minute ' + minute + ': ' + ai._hand.given.join(', '));
+        if (towns(b => b.isProducing && b.productionType === 'worker').length - before === 2) twice++;
+        if (towns(() => true).length > sites) paid += stone - ai.resources.stone;
+        if (second == null && towns(b => !b.underConstruction).length > 1) second = minute;
+    }
+    assert.ok(second && second <= 20, 'the second one stands at minute ' + second);
+    assert.ok(twice >= 2, 'turns with two workers: ' + twice);
+    assert.ok(paid >= 100, 'and it is paid for like anybody\'s');
+});
+
 test('an easy seat never has more soldiers than its limit, those in training counted', async () => {
     for (const [seed, profile] of [['cap-1', 'legion'], ['cap-2', 'standard']]) {
         const m = new GoldenMatch({ seed: 7, hidden: true, normalSpeed: 2 });

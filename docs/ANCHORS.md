@@ -29,20 +29,21 @@ Easy, Normal and Hard play with a model's hands (build 1592). Without a limit th
 - **A turn holds three commands**, the same number a model has (`BOT_HAND`, `OpenAIAIManager.MAX_COMMANDS_PER_TURN`), and they are counted the same way. A unit trained, a building, a research or a new age is one each. Workers sent to one resource are one, however many go, and so are soldiers sent to one target.
 - **Turn-based: one turn per round**, played at the round's close with everybody else's moves, in the same rotating order. The comparison is meant to be fair there.
 - **Real time: one turn every two seconds** at the normal speed, half the classic pace (Raider one second, Easy two and a half to three). How long a model takes to answer differs from under 3 to 180 seconds and will change, so no fixed pace could match it.
+- **A building trains one unit at a time**, and nothing waits in line, for models and rule-based seats alike. With one Town Center nobody gets more than one worker a turn, and with a minute or more between turns it stands idle most of the time. So then Hard founds a second one early, beside the gold (build 1593). Easy and Normal train one worker a turn at most.
 - **With no model left to ask** in a turn-based match (all out, paused or away) there are no rounds, and these seats go by the real-time clock.
 - **One difference remains:** a model decides on the state it was sent when the round opened, a rule-based seat on the board as it stands when the round closes.
 
 Classic keeps its own clock and its unlimited hands in both modes, so nothing recorded or measured with it changes.
 
-### Measured at build 1592
+### Measured at builds 1592 and 1593
 
 Two rule-based seats of the same style, Greeks against Persians, seats swapped, all four styles on three map seeds: 24 matches per cell, 504 in all. A match that reached the time limit (40 minutes of game time in real time, 60 and 80 in rounds) was decided by the power score. "Rounds of a minute" means a minute of game time between two rounds; recorded models take about two.
 
 | Wins of the first named, of 24 | Easy map | Medium map | Hard map |
 |---|---|---|---|
 | Hard against Normal, real time | 24 | 24 | 24 |
-| Hard against Normal, rounds of a minute | 24 | 24 | 24 |
-| Hard against Normal, rounds of two minutes | 24 | 24 | 22 |
+| Hard against Normal, rounds of a minute (1593) | 24 | 22 | 24 |
+| Hard against Normal, rounds of two minutes (1593) | 23 | 24 | 23 |
 | Normal against Easy, real time | 23 | 24 | 24 |
 | Normal against Easy, rounds of a minute | 22 | 22 | 23 |
 | Normal against Easy, rounds of two minutes | 20 | 23 | 22 |
@@ -60,7 +61,8 @@ People after 10 minutes of game time (median; the last row is recorded model sea
 
 - **The pace of real time hardly slows Normal or Hard:** Hard still gives 16 to 22 commands per minute of game time and Normal up to 11, where a recorded model gives about three. In real time the level to begin with is Easy, at one to four.
 - **Turn-based is where the limit works:** everybody has about as many people, and the better plan decides.
-- **Long rounds end few matches:** with two minutes between rounds, 24 of 144 ended by elimination within 80 minutes of game time.
+- **The early second Town Center of build 1593** won 56 of 72 matches against the Hard of build 1592 with a minute between turns, 57 with 90 seconds and 40 with two minutes, where it is no certain gain: with so few commands, they are what is short and not the workers. Its price: the army comes later. Against Normal, with a minute between turns, 23 of 72 matches ended by elimination within an hour of game time, where it was 33 before.
+- **Long rounds end few matches:** with two minutes between rounds, 18 of 144 ended by elimination within 80 minutes of game time.
 
 An anchor is therefore a style and a level. A file that names no level was played at Classic. A demoted model's seat plays Classic too, and so do the campaign's rule-based opponents.
 
