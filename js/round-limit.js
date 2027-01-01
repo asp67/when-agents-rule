@@ -153,7 +153,10 @@ var WarRoundLimit = {
         const limit = WarRoundLimit.current(this), model = controller && controller.model;
         const out = kind === 'defeated' || (controller && this.isControllerDefeated(controller));
         const hub = !!model && OpenAIAIManager.resolveProvider(model) === 'mcp';
-        if (!limit || !limit.skipClosing || !out || (hub && this.postMatchSurveyActive())) return word.call(this, controller, kind, ...rest);
+        // ...nor where its words go into its next match (b1590): a seat that is out early has the
+        // most to take along.
+        const carried = !hub && !!this.carrySeries(model) && !!(this.game.seriesNextOpts && this.game.seriesNextOpts());
+        if (!limit || !limit.skipClosing || !out || carried || (hub && this.postMatchSurveyActive())) return word.call(this, controller, kind, ...rest);
         if (hub && model.mcpToken && !controller._finalWordAsked) {
             const next = this.game.seriesNextOpts ? this.game.seriesNextOpts() : null;
             try { this.mcpLink(model.endpoint).over(model.mcpToken, { defeated: true }, next); controller._finalWordAsked = true; }

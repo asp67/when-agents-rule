@@ -82,11 +82,12 @@ const WarConditions = {
                 extraBody, maxCommands, temperature, topP, reasoningEffort, parallelism});
         });
         const { difficulty, mapSize, spawnLayout, mode, roundTimeoutMs, simSpeed,
-            normalSimSpeed, wonderRequired, wonderPace, promptVersion, preset } = header;
+            normalSimSpeed, wonderRequired, wonderPace, promptVersion, preset, finalWordCarry } = header;
         const setup = { schema:'war-experiment/1', scale, protocol:WarConditions.protocolOf(header),
             rules:contract.rulesId, core:contract.coreHash, harness:contract.harnessHash,
             difficulty, mapSize, spawnLayout, mode, roundTimeoutMs, simSpeed, normalSimSpeed,
             wonderRequired, wonderPace, promptVersion, preset,
+            finalWordCarry: finalWordCarry || undefined,   // b1590; unset leaves the hash as it was
             layout:players.map(p => p.civ || p.civilization || null),
             configs:configs.slice().sort(), families:contract.seats.map(s=>s?.familyHash).sort() };
         return Object.freeze({schema:setup.schema, scale, setupId:WarConditions.hash(setup),

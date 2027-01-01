@@ -245,3 +245,52 @@ test('the still board knows what the states up to then listed', () => {
     assert.equal(T.T.leftIn(node, 95), 60);
     assert.equal(T.T.leftIn({}, 95), null);
 });
+
+// asp67, 1 January 2027 (b1591): "priest and trebuchets have no animation for their actions
+// in the replay". The picture reads a healing timer, a throw and an aim off the rules' own
+// entities, and the replay's entities never had them; what is drawn by the rules' clock
+// stood still besides, because the page's own game does during a replay.
+test('a healing priest, a throwing trebuchet and its aim reach the stage\'s entities, and its clock runs', () => {
+    const scope = vm.createContext({ console, t: k => k, document: { getElementById: () => null }, location: { search: '' } });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/ui.js'), 'utf8') + '\nthis.UI = UIManager;', scope);
+    scope.createUnit = (type, x, z, owner) => ({ type, x, z, owner, health: 40, maxHealth: 40 });
+    scope.createBuilding = (type, x, z, owner) => ({ type, x, z, owner, health: 600, maxHealth: 600 });
+    const u = Object.create(scope.UI.prototype), noop = () => {}, shots = [];
+    const r = { addUnit: noop, killUnit: noop, removeUnit: noop, addBuilding: noop, killBuilding: noop, removeBuilding: noop, rebuildBuildingMesh: noop,
+        spawnProjectile: (...a) => shots.push(a) };
+    u.game = { renderer: r };
+    const rs = { ents: new Map(), speed: 1 };
+    const draw = (simNow, more, fx) => u.anResimDraw(rs, { nodes: [], battles: [], simNow, seats: [
+        { id: 'a', seat: 0, civilization: 'greek', epoch: 'iron', units: [Object.assign({ id: 'p', type: 'priest', x: 0, z: 0, health: 20 }, more.priest), Object.assign({ id: 't', type: 'advanced_trebuchet', x: 4, z: 0, health: 90 }, more.engine)],
+          buildings: [Object.assign({ id: 's', type: 'trebuchet', age: 'iron', x: 8, z: 0, health: 90 }, more.standing)] },
+        { id: 'b', seat: 1, civilization: 'persian', epoch: 'iron', units: [], buildings: [{ id: 'tw', type: 'tower', age: 'iron', x: 20, z: 0, health: 300 }] }] }, fx);
+    const timing = { releaseAt: 5380, landAt: 6980 };
+    draw(5000, { priest: { healFx: 250 }, engine: { aim: 'tw', throwAt: 5000 }, standing: { aim: 'tw', throwAt: 4000 } },
+        [{ k: 'proj', from: { x: 6, y: 7, z: 0 }, to: { x: 20, y: 3, z: 0 }, kind: 'boulder', shooter: { id: 't', b: false }, timing }]);
+    const at = k => rs.ents.get(k);
+    assert.deepEqual([at('up')._healFxTimer, at('ut')._throwAt, at('bs')._throwAt], [250, 5000, 4000]);
+    assert.equal(at('ut')._aim, at('btw'), 'it aims at the stage\'s own tower');
+    assert.equal(at('bs')._aim, at('btw'));
+    assert.deepEqual(shots[0][4], timing, 'the stone leaves the sling and lands on the rules\' clock');
+    assert.equal(r.replaySimNow, 5000);
+    draw(5050, { priest: { healFx: 250 } });
+    assert.equal(at('ut')._aim, null, 'no target any more: it turns no further');
+    assert.equal(at('ut')._throwAt, undefined);
+    assert.equal(r.replaySimNow, 5050);
+});
+
+test('the picture takes the replay\'s clock while one plays, and the match\'s own otherwise', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../js/engine/gamerenderer.js'), 'utf8').replace(/\r\n/g, '\n');
+    const body = src.match(/        _rulesNow\(\) \{\n([\s\S]*?)\n        \}/)[1];
+    const now = new Function(body), game = { simNow: () => 77 };
+    assert.equal(now.call({ game, replayMode: false, replaySimNow: null }), 77);
+    assert.equal(now.call({ game, replayMode: true, resimPlaying: true, replaySimNow: 5000 }), 5000);
+    assert.equal(now.call({ game, replayMode: true, resimPlaying: false, replaySimNow: 5000 }), 77);
+    assert.equal(now.call({ game: null }), 0);
+    // The arm, the stone in flight, what a worker's stroke and trodden ground go by: all of it.
+    for (const fn of ['_siegePose(', '_workTime(', '_treadGround(']) {
+        const i = src.indexOf('\n        ' + fn), j = src.indexOf('\n        }\n', i);
+        assert.ok(i > 0 && /this\._rulesNow\(\)/.test(src.slice(i, j)), fn + ' asks for the rules\' clock');
+    }
+    assert.match(src, /const nowSim = this\._rulesNow\(\);/);
+});

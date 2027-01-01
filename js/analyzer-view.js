@@ -454,6 +454,7 @@
             row('unreadable', st.parseErrors || '', true);
             row('build', build);
             row('prompt', h.promptVersion);
+            row('carryWord', h.finalWordCarry ? t('ms.on') : '');
             row('seed', h.mapSeed);
             // The seats' conditions ids, as the results screen showed them. A file from before
             // contracts were recorded says so rather than showing nothing.

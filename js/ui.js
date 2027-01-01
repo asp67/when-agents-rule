@@ -1004,6 +1004,9 @@ class UIManager {
         if (!plan) return;
         const total = this.setupSeriesCount();
         plan.hidden = total < 2;
+        const carryRow = document.getElementById('setupCarryWordRow'), carry = document.getElementById('setupCarryWord');
+        if (carryRow) carryRow.hidden = total < 2;   // a single match has no next one
+        if (carry) carry.checked = this.carryFinalWordEnabled();
         const mode = this.seriesMode(), choice = this.seriesChoice();
         const full = mode === 'full', strat = this.isStratifiedSeries();
         const label = document.querySelector('label[for="setupDifficulty"]');
@@ -1091,6 +1094,19 @@ class UIManager {
     setPostMatchSurvey(on) {
         if (!this._arenaConfig) return;
         this._arenaConfig.postMatchSurvey = !!on;
+        this.saveSetup();
+        if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
+    }
+
+    // Opt-in for a series (b1590): a library seat starts each match with its own final word
+    // from the one before (OpenAIAIManager.carriedWord). Off by default.
+    carryFinalWordEnabled() {
+        if (this._setupMode === 'campaign') return false;
+        return !!(this._arenaConfig && this._arenaConfig.carryFinalWord === true);
+    }
+    setCarryFinalWord(on) {
+        if (!this._arenaConfig) return;
+        this._arenaConfig.carryFinalWord = !!on;
         this.saveSetup();
         if (typeof this.msSyncSetupOptions === 'function') this.msSyncSetupOptions();
     }
@@ -1436,6 +1452,10 @@ class UIManager {
         m.toolFallback = !!m.toolFallback;
         m.lanes = this.laneCountOf(m);
         if (m.maxContext == null) m.maxContext = null;
+        // 200,000 is what the old table said of every Claude (b1589). Stored with the card,
+        // it would go on cutting the seat's history until the next connection test.
+        if (m.maxContext === 200000 && typeof OpenAIAIManager !== 'undefined' && /claude/i.test(m.model || ''))
+            m.maxContext = OpenAIAIManager.knownContextWindow(m.model, m.provider) || m.maxContext;
         m.availableModelContext = {}; // runtime-only; never trust stored values
         m.auth = Object.assign({}, def.auth, m.auth || {});
         delete m.auth.clientSecret;   // the client-credentials form left in b1024
@@ -8818,7 +8838,7 @@ class UIManager {
         const rs = this._anResim;
         if (!rs) return;
         this._anResim = this._anStaged = null;
-        if (this.game.renderer) { this.game.renderer.resimPlaying = false; this.game.renderer.poseSource = null; this.game.renderer.ageSource = null; }
+        if (this.game.renderer) { this.game.renderer.resimPlaying = false; this.game.renderer.replaySimNow = null; this.game.renderer.poseSource = null; this.game.renderer.ageSource = null; }
         if (this.game.sound) this.game.sound.replayPace = null;
         this.anResimOverlaysOff(rs);
         try { rs.worker.terminate(); } catch (e) {}
@@ -9064,6 +9084,15 @@ class UIManager {
         world.simNow = () => simNow;
         world._battles = (scene.battles || []).map(b => Object.assign({}, b, { sides: Object.fromEntries(Object.entries(b.sides || {})
             .map(([id, s]) => [id, { involved: Object.fromEntries(Object.entries(s.involved || {}).map(([k, v]) => [k, { ids: new Set(v.ids || []) }])) }])) }));
+        // The picture's clock is the replay's: this page's own game stands still meanwhile, and
+        // with it stood every movement drawn by the rules' clock (b1591).
+        r.replaySimNow = simNow;
+        // What moves an entity besides its orders (js/resim-worker.js, gestures).
+        const aimed = [], gestures = (ent, e) => {
+            ent._healFxTimer = e.healFx; ent._throwAt = e.throwAt; ent._formWait = !!e.formWait;
+            ent._aim = null;
+            if (e.aim != null) aimed.push([ent, e.aim]);
+        };
         const hurt = [];   // [entity, damage]: the replay has no hit events, so a drop in health is one
         const aims = [];   // [entity, the scene's target]: resolved once every entity is placed
         scene.seats.forEach(s => {
@@ -9092,6 +9121,7 @@ class UIManager {
                     carryingResourceType: u.carryingResourceType, attackTarget: null,
                     targetX: u.targetX == null ? undefined : u.targetX, targetZ: u.targetZ == null ? undefined : u.targetZ, task: u.task || null,
                     workSound: u.workSound || null });
+                gestures(ent, u);
                 if (!jump && before > u.health) hurt.push([ent, before - u.health]);
                 if (u.attackTarget) aims.push([ent, u.attackTarget]);
                 seat.units.push(ent);
@@ -9119,6 +9149,7 @@ class UIManager {
                 ent.health = b.health;
                 ent.underConstruction = b.underConstruction;
                 if (b.underConstruction) ent.buildProgress = b.buildProgress;
+                gestures(ent, b);
                 seat.buildings.push(ent);
             });
         });
@@ -9131,6 +9162,7 @@ class UIManager {
         for (const [ent, at] of aims) {
             ent.attackTarget = rs.ents.get('u' + at.id) || rs.ents.get('b' + at.id) || rs.ents.get('b' + at.id + ':site') || null;
         }
+        for (const [ent, id] of aimed) ent._aim = rs.ents.get('b' + id) || null;
         world.aiManager.aiPlayers = seats;
         // A hit, as the live game reports it to its director: who struck (the enemy whose
         // target stands there, else the nearest enemy fighting nearby) and where.
@@ -9190,7 +9222,7 @@ class UIManager {
         if (!r || !fx || !fx.length) return;
         const ent = e => e ? rs.ents.get((e.b ? 'b' : 'u') + e.id) : null;
         for (const f of fx) {
-            if (f.k === 'proj') { if (r.spawnProjectile) r.spawnProjectile(f.from, f.to, f.kind, ent(f.shooter) || undefined); }
+            if (f.k === 'proj') { if (r.spawnProjectile) r.spawnProjectile(f.from, f.to, f.kind, ent(f.shooter) || undefined, f.timing || undefined); }
             else if (f.k === 'hit') { const e = ent(f.e); if (e && r.flashHit) r.flashHit(e); else if (f.e && r.spawnBattleRing) r.spawnBattleRing(f.e.x, f.e.z); }
             else if (f.k === 'dust') { if (r.spawnDust) r.spawnDust(f.x, f.y, f.z, f.count, f.color); }
             else if (f.k === 'ring') { if (r.spawnBattleRing) r.spawnBattleRing(f.x, f.z); }

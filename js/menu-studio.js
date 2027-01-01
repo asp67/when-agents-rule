@@ -627,7 +627,7 @@
             const sumSeries = document.getElementById('msSumSeries');
             if (sumSeries) {
                 const total = this.setupSeriesCount();
-                sumSeries.textContent = total === 1 ? t('ar.series1') : `${total} · ${this.seriesChoice()}`;
+                sumSeries.textContent = total === 1 ? t('ar.series1') : `${total} · ${this.seriesChoice()}${this.carryFinalWordEnabled() ? ' · ' + t('ar.carryWordShort') : ''}`;
             }
             const sumRecord = document.getElementById('msSumRecord');
             if (sumRecord) {

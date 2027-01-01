@@ -6,6 +6,36 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1591: the replay shows priests and trebuchets at work (1 January 2027)
+
+**No rule or prompt changed, and nothing a model is sent.** Neither half of the fingerprint moves. Only the replay's picture changes; a live match always showed this.
+
+- **What was wrong:** the picture moves a priest's hand and a trebuchet's arm by timers of the rules (the healing, the throw, the target it aims at). The replay did not hand them over, so priests stood still while they healed, trebuchets never threw, and their stones flew on a time of their own. Everything drawn by the rules' clock stood still besides, because the page's own game does during a replay.
+- **Now** the replay sends the timers, and its own clock drives the picture.
+- **For older matches:** their replays show it too, as the worker adds the timers and not the recorded rules. No recording has to be made again.
+- **Tests:** `tests/resim-worker.test.cjs`, `tests/resim-presentation.test.cjs`.
+
+## Build 1590: a model's final word can go with it into the next match (1 January 2027)
+
+**Off by default, and then nothing is different. Switched on, a model behind an API reads its own closing words in its next match: results with it are kept apart from results without it.** The harness half of the fingerprint moves; the simulation half, which season results go by, does not.
+
+- **Why:** a seat in a harness keeps its session over a whole series and can learn from one match to the next. For a model behind an API every match is a new conversation, in which it knows nothing of the one before.
+- **The switch** is in the arena setup, with the series (from two matches on): "Final word goes into the next match". It is settled with the first match and holds for the whole series.
+- **What crosses over** is the closing statement and nothing else, word for word, up to 6,000 characters: no thinking, no orders, never a rival's words. It stands at the end of the system prompt, with the seat and the result it was written from, and stays the same all match long, so it is cached. Only the newest word goes on; an empty one leaves the one before it in place.
+- **The model is told before it writes**, that a match follows, on the same map or another one, and that these words are all that will reach it there. Otherwise it would write for the audience and could not know.
+- **Harness seats** are left alone. Their own session goes on.
+- **In the file:** `finalWordCarry` in the header, the words themselves with each player (`carriedWord`), and `carriedOver` at the closing statement. The analyzer shows it among the conditions.
+- **Tests:** `tests/final-word-carry.test.cjs`.
+
+## Build 1589: Claude's real context (1 January 2027)
+
+**No rule or prompt changed. A Claude seat with a large context set in the library now remembers more of its match.** The harness half of the fingerprint moves; the simulation half, which season results go by, does not.
+
+- **What was wrong:** WAR took every Claude for a model with 200,000 tokens of context, and that ceiling is stronger than the budget in the library. With 262,144 set for three seats, Claude Opus 5.6 lost the older half of its match twice, and GPT-6.3 Astra and Gemini 4 Neon kept all of theirs.
+- **Now** Claude counts a million from 4.6 on, and 200,000 up to 4.5. Anthropic's own model list is asked first. Cards that were stored with the old figure correct themselves when they load.
+- **For older matches:** a Claude seat over the API with more than 200,000 set played with less memory than its rivals once its match grew long. In the three-way matches of 31 December 2026 that was after about 32 to 35 minutes, and in two of them once more later. A shorter match, or a smaller budget, is not affected.
+- **Tests:** `tests/claude-api.test.cjs`.
+
 ## Build 1588: OpenAI's cache is marked by hand (31 December 2026)
 
 **No rule or prompt changed. The model reads the same text as before; only the bill changes.** The harness half of the fingerprint moves; the simulation half, which season results go by, does not.

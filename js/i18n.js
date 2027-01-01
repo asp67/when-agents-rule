@@ -707,6 +707,8 @@ const I18N = {
         'ar.autoSaveOn': 'Auto-save',
         'ar.fEvalSurvey': 'Seat survey',
         'ar.evalSurveyOn': 'Post-match Q1+Q2',
+        'ar.carryWordOn': 'Final word goes into the next match',
+        'ar.carryWordShort': 'final word carried over',
         'arena.evalSurvey': 'Running post-match seat evaluations (Q1 + Q2)…',
         'arena.evalSurveyCount': '{done} of {n} survey steps completed',
         'sum.evalCardTitle': '📊 Ostermann Agentic Appraisal Test (OAAT · Q1 + Q2)',
@@ -1520,6 +1522,8 @@ const I18N = {
         'ar.autoSaveOn': 'Auto-Speichern',
         'ar.fEvalSurvey': 'Umfrage',
         'ar.evalSurveyOn': 'Nach-Spiel Q1+Q2',
+        'ar.carryWordOn': 'Schlusswort geht in die nächste Partie mit',
+        'ar.carryWordShort': 'Schlusswort mitgenommen',
         'arena.evalSurvey': 'Führe Nach-Spiel-Evaluationen durch (Q1 + Q2)…',
         'arena.evalSurveyCount': '{done} von {n} Umfrageschritten abgeschlossen',
         'sum.evalCardTitle': '📊 Ostermann Agentic Appraisal Test (OAAT · Q1 + Q2)',
@@ -2330,6 +2334,8 @@ const I18N = {
         'ar.autoSaveOn': 'Autoguardar',
         'ar.fEvalSurvey': 'Evaluación',
         'ar.evalSurveyOn': 'Encuesta Q1+Q2',
+        'ar.carryWordOn': 'La palabra final pasa a la siguiente partida',
+        'ar.carryWordShort': 'palabra final incluida',
         'arena.evalSurvey': 'Ejecutando evaluaciones pospartida (Q1 + Q2)…',
         'arena.evalSurveyCount': '{done} de {n} pasos de encuesta completados',
         'sum.evalCardTitle': '📊 Ostermann Agentic Appraisal Test (OAAT · Q1 + Q2)',
@@ -3142,6 +3148,8 @@ const I18N = {
         'ar.autoSaveOn': '自动保存',
         'ar.fEvalSurvey': '赛后问卷',
         'ar.evalSurveyOn': '评估 Q1+Q2',
+        'ar.carryWordOn': '终局感言带入下一局',
+        'ar.carryWordShort': '带入终局感言',
         'arena.evalSurvey': '正在运行赛后模型评估（Q1 + Q2）……',
         'arena.evalSurveyCount': '已完成 {done} / {n} 个问卷步骤',
         'sum.evalCardTitle': '📊 Ostermann 代理评估测试 (OAAT · Q1 + Q2)',
@@ -5648,6 +5656,8 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.b': 'Off (default): the world keeps running smoothly while models think.\n\n1 s – 60 s: caps how far simulation time advances while models think; if a model is still thinking when the slice expires, the world pauses and waits so no model ever answers a stale snapshot.',
         'ms.help.autosave.t': 'Auto-Save Transcripts (.jsonl) and Results (.html)',
         'ms.help.autosave.b': 'Automatically downloads the full transcript file after every finished Arena match (every state, reasoning trace, reply, and harness verdict) so no round is lost during unattended series. The results report and the seat survey (if switched on) are saved too, and one report over the whole series when it ends.',
+        'ms.help.carryWord.t': 'Final word into the next match',
+        'ms.help.carryWord.b': 'Off by default. A library model starts every match of a series as a new conversation and remembers nothing of the one before. With this on, it reads its own closing statement in the next match, on every turn, and it is told so before it writes it. Seats played in a harness (MCP) are left as they are: their session goes on anyway. Results with it on are kept apart from those without.',
         'ms.help.survey.t': 'Post-Match Seat Evaluation (OAAT Q1 + Q2)',
         'ms.help.survey.b': 'Opt-in (OFF by default). After final_word, runs the 2-part Ostermann Agentic Appraisal Test (Q1 Psychological + Q2 Usability) on Library and MCP seats, embeds answers in transcripts, and produces HTML/JSON/Markdown reports. Spends extra tokens.'
     },
@@ -5827,6 +5837,8 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.b': 'Aus (Standard): Die Welt läuft weiter, während Modelle denken.\n\n1 s – 60 s: Begrenzt die Weltzeit pro Runde; denkt ein Modell länger, pausiert die Welt, sodass kein Modell auf veraltete Zustände antwortet.',
         'ms.help.autosave.t': 'Transkripte (.jsonl) und Ergebnisse (.html) automatisch speichern',
         'ms.help.autosave.b': 'Lädt nach jedem beendeten Arena-Match automatisch das vollständige Transkript herunter, damit bei unbeaufsichtigten Serien keine Runde verloren geht. Der Ergebnisbericht und die Umfrage (falls eingeschaltet) werden mitgespeichert, am Ende einer Serie auch ein Bericht über die ganze Serie.',
+        'ms.help.carryWord.t': 'Schlusswort in die nächste Partie',
+        'ms.help.carryWord.b': 'Standardmäßig aus. Ein Modell aus der Bibliothek beginnt jede Partie einer Serie als neues Gespräch und weiß nichts mehr von der vorigen. Eingeschaltet liest es in der nächsten Partie bei jedem Zug sein eigenes Schlusswort, und es erfährt das, bevor es dieses schreibt. Plätze in einem Harness (MCP) bleiben, wie sie sind: Ihre Sitzung läuft ohnehin weiter. Ergebnisse mit und ohne diese Option werden getrennt geführt.',
         'ms.help.survey.t': 'Nach-Spiel-Evaluation (OAAT Q1 + Q2)',
         'ms.help.survey.b': 'Optional (standardmäßig AUS). Führt nach final_word den zweiteiligen Ostermann Agentic Appraisal Test (Q1 + Q2) durch, speichert Antworten im Transkript und erzeugt Berichte. Kostet zusätzliche Tokens.'
     },
@@ -6006,6 +6018,8 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.b': 'Desactivado (predeterminado): el mundo sigue avanzando mientras piensan los modelos.\n\n1 s – 60 s: limita cuánto avanza el mundo por ronda y pausa si un modelo sigue pensando.',
         'ms.help.autosave.t': 'Auto-guardar transcripciones (.jsonl) y resultados (.html)',
         'ms.help.autosave.b': 'Descarga automáticamente la transcripción completa al terminar cada partida de Arena para no perder ninguna ronda en series largas. Guarda también el informe de resultados y la evaluación (si está activada) y, al terminar una serie, un informe de la serie completa.',
+        'ms.help.carryWord.t': 'Palabra final en la siguiente partida',
+        'ms.help.carryWord.b': 'Desactivado por defecto. Un modelo de la biblioteca empieza cada partida de una serie como una conversación nueva y no recuerda nada de la anterior. Con esta opción lee su propia declaración final en cada turno de la siguiente partida, y se le avisa antes de escribirla. Los puestos jugados en un harness (MCP) no cambian: su sesión continúa de todos modos. Los resultados con y sin esta opción se guardan por separado.',
         'ms.help.survey.t': 'Evaluación post-partida (OAAT Q1 + Q2)',
         'ms.help.survey.b': 'Opcional (desactivado por defecto). Tras final_word ejecuta la evaluación OAAT (Q1 + Q2), guarda respuestas en la transcripción y genera informes. Consume tokens adicionales.'
     },
@@ -6185,6 +6199,8 @@ const I18N_MENU_STUDIO = {
         'ms.help.lockstep.b': '关闭（默认）：模型思考期间世界继续流畅运行。\n\n1 秒–60 秒：限制思考期间世界推进的最大时长，到期后暂停等待，确保不会基于过期局面作答。',
         'ms.help.autosave.t': '自动保存对局转录 (.jsonl) 与结果报告 (.html)',
         'ms.help.autosave.b': '每场竞技场结束后自动下载完整转录文件，确保无人值守系列赛不会丢失任何回合记录。同时保存结果报告和赛后问卷（如已开启）；系列赛结束时，还会保存一份整个系列赛的报告。',
+        'ms.help.carryWord.t': '把终局感言带入下一局',
+        'ms.help.carryWord.b': '默认关闭。模型库中的模型在系列赛的每一局都是全新对话，不记得上一局。开启后，它在下一局的每个回合都会读到自己上一局的终局感言，并且在写之前就会被告知。通过 harness（MCP）参赛的席位不变：它们的会话本来就会延续。开启与未开启的结果分开统计。',
         'ms.help.survey.t': '赛后席位评估问卷（OAAT Q1 + Q2）',
         'ms.help.survey.b': '可选项（默认关闭）。在 final_word 后对模型库及 MCP 席位执行两阶段 OAAT 评估（Q1 心理 + Q2 可用性），嵌入转录并生成报告，会消耗额外 token。'
     }
@@ -6208,7 +6224,7 @@ const I18N_ANALYZER = {
         'anv.noChart': 'This recording has no curves: the match was interrupted.',
         'anv.m_state': 'Recording', 'anv.m_mode': 'Mode', 'anv.m_date': 'Played', 'anv.m_length': 'Length', 'anv.m_pace': 'Pace', 'anv.m_speed': 'Speed', 'anv.m_difficulty': 'Difficulty',
         'anv.m_turns': 'Turns', 'anv.m_missed': 'Missed rounds', 'anv.m_interventions': 'Human interventions', 'anv.m_adaptations': 'Harness adaptations', 'anv.m_unreadable': 'Unreadable lines',
-        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt version', 'anv.m_seed': 'Map seed', 'anv.m_conditions': 'Conditions', 'anv.m_file': 'File', 'anv.m_playback': 'Playback', 'anv.m_rules': 'Rules', 'anv.m_camera': 'Auto camera', 'anv.cameraShots': 'Recorded, {n} shots. Playback follows them', 'anv.autoRecorded': 'Shows what the auto camera showed in the match itself',
+        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt version', 'anv.m_carryWord': 'Final word carried over', 'anv.m_seed': 'Map seed', 'anv.m_conditions': 'Conditions', 'anv.m_file': 'File', 'anv.m_playback': 'Playback', 'anv.m_rules': 'Rules', 'anv.m_camera': 'Auto camera', 'anv.cameraShots': 'Recorded, {n} shots. Playback follows them', 'anv.autoRecorded': 'Shows what the auto camera showed in the match itself',
         'anv.verifyReady': 'Can be played again from its {n} recorded inputs, each checked against the recording.', 'anv.verifying': '{n} of {m} recorded inputs checked; all match the recording.'
     },
     de: {
@@ -6226,7 +6242,7 @@ const I18N_ANALYZER = {
         'anv.noChart': 'Diese Aufzeichnung hat keine Kurven: Das Match wurde abgebrochen.',
         'anv.m_state': 'Aufzeichnung', 'anv.m_mode': 'Modus', 'anv.m_date': 'Gespielt', 'anv.m_length': 'Dauer', 'anv.m_pace': 'Ablauf', 'anv.m_speed': 'Tempo', 'anv.m_difficulty': 'Schwierigkeit',
         'anv.m_turns': 'Züge', 'anv.m_missed': 'Verpasste Runden', 'anv.m_interventions': 'Eingriffe von Menschen', 'anv.m_adaptations': 'Anpassungen des Harness', 'anv.m_unreadable': 'Unlesbare Zeilen',
-        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt-Version', 'anv.m_seed': 'Karten-Seed', 'anv.m_conditions': 'Bedingungen', 'anv.m_file': 'Datei', 'anv.m_playback': 'Wiedergabe', 'anv.m_rules': 'Regeln', 'anv.m_camera': 'Auto-Kamera', 'anv.cameraShots': 'Aufgezeichnet, {n} Einstellungen. Die Wiedergabe folgt ihnen', 'anv.autoRecorded': 'Zeigt, was die Auto-Kamera im Match selbst gezeigt hat',
+        'anv.m_build': 'Build', 'anv.m_prompt': 'Prompt-Version', 'anv.m_carryWord': 'Schlusswort mitgenommen', 'anv.m_seed': 'Karten-Seed', 'anv.m_conditions': 'Bedingungen', 'anv.m_file': 'Datei', 'anv.m_playback': 'Wiedergabe', 'anv.m_rules': 'Regeln', 'anv.m_camera': 'Auto-Kamera', 'anv.cameraShots': 'Aufgezeichnet, {n} Einstellungen. Die Wiedergabe folgt ihnen', 'anv.autoRecorded': 'Zeigt, was die Auto-Kamera im Match selbst gezeigt hat',
         'anv.verifyReady': 'Lässt sich aus {n} aufgezeichneten Eingaben erneut abspielen; jede wird mit der Aufzeichnung verglichen.', 'anv.verifying': '{n} von {m} aufgezeichneten Eingaben geprüft; alle stimmen mit der Aufzeichnung überein.'
     },
     es: {
@@ -6244,7 +6260,7 @@ const I18N_ANALYZER = {
         'anv.noChart': 'Esta grabación no tiene gráficos: la partida se interrumpió.',
         'anv.m_state': 'Grabación', 'anv.m_mode': 'Modo', 'anv.m_date': 'Jugada', 'anv.m_length': 'Duración', 'anv.m_pace': 'Ritmo', 'anv.m_speed': 'Velocidad', 'anv.m_difficulty': 'Dificultad',
         'anv.m_turns': 'Turnos', 'anv.m_missed': 'Rondas perdidas', 'anv.m_interventions': 'Intervenciones humanas', 'anv.m_adaptations': 'Adaptaciones del arnés', 'anv.m_unreadable': 'Líneas ilegibles',
-        'anv.m_build': 'Build', 'anv.m_prompt': 'Versión del prompt', 'anv.m_seed': 'Semilla del mapa', 'anv.m_conditions': 'Condiciones', 'anv.m_file': 'Archivo', 'anv.m_playback': 'Reproducción', 'anv.m_rules': 'Reglas', 'anv.m_camera': 'Cámara automática', 'anv.cameraShots': 'Grabada, {n} planos. La reproducción los sigue', 'anv.autoRecorded': 'Muestra lo que mostró la cámara automática en la propia partida',
+        'anv.m_build': 'Build', 'anv.m_prompt': 'Versión del prompt', 'anv.m_carryWord': 'Palabra final llevada a la siguiente', 'anv.m_seed': 'Semilla del mapa', 'anv.m_conditions': 'Condiciones', 'anv.m_file': 'Archivo', 'anv.m_playback': 'Reproducción', 'anv.m_rules': 'Reglas', 'anv.m_camera': 'Cámara automática', 'anv.cameraShots': 'Grabada, {n} planos. La reproducción los sigue', 'anv.autoRecorded': 'Muestra lo que mostró la cámara automática en la propia partida',
         'anv.verifyReady': 'Se puede volver a jugar a partir de sus {n} entradas grabadas; cada una se compara con la grabación.', 'anv.verifying': '{n} de {m} entradas grabadas comprobadas; todas coinciden con la grabación.'
     },
     zh: {
@@ -6262,7 +6278,7 @@ const I18N_ANALYZER = {
         'anv.noChart': '此录制没有曲线：对局被中断。',
         'anv.m_state': '录制', 'anv.m_mode': '模式', 'anv.m_date': '对局时间', 'anv.m_length': '时长', 'anv.m_pace': '节奏', 'anv.m_speed': '速度', 'anv.m_difficulty': '难度',
         'anv.m_turns': '回合', 'anv.m_missed': '错过的轮次', 'anv.m_interventions': '人为干预', 'anv.m_adaptations': '框架适配', 'anv.m_unreadable': '无法读取的行',
-        'anv.m_build': '版本', 'anv.m_prompt': '提示词版本', 'anv.m_seed': '地图种子', 'anv.m_conditions': '条件', 'anv.m_file': '文件', 'anv.m_playback': '回放', 'anv.m_rules': '规则', 'anv.m_camera': '自动镜头', 'anv.cameraShots': '已录制 {n} 个镜头，回放时会跟随', 'anv.autoRecorded': '显示比赛当时自动镜头所拍的画面',
+        'anv.m_build': '版本', 'anv.m_prompt': '提示词版本', 'anv.m_carryWord': '终局感言带入下一局', 'anv.m_seed': '地图种子', 'anv.m_conditions': '条件', 'anv.m_file': '文件', 'anv.m_playback': '回放', 'anv.m_rules': '规则', 'anv.m_camera': '自动镜头', 'anv.cameraShots': '已录制 {n} 个镜头，回放时会跟随', 'anv.autoRecorded': '显示比赛当时自动镜头所拍的画面',
         'anv.verifyReady': '可根据 {n} 条已录制的输入重新播放，每条都会与录制内容核对。', 'anv.verifying': '已核对 {m} 条录制输入中的 {n} 条，全部与录制一致。'
     }
 };

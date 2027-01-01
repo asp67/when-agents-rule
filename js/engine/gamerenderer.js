@@ -2857,7 +2857,7 @@
             // belongs to another time and is wiped.
             if (this.replayMode && !this.resimPlaying) return;
             if (this.ageSource && !this.ageSource()) { if (o.treads) { o.clearWear(); o.treads = 0; } o.trodAt = null; this._trod = new WeakMap(); return; }
-            const g = this.game, now = g && g.simNow ? g.simNow() : performance.now();
+            const g = this.game, now = g && g.simNow ? this._rulesNow() : performance.now();
             o.regrow(now);
             if (o.trodAt == null || now < o.trodAt) { o.trodAt = now; return; }
             if (now - o.trodAt < 1000) return;
@@ -3187,7 +3187,7 @@
         // near the top and is back once the arm is down. Cocked and loaded at rest.
         static get TREB_SWING_S() { return 0.45; }
         _siegePose(u, ue) {
-            const m3 = M(), now = this.game && this.game.simNow ? this.game.simNow() : 0;
+            const m3 = M(), now = this._rulesNow();
             const since = u._throwAt != null ? (now - u._throwAt) / 1000 : Infinity;
             const SWING = EngineRenderer.TREB_SWING_S, HOLD = 0.35, BACK = 2.6, OVER = 2.7;
             let beta = 0, loaded = true;
@@ -3688,6 +3688,12 @@
                 p.attack = u.isAttacking ? u.attackTimer : null;
             }
         }
+        // The rules' clock, as the picture has it: the match's own, or the replay's while one is
+        // on the stage (b1591). The page's game stands still during a replay.
+        _rulesNow() {
+            if (this.replayMode && this.resimPlaying && this.replaySimNow != null) return this.replaySimNow;
+            return this.game && this.game.simNow ? this.game.simNow() : 0;
+        }
         // How far the rules' own clock went since the last frame (ms), between two steps as the
         // units are, and how fast it runs (ms a second): measured, so that it holds for a match
         // and for a replay at any speed. A pause or a jump is no speed.
@@ -3695,7 +3701,7 @@
             const w=this._workClock || (this._workClock={rate:2000});
             if(w.frame===tSec) return w;      // the second picture of the same frame
             w.frame=tSec;
-            const at=(this.game?.simNow?.() || 0)-50*(1-(this._drawAlpha ?? 1));
+            const at=this._rulesNow()-50*(1-(this._drawAlpha ?? 1));
             w.moved=at>w.at && at-w.at<1000 ? at-w.at : 0;
             if(w.moved) w.ran=tSec;
             if(w.from===undefined || at<w.at || at-w.at>=1000 || tSec-w.ran>.25) { w.from=at; w.since=w.ran=tSec; }
@@ -5272,9 +5278,9 @@
             const trails = fxP;
             for (const p of this._projectiles) {
                 if (!p.active) continue;
-                if (p.round && p.simLand != null && this.game && this.game.simNow) {
+                if (p.round && p.simLand != null) {
                     // On the rules' clock: hidden until released, landed on the damage's tick.
-                    const nowSim = this.game.simNow();
+                    const nowSim = this._rulesNow();
                     if (nowSim < p.simRelease) continue;
                     p.t = (nowSim - p.simRelease) / Math.max(1, p.simLand - p.simRelease);
                 } else {

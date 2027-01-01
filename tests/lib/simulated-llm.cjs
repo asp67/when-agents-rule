@@ -16,7 +16,8 @@ function kindOf(body) {
     return (body.tools || []).some(t => ((t.function || t).name) === 'wait') ? 'turn' : 'other';
 }
 
-function createSimulatedLlm({ delay = 0, fail = null } = {}) {
+// `says(body, kind)` may give the text of an answer, and sees every request on the way.
+function createSimulatedLlm({ delay = 0, fail = null, says = null } = {}) {
     const fresh = () => ({ models: 0, byModel: {} });
     const state = { delay, fail, stats: fresh(), log: [] }, waiting = new Set();
     const server = http.createServer((req, res) => {
@@ -36,14 +37,14 @@ function createSimulatedLlm({ delay = 0, fail = null } = {}) {
             let body;
             try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { return send(400, { error: { message: 'not JSON' } }); }
             const kind = kindOf(body), seat = state.stats.byModel[body.model] = state.stats.byModel[body.model] || { turn: 0, toolCheck: 0, closing: 0, other: 0 };
-            const nth = ++seat[kind];
+            const nth = ++seat[kind], text = says ? says(body, kind) : null;
             state.log.push({ at: Date.now(), model: body.model, kind });
             const failing = kind === 'turn' && state.fail && (typeof state.fail === 'function' ? state.fail(nth, body.model) : state.fail);
             const wait = typeof state.delay === 'function' ? state.delay(nth, body.model, kind) : state.delay;
             const reply = () => {
                 if (res.destroyed) return;
                 if (failing) return send(failing, { error: { message: failing === 429 ? 'rate limit exceeded' : 'simulated failure' } }, failing === 429 ? { 'Retry-After': '1' } : {});
-                const message = kind === 'closing' || kind === 'other' ? { role: 'assistant', content: 'A simulated closing statement.' }
+                const message = kind === 'closing' || kind === 'other' ? { role: 'assistant', content: text == null ? 'A simulated closing statement.' : text }
                     : { role: 'assistant', content: null, tool_calls: [{ id: 'call_' + state.log.length, type: 'function', function: { name: 'wait', arguments: '{"reason":"simulated"}' } }] };
                 send(200, { id: 'sim', object: 'chat.completion', model: body.model, usage: { prompt_tokens: 1, completion_tokens: 1 },
                     choices: [{ index: 0, message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }] });

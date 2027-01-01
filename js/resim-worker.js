@@ -122,7 +122,8 @@ async function init({ urls, recs, base = null, sha256 = null, indexAhead = false
     const ref = e => e ? { id: e.id, b: !!(typeof BUILDING_DEFS !== 'undefined' && BUILDING_DEFS[e.type]) || !!e.isWonder, x: e.x, z: e.z, type: e.type } : null;
     const note = (k, data) => { fx.push(Object.assign({ k, step: game.clock.stepNo }, data)); if (fx.length > 4000) fx.splice(0, 2000); };
     game.renderer = inert({
-        spawnProjectile: (from, to, kind, shooter) => note('proj', { from, to, kind, shooter: ref(shooter) }),
+        // `timing`: when a trebuchet's stone leaves the sling and when it lands, on the rules' clock (b1591).
+        spawnProjectile: (from, to, kind, shooter, timing) => note('proj', { from, to, kind, shooter: ref(shooter), timing: timing || null }),
         flashHit: e => note('hit', { e: ref(e) }),
         spawnDust: (x, y, z, count, color) => note('dust', { x, y, z, count, color }),
         spawnBattleRing: (x, z) => note('ring', { x, z }),
@@ -414,10 +415,24 @@ function withMaxHealth(scene) {
             const e = units.get(u.id);
             if (e && e.maxHealth > 0) u.maxHealth = e.maxHealth;
             if (e && work) u.workSound = work.call(null, e);
+            if (e) gestures(u, e);
         });
-        s.buildings.forEach(b => { const e = buildings.get(b.id); if (e && e.maxHealth > 0) b.maxHealth = e.maxHealth; });
+        s.buildings.forEach(b => { const e = buildings.get(b.id); if (e && e.maxHealth > 0) b.maxHealth = e.maxHealth; if (e) gestures(b, e); });
     });
+    if (scene.simNow == null) scene.simNow = game.simNow();   // rules from before the scene carried it
     return scene;
+}
+
+// What the picture reads off the rules' own entity to move it, and the scene does not carry
+// (b1591, asp67: "priest and trebuchets have no animation for their actions in the replay"):
+// a priest's healing timer, a trebuchet's throw and what it aims at, and whoever waits for
+// one. Added here and not in the scene, so that recordings of older rules show it as well:
+// their scene is built by their own version of js/resim.js.
+function gestures(to, e) {
+    if (e._healFxTimer != null) to.healFx = e._healFxTimer;
+    if (e._throwAt != null) to.throwAt = e._throwAt;
+    if (e._aim && e._aim.health > 0) to.aim = e._aim.id;      // it aims at towers only
+    if (e._formWait) to.formWait = true;
 }
 
 self.onmessage = async ({ data }) => {

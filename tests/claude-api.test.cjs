@@ -172,3 +172,15 @@ test('every turn reads what the turn before it left in the cache, also after a j
     const sum = k => seen.reduce((a, g) => a + g[k], 0);
     assert.ok(sum('read') / sum('total') > 0.5, 'most of the prompt is read from the cache: ' + (sum('read') / sum('total')).toFixed(2));
 });
+
+// b1589: WAR took every Claude for a model with 200,000 tokens of context, and that ceiling
+// overrides the library's setting: on 31 December 2026 Opus 5.6 lost the older half of its
+// match while its two rivals kept everything.
+test('a Claude of today has a million tokens of context, an old one 200,000', () => {
+    const scope = vm.createContext({ console, getCivilization: id => ({ name: id }) });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/openai-ai.js'), 'utf8') + '\nthis.M = OpenAIAIManager;', scope);
+    const size = (id, provider = 'anthropic') => scope.M.knownContextWindow(id, provider);
+    for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-fable-5-2', 'claude-opus-4-6', 'claude-sonnet-4-6', 'anthropic/claude-opus-5.6']) assert.equal(size(id), 1000000, id);
+    for (const id of ['claude-haiku-4-5', 'claude-haiku-4-5-20251001', 'claude-sonnet-4-5', 'claude-opus-4-5', 'claude-3-7-sonnet-latest', 'claude-instant-1.2']) assert.equal(size(id), 200000, id);
+    assert.equal(size(''), 200000, 'a provider without a name: the careful figure');
+});

@@ -1091,6 +1091,8 @@ I18N['pt-BR'] = {
     "ar.autoSaveOn": "Salvar automaticamente",
     "ar.fEvalSurvey": "Questionário dos jogadores",
     "ar.evalSurveyOn": "Q1+Q2 após a partida",
+    "ar.carryWordOn": "A palavra final vai para a próxima partida",
+    "ar.carryWordShort": "palavra final incluída",
 
     "arena.evalSurvey": "Fazendo as avaliações dos jogadores após a partida (Q1 + Q2)…",
     "arena.evalSurveyCount": "{done} de {n} etapas do questionário concluídas",
@@ -1942,6 +1944,8 @@ I18N['pt-BR'] = {
     "ms.help.lockstep.b": "Desligado (padrão): o mundo continua correndo normalmente enquanto os modelos pensam.\n\n1 s – 60 s: limita quanto o tempo da simulação avança enquanto os modelos pensam; se um modelo ainda estiver pensando quando esse tempo acabar, o mundo pausa e espera, para que nenhum modelo responda a uma situação que já mudou.",
     "ms.help.autosave.t": "Salvar automaticamente transcrições (.jsonl) e resultados (.html)",
     "ms.help.autosave.b": "Baixa automaticamente o arquivo completo da transcrição depois de cada partida concluída na arena (cada estado, raciocínio, resposta e veredito do harness), para que nenhuma rodada se perca em séries sem supervisão. O relatório de resultados e a avaliação dos jogadores (se ligada) são salvos junto e, no fim de uma série, também um relatório da série inteira.",
+    "ms.help.carryWord.t": "Palavra final na próxima partida",
+    "ms.help.carryWord.b": "Desligado por padrão. Um modelo da biblioteca começa cada partida de uma série como uma conversa nova e não se lembra de nada da anterior. Com esta opção, ele lê a própria declaração final em cada turno da próxima partida, e é avisado disso antes de escrevê-la. Jogadores em um harness (MCP) ficam como estão: a sessão deles continua de qualquer forma. Resultados com e sem esta opção são mantidos separados.",
     "ms.help.survey.t": "Avaliação dos jogadores após a partida (OAAT Q1 + Q2)",
     "ms.help.survey.b": "Opcional (desligado por padrão). Depois de final_word, aplica o Ostermann Agentic Appraisal Test em 2 partes (Q1 psicológica + Q2 usabilidade) aos jogadores da biblioteca e do MCP, inclui as respostas nas transcrições e gera relatórios em HTML/JSON/Markdown. Gasta tokens extras.",
 
@@ -1996,6 +2000,7 @@ I18N['pt-BR'] = {
     "anv.m_unreadable": "Linhas ilegíveis",
     "anv.m_build": "Build",
     "anv.m_prompt": "Versão do prompt",
+    "anv.m_carryWord": "Palavra final levada adiante",
     "anv.m_seed": "Semente do mapa",
     "anv.m_conditions": "Condições",
     "anv.m_file": "Arquivo",

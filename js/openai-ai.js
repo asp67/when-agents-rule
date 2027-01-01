@@ -3081,6 +3081,7 @@ class OpenAIAIManager {
                     // times larger than the slot, which is worse than having no ceiling.
                     const ctx = m.context_length || m.max_model_len || m.context_window ||
                                 m.max_context_length || m.n_ctx || m.inputTokenLimit ||
+                                m.max_input_tokens ||   // Anthropic's own list (b1589)
                                 (m.meta && m.meta.n_ctx) ||
                                 (m.limits && (m.limits.context_length || m.limits.max_context_tokens));
                     if (id && ctx && Number(ctx) >= 512) contextById[id] = Number(ctx);
@@ -3137,11 +3138,16 @@ class OpenAIAIManager {
     static knownContextWindow(modelId, provider) {
         const id = (modelId || '').toLowerCase();
         const tbl = [
-            [/claude/, 200000],
+            // Claude up to 4.5 has 200k, from 4.6 on a million (b1589, asp67). Every Claude
+            // counted as 200k, and that ceiling is stronger than the budget in the library:
+            // with 262k set for three seats, Opus 5.6 lost the older half of its match at
+            // 128k tokens, twice in a match, and the other two kept all of theirs.
+            [/claude-(?:instant|[123](?!\d)|(?:opus|sonnet|haiku)-4(?![-.]?[6-9](?!\d)))/, 200000],
+            [/claude/, 1000000],
             [/gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-4-(?:1106|0125|0613-preview)|o1|o3|o4/, 128000],
             [/gpt-4/, 8192],
             [/gpt-3\.5/, 16385],
-            [/gemini-1\.5|gemini-2|gemini-exp/, 1000000],
+            [/gemini-1\.5|gemini-[2-9]|gemini-exp/, 1000000],
             [/gemini/, 32768],
             [/llama-?3|llama3/, 8192],
             [/mixtral|mistral/, 32768],
@@ -3150,7 +3156,7 @@ class OpenAIAIManager {
             [/deepseek/, 65536]
         ];
         for (const [re, v] of tbl) if (re.test(id)) return v;
-        if (provider === 'anthropic') return 200000; // all current Claude models
+        if (provider === 'anthropic') return 200000; // no name to go by: the smaller of the two
         return null;
     }
 
@@ -3213,6 +3219,10 @@ class OpenAIAIManager {
             nameSeen[n] = (nameSeen[n] || 0) + 1;
             return `${n} #${nameSeen[n]}`;
         });
+        // What each seat said after its last match, if this series carries it (b1590). Read
+        // before the header, which records it, and before the prompt is built from it.
+        const carrying = this.settleCarry();
+        const carried = setup.map(s => this.carriedWord(s));
         // Transcript recording, always on. begin() purges whatever the previous match
         // left behind, so a crash or a "Hauptmenü" reload (which cannot be relied on to
         // finish an async delete during unload) still yields a clean slate here.
@@ -3246,6 +3256,7 @@ class OpenAIAIManager {
                     ...(c ? {} : { profile: (ai && ai.profile) || 'standard' }),
                     // The name the results block will use, so the two agree.
                     name: c ? this._seatNames[i] : null,
+                    ...(carried[i] ? { carriedWord: carried[i] } : {}),
                     settings: c ? OpenAIAIManager.publicModelSettings(c, s, sharedPrompt, bedient[i]) : null
                 };
             }), {
@@ -3272,6 +3283,9 @@ class OpenAIAIManager {
                 // after the moves: a different game.
                 lockstepMode: (this.turnBased && this.game && this.game._lockstep) ? 'max-age' : undefined,
                 simSpeed: this.game.simSpeed || 1,
+                // b1590: a library seat starts with its own final word from the match before.
+                // In every match of such a series, its first included; absent otherwise.
+                finalWordCarry: carrying || undefined,
                 wonderRequired: this.game.wonderRequired || null,
                 // Game seconds per countdown second; absent before build 1021, where it was 1.
                 wonderPace: this.game.wonderPace || 1,
@@ -3369,6 +3383,8 @@ class OpenAIAIManager {
                 id: ai.id,
                 aiPlayer: ai,
                 model: modelInfo,
+                seriesKey: playerSetup.seriesKey || null,   // who it is, in whatever seat it sits
+                carriedWord: carried[i],                    // its own words from the match before, or null
                 lastTurnTime: 0,
                 turnCount: 0,
                 paused: false, // spectator can pause a model (e.g. when it runs out of quota)
@@ -3457,6 +3473,8 @@ class OpenAIAIManager {
                 limits: { commands: OpenAIAIManager.MAX_COMMANDS_PER_TURN, planSteps: OpenAIAIManager.PLAN_MAX_STEPS },
                 history: model.minimizeTokens ? 'compact' : 'multi-turn',
                 toolFallback: !!model.toolFallback,
+                // Only where it is on, so that every other seat keeps the hash it had.
+                ...(this.carrySeries(model) ? { finalWordCarry: true } : {}),
             },
         };
     }
@@ -5021,7 +5039,60 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             .replace(/\{\{players\}\}/g, String(players || 2))
             .replace(/\{\{mapSize\}\}/g, String((this.game && this.game.terrain && this.game.terrain.size) || 800))
             .replace(/\{\{terrain\}\}/g, terrain)
-            + fallbackHint + langDirective;
+            + fallbackHint + langDirective + OpenAIAIManager.carriedWordText(controller && controller.carriedWord);
+    }
+
+    // ---- The final word, carried into the seat's next match (b1590, asp67) ----
+    // A seat behind an endpoint starts every match of a series as a new conversation. A
+    // harness stays joined and remembers, so over a series only one of the two could learn
+    // from what had beaten it. With the switch on, a library seat reads its own final word
+    // in the next match. Off by default: a series without it is played as it always was.
+    //
+    // It goes by the player (seriesKey), not by the seat: seats and civilizations rotate.
+    // It stands in the system prompt because that is the one text a seat sees on every turn:
+    // past turns are replayed as short recaps, and the oldest ones go.
+    static get CARRY_MAX_CHARS() { return 6000; }   // the final words of 31 December: 1,565 to 2,396
+
+    // The setting is taken once, as the series begins. Changing it on the setup page between
+    // two matches must not split a series into two different games.
+    settleCarry() {
+        const s = (this.game && this.game.spectatorMode && this.game.arenaSeries) || null, ui = this.game && this.game.ui;
+        if (!s) return false;
+        if (s.carryFinalWord == null) s.carryFinalWord = !!(ui && ui.carryFinalWordEnabled && ui.carryFinalWordEnabled());
+        return s.carryFinalWord;
+    }
+    // The running series, if it carries this model's words: never for a harness, whose own
+    // session goes on.
+    carrySeries(model) {
+        const s = this.game && this.game.arenaSeries;
+        return s && s.carryFinalWord && model && OpenAIAIManager.resolveProvider(model) !== 'mcp' ? s : null;
+    }
+    carriedWord(slot) {
+        const s = slot && slot.seriesKey && this.carrySeries(slot.connection), w = s && s.words && s.words[slot.seriesKey];
+        if (!w || !(w.round < s.round)) return null;
+        const g = this.game;
+        return { round: w.round, total: s.total, civilization: w.civilization, outcome: w.outcome,
+                 sameMap: w.mapSeed === g.mapSeed && w.difficulty === g.difficulty, text: w.text };
+    }
+    // Its answer itself, never its thinking: an endpoint that returned nothing else gives an
+    // empty word. Then the one before stays, with the number of the match it was written after.
+    keepFinalWord(controller, said, outcome) {
+        const s = this.carrySeries(controller.model), text = String(said || '').trim(), max = OpenAIAIManager.CARRY_MAX_CHARS;
+        if (!s || !controller.seriesKey || !text || !(s.round < s.total)) return false;
+        (s.words || (s.words = {}))[controller.seriesKey] = {
+            round: s.round, civilization: controller.aiPlayer.civilization, outcome,
+            mapSeed: this.game.mapSeed, difficulty: this.game.difficulty,
+            text: text.length > max ? text.slice(0, max) + ' …' : text };
+        return true;
+    }
+    // Facts about the note, and no advice on what to do with it.
+    static carriedWordText(w) {
+        if (!w) return '';
+        const how = { won: 'won it', lost: 'did not win it', defeated: 'were eliminated' }[w.outcome] || 'finished it';
+        return `\n\n## Your own words from an earlier match\nThis match is part of a series of ${w.total}. You played match ${w.round} as ${w.civilization} and ${how}. `
+            + 'That was a separate conversation. What you wrote when it ended is below, unchanged, and it is all you have of it.\n'
+            + `Since then, starting positions and civilizations have been dealt anew: a civilization or player id named below may be someone else now, and the units and buildings are gone. The map is ${w.sameMap ? 'the same' : 'a different one'}.\n`
+            + `--- your words after match ${w.round} ---\n${w.text}\n--- end of your words ---`;
     }
 
 
@@ -7477,6 +7548,10 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         // match. A model behind an endpoint has neither, and its next match is a new
         // conversation: it reads which match ended, and the closing words of any match.
         const viaHub = cont && OpenAIAIManager.resolveProvider(model) === 'mcp';
+        // Told before it answers: what it writes reaches it in its next match (b1590).
+        const carries = cont && !viaHub ? this.carrySeries(model) : null;
+        const ahead = carries && carries.schedule && carries.schedule[carries.round];
+        const sameMap = !ahead || (ahead.mapSeed === this.game.mapSeed && (ahead.difficulty || this.game.difficulty) === this.game.difficulty);
         const ask = viaHub
             ? [head,
                 `DO NOT STOP PLAYING: ${nextTag} of this series starts next (with a rotated spawn seat and civilization).`,
@@ -7485,6 +7560,10 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             : [head,
                 // A harness may still be handed something after it (an evaluation), and one
                 // told "the final message" took its job as done there (b1449, asp67).
+                carries ? 'This is the final message you will receive in this match; it is closing and NOTHING you reply will be executed. '
+                    + `${nextTag} of this series follows, ${sameMap ? 'on the same map' : 'on a different map'}, with starting positions and civilizations dealt anew. `
+                    + 'It will be a new conversation, in which you remember nothing of this one. What you write now will be shown to you there, word for word '
+                    + `(up to ${OpenAIAIManager.CARRY_MAX_CHARS} characters), and it is all that will reach you.` :
                 (OpenAIAIManager.resolveProvider(model) === 'mcp' ? 'The' : 'This is the final message you will receive; the')
                     + ' game is closing and NOTHING you reply will be executed.',
                 'No action is expected and none will be carried out. There is nothing to play for and nothing to score.',
@@ -7520,7 +7599,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         (this._finalWordAborts || (this._finalWordAborts = [])).push(abort);
         const timer = setTimeout(() => abort.abort(), this.finalWordTimeoutMs());
         const t0 = Date.now();
-        let text = '', tokens = null, error = null;
+        let text = '', said = '', tokens = null, error = null;
         try {
             // An MCP seat (docs/MCP-ARENA.md): the same closing message goes to its harness,
             // which answers with its final_word tool, within the same time limit.
@@ -7542,7 +7621,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 const bodyErr = OpenAIAIManager.providerErrorIn(data);
                 if (bodyErr) error = 'provider error' + (bodyErr.code != null ? ` (${bodyErr.code})` : '') + ': ' + bodyErr.message;
                 const norm = OpenAIAIManager.normalizeResponse(provider, data);
-                text = String((norm && (norm.content || norm.reasoning)) || '').trim();
+                said = String((norm && norm.content) || '').trim();
+                text = said || String((norm && norm.reasoning) || '').trim();
                 // An empty closing statement on file says why, not just null.
                 if (!text && !error) error = 'an empty answer' + (norm && norm.finish_reason ? ` (finish_reason ${norm.finish_reason})` : '');
                 // extractUsage, not norm.usage: field names differ per provider and that
@@ -7558,6 +7638,7 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
             clearTimeout(timer);
         }
 
+        const kept = !!carries && !error && this.keepFinalWord(controller, said, (kind === 'defeated') ? 'defeated' : ((extra && extra.won) ? 'won' : 'lost'));
         // On file as a MARKER, like a missed round: note() appends without touching the
         // turn counter, so a closing statement can never be mistaken for a move or
         // inflate the decision count. finish() writes the tail under its own key and
@@ -7570,6 +7651,8 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                     latencyMs: Date.now() - t0,
                     outcome: (kind === 'defeated') ? 'defeated' : ((extra && extra.won) ? 'won' : 'lost'),
                     text: text || null, tokens: tokens || null, error: error || null,
+                    // Whether its next match starts with it. Only in a series that carries them.
+                    ...(carries ? { carriedOver: kept } : {}),
                     // How much of its match it was shown (b1035): the messages sent and
                     // their characters, so a thin post-mortem can be told from a thin context.
                     context: { messages: turns.length, chars: turns.reduce((n, m) => n + String(typeof m.content === 'string' ? m.content : JSON.stringify(m.content || '')).length, 0) },

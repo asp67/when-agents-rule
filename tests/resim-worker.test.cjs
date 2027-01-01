@@ -198,3 +198,26 @@ test('after a jump the recorder learns ages and eliminations again in silence', 
     assert.deepEqual(heard, ['ageUp']);
     ai.age = age;
 });
+
+// b1591: what moves a priest's hands and a trebuchet's arm is not in the scene. The worker
+// adds it, so that recordings of older rules, whose scene is their own, show it too.
+test('the worker sends a priest\'s healing and a trebuchet\'s aim, throw and stone', async () => {
+    const { recs } = await recording(), w = workerRealm();
+    const ready = await w.send({ type: 'init', urls: {}, recs });
+    assert.equal(ready.type, 'ready', ready.problem);
+    await w.send({ type: 'to', step: 10 });
+    vm.runInContext(`{ const [a, b] = game.aiManager.aiPlayers, put = (s, list, e) => { e.owner = s.id; s[list].push(e); game.renderer[list].push(e); return e; };
+        const tower = put(b, 'buildings', createBuilding('tower', 20, 0, b.id, b.civilization, { instant: true, age: 'iron' })); tower.id = 'tw';
+        const eng = put(a, 'buildings', createBuilding('trebuchet', 0, 0, a.id, a.civilization, { instant: true, age: 'iron' })); eng.id = 'tr'; eng.attackTimer = 1e9; eng.underConstruction = tower.underConstruction = false;
+        const sick = put(a, 'units', createUnit('warrior', -60, 0, a.id, a.civilization, 'iron')); sick.id = 'sick'; sick.health = 5;
+        const pr = put(a, 'units', createUnit('priest', -62, 0, a.id, a.civilization, 'iron')); pr.id = 'pr'; }`, w.ctx);
+    const f = await w.send({ type: 'to', step: 30 });
+    const own = f.scene.seats[0], engine = own.buildings.find(b => b.id === 'tr'), priest = own.units.find(u => u.id === 'pr');
+    assert.equal(engine.aim, 'tw');
+    assert.ok(engine.throwAt > 0 && engine.throwAt <= f.scene.simNow, 'when it threw: ' + engine.throwAt);
+    assert.ok(priest.healFx > 0, 'the priest heals: ' + priest.healFx);
+    const stone = f.fx.find(e => e.k === 'proj' && e.kind === 'boulder');
+    assert.ok(stone && stone.timing.releaseAt < stone.timing.landAt, 'the stone with its times');
+    assert.ok(own.units.filter(u => u.type === 'worker').every(u => !('healFx' in u) && !('throwAt' in u)), 'nothing on the others');
+    assert.doesNotThrow(() => JSON.stringify(f.scene));
+});

@@ -90,7 +90,10 @@ class TranscriptRecorder {
                 // so this stays a whitelist: the caller decides what is publishable (see
                 // OpenAIAIManager.publicModelSettings, which excludes auth and endpoint)
                 // and nothing arrives here by accident.
-                settings: p.settings || null })) });
+                settings: p.settings || null,
+                // Its own words from the match before, when the series carries them (b1590):
+                // part of what it was told. Undefined otherwise, and then not in the line.
+                carriedWord: p.carriedWord || undefined })) });
         try {
             const buf = this.pending.get('__match__') || [];
             buf.push(this._line(this.matchMeta));
