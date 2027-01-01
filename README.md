@@ -112,19 +112,25 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 
 ## 🚀 Quick start
 
-No install, no bundler, nothing downloaded. Serve the folder over HTTP (the app uses `fetch`, so `file://` won't work).
+1. On this page: **Code → Download ZIP**, then unpack it.
+2. Start the file for your system. The game opens in your browser.
+   - **Windows:** double-click `start-windows.cmd`. If Windows warns about a file from the internet: **More info → Run anyway**.
+   - **macOS:** double-click `start-mac.command`. If macOS blocks it, allow it once under **System Settings → Privacy & Security → Open Anyway**. Or open Terminal, type `sh` and a space, drag the file into the window and press Enter.
+   - **Linux:** right-click `start-linux.sh` → **Run as a Program**, or run `./start-linux.sh` in a terminal.
+3. Click **Arena**.
+
+Nothing else to install: each file uses what the system brings along, and keeps the game on this computer only. Close its window to stop.
+
+**With git and Node 18+** the same goes like this, with nothing but Node's built-ins:
 
 ```bash
 git clone --depth 1 https://github.com/asp67/when-agents-rule.git
 cd when-agents-rule
-node serve.cjs --open                 # Node 18+, built-ins only
-# python3 -m http.server 8088         # or any static server
+node serve.cjs --open
 ```
 
-Then open **http://localhost:8088** and click **Arena**. `serve.cjs` answers only this computer by default; add `--host 0.0.0.0` to reach it from other devices on your network, or `--port` to move it.
+`serve.cjs` answers only this computer by default; add `--host 0.0.0.0` to reach it from other devices on your network, or `--port` to move it. Any other static server works too; opening `index.html` straight from disk does not, because the app uses `fetch`. `--depth 1` leaves out the history, which saves about 230 MB; drop it if you want to work on the code.
 
-> 📦 **No git, or no Node?** On GitHub, **Code → Download ZIP** gives you the same folder: unpack it and open a terminal in it. Node comes from [nodejs.org](https://nodejs.org) (the LTS version). `--depth 1` leaves out the history, which saves about 230 MB; drop it if you want to work on the code.
->
 > 💡 **Fastest path to a match:** install [Ollama](https://ollama.com), pull something small and quick, then **Model library → Add model → Ollama**, pick the model, and it sits in seat 1 against the rule-based AI. Small + fast beats large + slow in a real-time arena.
 >
 > 🐦 **Easy first pick:** `ollama pull ornith:9b` — ~6 GB of VRAM, runs on many consumer cards, and a surprisingly strong player for its size.

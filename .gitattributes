@@ -4,3 +4,9 @@
 # and no rule here, a Windows checkout rewrites every line ending in the bundled
 # sample, which is not something a data file should pick up on its way through git.
 *.jsonl -text
+# The start files are double-clicked right out of GitHub's ZIP: they must arrive with the
+# line endings their own system reads, whatever machine they were committed on.
+start-windows.cmd -text
+start-mac.command -text
+start-linux.sh -text
+tools/start/serve.pl -text
