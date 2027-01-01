@@ -712,7 +712,7 @@
             list.innerHTML = slots.map((slot, i) => {
                 const isLLM = slot.control !== 'ki';
                 const ctrlRow = isLLM ? modelRows.find(r => r.m.id === slot.control) : null;
-                const ctrlName = ctrlRow ? this.modelDisplayName(ctrlRow.m, ctrlRow.n) : stripEmoji(this.ruleBasedName(campaign ? 'standard' : slot.profile));
+                const ctrlName = ctrlRow ? this.modelDisplayName(ctrlRow.m, ctrlRow.n) : stripEmoji(campaign ? this.ruleBasedName('standard') : this.ruleBasedName(slot.profile, undefined, this.slotLevel(slot)));
                 const ctrlSub = ctrlRow
                     ? `${UIManager.inferModelCompany(ctrlRow.m)}${ctrlRow.m.quantization ? ' · ' + ctrlRow.m.quantization : ''}${ctrlRow.m.model ? ' · ' + ctrlRow.m.model : ''}`
                     : t('ms.ruleBasedAnchor');
@@ -725,6 +725,11 @@
                 const flipUp = i >= 2 && slots.length >= 3;
                 const curCivLabel = slot.civ === 'random' ? stripEmoji(t('ar.civRandom')) : stripEmoji(civNames[slot.civ] || slot.civ);
                 const profile = this.profileId(slot.profile);
+                const level = this.slotLevel(slot);
+                const levelPicker = (!isLLM && !campaign)
+                    ? `<select class="ms-select" style="margin-top:5px;padding:4px 28px 4px 8px;min-height:30px;font-size:12px" data-ms-k="slotLevel_${i}" title="${e(t('ar.levelNote'))}" aria-label="${e(t('ar.level'))}">${(typeof AIManager !== 'undefined' ? AIManager.levelIds() : ['classic']).map(id =>
+                        `<option value="${id}" ${level === id ? 'selected' : ''}>${e(t('ar.level') + ': ' + t('ar.level.' + id))}</option>`).join('')}</select>`
+                    : '';
                 const stylePicker = (!isLLM && !campaign)
                     ? `<select class="ms-select" style="margin-top:5px;padding:4px 28px 4px 8px;min-height:30px;font-size:12px" data-ms-k="slotStyle_${i}" title="${e(t('ar.styleNote'))}">${(typeof AIManager !== 'undefined' ? AIManager.profileIds() : ['standard']).map(id =>
                         `<option value="${id}" ${profile === id ? 'selected' : ''}>${e(t('ar.style.' + id))}</option>`).join('')}</select>`
@@ -754,6 +759,7 @@
                             ${this.msUiIcon('down')}
                         </button>
                         ${stylePicker}
+                        ${levelPicker}
                     </div>
                     <div class="ms-seat-right">
                         <div class="ms-row ms-wrap" style="gap:6px">
@@ -2115,6 +2121,7 @@
                     }
                     if (k === 'setupCount') { this.setSetupCount(v); this.msSyncSetupOptions(); return; }
                     if (k.startsWith('slotStyle_')) { this.setSlotProfile(Number(k.slice(10)), v); return; }
+                    if (k.startsWith('slotLevel_')) { this.setSlotLevel(Number(k.slice(10)), v); return; }
                     if (k === 'prefQuality') { this.setGraphicsQuality(v); return; }
                     if (k === 'prefLight') {
                         if (this.game && this.game.renderer) {

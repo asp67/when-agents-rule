@@ -83,13 +83,17 @@ const WarConditions = {
         });
         const { difficulty, mapSize, spawnLayout, mode, roundTimeoutMs, simSpeed,
             normalSimSpeed, wonderRequired, wonderPace, promptVersion, preset, finalWordCarry } = header;
+        // The rule-based seats' levels, only when one is not classic: a result against an
+        // easy bot is not one against a hard bot, and every earlier setup keeps its id.
+        const levels = players.map(p => p.model === 'ki' ? p.level || 'classic' : null);
         const setup = { schema:'war-experiment/1', scale, protocol:WarConditions.protocolOf(header),
             rules:contract.rulesId, core:contract.coreHash, harness:contract.harnessHash,
             difficulty, mapSize, spawnLayout, mode, roundTimeoutMs, simSpeed, normalSimSpeed,
             wonderRequired, wonderPace, promptVersion, preset,
             finalWordCarry: finalWordCarry || undefined,   // b1590; unset leaves the hash as it was
             layout:players.map(p => p.civ || p.civilization || null),
-            configs:configs.slice().sort(), families:contract.seats.map(s=>s?.familyHash).sort() };
+            configs:configs.slice().sort(), families:contract.seats.map(s=>s?.familyHash).sort(),
+            ...(levels.some(l => l && l !== 'classic') ? { levels:levels.slice().sort() } : {}) };
         return Object.freeze({schema:setup.schema, scale, setupId:WarConditions.hash(setup),
             seed:header.mapSeed ?? null, configs:Object.freeze(configs),
             missing:configs.filter(c => !c).length});

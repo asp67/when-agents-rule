@@ -11,6 +11,19 @@ An anchor is a fixed opponent to measure a model against. WAR's rule-based AI pl
 
 Every style plays under the same fog as a model, and since build 1271 inside the same research and age gates: it builds a farm, a barracks or an archery range only once it has researched what unlocks it and reached its age. It acts only on what its own units and buildings have seen, and it searches the map by the same exploration summary a model is shown.
 
+## Levels
+
+A rule-based seat also has a **Level**, which goes with any style and any map. The numbers are in `EASY_KNOBS` and `HARD_KNOBS` in `js/ai.js`; the turn of a hard seat is `js/ai-hard.js`. Every level plays by the same rules, prices and sight.
+
+| Level | Plays like |
+|---|---|
+| Easy | The same brain, slower and smaller, and it does not strike first. |
+| Normal | The same brain, but it goes looking for the food it lacks and builds its farms and barracks before more workers when food is short. What the setup offers a new seat. |
+| Hard | A larger economy and army, scouting, defence and retreat. |
+| Classic | The rule-based AI as it was before levels. What every calibration on this page measured. |
+
+An anchor is therefore a style and a level. A file that names no level was played at Classic. A demoted model's seat plays Classic too, and so do the campaign's rule-based opponents.
+
 ## An anchor belongs to one build of the rules
 
 A rules change can move any style. So a result against an anchor is keyed to the core hash of the rules it ran under. That is the `coreHash` in the transcript's contract line, where rule-based seats are listed under `anchors` with `contractIdentical: false`. Results against the same style under different core hashes are not comparable.

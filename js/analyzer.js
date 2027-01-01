@@ -164,7 +164,7 @@ class TranscriptAnalyzer {
                 .forEach(r => { adaptations[r.kind || '?'] = (adaptations[r.kind || '?'] || 0) + 1; });
             return {
                 id: p.id, seat: p.seat, civ: p.civ, name: seat.name || p.name || null,
-                rule: p.model === 'ki', profile: p.profile || null, model: p.model === 'ki' ? null : (p.model || null),
+                rule: p.model === 'ki', profile: p.profile || null, level: p.model === 'ki' ? (p.level || 'classic') : null, model: p.model === 'ki' ? null : (p.model || null),
                 provider: st.provider || null, servedBy: st.servedBy || null, context: st.contextBudget || null,
                 maxTokens: st.maxTokens || null, temperature: st.temperature != null ? st.temperature : null,
                 reasoning: st.reasoning || null, toolFallback: !!st.toolFallback, ownPrompt: !!st.systemPrompt,

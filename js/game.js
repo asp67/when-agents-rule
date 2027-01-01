@@ -476,8 +476,9 @@ class Game {
         // Create AI players based on setup
         this.aiManager.resetSeats();
         for (let i = 0; i < numPlayers; i++) {
-            // A rule-based seat plays the anchor style its slot names (AI_PROFILES).
-            const ai = this.aiManager.addAIPlayer(setup[i].civ, 'medium', setup[i].type === 'ki' ? setup[i].profile : undefined);
+            // A rule-based seat plays the anchor style and the level its slot names
+            // (AI_PROFILES, AI_LEVEL_IDS); a model's seat is classic, should it be demoted.
+            const ai = this.aiManager.addAIPlayer(setup[i].civ, setup[i].type === 'ki' ? setup[i].level : undefined, setup[i].type === 'ki' ? setup[i].profile : undefined);
             ai.seat = i; // arena slot order → team badge (must be set BEFORE any create*)
             const spawn = spawnPositions[i];
 
@@ -703,7 +704,7 @@ class Game {
             const aiCiv = (opponentConfigs && opponentConfigs[i] && opponentConfigs[i].civ)
                 ? opponentConfigs[i].civ
                 : aiCivs[i % aiCivs.length];
-            const ai = this.aiManager.addAIPlayer(aiCiv, 'medium');
+            const ai = this.aiManager.addAIPlayer(aiCiv);
             // Seat → team badge: campaign opponents start at 1 (the human is 0);
             // the legacy spectator path through here starts at 0. Set BEFORE create*.
             ai.seat = aiStartIndex + i;

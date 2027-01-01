@@ -2506,14 +2506,31 @@ class UIManager {
         s.profile = this.profileId(value);
         this.saveSetup(); this.renderArenaSlots();
     }
+    setSlotLevel(i, value) {
+        const s = this.setupSlots()[i];
+        if (!s) return;
+        s.level = this.levelId(value);
+        this.saveSetup(); this.renderArenaSlots();
+    }
+    // The level of a setup slot: the one chosen, else the one the setup offers.
+    slotLevel(slot) {
+        if (slot && slot.level != null) return this.levelId(slot.level);
+        return typeof AIManager !== 'undefined' && AIManager.offeredLevel ? AIManager.offeredLevel() : 'classic';
+    }
+    // A known level (AI_LEVEL_IDS in ai.js), else classic: what every
+    // seat was before levels.
+    levelId(value) {
+        return typeof AIManager !== 'undefined' && AIManager.levelId ? AIManager.levelId(value) : 'classic';
+    }
     // A known anchor style (AI_PROFILES in ai.js), else the classic one.
     profileId(value) {
         return (typeof AI_PROFILES !== 'undefined' && value && AI_PROFILES[value]) ? value : 'standard';
     }
-    // "Rule-based AI", with its style when it plays anything but the classic one.
-    ruleBasedName(profile, base = t('ar.controlKi')) {
+    // "Rule-based AI", with its style when it plays anything but the classic one, and its
+    // level when one is given.
+    ruleBasedName(profile, base = t('ar.controlKi'), level = null) {
         const id = this.profileId(profile);
-        return id === 'standard' ? base : base + ' · ' + t('ar.style.' + id);
+        return base + (id === 'standard' ? '' : ' · ' + t('ar.style.' + id)) + (level == null ? '' : ' · ' + t('ar.level.' + this.levelId(level)));
     }
     setSlotControl(i, value) {
         const s = this.setupSlots()[i];
@@ -2762,9 +2779,10 @@ class UIManager {
     slotToSetupEntry(slot) {
         const cfg = this._arenaConfig;
         if (slot.control === 'ki') {
-            // The classic style is the entry it always was; any other names its style.
-            const profile = this.profileId(slot.profile);
-            return profile === 'standard' ? { civ: slot.civ, type: 'ki' } : { civ: slot.civ, type: 'ki', profile };
+            // The classic style at the classic level is the entry it always was; any other
+            // names what differs.
+            const profile = this.profileId(slot.profile), level = this.slotLevel(slot);
+            return Object.assign({ civ: slot.civ, type: 'ki' }, profile === 'standard' ? {} : { profile }, level === 'classic' ? {} : { level });
         }
         const m = cfg.models.find(mm => mm.id === slot.control);
         if (!m || !(m.endpoint || '').trim()) return { civ: slot.civ, type: 'llm', connection: null, unconfigured: true };
@@ -2883,7 +2901,8 @@ class UIManager {
         // The same library entry can play twice. Keep the two participants
         // distinct and keep connection details (especially MCP tokens) private.
         if (entry && entry.type === 'llm') return 'llm:' + baseIdx;
-        return 'ki:' + ((entry && entry.profile) || 'standard') + ':' + baseIdx;
+        const level = entry && entry.level && entry.level !== 'classic' ? '/' + entry.level : '';
+        return 'ki:' + ((entry && entry.profile) || 'standard') + level + ':' + baseIdx;
     }
 
     // Rotate ALL participants by `roundIdx` spawn corners on a fixed-seed map.
@@ -2938,7 +2957,7 @@ class UIManager {
     // record will say. `servedBy` undefined means the server has not been asked yet.
     lineupRows(setup, header) {
         return (setup || []).map((s, i) => {
-            if (s.type !== 'llm') return { civ: s.civ, seat: i, rule: true, profile: s.profile || 'standard' };
+            if (s.type !== 'llm') return { civ: s.civ, seat: i, rule: true, profile: s.profile || 'standard', level: this.levelId(s.level) };
             const p = header && header.players && header.players[i];
             const st = (p && p.settings) || null, c = s.connection || {};
             const pick = (fromHeader, fromSetup) => (st ? fromHeader : fromSetup);
@@ -2999,7 +3018,7 @@ class UIManager {
             const badge = el('span', 'lu-badge');
             badge.innerHTML = this.teamDotHtml ? this.teamDotHtml(r.seat, 9) : '';
             const who = el('div', 'lu-who');
-            who.append(el('span', 'lu-name', r.rule ? this.ruleBasedName(r.profile, t('lu.rule')) : r.name),
+            who.append(el('span', 'lu-name', r.rule ? this.ruleBasedName(r.profile, t('lu.rule'), r.level) : r.name),
                        el('span', 'lu-civ', ''));
             who.lastChild.innerHTML = this.civLabel(r.civ);
             if (!r.rule && r.model && r.model !== r.name) who.append(el('span', 'lu-model', r.model));
@@ -8492,7 +8511,7 @@ class UIManager {
         };
         const k = n => n >= 1024 ? Math.round(n / 1024) + 'k' : n;
         const head = '<tr><th></th>' + rows.map(r => '<th scope="col">' + this.teamDotHtml(r.seat, 8) + ' '
-            + esc(r.rule ? this.ruleBasedName(r.profile || 'standard', t('lu.rule')) : (r.name || r.model || '?')) + '</th>').join('') + '</tr>';
+            + esc(r.rule ? this.ruleBasedName(r.profile || 'standard', t('lu.rule'), r.level) : (r.name || r.model || '?')) + '</th>').join('') + '</tr>';
         const body = [
             line('tt.model', r => r.model ? esc(r.model) : null),
             line('tt.civ', r => this.civLabel(r.civ)),
