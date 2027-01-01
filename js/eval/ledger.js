@@ -693,6 +693,8 @@
             if (s.civ == null && (o.civ || o.civilization)) s.civ = o.civ || o.civilization;
             if (s.model == null && o.model) s.model = o.model;
             if (s.name == null && o.name) s.name = o.name;
+            // A rule-based seat's style and level, for its name on the results page.
+            if (o.model === 'ki') { if (o.style) s.style = o.style; if (o.level) s.level = o.level; }
             if (num(o.maxCommands) != null && num(o.maxCommands) > 0) s.maxCommands = num(o.maxCommands);
             if (!s.harness && o.settings && typeof o.settings === 'object') {
                 if (num(o.settings.maxCommands) != null && num(o.settings.maxCommands) > 0) s.maxCommands = num(o.settings.maxCommands);
@@ -733,7 +735,7 @@
                 this.mapSize = num(o.mapSize);
                 for (const p of o.players || []) if (p && p.id) {
                     this._seat({
-                        playerId: p.id, seat: p.seat, civ: p.civ, model: p.model, name: p.name,
+                        playerId: p.id, seat: p.seat, civ: p.civ, model: p.model, name: p.name, style: p.profile, level: p.level,
                         maxCommands: num(p.maxCommands) || (p.settings && num(p.settings.maxCommands)) || this.match.maxCommands,
                         settings: p.settings
                     });
@@ -1719,7 +1721,7 @@
 
                 const used = this._versatility(s), plan = this._plan(s.turns);
                 return {
-                    id: s.id, seat: s.seat, civ: s.civ, model: s.model, name: s.name,
+                    id: s.id, seat: s.seat, civ: s.civ, model: s.model, name: s.name, ...(s.level ? { style: s.style, level: s.level } : {}),
                     decisions: s.turns.length, warmup,
                     grounding, macro, spatial, tactical, strategy,
                     versatility: used,

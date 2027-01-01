@@ -6,6 +6,24 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1592: levels for the rule-based AI, and a model's three commands a turn (1 January 2027)
+
+**The simulation half of the fingerprint moves, so season results start anew. The prompt and everything a model is sent are unchanged, and so is the rule-based AI as it was: it is the level called Classic.**
+
+Levels by Erasmo Gusmão (pull request 8), the limit on commands by asp67.
+
+- **Four levels for a rule-based seat**, beside its style: Easy, Normal, Hard and Classic. A new seat is offered Normal. A recording without a level was played at Classic, and so are the campaign and the seat of a model that was given up.
+- **Three commands a turn for Easy, Normal and Hard**, counted as a model's are. The rule-based AI gave 17 to 30 commands per minute of game time, models one to three, and so it had 30 to 50 people while they were at their tenth command.
+- **Turn-based:** one turn per round, at its close, in the same rotating order as the models. Classic goes by its own clock.
+- **Real time:** one turn every two seconds at the normal speed instead of every second. Models answer in 3 to 180 seconds, so no fixed pace could be fair to all of them; real time is what the player chose.
+- **Hard spends three commands differently from thirty:** it keeps as many workers as three commands a turn can spend for (all of them in real time, twenty with a minute between rounds), and when its store holds the next age and more, it raises soldiers first. If the best soldier cannot be paid, it trains a plainer one. Searching for the last enemies, it goes by where most of the army stands; the average of all soldiers never arrived while recruits set out from home.
+- **Easy keeps to its rules:** its limit of soldiers counts those in training, and the first blow ends its peace even if it kills. Before, a first blow that killed left no trace.
+- **The quick match** is played against Easy.
+- **Names:** the live board, the results and the analyzer say style and level, "Rule-based · Turtle · Easy".
+- **In the file:** each player's `profile` and `level` in the header (a replay seated every rule-based seat as Standard before), and two new inputs: `rounds` when rounds begin or end for these seats, `bot` for each of their turns. A match with them re-simulates like any other.
+- **Measured:** `docs/ANCHORS.md`.
+- **Tests:** `tests/bot-hand.test.cjs`, `tests/bot-levels.test.cjs`, `tests/sim/levels.test.cjs`.
+
 ## Build 1591: the replay shows priests and trebuchets at work (1 January 2027)
 
 **No rule or prompt changed, and nothing a model is sent.** Neither half of the fingerprint moves. Only the replay's picture changes; a live match always showed this.

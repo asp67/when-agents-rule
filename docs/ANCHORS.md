@@ -13,14 +13,54 @@ Every style plays under the same fog as a model, and since build 1271 inside the
 
 ## Levels
 
-A rule-based seat also has a **Level**, which goes with any style and any map. The numbers are in `EASY_KNOBS` and `HARD_KNOBS` in `js/ai.js`; the turn of a hard seat is `js/ai-hard.js`. Every level plays by the same rules, prices and sight.
+A rule-based seat also has a **Level**, which goes with any style and any map. The numbers are in `EASY_KNOBS`, `NORMAL_KNOBS` and `HARD_KNOBS` in `js/ai.js`; the turn of a hard seat is `js/ai-hard.js`. Every level plays by the same rules, prices and sight.
 
 | Level | Plays like |
 |---|---|
 | Easy | The same brain, slower and smaller, and it does not strike first. |
 | Normal | The same brain, but it goes looking for the food it lacks and builds its farms and barracks before more workers when food is short. What the setup offers a new seat. |
 | Hard | A larger economy and army, scouting, defence and retreat. |
-| Classic | The rule-based AI as it was before levels. What every calibration on this page measured. |
+| Classic | The rule-based AI as it was before levels, with no limit on its commands. What every calibration on this page measured. |
+
+### Three commands a turn
+
+Easy, Normal and Hard play with a model's hands (build 1592). Without a limit the rule-based AI gives 17 to 30 commands per minute of game time; recorded models give about three in real time and one or two in a turn-based match.
+
+- **A turn holds three commands**, the same number a model has (`BOT_HAND`, `OpenAIAIManager.MAX_COMMANDS_PER_TURN`), and they are counted the same way. A unit trained, a building, a research or a new age is one each. Workers sent to one resource are one, however many go, and so are soldiers sent to one target.
+- **Turn-based: one turn per round**, played at the round's close with everybody else's moves, in the same rotating order. The comparison is meant to be fair there.
+- **Real time: one turn every two seconds** at the normal speed, half the classic pace (Raider one second, Easy two and a half to three). How long a model takes to answer differs from under 3 to 180 seconds and will change, so no fixed pace could match it.
+- **With no model left to ask** in a turn-based match (all out, paused or away) there are no rounds, and these seats go by the real-time clock.
+- **One difference remains:** a model decides on the state it was sent when the round opened, a rule-based seat on the board as it stands when the round closes.
+
+Classic keeps its own clock and its unlimited hands in both modes, so nothing recorded or measured with it changes.
+
+### Measured at build 1592
+
+Two rule-based seats of the same style, Greeks against Persians, seats swapped, all four styles on three map seeds: 24 matches per cell, 504 in all. A match that reached the time limit (40 minutes of game time in real time, 60 and 80 in rounds) was decided by the power score. "Rounds of a minute" means a minute of game time between two rounds; recorded models take about two.
+
+| Wins of the first named, of 24 | Easy map | Medium map | Hard map |
+|---|---|---|---|
+| Hard against Normal, real time | 24 | 24 | 24 |
+| Hard against Normal, rounds of a minute | 24 | 24 | 24 |
+| Hard against Normal, rounds of two minutes | 24 | 24 | 22 |
+| Normal against Easy, real time | 23 | 24 | 24 |
+| Normal against Easy, rounds of a minute | 22 | 22 | 23 |
+| Normal against Easy, rounds of two minutes | 20 | 23 | 22 |
+| Normal against Classic, real time | 11 | 24 | 24 |
+
+People after 10 minutes of game time (median; the last row is recorded model seats, in real time and turn-based together):
+
+| | Easy map | Medium map | Hard map |
+|---|---|---|---|
+| Hard, real time | 62 | 57 | 43 |
+| Normal, real time | 38 | 23 | 6 |
+| Easy, real time | 13 | 11 | 6 |
+| Hard / Normal / Easy, rounds of two minutes | 7 / 7 / 7 | 7 / 7 / 7 | 6 / 6 / 6 |
+| Models | 8 | 7 | 4 |
+
+- **The pace of real time hardly slows Normal or Hard:** Hard still gives 16 to 22 commands per minute of game time and Normal up to 11, where a recorded model gives about three. In real time the level to begin with is Easy, at one to four.
+- **Turn-based is where the limit works:** everybody has about as many people, and the better plan decides.
+- **Long rounds end few matches:** with two minutes between rounds, 24 of 144 ended by elimination within 80 minutes of game time.
 
 An anchor is therefore a style and a level. A file that names no level was played at Classic. A demoted model's seat plays Classic too, and so do the campaign's rule-based opponents.
 

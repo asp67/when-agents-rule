@@ -135,6 +135,13 @@ WarResim.Replay = class {
             if (r.kind === 'observe') { c.turnCount = r.turnCount || 0; mgr.buildGameStateJSON(c); }
             else if (r.kind === 'batch') { if (r.turnCount != null) c.turnCount = r.turnCount; mgr.executeTurn(c, r.envelope); }
             else if (r.kind === 'speed') g.setSimSpeed(r.speed);
+            // A limited rule-based seat's turn in a round, and the rounds beginning or ending.
+            else if (r.kind === 'rounds') g.aiManager.setRounds(r.on);
+            else if (r.kind === 'bot') {
+                const bot = g.aiManager.aiPlayers.find(a => a.id === r.bot);
+                if (!bot) return fail(`input ${r.seq} names seat ${r.bot}, which is not in this match`);
+                g.aiManager.roundTurn(bot);
+            }
             else if (r.kind === 'demote') mgr.demoteToRuleBased(c);
             else if (r.kind === 'checkpoint') {
                 // Nothing to apply: compare, finely, and say what differs (b1048).

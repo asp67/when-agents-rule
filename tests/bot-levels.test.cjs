@@ -60,6 +60,26 @@ test('the analyzer reads the level, and a file from before levels as classic', (
     assert.deepEqual(plain(a.taleOfTheTape().map(r => r.level)), ['hard', 'classic', null]);
 });
 
+test('the results name a rule-based seat by its style and level, and an old file\'s by what it says', () => {
+    const c = vm.createContext({ console, document: { documentElement: {} }, localStorage: { getItem: () => null }, navigator: { language: 'en' } });
+    vm.runInContext(['js/i18n.js', 'js/simulation/math.js', 'js/eval/ledger.js', 'js/eval/recap.js'].map(read).join('\n') + '\nthis.E = WarEval; this.name = botName;', c);
+    assert.deepEqual([{}, { level: 'hard' }, { profile: 'standard', level: 'classic' }, { profile: 'turtle', level: 'easy' }, { style: 'raider' }, { level: 'nonsense' }].map(s => c.name(s)),
+        ['Rule-based AI', 'Rule-based AI · Hard', 'Rule-based AI · Classic', 'Rule-based AI · Turtle · Easy', 'Rule-based AI · Raider', 'Rule-based AI']);
+    const ledger = c.E.createLedger();
+    ledger.add({ type: 'match', matchId: 'm', players: [{ id: 'a', seat: 0, civ: 'greek', model: 'x', name: 'X' }, { id: 'b', seat: 1, civ: 'maya', model: 'ki', profile: 'legion', level: 'hard' }, { id: 'c', seat: 2, civ: 'roman', model: 'ki' }] });
+    const seats = plain(ledger.profile().seats);
+    assert.deepEqual(seats.map(s => [s.style, s.level]), [[undefined, undefined], ['legion', 'hard'], [undefined, undefined]]);
+    for (const f of ['js/eval/bench-view.js', 'js/eval/recap.js', 'js/analyzer.js', 'js/analyzer-view.js']) assert.match(read(f), /botName\(/, f);
+});
+
+test('the quick match is played against an easy seat', () => {
+    const u = ui(); let started = null;
+    Object.assign(u, { quickMatchModel: () => ({ id: 7 }), game: { startArenaFromSetup: s => { started = s; return s; } } });
+    scope.document.getElementById = () => null;
+    u.quickMatch();
+    assert.equal(started.setup[1].level, 'easy'); assert.equal(started.setup[1].type, 'ki');
+});
+
 test('results against bots of another level are not the same setup; earlier setups keep their id', () => {
     const c = vm.createContext({ console });
     vm.runInContext(['js/manifest.js', 'js/sha256.js', 'js/conditions.js'].map(read).join('\n') + '\nthis.W = WarConditions;', c);

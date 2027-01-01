@@ -11477,6 +11477,9 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
         const away = active.filter(c => this.mcpAway(c));
         const live = away.length ? active.filter(c => !away.includes(c)) : active;
         const game = this.game, lockstep = !!(game && game._lockstep);
+        // While there is a model to play a round with, the limited rule-based seats play it
+        // too, one turn each (flushRound). With none left they go by their own clock again.
+        this.setBotRounds(live.length > 0);
         // Lockstep with no model seat left to wait for (all paused, all rule-based, all
         // defeated): the world plays slice after slice rather than standing still forever.
         if (!live.length) { if (lockstep && game.lockstepFrozen()) game.grantLockstep(); return; }
@@ -11588,9 +11591,10 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 lane.pendingLog = [];
             }
         }
-        const queued = live.filter(c => c.queuedAction);
+        const queued = live.filter(c => c.queuedAction).concat(this.botsInRound().map(bot => ({ bot })));
         if (queued.length > 1) queued.push(...queued.splice(0, this._roundNo % queued.length));
         for (const c of queued) {
+            if (c.bot) { if (!this._stopped) this.playBotTurn(c.bot); continue; }
             const action = c.queuedAction;
             // Run it AS the lane that produced it, not as the seat. Everything the
             // executor reads about "this turn" -- the history record to hang the outcome
@@ -11615,6 +11619,27 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 this.logExecutionFailure(actor, 'tool_call_failed', 'This reply could not be executed.');
             }
         }
+    }
+
+    // ---- Rule-based seats in a round (asp67, 1 January 2027) -------------------
+    // Turn-based is the mode that makes a comparison fair, and there an easy, normal or
+    // hard rule-based seat plays as a model does: one turn a round, three commands, taken
+    // in the same rotation (AIManager.roundTurn). Classic keeps its own clock.
+    // Both calls change the world, so both are recorded as inputs for the replay.
+    setBotRounds(on) {
+        const brain = this.game && this.game.aiManager;
+        if (!brain || !brain.setRounds || !!brain.rounds === on || !brain.limitedSeats().length) return;
+        brain.setRounds(on);
+        this.noteInput('rounds', null, { on });
+    }
+    botsInRound() {
+        const brain = this.game && this.game.aiManager;
+        if (!brain || !brain.rounds) return [];
+        return brain.limitedSeats().filter(ai => !this.game.isPlayerEliminated(ai));
+    }
+    playBotTurn(ai) {
+        this.game.aiManager.roundTurn(ai);
+        this.noteInput('bot', null, { bot: ai.id, round: this._roundNo });
     }
 
     async update(deltaTime) {

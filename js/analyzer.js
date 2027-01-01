@@ -124,7 +124,7 @@ class TranscriptAnalyzer {
 
         (this.header && this.header.players || []).forEach(p => {
             this.seats.set(p.id, { id: p.id, seat: p.seat, civ: p.civ, civilization: p.civ,
-                                   model: p.model, name: p.model === 'ki' && (!p.name || p.name === 'ki') && typeof t === 'function' ? t('opp.ruleBased') : p.name,
+                                   model: p.model, name: p.model === 'ki' && (!p.name || p.name === 'ki') && typeof botName === 'function' ? botName(p) : p.name,
                                    settings: p.settings || null, turns: [] });
         });
         // A seat the header never mentioned (older transcript, or a file merged by hand)

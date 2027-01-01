@@ -22,16 +22,16 @@ test('classic is its style\'s own row, and what every unnamed or unknown level i
             m.context.__ai = { profile: style, level };
             assert.ok(get(m, '__ai => 0') && mgr.profileOf(m.context.__ai) === get(m, `AI_PROFILES.${style}`), `${style} ${level}`);
         }
-        assert.equal(mgr.profileOf({ profile: style, level: 'normal' }), get(m, `AI_PROFILES.${style}`), 'normal has the same numbers');
         // Any level goes with any style, and keeps what makes the style itself.
         const row = plain(get(m, `AI_PROFILES.${style}`));
+        assert.deepEqual(plain(mgr.profileOf({ profile: style, level: 'normal' })), { ...row, thinkMs: row.thinkMs * 2 }, 'normal has the same numbers at half the pace');
         for (const level of ['easy', 'hard']) {
             const p = plain(mgr.profileOf({ profile: style, level }));
             assert.deepEqual(Object.keys(p).filter(k => !['calmMs', 'armyMax'].includes(k)), Object.keys(row), `${style} ${level} names every knob`);
             assert.equal(p.calmMs > 0 && p.armyMax >= p.attackAt, level === 'easy', 'only easy keeps its army small, and at home at first');
             assert.deepEqual([p.pick, p.prey, p.reserve], [row.pick, row.prey, row.reserve]);
         }
-        assert.equal(mgr.profileOf({ profile: style, level: 'hard' }).thinkMs, row.thinkMs, 'hard thinks no more often');
+        assert.equal(mgr.profileOf({ profile: style, level: 'hard' }).thinkMs, row.thinkMs * 2, 'hard thinks no more often than normal');
     }
     assert.equal(mgr.addAIPlayer('greek').level, 'classic');
     assert.equal(mgr.addAIPlayer('greek', 'medium', 'turtle').level, 'classic');

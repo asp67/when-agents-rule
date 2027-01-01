@@ -5,9 +5,12 @@
 //    enemies its own eyes see now, the enemy buildings it has seen, a rival's Wonder;
 //  - it pays the same prices through the same functions (trainUnit, startSite,
 //    startResearch, AGE_COSTS), under the same tech, age, spacing and population gates;
-//  - it is given nothing, and it thinks no more often than its style does.
+//  - it is given nothing, and it gives no more commands than a model does: BOT_HAND a
+//    turn, one turn a round in a turn-based match (AIManager.mayOrder, roundTurn).
 //
-// What it does differently, in the order of a turn:
+// What it does differently. With three commands the order of a turn decides what is given
+// at all: the army first, then one command for the workers, then the purchases, and what
+// is left goes to scouts and to soldiers waiting to walk to the meeting place.
 //  1. looks for what it lacks. The classic brain scouts only with an idle worker, and on a
 //     map with little food it has none: everyone is cutting wood while the food stands
 //     below a worker's price, for as long as the known trees last;
@@ -17,9 +20,11 @@
 //  4. keeps its army at home until it is large enough, trains what beats the army it has
 //     seen, defends its base, and walks away from a fight it is losing.
 //
-// The seat's memory is ai._hard: plain data and ids, no clock but its own count of turns.
+// The seat's memory is ai._hard: plain data and ids, no clock but its own count of beats
+// (ai._beats: the classic brain's thinks that have passed since the last turn).
 
 const HARD_TYPES = Object.freeze(['food', 'wood', 'stone', 'gold']);
+const HARD_FIGHTS = Object.freeze(['infantry', 'ranged', 'cavalry']);
 const HARD_RULES = Object.freeze({
     farmFrom: 9, farmTo: 24,        // farms ring the Town Center from its spacing outwards
     blockFrom: 25, blockTo: 52,     // everything else stands outside that ring
@@ -49,12 +54,20 @@ class HardBudget {
 Object.assign(AIManager.prototype, {
     runHardTurn(ai) {
         const v = this.hardView(ai);
-        v.h.turn++;
+        v.h.turn += ai._beats || 1;
         this.hardWatch(ai, v);
-        this.hardScout(ai, v);
-        this.hardSpend(ai, v);
+        v.nodes = this.hardNodes(ai, v);
+        v.later = [];
+        this.handFor(ai, 1); this.hardArmy(ai, v);
+        // Food or wood nowhere in reach: looking for it comes before buying.
+        const lost = this.hardLacks(v);
+        if (lost) { this.handFor(ai, 1); this.hardScout(ai, v); }
+        this.handFor(ai, 1); this.hardGather(ai, v);
+        this.handFor(ai, BOT_HAND); this.hardSpend(ai, v);
         this.hardGather(ai, v);
-        this.hardArmy(ai, v);
+        if (!lost) this.hardScout(ai, v);
+        this.hardSeek(ai, v);
+        for (const walk of v.later) walk();
     },
 
     // The seat's own side of the board, gathered once a turn.
@@ -96,7 +109,7 @@ Object.assign(AIManager.prototype, {
             const f = now[e.owner] || (now[e.owner] = { power: 0, n: 0, units: [] });
             f.units.push(e); f.n++;
         }
-        for (const id of Object.keys(v.h.foe)) v.h.foe[id].power *= 0.997;
+        for (const id of Object.keys(v.h.foe)) for (let i = 0; i < (ai._beats || 1); i++) v.h.foe[id].power *= 0.997;
         for (const id of Object.keys(now)) {
             const power = this.hardStrength(now[id].units), old = v.h.foe[id];
             if (!old || power >= old.power) v.h.foe[id] = { power, n: now[id].n, turn: v.h.turn };
@@ -132,12 +145,11 @@ Object.assign(AIManager.prototype, {
     // A worker walks rings round the home until every kind of node is known close by; a
     // second goes while food or wood is missing altogether. Once there is an army, one
     // soldier looks for the rivals, by the exploration summary every seat has.
+    hardReach(v, t) { return v.nodes[t].some(e => e.d < HARD_RULES.farNode * 0.7); },
+    hardLacks(v) { return !this.hardReach(v, 'wood') || (!this.hardReach(v, 'food') && v.count('farm') < 2); },
     hardScout(ai, v) {
-        const h = v.h;
-        v.nodes = this.hardNodes(ai, v);
-        const reach = t => v.nodes[t].some(e => e.d < HARD_RULES.farNode * 0.7);
-        const basic = !reach('wood') || (!reach('food') && v.count('farm') < 2);
-        const rare = !reach('stone') || !reach('gold');
+        const h = v.h, basic = this.hardLacks(v);
+        const rare = !this.hardReach(v, 'stone') || !this.hardReach(v, 'gold');
         let want = v.workers.length < 3 ? 0 : basic ? 2 : rare && v.workers.length >= 7 ? (v.workers.length >= 16 ? 2 : 1) : 0;
         if (v.raid.length) want = 0;
         const byId = new Map(v.workers.map(w => [w.id, w]));
@@ -148,16 +160,15 @@ Object.assign(AIManager.prototype, {
             want--;
             const moved = WarMath.hypot(w.x - s.x, w.z - s.z);
             s.x = w.x; s.z = w.z;
-            if (!w.isMoving || moved < 1) this.hardNextLeg(v, w);
+            if ((!w.isMoving || moved < 1) && this.mayOrder(ai)) this.hardNextLeg(v, w);
         }
         while (want-- > 0) {
             const w = this.hardSpare(ai, v, v.home);
-            if (!w) break;
+            if (!w || !this.mayOrder(ai)) break;
             this.hardRelease(w);
             h.scouts[w.id] = { x: w.x, z: w.z };
             this.hardNextLeg(v, w);
         }
-        this.hardSeek(ai, v);
     },
     // The next point of the widening rings that lies on land. One count for the seat, so
     // two scouts share the way instead of walking it twice.
@@ -180,7 +191,7 @@ Object.assign(AIManager.prototype, {
         let s = v.soldiers.find(u => u.id === h.seeker);
         const lost = this.enemyOwners(ai).some(o => !this.game.isPlayerEliminated(o) &&
             !v.known.some(e => e.owner === o.id && !e.unitType));
-        if (!lost || v.raid.length || h.army === 'strike') { if (s) { s.isMoving = false; h.seeker = null; h.seek = null; } return; }
+        if (!lost || v.raid.length || h.army !== 'home') { if (s) { s.isMoving = false; h.seeker = null; h.seek = null; } return; }
         if (!s) {
             if (!v.soldiers.length) return;
             s = v.soldiers.filter(u => !u.isAttacking).sort((a, b) => b.speed - a.speed)[0];
@@ -191,6 +202,7 @@ Object.assign(AIManager.prototype, {
         if (at) { at.px = s.x; at.pz = s.z; }
         if (at && at.tile && moved < 1 && s.isMoving) (ai._armyLegSkip = ai._armyLegSkip || {})[at.tile] = true;
         if (at && s.isMoving && moved >= 1) return;
+        if (!this.mayOrder(ai)) return;
         const leg = this.hardLook(ai, v, s);
         if (!leg) return;
         h.seek = { px: s.x, pz: s.z, tile: leg.tile };
@@ -221,17 +233,24 @@ Object.assign(AIManager.prototype, {
     // An army with nobody known to march on looks for one itself, as a body.
     hardSearch(ai, v, army) {
         const h = v.h;
-        const mid = { x: 0, z: 0 };
-        for (const u of army) { mid.x += u.x / army.length; mid.z += u.z / army.length; }
+        // Where it is: where most of it stands. The mean of all never got there while
+        // recruits kept setting out from home, and the search stood at one place.
+        const core = this.hardCore(army), mid = { x: core.x, z: core.z };
         const at = h.hunt, moved = at ? WarMath.hypot(mid.x - at.px, mid.z - at.pz) : 0;
-        if (at) { at.px = mid.x; at.pz = mid.z; at.still = moved < 1 ? at.still + 1 : 0; }
+        if (at) { at.px = mid.x; at.pz = mid.z; at.still = moved < 1 ? at.still + (ai._beats || 1) : 0; }
         if (!at || WarMath.hypot(mid.x - at.x, mid.z - at.z) < 20 || at.still > 5) {
             if (at && at.tile && at.still > 5) (ai._armyLegSkip = ai._armyLegSkip || {})[at.tile] = true;
             const leg = this.hardLook(ai, v, mid);
             if (!leg) return;
             h.hunt = { x: leg.x, z: leg.z, tile: leg.tile, px: mid.x, pz: mid.z, still: 0 };
         }
-        for (const u of army) this.hardMarch(u, h.hunt.x, h.hunt.z);
+        for (const u of army) this.hardMarch(ai, u, h.hunt.x, h.hunt.z, 'army');
+    },
+    // The soldier with most others around it: the middle of an army.
+    hardCore(army) {
+        let core = army[0], crowd = -1;
+        for (const u of army) { const n = army.filter(o => WarMath.hypot(o.x - u.x, o.z - u.z) <= 25).length; if (n > crowd) { crowd = n; core = u; } }
+        return core;
     },
     hardWalk(u, x, z) {
         this.game.clearRetaliation(u);
@@ -275,7 +294,7 @@ Object.assign(AIManager.prototype, {
             if (f.type !== 'farm' || g.farmFarmer(f)) continue;
             if (posted++ >= post) break;
             const w = this.hardSpare(ai, v, f);
-            if (!w) break;
+            if (!w || !this.mayOrder(ai, 'workers to farm')) break;
             this.hardRelease(w);
             f.assignedWorker = w; w.farmRef = f; w.task = 'farm_work';
             w.isMoving = true; w.targetX = f.x; w.targetZ = f.z;
@@ -309,18 +328,19 @@ Object.assign(AIManager.prototype, {
         };
         for (const w of idle) {
             const t = lack() || HARD_TYPES.filter(k => v.nodes[k].length).sort((a, b) => ai.resources[a] - ai.resources[b])[0];
-            if (!t) break;
+            if (!t || !this.mayOrder(ai, 'workers to ' + t)) break;
             this.sendWorkerToResource(w, this.hardNodeFor(v, w, t));
             at[t].push(w);
         }
-        for (let moves = 0; moves < 3; moves++) {
+        for (let moves = 0; moves < 3 * (ai._beats || 1); moves++) {
             const to = lack();
             if (!to) break;
-            let from = null, over = 0.9;
+            // One worker too many is not worth one of three commands.
+            let from = null, over = ai._hand ? 1.5 : 0.9;
             for (const t of HARD_TYPES) if (at[t].length - want[t] > over) { over = at[t].length - want[t]; from = t; }
             if (!from) break;
             const free = at[from].filter(w => !w.carryingResource);
-            if (!free.length) break;
+            if (!free.length || !this.mayOrder(ai, 'workers to ' + to)) break;
             const node = v.nodes[to][0].n;
             const w = free.sort((a, b) => WarMath.hypot(a.x - node.x, a.z - node.z) - WarMath.hypot(b.x - node.x, b.z - node.z))[0];
             this.sendWorkerToResource(w, this.hardNodeFor(v, w, to));
@@ -330,7 +350,7 @@ Object.assign(AIManager.prototype, {
         for (const t of HARD_TYPES) for (const w of at[t]) {
             if (w.carryingResource || w.isHarvesting || !v.nodes[t].length) continue;
             const cur = v.nodes[t].find(e => e.n === w.harvestTarget), best = v.nodes[t][0];
-            if (!cur || cur.d > best.d + 30) this.sendWorkerToResource(w, this.hardNodeFor(v, w, t));
+            if ((!cur || cur.d > best.d + 30) && this.mayOrder(ai, 'workers to ' + t)) this.sendWorkerToResource(w, this.hardNodeFor(v, w, t));
         }
     },
     // The node whose round trip is shortest, the walk to it counted once.
@@ -387,8 +407,7 @@ Object.assign(AIManager.prototype, {
         const spot = pos || this.hardPlace(ai, v, type);
         if (!spot) return false;
         if (type === 'tower' && this.game.towerSiteBlockedBy && this.game.towerSiteBlockedBy(ai.id, spot.x, spot.z)) return false;
-        this.startSite(ai, getBuildingDef(type), type, spot);
-        return true;
+        return !!this.startSite(ai, getBuildingDef(type), type, spot);
     },
 
     // ---- Spending ------------------------------------------------------------
@@ -404,7 +423,7 @@ Object.assign(AIManager.prototype, {
         const open = ai.currentResearch ? [] : this.availableTechs(ai);
         const research = (id, save) => {
             if (!open.includes(id) || ai.currentResearch) return;
-            if (ask(this.techCost(ai, techs[id]), save)) this.startResearch(ai, id, techs[id]);
+            if (ask(this.techCost(ai, techs[id]), save) && this.mayOrder(ai)) this.startResearch(ai, id, techs[id]);
         };
         const sites = type => v.stand.filter(b => b.type === type && b.underConstruction).length;
         const build = (type, save, most = 1) => {
@@ -415,6 +434,16 @@ Object.assign(AIManager.prototype, {
         const nw = v.workers.length, ns = v.soldiers.length;
         const training = v.done.filter(b => b.isProducing).length;
         let room = r.maxPopulation - r.population - training;
+
+        // With a model's three commands the hands run out before the store does, and the more
+        // so the rarer the turns are. As many gatherers, then, as those commands can spend
+        // for: everyone in real time, twenty with a minute between turns. And once the store
+        // holds the next age and several purchases more, another one brings nothing: the age,
+        // soldiers and places to train them come first.
+        const most = Math.min(P.workers, Math.max(14, Math.round(1200000 / (ai._turnMs || P.thinkMs)))), slow = most < P.workers;
+        const next = this.getNextAge(ai.age), age = (next && !ai.currentAgeUpgrade && AGE_COSTS[next]) || {};
+        const rich = !!ai._hand && r.food > 400 + (age.food || 0) && r.wood > 250 + (age.wood || 0);
+        const grown = n => nw >= Math.min(n, most) || rich;
 
         // No Town Center: nothing is delivered, so a new one before anything else.
         if (!v.tcs.length) {
@@ -431,42 +460,48 @@ Object.assign(AIManager.prototype, {
 
         const farms = v.count('farm'), staffed = v.workers.filter(w => w.farmRef).length;
         research('farm', true);
-        if (room > 0 && nw < P.workers) for (const tc of v.tcs) {
+        if (room > 0 && nw < most && !rich) for (const tc of v.tcs) {
             if (tc.isProducing || room <= 0) continue;
             if (!ask({ food: 50 }, nw < 20)) break;
-            this.trainUnit(ai, 'worker', tc); room--;
+            if (this.trainUnit(ai, 'worker', tc)) room--;
         }
-        if (farms < P.farms && farms <= staffed + 1 && farms < Math.max(nw * 0.3, Math.min(nw * 0.6, h.foodHands || 0))) build('farm', farms < 6, nw >= 12 ? 2 : 1);
+        if (!rich && !(slow && r.food > 1000 + (age.food || 0)) && farms < P.farms && farms <= staffed + 1 && farms < Math.max(nw * 0.3, Math.min(nw * 0.6, h.foodHands || 0))) build('farm', farms < 6, nw >= 12 ? 2 : 1);
         if (nw + ns >= 6) research('house', true);
         const beds = r.maxPopulation + 5 * sites('house');
         if (beds < MAX_POPULATION_CAP && beds - r.population - training <= 2 + Math.floor((nw + ns) / 8)) build('house', true, nw >= 20 ? 2 : 1);
-        for (const id of open) if (techs[id].bonus && techs[id].bonus.harvestRate && nw >= 9) research(id, nw >= 14);
-        if (nw >= P.militaryAt - 2) research('barracks', true);
-        if (nw >= P.militaryAt && !v.count('barracks')) build('barracks', true);
+        const saving = next && !ai.currentAgeUpgrade && grown(20) && !pressed;
+        const ageUp = () => {
+            // With rare turns nothing is put by for an age still far off: where stone or gold
+            // is hard to come by, no soldier was raised for half an hour.
+            if (!saving || ai.currentAgeUpgrade) return;
+            const near = !slow || HARD_TYPES.every(t => r[t] >= AGE_COSTS[next][t] * 0.5);
+            if (!ask(AGE_COSTS[next], near) || !this.mayOrder(ai)) return;
+            this.spend(ai, AGE_COSTS[next]);
+            ai.currentAgeUpgrade = { targetAge: next, progress: 0, duration: 30000 };
+        };
+        if (rich && bank.has(age)) ageUp();
+        for (const id of open) if (techs[id].bonus && techs[id].bonus.harvestRate && nw >= 9 && !rich) research(id, nw >= 14);
+        if (grown(P.militaryAt - 2)) research('barracks', true);
+        if (grown(P.militaryAt) && !v.count('barracks')) build('barracks', true);
         // A guard that grows with what there is to guard.
-        const guard = nw < P.militaryAt ? 0 : Math.min(P.attackAt, 3 + Math.floor((nw - P.militaryAt) * 0.5));
+        const guard = Math.max(rich ? 8 : 0, nw < P.militaryAt ? 0 : Math.min(P.attackAt, 3 + Math.floor((nw - P.militaryAt) * 0.5)));
         if (!pressed && ns < guard) room -= this.hardTrain(ai, v, bank, need, room, true, guard - ns);
 
         if (v.count('town_center') < HARD_RULES.townCenters && nw >= 14 && !sites('town_center') && !v.raid.length) {
             const p = this.hardOutpost(ai, v);
             if (p && ask(getBuildingDef('town_center').cost, v.count('town_center') < 3)) this.hardBuild(ai, v, 'town_center', p);
         }
-        const next = this.getNextAge(ai.age);
-        const saving = next && !ai.currentAgeUpgrade && nw >= 20 && ns >= guard && !pressed;
-        if (saving && ask(AGE_COSTS[next], true)) {
-            this.spend(ai, AGE_COSTS[next]);
-            ai.currentAgeUpgrade = { targetAge: next, progress: 0, duration: 30000 };
-        }
-        if (nw >= 16) {
+        if (!rich && ns >= guard) ageUp();
+        if (grown(16)) {
             for (const id of ['longbow', 'horseback', 'academy']) research(id, false);
             for (const type of ['academy', 'stable', 'archery_range']) if (!v.count(type)) build(type, false);
             const dull = new Set(['siege_engineering', 'track_reading', 'farsight', 'runestones', 'scouting', 'healing', 'speed']);
             for (const id of open) if (!dull.has(id)) research(id, false);
         }
-        if (v.count('tower') < P.towers && nw >= 16) build('tower', false);
+        if (v.count('tower') < P.towers && grown(16)) build('tower', false);
         if (!pressed && ns >= guard) room -= this.hardTrain(ai, v, bank, need, room, false);
         // Money left over after all of it: more places to train.
-        if (nw >= 20 && v.count('barracks') < 3 && bank.food > 500 && bank.wood > 400) build('barracks', false);
+        if (grown(20) && (v.count('barracks') < 3 && bank.food > 500 && bank.wood > 400 || slow && v.count('barracks') < 2)) build('barracks', false);
         if (ai.age === 'iron' && ns >= P.wonderArmy) this.maybeBuildWonder(ai);
 
         // What the gatherers aim at: the above less what is in hand, with a little of
@@ -492,22 +527,36 @@ Object.assign(AIManager.prototype, {
             if (n >= most) break;
             for (const t of HARD_TYPES) need[t] += (p.def.cost[t] || 0) * 3;
             if (room - n <= 0) continue;
-            if (!bank.want(p.def.cost, save && p.rank === 0)) continue;
-            this.trainUnit(ai, p.id, p.b); n++;
+            let id = p.id;
+            if (!bank.want(p.def.cost, save && p.rank === 0)) {
+                // The best one is out of reach: a plainer soldier of the same building, if
+                // one can be paid, stands here sooner than one still being saved for.
+                id = (p.b.trainOptions || []).slice().reverse().find(k => {
+                    const def = k !== p.id && getUnitDefFor(ai.civilization, k);
+                    return def && def.cost && HARD_FIGHTS.includes(def.type) && !unitTechMissing(ai, k) && bank.want(def.cost, false);
+                });
+                if (!id) continue;
+            }
+            if (this.trainUnit(ai, id, p.b)) n++;
         }
         return n;
     },
 
     // ---- The army ------------------------------------------------------------
-    hardOrder(u, target) {
+    // One target is one command. When the turn has no more of them, a soldier joins the
+    // attack already ordered rather than standing by.
+    hardOrder(ai, u, target) {
         if (u.isAttacking && u.attackTarget === target) return;
+        if (this.mayOrder(ai, 'attack ' + target.id)) { if (ai._hand) ai._hand.foe = target; }
+        else if (!(target = ai._hand.foe) || (u.isAttacking && u.attackTarget === target)) return;
         this.game.clearRetaliation(u);
         u.isAttacking = true; u.attackTarget = target; u.attackMove = { x: target.x, z: target.z };
         u.attackTimer = 0; u.isMoving = true; u.targetX = target.x; u.targetZ = target.z;
     },
     // March, fighting whatever comes near on the way.
-    hardMarch(u, x, z) {
+    hardMarch(ai, u, x, z, what) {
         if (u.isAttacking && (u.attackTarget || (u.attackMove && WarMath.hypot(u.attackMove.x - x, u.attackMove.z - z) < 1))) return;
+        if (!this.mayOrder(ai, what)) return;
         this.game.clearRetaliation(u);
         u.isAttacking = true; u.attackTarget = null; u.attackMove = { x, z };
         u.isMoving = true; u.targetX = x; u.targetZ = z;
@@ -524,9 +573,11 @@ Object.assign(AIManager.prototype, {
         const go = mode => { if (h.army !== mode) { h.army = mode; h.since = h.turn; } };
         const rally = { x: v.home.x + v.front.x * 24, z: v.home.z + v.front.z * 24 };
         const near = (u, p, d) => WarMath.hypot(u.x - p.x, u.z - p.z) <= d;
+        // Walking to the meeting place can wait: it gets a command only if one is left.
+        const gather = list => v.later.push(() => { for (const u of list) if (!near(u, rally, 14) && !(u.isAttacking && u.attackTarget)) this.hardMarch(ai, u, rally.x, rally.z, 'gather'); });
 
         // A rival's Wonder: everyone, now.
-        if (v.wonder) { go('strike'); army.forEach(u => this.hardOrder(u, v.wonder)); return; }
+        if (v.wonder) { go('strike'); army.forEach(u => this.hardOrder(ai, u, v.wonder)); return; }
 
         // A raid: those at home answer it together; the army abroad comes back only when
         // they are not enough.
@@ -537,7 +588,7 @@ Object.assign(AIManager.prototype, {
             const foe = this.hardNearest(v.home, v.raid);
             for (const u of answer) {
                 if (u.isAttacking && u.attackTarget && u.attackTarget.unitType && u.attackTarget.health > 0 && near(u, u.attackTarget, 20)) continue;
-                this.hardOrder(u, this.hardNearest(u, v.raid, 30) || foe);
+                this.hardOrder(ai, u, this.hardNearest(u, v.raid, 30) || foe);
             }
             if (recall) { go('home'); return; }
         }
@@ -549,7 +600,7 @@ Object.assign(AIManager.prototype, {
 
         if (h.army === 'home') {
             const hunting = !places.length && !v.raid.length && army.length >= Math.max(P.attackAt, h.mustered);
-            if (!v.raid.length && !hunting) for (const u of army) if (!near(u, rally, 14) && !(u.isAttacking && u.attackTarget)) this.hardMarch(u, rally.x, rally.z);
+            if (!v.raid.length && !hunting) gather(army);
             const enough = Math.max(P.attackAt, h.mustered);
             const full = ai.resources.population >= MAX_POPULATION_CAP - 3;
             if (v.raid.length || !(army.length >= enough || full)) return;
@@ -564,12 +615,10 @@ Object.assign(AIManager.prototype, {
         // Those trained since gather at home and follow in groups.
         const rest = army.filter(u => !ids.has(u.id));
         if (h.army === 'strike' && rest.length >= Math.max(5, Math.floor(P.attackAt / 3)) && !v.raid.length) { rest.forEach(u => ids.add(u.id)); h.force = [...ids]; force = army; }
-        else if (!v.raid.length) for (const u of rest) if (!near(u, rally, 14) && !(u.isAttacking && u.attackTarget)) this.hardMarch(u, rally.x, rally.z);
+        else if (!v.raid.length) gather(rest);
         if (!force.length) { go('home'); return; }
 
-        // The middle of the force: the soldier with most others around it.
-        let core = force[0], crowd = -1;
-        for (const u of force) { const n = force.filter(o => near(u, o, 25)).length; if (n > crowd) { crowd = n; core = u; } }
+        const core = this.hardCore(force);
         const mine = force.filter(u => near(u, core, HARD_RULES.local));
         const theirs = v.known.filter(e => near(e, core, HARD_RULES.local) && this.isFighter(e));
         const towers = v.known.filter(e => e.type === 'tower' && !e.underConstruction && near(e, core, 26));
@@ -581,7 +630,10 @@ Object.assign(AIManager.prototype, {
             h.mustered = Math.min(60, Math.max(P.attackAt, Math.ceil(force.length * 1.3)));
         }
         if (h.army === 'retreat') {
-            force.forEach(u => { if (!near(u, rally, 20)) this.hardWalk(u, rally.x, rally.z); });
+            force.forEach(u => {
+                if (near(u, rally, 20) || (u.isMoving && !u.isAttacking && u.targetX === rally.x && u.targetZ === rally.z)) return;
+                if (this.mayOrder(ai, 'retreat')) this.hardWalk(u, rally.x, rally.z);
+            });
             if (force.every(u => near(u, rally, 25)) || h.turn - h.since > 120) go('home');
             return;
         }
@@ -602,14 +654,18 @@ Object.assign(AIManager.prototype, {
         const spread = force.filter(u => near(u, core, 30)).length / force.length;
         const outside = site && WarMath.hypot(site.x - core.x, site.z - core.z) > 60;
         if (outside && !theirs.length && spread < 0.7) {
-            for (const u of force) if (near(u, core, 12)) { if (!u.attackTarget) this.hardWalk(u, u.x, u.z); } else this.hardMarch(u, core.x, core.z);
+            // One order to all of them: to where most of them are.
+            for (const u of force) {
+                if (!near(u, core, 12)) this.hardMarch(ai, u, core.x, core.z, 'close up');
+                else if (!u.attackTarget && (u.isMoving || u.isAttacking) && this.mayOrder(ai, 'close up')) this.hardWalk(u, u.x, u.z);
+            }
             return;
         }
         for (const u of force) {
             const t = u.attackTarget;
             if (u.isAttacking && t && t.health > 0 && this.isFighter(t) && near(u, t, 25)) continue;
             const target = this.hardNearest(u, theirs, 35) || this.hardNearest(u, people, prey) || site;
-            if (target) this.hardOrder(u, target);
+            if (target) this.hardOrder(ai, u, target);
         }
     }
 });

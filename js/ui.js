@@ -2859,7 +2859,7 @@ class UIManager {
         const ta = document.getElementById('arenaSharedPrompt');
         if (ta) { this._arenaConfig.prompt = ta.value; this.saveArenaConfig(); }
         const setup = [this.slotToSetupEntry({ civ: 'greek', control: m.id }),
-                       this.slotToSetupEntry({ civ: 'persian', control: 'ki' })];
+                       this.slotToSetupEntry({ civ: 'persian', control: 'ki', level: 'easy' })];   // a first match is one to learn on
         return this.game.startArenaFromSetup({ setup, difficulty: 'easy', turnBased: false, preset: 'quick-match' });
     }
 
@@ -6060,7 +6060,7 @@ class UIManager {
             const military = ai.units.filter(u => u.type !== 'worker').length;
             const alive = !this.game.isPlayerEliminated(ai);
 
-            let modelName = t('spec.rulebased');
+            let modelName = this.ruleBasedName(ai.profile, t('spec.rulebased'), ai.level);
             let thinking = false;
             let isLLM = false;
             let adviceCount = 0;
@@ -6409,7 +6409,7 @@ class UIManager {
         const civ = getCivilization(ai.civilization);
         const controller = (this.game.openAIAIManager && this.game.openAIAIManager.aiControllers)
             ? this.game.openAIAIManager.aiControllers.find(c => c.id === ai.id) : null;
-        const model = controller ? controller.model.name : t('spec.rulebased');
+        const model = controller ? controller.model.name : this.ruleBasedName(ai.profile, t('spec.rulebased'), ai.level);
         const esc = s => this.escapeHtml(s);
 
         // Completed researches — each chip carries the tech's own description as a
@@ -6844,7 +6844,7 @@ class UIManager {
                 ageName: ageNames[ai.age] || ai.age,
                 color: this.legibleColor(colorHex),
                 isLLM: !!controller,
-                model: controller ? controller.model.name : t('spec.rulebased'),
+                model: controller ? controller.model.name : this.ruleBasedName(ai.profile, t('spec.rulebased'), ai.level),
                 // Config snapshot for the results export (self-describing runs).
                 // Deliberately NO endpoint/keys — results files get shared.
                 modelConfig: controller ? {

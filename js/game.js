@@ -2976,6 +2976,9 @@ class Game {
     // the attacker's own type, so towers and drafted workers show up as themselves.
     recordBattleDamage(attacker, target, amount) {
         if (!attacker || !target || !(amount > 0) || attacker.owner == null) return;
+        // An easy rule-based seat keeps the peace until somebody strikes it (AIManager.atPeace).
+        const struck = this.aiManager && this.aiManager.aiPlayers.find(p => p.id === target.owner);
+        if (struck && struck.level === 'easy') struck._provoked = true;
         const b = this._battleAt(target.x, target.z, true);
         if (!b) return;
         const e = this._battleEntry(b, attacker.owner, attacker.type);

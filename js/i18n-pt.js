@@ -1185,7 +1185,7 @@ I18N['pt-BR'] = {
     "ar.level.normal": "Normal",
     "ar.level.classic": "Clássico",
     "ar.level.hard": "Difícil",
-    "ar.levelNote": "O quanto o bot joga bem, em qualquer estilo e em qualquer mapa. Todos os níveis seguem as mesmas regras, pagam os mesmos preços e só veem o que as próprias unidades veem. Clássico é o bot de antes dos níveis: pode ficar parado onde falta comida.",
+    "ar.levelNote": "O quanto o bot joga bem, em qualquer estilo e em qualquer mapa. Todos os níveis seguem as mesmas regras, pagam os mesmos preços e só veem o que as próprias unidades veem. Fácil, Normal e Difícil dão três comandos por turno, como um modelo: um turno por rodada em uma partida por turnos, um a cada dois segundos em tempo real. Clássico é o bot de antes dos níveis: seus comandos não têm limite, e ele pode ficar parado onde falta comida.",
     "ar.slotPrompt": "Prompt de sistema deste jogador",
     "ar.slotPromptReset": "↺ Voltar ao modelo de prompt",
     "ar.promptEditedTitle": "Este oponente usa um prompt de sistema personalizado (diferente do modelo de prompt compartilhado)",

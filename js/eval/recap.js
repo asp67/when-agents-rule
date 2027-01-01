@@ -189,7 +189,7 @@
     // The built-in opponent is recorded as "ki". A newcomer's first match is against it, and
     // the headline read "Winner · ki".
     const seatName = s => s.model === 'ki' && (!s.name || s.name === 'ki')
-        ? (typeof globalThis.t === 'function' ? globalThis.t('opp.ruleBased') : 'Rule-based AI') : s.name || s.model;
+        ? (typeof globalThis.botName === 'function' ? globalThis.botName(s) : 'Rule-based AI') : s.name || s.model;
 
     function match(ledger) {
         if (!ledger || !ledger.results) return null;

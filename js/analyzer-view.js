@@ -109,7 +109,7 @@
             const day = d => { try { return new Date(d).toLocaleDateString(getUiLang(), { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
             const rows = list.slice().sort((x, y) => (y.date || 0) - (x.date || 0)).map(m => {
                 const pace = m.turnBased ? t('an.turnBased') + (m.lockstepSliceMs ? ' · ' + t('lu.lockstep', { n: m.lockstepSliceMs / 1000 }) : '') : t('an.realTime');
-                const who = (m.players || []).slice().sort((x, y) => (x.seat || 0) - (y.seat || 0)).map(p => '<span>' + this.teamDotHtml(p.seat, 10) + esc(p.model === 'ki' && (!p.name || p.name === 'ki') ? t('opp.ruleBased') : p.name || p.model || p.civ) + (p.winner ? ' ' + HudIcons.mark('trophy') : '') + '</span>').join('');
+                const who = (m.players || []).slice().sort((x, y) => (x.seat || 0) - (y.seat || 0)).map(p => '<span>' + this.teamDotHtml(p.seat, 10) + esc(p.model === 'ki' && (!p.name || p.name === 'ki') ? botName(p) : p.name || p.model || p.civ) + (p.winner ? ' ' + HudIcons.mark('trophy') : '') + '</span>').join('');
                 return '<li><button type="button" class="an-match"' + (open && m.matchId === open ? ' aria-current="true"' : '') + ' onclick="game.ui.anPickMatch(' + this.jsArg(m.file) + ')"><span class="an-match-who">' + (who || esc(m.winner)) + '</span>'
                     + '<span class="an-match-meta">' + [m.date ? day(m.date) : '', m.duration, pace].filter(Boolean).map(esc).join(' · ') + '</span></button></li>';
             }).join('');

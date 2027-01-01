@@ -790,7 +790,7 @@ const I18N = {
         'ar.level.normal': 'Normal',
         'ar.level.classic': 'Classic',
         'ar.level.hard': 'Hard',
-        'ar.levelNote': 'How well the bot plays, in any style and on any map. Every level follows the same rules, pays the same prices and sees only what its own units see. Classic is the bot from before the levels: it can stand still where food is short.',
+        'ar.levelNote': 'How well the bot plays, in any style and on any map. Every level follows the same rules, pays the same prices and sees only what its own units see. Easy, Normal and Hard give three commands a turn, like a model: one turn per round in a turn-based match, one every two seconds in real time. Classic is the bot from before the levels: no limit on its commands, and it can stand still where food is short.',
         'ar.slotPrompt': 'System prompt for this player',
         'ar.slotPromptReset': '↺ Reset to template',
         'ar.promptEditedTitle': 'This opponent uses a custom system prompt (differs from the shared template)',
@@ -1611,7 +1611,7 @@ const I18N = {
         'ar.level.normal': 'Normal',
         'ar.level.classic': 'Klassisch',
         'ar.level.hard': 'Schwer',
-        'ar.levelNote': 'Wie gut der Bot spielt, in jedem Stil und auf jeder Karte. Jede Stufe folgt denselben Regeln, zahlt dieselben Preise und sieht nur, was ihre eigenen Einheiten sehen. Klassisch ist der Bot aus der Zeit vor den Stufen: Bei knapper Nahrung kann er stehen bleiben.',
+        'ar.levelNote': 'Wie gut der Bot spielt, in jedem Stil und auf jeder Karte. Jede Stufe folgt denselben Regeln, zahlt dieselben Preise und sieht nur, was ihre eigenen Einheiten sehen. Leicht, Normal und Schwer geben drei Befehle pro Zug wie ein Modell: in einem rundenbasierten Match einen Zug pro Runde, in Echtzeit alle zwei Sekunden einen. Klassisch ist der Bot aus der Zeit vor den Stufen: Seine Befehle sind nicht begrenzt, und bei knapper Nahrung kann er stehen bleiben.',
         'ar.slotPrompt': 'System-Prompt für diesen Spieler',
         'ar.slotPromptReset': '↺ Auf Vorlage zurücksetzen',
         'ar.promptEditedTitle': 'Dieser Gegner nutzt einen angepassten System-Prompt (weicht von der Vorlage ab)',
@@ -2429,7 +2429,7 @@ const I18N = {
         'ar.level.normal': 'Normal',
         'ar.level.classic': 'Clásico',
         'ar.level.hard': 'Difícil',
-        'ar.levelNote': 'Lo bien que juega el bot, con cualquier estilo y en cualquier mapa. Todos los niveles siguen las mismas reglas, pagan los mismos precios y solo ven lo que ven sus propias unidades. Clásico es el bot anterior a los niveles: puede quedarse parado donde falta comida.',
+        'ar.levelNote': 'Lo bien que juega el bot, con cualquier estilo y en cualquier mapa. Todos los niveles siguen las mismas reglas, pagan los mismos precios y solo ven lo que ven sus propias unidades. Fácil, Normal y Difícil dan tres órdenes por turno, como un modelo: un turno por ronda en una partida por turnos, uno cada dos segundos en tiempo real. Clásico es el bot anterior a los niveles: sus órdenes no tienen límite y puede quedarse parado donde falta comida.',
         'ar.slotPrompt': 'Prompt del sistema para este jugador',
         'ar.slotPromptReset': '↺ Restablecer a la plantilla',
         'ar.promptEditedTitle': 'Este oponente usa un system prompt personalizado (difiere de la plantilla)',
@@ -3249,7 +3249,7 @@ const I18N = {
         'ar.level.normal': '普通',
         'ar.level.classic': '经典',
         'ar.level.hard': '困难',
-        'ar.levelNote': '机器人的水平，可与任意风格和地图搭配。所有等级遵守相同规则、支付相同价格，且只能看到己方单位所见。经典是等级出现之前的机器人：在食物稀少的地图上可能停滞不前。',
+        'ar.levelNote': '机器人的水平，可与任意风格和地图搭配。所有等级遵守相同规则、支付相同价格，且只能看到己方单位所见。简单、普通和困难与模型一样，每回合下达三条命令：回合制对局中每轮一回合，实时对局中每两秒一回合。经典是等级出现之前的机器人：命令数量不受限制，在食物稀少的地图上可能停滞不前。',
         'ar.slotPrompt': '该玩家的系统提示词',
         'ar.slotPromptReset': '↺ 重置为模板',
         'ar.promptEditedTitle': '此对手使用自定义系统提示词（与模板不同）',
@@ -3675,6 +3675,12 @@ function tIn(lang, key, vars) {
     return s;
 }
 function t(key, vars) { return tIn(_uiLang, key, vars); }
+// A rule-based seat is recorded as "ki"; on screen it has a name, with its style when that is
+// not the standard one and its level when the file says which (none did before the levels).
+function botName(seat) {
+    const s = seat || {}, style = s.style || s.profile, part = k => (hasI18n('en', k) ? ' · ' + t(k) : '');
+    return t('opp.ruleBased') + (style && style !== 'standard' ? part('ar.style.' + style) : '') + (s.level ? part('ar.level.' + s.level) : '');
+}
 // True when a key actually exists for `lang` (not just the English fallback) — the
 // log uses this to decide whether it can localize an outcome or must show the raw
 // English string.

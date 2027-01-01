@@ -97,15 +97,20 @@ const AI_PROFILE_IDS = Object.keys(AI_PROFILES);
 // difficulty (DIFFICULTY_MODS): any level goes with any style. No level changes a rule,
 // a price, a unit or what a seat sees, and none is given a resource.
 //
+// Easy, normal and hard play with a model's hands (asp67, 1 January 2027): BOT_HAND
+// commands a turn, counted as a model's are. In a turn-based match their turn is the
+// round's, one each, with everybody else's; in real time it is thinkMs. Before, the brain
+// gave ten times the commands of a model and nothing limited it. Classic is not limited.
+//
 //   easy     the same brain with smaller numbers: slower to decide, a smaller economy
 //            and an army of armyMax at most (EASY_KNOBS over its style's row). Small
 //            numbers alone are not weaker where food is short: whoever wants less has
 //            its army sooner. It does not strike first: its
 //            army marches once the seat has been hit, for a rival's Wonder, or when
 //            calmMs of game time have passed in peace
-//   normal   what a new seat is offered: the same brain and the same row, but it looks for
-//            the food it lacks, has farms and a barracks before a seventh worker when food
-//            is short, and keeps its farms worked
+//   normal   what a new seat is offered: the same brain and the same row but for its pace
+//            (NORMAL_KNOBS), and it looks for the food it lacks, has farms and a barracks
+//            before a seventh worker when food is short, and keeps its farms worked
 //   classic  the brain as it was before levels: its style's row itself, the same object. A
 //            file without a level, a demoted model's seat and the campaign play it
 //   hard     its own turn (js/ai-hard.js), steered by its style's row and HARD_KNOBS
@@ -115,19 +120,27 @@ const EASY_KNOBS = Object.freeze({
     legion:   Object.freeze({ thinkMs: 6000, workers: 10, farms: 2, houses: 1, militaryAt: 10, attackAt: 3, armyMax: 3, calmMs: 3600000 }),
     raider:   Object.freeze({ thinkMs: 5000, workers: 9, farms: 1, houses: 1, militaryAt: 9, attackAt: 2, armyMax: 2, calmMs: 3000000 })
 });
-// The think clock is the style's own: hard decides better, not more often.
+// Two seconds at the normal speed of 2 between two turns in real time, a raider one: half
+// the classic pace, and the same for hard, which decides better, not more often.
+const NORMAL_KNOBS = Object.freeze({
+    standard: Object.freeze({ thinkMs: 4000 }), turtle: Object.freeze({ thinkMs: 4000 }),
+    legion:   Object.freeze({ thinkMs: 4000 }), raider: Object.freeze({ thinkMs: 2000 })
+});
 const HARD_KNOBS = Object.freeze({
-    standard: Object.freeze({ workers: 40, farms: 18, houses: 18, militaryAt: 12, attackAt: 18, wonderArmy: 30 }),
-    turtle:   Object.freeze({ workers: 46, farms: 20, houses: 18, militaryAt: 14, attackAt: 32, wonderArmy: 30, towers: 4 }),
-    legion:   Object.freeze({ workers: 40, farms: 18, houses: 18, militaryAt: 12, attackAt: 24, wonderArmy: 30 }),
-    raider:   Object.freeze({ workers: 32, farms: 15, houses: 18, militaryAt: 10, attackAt: 10, wonderArmy: 30, towers: 1 })
+    standard: Object.freeze({ thinkMs: 4000, workers: 40, farms: 18, houses: 18, militaryAt: 12, attackAt: 18, wonderArmy: 30 }),
+    turtle:   Object.freeze({ thinkMs: 4000, workers: 46, farms: 20, houses: 18, militaryAt: 14, attackAt: 32, wonderArmy: 30, towers: 4 }),
+    legion:   Object.freeze({ thinkMs: 4000, workers: 40, farms: 18, houses: 18, militaryAt: 12, attackAt: 24, wonderArmy: 30 }),
+    raider:   Object.freeze({ thinkMs: 2000, workers: 32, farms: 15, houses: 18, militaryAt: 10, attackAt: 10, wonderArmy: 30, towers: 1 })
 });
 const AI_LEVEL_IDS = Object.freeze(['easy', 'normal', 'hard', 'classic']);
 const AI_LEVEL_PROFILES = (() => {
     const over = knobs => Object.freeze(Object.fromEntries(AI_PROFILE_IDS.map(id =>
         [id, Object.freeze(Object.assign({}, AI_PROFILES[id], knobs[id]))])));
-    return Object.freeze({ easy: over(EASY_KNOBS), normal: AI_PROFILES, classic: AI_PROFILES, hard: over(HARD_KNOBS) });
+    return Object.freeze({ easy: over(EASY_KNOBS), normal: over(NORMAL_KNOBS), classic: AI_PROFILES, hard: over(HARD_KNOBS) });
 })();
+// The commands a limited seat may give in one turn: a model's
+// OpenAIAIManager.MAX_COMMANDS_PER_TURN (held together by tests/bot-hand.test.cjs).
+const BOT_HAND = 3;
 
 // What beats what: the combat multiplier's hard counters (Game.combatMultiplier).
 const COUNTER_OF = Object.freeze({ infantry: 'ranged', ranged: 'cavalry', cavalry: 'infantry' });
@@ -137,6 +150,7 @@ class AIManager {
         this.game = game;
         this.aiPlayers = [];
         this.openAIControlled = new Set();
+        this.rounds = false;   // a turn-based match is playing its rounds (setRounds)
     }
 
     static profileIds() { return AI_PROFILE_IDS.slice(); }
@@ -159,6 +173,7 @@ class AIManager {
     // could stand where a model had stood and never be played (b1263).
     resetSeats() {
         this.aiPlayers = [];
+        this.rounds = false;
         this.openAIControlled.clear();
     }
 
@@ -248,11 +263,56 @@ class AIManager {
         for (const ai of this.aiPlayers) {
             const every = this.profileOf(ai).thinkMs;
             ai.thinkTimer = (ai.thinkTimer || 0) + deltaTime;
+            if (this.rounds && AIManager.limited(ai)) continue;   // its turn is the round's (roundTurn)
             if (ai.thinkTimer < every) continue;
             ai.thinkTimer -= every;   // carry the remainder: cadence-proof
             if (!this.openAIControlled.has(ai.id)) this.runTurn(ai);
         }
     }
+
+    // ---- A turn as a model has it ---------------------------------------------
+    static limited(ai) { return !!ai && ai.level != null && ai.level !== 'classic'; }
+    // The seats whose turn a turn-based round asks for, in seat order.
+    limitedSeats() { return this.aiPlayers.filter(ai => AIManager.limited(ai) && !this.openAIControlled.has(ai.id)); }
+
+    // Are rounds being played? Told by OpenAIAIManager when they begin and when no model
+    // is left to play them with; then the limited seats go by their own clock again.
+    setRounds(on) {
+        this.rounds = !!on;
+        for (const ai of this.aiPlayers) if (AIManager.limited(ai)) ai.thinkTimer = 0;
+    }
+
+    // One limited seat's turn in a round, at the moment everybody's moves are played.
+    roundTurn(ai) {
+        const since = ai.thinkTimer || 0;
+        ai.thinkTimer = 0;
+        this.runTurn(ai, since);
+    }
+
+    // Opens the hand for a turn. `beats` is how many of the classic brain's thinks have
+    // passed since the last one: whatever it counts in thinks (how long a scout has been
+    // out, whether an army still gets closer) then takes the same time at every pace.
+    openHand(ai, since) {
+        if (!AIManager.limited(ai)) { ai._hand = null; ai._beats = 1; return; }
+        const beat = (AI_PROFILES[ai.profile] || AI_PROFILES.standard).thinkMs;
+        ai._hand = { given: [], upTo: BOT_HAND };
+        ai._beats = Math.max(1, Math.round(since / beat));
+        ai._turnMs = since;
+    }
+
+    // May this order still be given this turn? `what` names the command an order is part
+    // of: three workers sent to wood are one command, as one assign_workers is for a model,
+    // and so is an army sent to one target. Without a name it is a command of its own (a
+    // unit trained, a building begun). Asked only for an order that is then carried out.
+    mayOrder(ai, what = null) {
+        const h = ai._hand;
+        if (!h || (what && h.given.includes(what))) return true;
+        if (h.given.length >= h.upTo) return false;
+        h.given.push(what || 'one of ' + h.given.length);
+        return true;
+    }
+    // The next part of the turn may use this many more commands, at most what is left.
+    handFor(ai, n) { if (ai._hand) ai._hand.upTo = Math.min(BOT_HAND, ai._hand.given.length + n); }
 
     think() {
         this.aiPlayers.forEach(ai => {
@@ -308,9 +368,10 @@ class AIManager {
     }
 
     // ---- Per-turn priority brain ---------------------------------------------
-    runTurn(ai) {
+    runTurn(ai, since = this.profileOf(ai).thinkMs) {
+        this.openHand(ai, since);
         if (ai.level === 'hard') { this.runHardTurn(ai); return; }   // js/ai-hard.js
-        const P = this.profileOf(ai);
+        const P = this.profileOf(ai), hand = ai._hand;
         const r = ai.resources;
         const workers = ai.units.filter(u => u.type === 'worker');
         // Support units (priests) are medics, not fighters — commandArmy must not
@@ -319,9 +380,22 @@ class AIManager {
         const popFree = Math.max(0, r.maxPopulation - r.population);
         const enemyWonder = this.knownEnemyWonder(ai);
 
+        // With three commands a turn the order decides what is given at all: the army's
+        // orders, a scout for what it lacks and the workers' come first, one command each,
+        // and the rest buys. Unlimited, everything below is done every time.
+        const atWar = () => { if (!P.calmMs || enemyWonder || !this.atPeace(ai, P)) this.commandArmy(ai, military, enemyWonder); };
+        let looked = false;
+        if (hand) {
+            this.handFor(ai, 1); atWar();
+            looked = !this.findKnownResource(ai, ai.buildings[0] || { x: 0, z: 0 }, this.neededResourceType(ai));
+            if (looked) { this.handFor(ai, 1); this.exploreMap(ai); }
+            this.handFor(ai, 1);
+        }
+
         // Keep the workforce productive: free finished scouts, put idle workers on
         // the most-needed resource, and break single-resource starvation deadlocks.
         this.manageWorkers(ai);
+        this.handFor(ai, BOT_HAND);
 
         // 1) POPULATION: don't choke. Build a house when nearly capped (and below
         //    the hard cap), so workers/military can keep being trained.
@@ -363,9 +437,11 @@ class AIManager {
 
         // 8) TRAIN MILITARY once the economy is on its feet (or immediately if a
         //    rival Wonder must be answered).
-        const armyFull = P.armyMax && !enemyWonder && military.length >= P.armyMax;
-        if (popFree > 0 && !armyFull && (workers.length >= P.militaryAt || enemyWonder)) {
-            this.trainMilitary(ai);
+        // An army limit counts those in training too, or every building adds one to it.
+        const drilling = b => b.isProducing && b.type !== 'town_center' && (getUnitDefFor(ai.civilization, b.productionType) || {}).type !== 'support';
+        const wanted = P.armyMax && !enemyWonder ? P.armyMax - military.length - ai.buildings.filter(drilling).length : Infinity;
+        if (popFree > 0 && wanted > 0 && (workers.length >= P.militaryAt || enemyWonder)) {
+            this.trainMilitary(ai, wanted);
         }
 
         // 8) WONDER: in the Iron age with a real army and the resources, build it.
@@ -373,18 +449,18 @@ class AIManager {
 
         // 9) COMMAND THE ARMY: rush a rival Wonder, attack visible enemies, or push
         //    scouts/forces into the dark to find them.
-        if (!P.calmMs || enemyWonder || !this.atPeace(ai, P)) this.commandArmy(ai, military, enemyWonder);
+        if (!hand) atWar();
 
         // 10) Keep revealing the map (esp. when a needed resource isn't discovered).
-        this.exploreMap(ai);
+        if (!looked) this.exploreMap(ai);
     }
 
-    // Has nobody touched this seat yet, and is the match still young (calmMs)? Counted in
-    // the seat's own thinks, so it reads no clock.
+    // Has nobody touched this seat yet, and is the match still young (calmMs)? The game
+    // notes the first hit as it lands (Game.recordBattleDamage): asked of the living, a
+    // first blow that killed left no trace.
     atPeace(ai, P) {
-        ai._calmThinks = (ai._calmThinks || 0) + 1;
-        if (ai.units.some(u => u._lastDamageTime != null) || ai.buildings.some(b => b._lastDamageTime != null)) ai._provoked = true;
-        return !ai._provoked && ai._calmThinks * P.thinkMs < P.calmMs;
+        ai._calmMs = (ai._calmMs || 0) + (ai._turnMs || P.thinkMs);
+        return !ai._provoked && ai._calmMs < P.calmMs;
     }
 
     // ---- Workers / resources (fog-limited) -----------------------------------
@@ -435,7 +511,7 @@ class AIManager {
         //     forever (it's excluded from harvesting) and never works again.
         ai.units.forEach(w => {
             if (w.type !== 'worker' || w.task !== 'scouting') return;
-            w._scoutTicks = (w._scoutTicks || 0) + 1;
+            w._scoutTicks = (w._scoutTicks || 0) + (ai._beats || 1);
             if (!w.isMoving || w._scoutTicks > 6) { w.task = null; w._scoutTicks = 0; }
         });
         this.assignWorkersToHarvest(ai);
@@ -444,20 +520,22 @@ class AIManager {
     }
 
     // A farm feeds only while someone works it, and its builder may have gone back to its
-    // node: one free farm per think gets the nearest worker with empty hands.
+    // node: every free farm gets the nearest worker with empty hands. One command, as a
+    // model's assign_workers to "farm" is.
     staffFarm(ai) {
-        const farm = ai.buildings.find(b => b.type === 'farm' && !b.underConstruction && b.health > 0 && !this.game.farmFarmer(b));
-        if (!farm) return;
-        let hand = null, near = Infinity;
-        for (const u of ai.units) {
-            if (u.type !== 'worker' || u.farmRef || u.isBuilding || u.carryingResource || u.task === 'building') continue;
-            const d = WarMath.hypot(u.x - farm.x, u.z - farm.z);
-            if (d < near) { near = d; hand = u; }
+        for (const farm of ai.buildings) {
+            if (farm.type !== 'farm' || farm.underConstruction || !(farm.health > 0) || this.game.farmFarmer(farm)) continue;
+            let hand = null, near = Infinity;
+            for (const u of ai.units) {
+                if (u.type !== 'worker' || u.farmRef || u.isBuilding || u.carryingResource || u.task === 'building') continue;
+                const d = WarMath.hypot(u.x - farm.x, u.z - farm.z);
+                if (d < near) { near = d; hand = u; }
+            }
+            if (!hand || !this.mayOrder(ai, 'workers to farm')) return;
+            hand.isHarvesting = false; hand.harvestTarget = null; hand.harvestAmount = 0;
+            farm.assignedWorker = hand; hand.farmRef = farm; hand.task = 'farm_work';
+            hand.isMoving = true; hand.targetX = farm.x; hand.targetZ = farm.z;
         }
-        if (!hand) return;
-        hand.isHarvesting = false; hand.harvestTarget = null; hand.harvestAmount = 0;
-        farm.assignedWorker = hand; hand.farmRef = farm; hand.task = 'farm_work';
-        hand.isMoving = true; hand.targetX = farm.x; hand.targetZ = farm.z;
     }
 
     assignWorkersToHarvest(ai) {
@@ -471,14 +549,15 @@ class AIManager {
             // node. If nothing is discovered yet, the worker waits — exploreMap will
             // scout to reveal resources (fair: the models face the same fog).
             const target = this.findKnownResource(ai, worker, wantType) || this.findKnownResource(ai, worker, null);
-            if (!target) return;
+            if (!target || !this.mayOrder(ai, 'workers to ' + target.type)) return;
             this.sendWorkerToResource(worker, target);
         });
     }
 
     // Deadlock breaker: if we're critically short of a resource that has a known
     // node but too few (or no) workers on it, pull ONE worker off a well-stocked
-    // resource and send it there. One move per think keeps it stable, never thrashy.
+    // resource and send it there. One move per think keeps it stable, never thrashy; a seat
+    // with fewer turns moves as many as it is short of, in one command.
     // This is what stops a base from starving on food (and so being unable to train,
     // research or build) while every worker mines a huge wood/stone node.
     rebalanceWorkers(ai) {
@@ -513,13 +592,18 @@ class AIManager {
             }
             if (!donorType) continue;
             // Prefer a donor not currently hauling goods (don't waste a trip).
-            const pool = byType[donorType];
-            const donor = pool.find(w => !w.carryingResource) || pool[pool.length - 1];
-            if (!donor) continue;
-            const node = this.findKnownResource(ai, donor, t);
-            if (!node) continue;
-            this.sendWorkerToResource(donor, node);
-            return; // one reassignment per think
+            const pool = byType[donorType], keep = ai.level === 'normal' ? 1 : minWhenShort[donorType];
+            const most = ai._hand ? Math.min(ai._beats, minWhenShort[t] - byType[t].length, pool.length - keep) : 1;
+            let moved = 0;
+            while (moved < most) {
+                const donor = pool.find(w => !w.carryingResource) || pool[pool.length - 1];
+                const node = donor && this.findKnownResource(ai, donor, t);
+                if (!node || !this.mayOrder(ai, 'workers to ' + t)) break;
+                this.sendWorkerToResource(donor, node);
+                pool.splice(pool.indexOf(donor), 1);
+                moved++;
+            }
+            if (moved) return; // one reassignment per think
         }
     }
 
@@ -530,7 +614,7 @@ class AIManager {
         const want = this.neededResourceType(ai);
         const haveWanted = !!this.findKnownResource(ai, ai.buildings[0] || { x: 0, z: 0 }, want);
         const interval = haveWanted ? 8 : 2; // scout urgently if we can't find what we need
-        ai._exploreTimer = (ai._exploreTimer || 0) + 1;
+        ai._exploreTimer = (ai._exploreTimer || 0) + (ai._beats || 1);
         if (ai._exploreTimer < interval) return;
 
         const idleMilitary = ai.units.find(u => u.type !== 'worker' && u.unitType !== 'support' &&
@@ -538,14 +622,15 @@ class AIManager {
         const idleWorker = ai.units.find(u => u.type === 'worker' &&
             !u.isMoving && !u.isHarvesting && !u.carryingResource && !u.isBuilding &&
             !u.farmRef && u.task !== 'building' && u.task !== 'farm_work');
-        let scout = idleMilitary || idleWorker;
+        let scout = idleMilitary || idleWorker, borrowed = false;
         // Normal does not wait for an idle hand when the resource it lacks is nowhere in
         // sight: one worker leaves its node to look, one at a time.
         if (!scout && !haveWanted && ai.level === 'normal' && !ai.units.some(u => u.task === 'scouting')) {
             scout = ai.units.find(u => u.type === 'worker' && u.task === 'harvesting' && !u.carryingResource && !u.isBuilding && !u.farmRef);
-            if (scout) { scout.isHarvesting = false; scout.harvestTarget = null; scout.harvestAmount = 0; }
+            borrowed = !!scout;
         }
-        if (!scout) return;
+        if (!scout || !this.mayOrder(ai)) return;
+        if (borrowed) { scout.isHarvesting = false; scout.harvestTarget = null; scout.harvestAmount = 0; }
 
         ai._exploreTimer = 0;
         const half = (this.game.terrain ? this.game.terrain.size : 800) / 2 - 40;
@@ -627,7 +712,7 @@ class AIManager {
         for (const id of available) {
             // Normal buys no improvement before its barracks: the wood is for that.
             if (ai.level === 'normal' && !techs[id].unlocks && !ai.buildings.some(b => b.type === 'barracks')) continue;
-            if (!this.canAfford(ai, this.techCost(ai, techs[id]))) continue;
+            if (!this.canAfford(ai, this.techCost(ai, techs[id])) || !this.mayOrder(ai)) continue;
             this.startResearch(ai, id, techs[id]);
             return; // one research at a time
         }
@@ -642,7 +727,7 @@ class AIManager {
         if (workerCount < 6) return;
         // Shared cost table (civilizations.js) — identical for every player type.
         const cost = AGE_COSTS[next];
-        if (!cost || !this.canAfford(ai, cost)) return;
+        if (!cost || !this.canAfford(ai, cost) || !this.mayOrder(ai)) return;
         this.spend(ai, cost);
         ai.currentAgeUpgrade = { targetAge: next, progress: 0, duration: 30000 };
     }
@@ -703,7 +788,7 @@ class AIManager {
         return ['food', 'wood', 'stone', 'gold'].every(k => r[k] - (cost[k] || 0) >= (age[k] || 0));
     }
 
-    trainMilitary(ai) {
+    trainMilitary(ai, most = Infinity) {
         const P = this.profileOf(ai);
         let trainers = ai.buildings.filter(b => b.canTrain && b.type !== 'town_center' &&
             !b.underConstruction && !b.isProducing);
@@ -716,13 +801,13 @@ class AIManager {
             if (fit && fit.length) trainers = fit;
         }
         trainers.forEach(building => {
-            const unitType = this.getUnitToTrain(ai, building);
+            const unitType = most > 0 && this.getUnitToTrain(ai, building);
             if (!unitType) return;
             if (P.reserve) {
                 const def = getUnitDefFor(ai.civilization, unitType);
                 if (def && def.cost && !this.spareFor(ai, def.cost)) return;
             }
-            this.trainUnit(ai, unitType, building);
+            if (this.trainUnit(ai, unitType, building)) most--;
         });
     }
 
@@ -832,6 +917,7 @@ class AIManager {
         }
 
         if (target) {
+            if (military.some(u => !(u.isAttacking && u.attackTarget === target)) && !this.mayOrder(ai, 'army')) return;
             military.forEach(unit => {
                 // Already on it: leave the unit alone. Re-issuing the same order every
                 // 2 s think reset attackTimer mid-swing and re-aimed units already in
@@ -876,7 +962,7 @@ class AIManager {
                 ai._armyScoutBest = left;
                 ai._armyScoutTicks = 0;
             } else {
-                ai._armyScoutTicks = (ai._armyScoutTicks || 0) + 1;
+                ai._armyScoutTicks = (ai._armyScoutTicks || 0) + (ai._beats || 1);
             }
             const arrived = ai._armyScoutTarget && left < 25;
             const stuck = ai._armyScoutTicks > 6;
@@ -918,6 +1004,7 @@ class AIManager {
                 // Mid-leg, leave units that are already marching alone (no per-think
                 // reset); only (re)issue the order on a new leg or to idle stragglers.
                 if (!newLeg && unit.isMoving) return;
+                if (!this.mayOrder(ai, 'army')) return;
                 this.game.clearRetaliation(unit);
                 unit.isAttacking = true;
                 unit.attackTarget = null;
@@ -964,7 +1051,7 @@ class AIManager {
         if (!tc) return;
         // Find a clear spot BEFORE spending (no leak on failure).
         const pos = this.findBuildPosition(ai, tc, wonderDef.id, true);
-        if (!pos) return;
+        if (!pos || !this.mayOrder(ai)) return;
         this.spend(ai, wonderDef.cost);
         const wonder = createBuilding(wonderDef.id, pos.x, pos.z, ai.id, ai.civilization, { underConstruction: true, age: ai.age });
         ai.buildings.push(wonder);
@@ -1048,8 +1135,10 @@ class AIManager {
         this.startSite(ai, def, buildingType, pos);
     }
 
-    // Pay for a site at a spot already found clear, and send a builder.
+    // Pay for a site at a spot already found clear, and send a builder. Null when the
+    // turn's commands are spent: nothing is paid then.
     startSite(ai, def, buildingType, pos) {
+        if (!this.mayOrder(ai)) return null;
         this.spend(ai, def.cost);
         const building = createBuilding(buildingType, pos.x, pos.z, ai.id, ai.civilization, { underConstruction: true, age: ai.age });
         ai.buildings.push(building);
@@ -1066,13 +1155,14 @@ class AIManager {
         // Respect the population cap (build houses to raise it; never overflow): the
         // living and those already in training, as for every seat (b1266).
         if (Game.populationFull(ai)) return;
-        if (!this.canAfford(ai, unitDef.cost)) return;
+        if (!this.canAfford(ai, unitDef.cost) || !this.mayOrder(ai)) return;
 
         this.spend(ai, unitDef.cost);
         building.isProducing = true;
         building.productionDuration = 5000;
         building.productionProgress = 0;
         building.productionType = unitType;
+        return true;
     }
 
     // ---- Small helpers -------------------------------------------------------

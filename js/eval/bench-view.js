@@ -9,7 +9,7 @@
     const DIMS = WarEval.SCORED;
     const TREND_SEC = 600;
     // The built-in opponent is recorded as "ki"; on screen it has a name.
-    const seatName = s => s.model === 'ki' && (!s.name || s.name === 'ki') ? t('opp.ruleBased') : s.name || s.model || s.id;
+    const seatName = s => s.model === 'ki' && (!s.name || s.name === 'ki') ? botName(s) : s.name || s.model || s.id;
     const clock = sec => sec == null ? '–' : Math.floor(sec / 60) + ':' + String(Math.floor(sec) % 60).padStart(2, '0');
     const share = v => v == null ? '–' : (v * 100).toFixed(v > 0.9995 || v < 0.0005 ? 0 : 1) + ' %';
     const clamp100 = v => Math.max(0, Math.min(100, v));
