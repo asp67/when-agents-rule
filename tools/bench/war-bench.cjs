@@ -146,10 +146,13 @@ async function main() {
         const env = await policy({ round: 1, state, episode: ep });
         const ms = Date.now() - t, x = wire[0] || {};
         let usage = null, calls = 0, finish = null;
-        try { const j = JSON.parse(x.response); usage = j.usage; finish = j.choices && j.choices[0].finish_reason; calls = ((j.choices && j.choices[0].message.tool_calls) || []).length; } catch (e) {}
+        try {   // through the seat's own reader, whatever protocol it speaks
+            const j = JSON.parse(x.response), M = ep.mgr.constructor, who = cfg.provider || 'openai', n = M.normalizeResponse(who, j);
+            usage = M.extractUsage(who, j); finish = n.finish_reason; calls = (n.tool_calls || []).length;
+        } catch (e) {}
         console.log(JSON.stringify({ seat: cfg.name, scenario: s.id, status: x.status, ms, finish, toolCalls: calls,
             commands: env && env.commands ? env.commands.map(c => c.action) : null,
-            promptTokens: usage && usage.prompt_tokens, completionTokens: usage && usage.completion_tokens,
+            promptTokens: usage && usage.prompt, completionTokens: usage && usage.completion,
             lastResult: ep.subjectController.lastActionResult ? String(ep.subjectController.lastActionResult).slice(0, 160) : null }));
     } else if (cmd === 'verify') {
         const v = await B.verify(B.readLines(bundleArg(a)), { foreignCode: !!a['foreign-code'] });

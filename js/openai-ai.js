@@ -284,6 +284,12 @@ class OpenAIAIManager {
                 name: t.function.name, description: t.function.description,
                 parameters: t.function.parameters })) }];
         }
+        // Flat, and strict said out loud: left out, OpenAI rewrites a schema that fits into its
+        // strict form, and this seat would be offered other tools than its opponents.
+        if (provider === 'responses') {
+            return T.map(t => ({ type: 'function', name: t.function.name, description: t.function.description,
+                                 parameters: t.function.parameters, strict: false }));
+        }
         return T;   // openai-compatible and Ollama
     }
 
@@ -307,6 +313,12 @@ class OpenAIAIManager {
                 const out = parts.filter(p => p && p.functionCall)
                     .map(p => ({ type: 'function',
                                  function: { name: p.functionCall.name, arguments: p.functionCall.args } }));
+                return out.length ? out : null;
+            }
+            if (provider === 'responses') {
+                const out = (data.output || []).filter(i => i && i.type === 'function_call')
+                    .map(i => ({ id: i.call_id, type: 'function',
+                                 function: { name: i.name, arguments: i.arguments } }));
                 return out.length ? out : null;
             }
         } catch (e) { /* a recording or parsing fault must never cost the turn */ }
@@ -1730,6 +1742,15 @@ class OpenAIAIManager {
         if (/:11434(\/|$)/.test(e) || e.includes('/api/chat') || e.includes('ollama')) return 'ollama';
         return 'openai';
     }
+    // OpenAI's own API is spoken to in its newer protocol, /v1/responses (b1586). On Chat
+    // Completions it refuses GPT-6.3 Astra the tools together with a thinking level, and a
+    // seat set to high would have played without it. Its address decides, not the model:
+    // every current OpenAI model takes both. The gateways and servers that speak
+    // "OpenAI-compatible" mean Chat Completions by it, and keep getting that.
+    static speaksResponses(provider, endpoint) {
+        // Read off the text: the bench plays seats where there is no URL to parse it with.
+        return provider === 'openai' && /^https?:\/\/([a-z0-9-]+\.)*api\.openai\.com(:\d+)?(\/|$)/i.test(String(endpoint || '').trim());
+    }
     static resolveProvider(model) {
         const p = (model && model.provider) || 'auto';
         return p === 'auto' ? OpenAIAIManager.detectProvider((model && model.endpoint) || '') : p;
@@ -1759,6 +1780,7 @@ class OpenAIAIManager {
     // ignored rather than sent as nonsense.
     //
     //   openai     reasoning_effort: minimal | low | medium | high
+    //              reasoning: { effort } at OpenAI itself (speaksResponses)
     //   anthropic  output_config: { effort }, or thinking: { type: 'enabled', budget_tokens: N }
     //              for Claude 4.5 and older
     //   google     generationConfig.thinkingConfig: { thinkingBudget: N }  (0 off, -1 auto)
@@ -1790,7 +1812,8 @@ class OpenAIAIManager {
             // and gates thinking on chat_template_kwargs.enable_thinking. "openai-
             // compatible" is a wire format, not a single vendor, so the control offers
             // both and the value picks which one is sent.
-            if (OpenAIAIManager.REASONING_EFFORTS.includes(s)) return { kind: 'effort', value: s };
+            if (OpenAIAIManager.REASONING_EFFORTS.includes(s)
+                || (send === 'openai' && OpenAIAIManager.ASTRA_EFFORTS.includes(s))) return { kind: 'effort', value: s };
             if (s === 'on' || s === 'true') return { kind: 'enableThinking', value: true };
             if (s === 'off' || s === 'false') return { kind: 'enableThinking', value: false };
             return null;
@@ -2008,7 +2031,9 @@ class OpenAIAIManager {
                 return found('Unsloth Studio', 'unsloth', st.supports_reasoning ? st.reasoning_effort_levels : [], sw, sw && !st.reasoning_always_on);
             }
             if (/(^|\.)api\.openai\.com$/i.test(new URL(endpoint).hostname))
-                return found('OpenAI', 'openai', OpenAIAIManager.REASONING_EFFORTS, false, false);
+                return /^gpt-6(\.\d+)?-astra/i.test(id)
+                    ? found('OpenAI', 'openai', OpenAIAIManager.ASTRA_EFFORTS, false, false, 'medium')
+                    : found('OpenAI', 'openai', OpenAIAIManager.REASONING_EFFORTS, false, false);
         } catch (e) { /* asking is optional; not knowing is the old behaviour */ }
         return none;
     }
@@ -2209,6 +2234,9 @@ class OpenAIAIManager {
     }
 
     static get REASONING_EFFORTS() { return ['minimal', 'low', 'medium', 'high']; }
+    // GPT-6 Astra has no "minimal" and two levels above high, per
+    // developers.openai.com/api/docs/models/gpt-6.3-astra, read 31 Dec 2026 (b1586).
+    static get ASTRA_EFFORTS() { return ['low', 'medium', 'high', 'xhigh', 'max']; }
 
     // How many plan steps a model may keep. Stated in the prompt AND enforced on the
     // way in from this one place, because a cap advertised as one number and applied as
@@ -2271,7 +2299,7 @@ class OpenAIAIManager {
     // more of those than it can chase. But these carry the conversation itself and the
     // routing, and overwriting one does not customise the request, it breaks it.
     static get EXTRA_BODY_PROTECTED() {
-        return ['messages', 'contents', 'model', 'system', 'systemInstruction', 'stream'];
+        return ['messages', 'contents', 'input', 'model', 'system', 'systemInstruction', 'instructions', 'stream'];
     }
 
     // Merge a user-supplied object into a built body. Shallow at the top level, one level
@@ -2376,6 +2404,11 @@ class OpenAIAIManager {
         if (!opts.useMaxCompletionTokens && /max_completion_tokens/i.test(e)) {
             add.useMaxCompletionTokens = true;
         }
+        // The readable summary of the thinking is for the transcript alone, and OpenAI gives it
+        // only to a verified organization (b1586). Without it the model thinks just as long.
+        if (!opts.omitReasoningSummary && /reasoning[ ._]summar/i.test(e)) {
+            add.omitReasoningSummary = true;
+        }
         // Only when the complaint is ABOUT temperature — "unsupported value", "does not
         // support", "only the default (1)". A 400 that merely mentions the word while
         // objecting to something else must not silently drop a setting the user chose.
@@ -2469,8 +2502,9 @@ class OpenAIAIManager {
         // Only ever add a key we actually have a value for.
         const put = (obj, key, val) => { if (val !== undefined && !Number.isNaN(val)) obj[key] = val; return obj; };
         // A caller without the library's page (tools/eval) names no form: Claude's is read off the model.
+        const responses = OpenAIAIManager.speaksResponses(provider, endpoint);
         const send = opts.thinkingSend || (provider === 'anthropic'
-            ? (OpenAIAIManager.thinkingByProtocol({ provider, endpoint, model: modelId }) || {}).send : null);
+            ? (OpenAIAIManager.thinkingByProtocol({ provider, endpoint, model: modelId }) || {}).send : responses ? 'openai' : null);
         const reasoning = opts.omitReasoning ? null : OpenAIAIManager.reasoningFor(provider, opts.reasoning, send);
         // Anthropic forbids temperature, top_p and top_k while extended thinking is on.
         // Suppressed here rather than left to 400, and the library says so on the card so
@@ -2577,15 +2611,15 @@ class OpenAIAIManager {
         // openai-compatible (default). This is the path that reaches llama.cpp, vLLM,
         // SGLang, LM Studio, OpenRouter and everything behind it — which is to say very
         // nearly everything — so it is the one that gets the protocol properly.
-        const body = {
-            model,
-            messages: [{ role: 'system', content: systemPrompt },
-                       ...OpenAIAIManager.toolTurnsForOpenAI(turns)]
-        };
+        // store: OpenAI keeps every exchange for 30 days unless told not to.
+        const body = responses
+            ? { model, instructions: systemPrompt, input: OpenAIAIManager.toolTurnsForResponses(turns), store: false }
+            : { model, messages: [{ role: 'system', content: systemPrompt },
+                                  ...OpenAIAIManager.toolTurnsForOpenAI(turns)] };
         // Reasoning models on the real OpenAI API rename the reply cap and refuse any
         // temperature but the default. Both flags are set by adaptToApiError after the
         // endpoint has said so itself, never guessed from the model name.
-        body[opts.useMaxCompletionTokens ? 'max_completion_tokens' : 'max_tokens'] = maxTokens;
+        body[responses ? 'max_output_tokens' : opts.useMaxCompletionTokens ? 'max_completion_tokens' : 'max_tokens'] = maxTokens;
         if (!opts.omitTemperature) put(body, 'temperature', temperature);
         if (!opts.omitTopP) put(body, 'top_p', topP);
         // "openai-compatible" is not only OpenAI. vLLM, Groq, LM Studio, LiteLLM and
@@ -2606,10 +2640,18 @@ class OpenAIAIManager {
         // work them is a finding, and hiding the contract would hide the finding. The
         // parse side decides what to do when nothing comes back.
         if (!opts.omitTools) {
-            body.tools = OpenAIAIManager.TOOLS;
+            body.tools = responses ? OpenAIAIManager.toolsFor('responses') : OpenAIAIManager.TOOLS;
             body.tool_choice = 'auto';
+        } else if (responses && (turns || []).some(t => t.toolCalls && t.toolCalls.length)) {
+            // The questions after a match follow a history of calls: as for Claude, the tools
+            // stay and their use is switched off.
+            body.tools = OpenAIAIManager.toolsFor('responses');
+            body.tool_choice = 'none';
         }
-        if (reasoning && reasoning.kind === 'effort') body.reasoning_effort = reasoning.value;
+        if (reasoning && reasoning.kind === 'effort') {
+            if (responses) body.reasoning = Object.assign({ effort: reasoning.value }, opts.omitReasoningSummary ? {} : { summary: 'auto' });
+            else body.reasoning_effort = reasoning.value;
+        }
         if (reasoning && reasoning.kind === 'patch') Object.assign(body, reasoning.patch);
         if (reasoning && reasoning.kind === 'kwargs') body.chat_template_kwargs = Object.assign({}, body.chat_template_kwargs, reasoning.patch);
         // Qwen and friends. Merged rather than assigned: a raw extra body may also carry
@@ -2624,7 +2666,7 @@ class OpenAIAIManager {
         // Ollama hosts — real OpenAI (and stricter gateways) reject unknown params.
         if (OpenAIAIManager.detectProvider(endpoint) === 'ollama') body.keep_alive = -1;
         return {
-            url: OpenAIAIManager.stripSlash(endpoint) + '/chat/completions',
+            url: OpenAIAIManager.stripSlash(endpoint) + (responses ? '/responses' : '/chat/completions'),
             body
         };
     }
@@ -2665,6 +2707,16 @@ class OpenAIAIManager {
             return { content: parts.map(p => p.text || '').join(''), reasoning: null,
                      tool_calls: OpenAIAIManager.toolCallsFrom('google', data),
                      finish_reason: cand && cand.finishReason };
+        }
+        // OpenAI's Responses (b1586): a list of items instead of one message, told by its shape.
+        if (!data.choices && Array.isArray(data.output)) {
+            const texts = (type, field) => data.output.filter(i => i && i.type === type)
+                .flatMap(i => i[field] || []).map(p => p.text || p.refusal || '').filter(Boolean).join('\n');
+            const calls = OpenAIAIManager.toolCallsFrom('responses', data);
+            const why = data.incomplete_details && data.incomplete_details.reason;
+            return { content: texts('message', 'content'), reasoning: texts('reasoning', 'summary'), tool_calls: calls,
+                     finish_reason: data.status !== 'incomplete' ? (calls ? 'tool_calls' : 'stop')
+                         : why === 'max_output_tokens' ? 'length' : why || 'incomplete' };
         }
         const message = (data.choices && data.choices[0] && data.choices[0].message) || {};
         // Two spellings, and only one of them was read. OpenRouter and some gateways
@@ -2729,10 +2781,13 @@ class OpenAIAIManager {
                 return null;
             }
             if (provider === 'google' && data.usageMetadata) {
-                return { prompt: data.usageMetadata.promptTokenCount || 0, completion: data.usageMetadata.candidatesTokenCount || 0 };
+                // Gemini counts its thinking beside the answer, everybody else within it (b1587).
+                const u = data.usageMetadata;
+                return { prompt: u.promptTokenCount || 0, completion: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) };
             }
             if (data.usage) { // openai-compatible
-                return { prompt: data.usage.prompt_tokens || 0, completion: data.usage.completion_tokens || 0 };
+                const u = data.usage;   // the second names are the Responses protocol's
+                return { prompt: u.prompt_tokens || u.input_tokens || 0, completion: u.completion_tokens || u.output_tokens || 0 };
             }
         } catch (e) {}
         return null;
@@ -2852,12 +2907,13 @@ class OpenAIAIManager {
         const bareTurns = [{ role: 'user', content: 'Tool check, not a game. This endpoint takes no tool calls: reply with one raw JSON object, ' + json }];
         const bareSystem = 'This is a check, not a game. Answer with one raw JSON object.';
         const started = Date.now();
+        const names = {};   // what this endpoint wants said differently, learned from its refusal
         const send = async (sys, tns, omitTools) => {
             const headers = await OpenAIAIManager.buildAuthHeaders(conn.auth, provider, conn.endpoint);
             const req = OpenAIAIManager.buildChatRequest(provider, conn.endpoint, conn.model || 'default', sys, tns,
                 { temperature: conn.temperature, topP: conn.topP, topK: conn.topK, minP: conn.minP,
                   reasoning: conn.reasoning, thinkingSend: conn.thinkingSend, extraBody: conn.extraBody, maxTokens: conn.maxTokens, numCtx: conn.contextSize,
-                  omitTools });
+                  ...names, omitTools });
             const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeoutMs);
             try {
                 const r = await fetch(req.url, { method: 'POST', headers, mode: 'cors', body: JSON.stringify(req.body), signal: ctrl.signal });
@@ -2867,10 +2923,19 @@ class OpenAIAIManager {
         let res, text, noTools = false;
         try {
             ({ res, text } = await send(system, turns, false));
-            const fix = !res.ok && soft ? OpenAIAIManager.adaptToApiError({}, text, conn) : null;
-            if (fix && fix.omitTools) {
-                noTools = true;
-                ({ res, text } = await send(bareSystem, bareTurns, true));
+            // As a match does on its first turn (b1586): some endpoints call the reply cap
+            // max_completion_tokens, and some give no summary of the thinking. The check stayed
+            // red for them, with the arena waiting for its green dot. Only what leaves the play
+            // alone is learned here. A setting the endpoint refuses outright, the thinking level
+            // above all, stays an error in the server's words: a green check must not hide that
+            // a seat plays without it.
+            for (let i = 0; i < 2 && !res.ok; i++) {
+                const fix = OpenAIAIManager.adaptToApiError(names, text, conn) || {};
+                if (fix.useMaxCompletionTokens) names.useMaxCompletionTokens = true;
+                else if (fix.omitReasoningSummary) names.omitReasoningSummary = true;
+                else if (soft && fix.omitTools && !noTools) noTools = true;
+                else break;
+                ({ res, text } = noTools ? await send(bareSystem, bareTurns, true) : await send(system, turns, false));
             }
         } catch (e) {
             return { ok: false, code: e && e.name === 'AbortError' ? 'timeout' : 'network',
@@ -5187,6 +5252,23 @@ IN ONE RESPONSE you may call "plan" ONCE AND issue up to ${OpenAIAIManager.MAX_C
                 return;
             }
             out.push({ role: t.role, content: String(t.content == null ? '' : t.content) });
+        });
+        return out;
+    }
+
+    // OpenAI's Responses (b1586): a call and its outcome are items of their own, paired by
+    // call_id. The item's own id is left out on purpose: it would tie the call to thinking
+    // that is not sent back, here as for every other seat.
+    static toolTurnsForResponses(turns) {
+        const out = [];
+        (turns || []).forEach(t => {
+            if (t.role === 'tool' && Array.isArray(t.results)) {
+                t.results.forEach(r => out.push({ type: 'function_call_output', call_id: r.id, output: String(r.content) }));
+                return;
+            }
+            const calls = (t.role === 'assistant' && t.toolCalls) || [];
+            if (t.content || !calls.length) out.push({ role: t.role, content: String(t.content == null ? '' : t.content) });
+            calls.forEach(c => out.push({ type: 'function_call', call_id: c.id, name: c.name, arguments: c.args || '{}' }));
         });
         return out;
     }

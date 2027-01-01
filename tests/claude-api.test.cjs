@@ -101,6 +101,15 @@ test('cached tokens count as prompt tokens', () => {
     assert.deepEqual(usage({ input_tokens: 50, output_tokens: 7 }), { prompt: 50, completion: 7 });
 });
 
+// Gemini 4 Neon's own numbers on 31 Dec 2026: 18 tokens of answer, 31 of thinking beside them.
+test('the thinking counts as output, also where the provider reports it apart (Gemini)', () => {
+    const { M } = load();
+    const usage = u => plain(M.extractUsage('google', { usageMetadata: u }));
+    assert.deepEqual(usage({ promptTokenCount: 3364, candidatesTokenCount: 18, thoughtsTokenCount: 31, totalTokenCount: 3413 }), { prompt: 3364, completion: 49 });
+    assert.deepEqual(usage({ promptTokenCount: 3364, thoughtsTokenCount: 8192 }), { prompt: 3364, completion: 8192 }, 'cut off while still thinking');
+    assert.deepEqual(usage({ promptTokenCount: 10, candidatesTokenCount: 5 }), { prompt: 10, completion: 5 });
+});
+
 test('OpenRouter gets only the headers a page may send it, and the key', async () => {
     const { M } = load();
     const auth = { type: 'bearer', key: 'k' };

@@ -593,6 +593,11 @@ test('WarMcpLink stays joined on seriesContinues and resets rulesSent on prepare
     const turnMsg = sent[sent.length - 1];
     assert.equal(turnMsg.type, 'turn');
     assert.match(turnMsg.state, /=== NEW MATCH STARTED: MATCH 2 OF 4 ===[\s\S]*Seat 2 playing as persian[\s\S]*RULES_R2[\s\S]*STATE_R2/);
+    // What a seat keeps of its plans is its own affair (b1585): the banner says what is gone, and neither
+    // tells it to forget nor to learn.
+    const banner = turnMsg.state.slice(0, turnMsg.state.indexOf('RULES OF THE GAME'));
+    assert.match(banner, /Units, buildings, coordinates and enemy IDs from the previous match are no longer valid\./);
+    assert.doesNotMatch(banner, /disregard|forget|ignore|\bplans?\b|learn|lesson|remember/i);
     link._fromHub({ type: 'end_turn', token: 'seat-test1234', turn: 1 });
     await pTurn;
 

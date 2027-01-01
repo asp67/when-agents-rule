@@ -48,7 +48,7 @@ test('each failure is named', async () => {
 
 // "Accept inline JSON" (toolFallback): the check holds the seat to the contract a match
 // holds it to, not to the stricter one of a tool-only seat.
-function softHarness(replies) {
+function softHarness(replies, over = {}) {
     const sent = [];
     const scope = { console: { log() {}, warn() {}, error() {} }, AbortController, setTimeout, clearTimeout, URL,
         fetch: async (url, init) => {
@@ -59,7 +59,7 @@ function softHarness(replies) {
     vm.createContext(scope);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/openai-ai.js'), 'utf8'), scope);
     const M = vm.runInContext('OpenAIAIManager', scope);
-    const conn = { endpoint: 'http://127.0.0.1:9/v1', model: 'm', provider: 'openai', auth: { type: 'none' }, maxTokens: 1024, toolFallback: true };
+    const conn = { endpoint: 'http://127.0.0.1:9/v1', model: 'm', provider: 'openai', auth: { type: 'none' }, maxTokens: 1024, toolFallback: true, ...over };
     return { run: () => M.checkToolCalling(conn, 5000), sent };
 }
 
@@ -116,6 +116,38 @@ test('every check code has a text and a dot word in all four languages', () => {
         assert.ok(d['seat.failedWhy'].includes('{why}'), lang + ' seat.failedWhy');
         assert.ok(d['ar.check_shape'].includes('{keys}'), lang + ' {keys}');
     }
+});
+
+// OpenAI's own words on Chat Completions (31 Dec 2026, gpt-6.3-astra), as a gateway in front
+// of it passes them on: the check stayed red, while a match learned the other name on its
+// first turn. OpenAI itself is asked in another protocol since b1586 (openai-responses.test.cjs).
+const NAME_400 = { status: 400, body: { error: { message: "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.", type: 'invalid_request_error', param: 'max_tokens', code: 'unsupported_parameter' } } };
+const CALL = msg({ role: 'assistant', content: null, tool_calls: [{ id: 'x', type: 'function', function: { name: 'wait', arguments: '{}' } }] });
+const GATEWAY = { endpoint: 'https://gateway.example/v1', model: 'gpt-6.3-astra', toolFallback: false, reasoning: 'high' };
+
+test('an endpoint that names the reply cap differently is asked again under that name', async () => {
+    for (const toolFallback of [false, true]) {
+        const h = softHarness([NAME_400, CALL], { ...GATEWAY, toolFallback });
+        const r = await h.run();
+        assert.equal(r.ok, true); assert.equal(r.code, 'ok'); assert.equal(h.sent.length, 2);
+        assert.equal(h.sent[0].max_tokens, 1024);
+        assert.equal(h.sent[1].max_completion_tokens, 1024); assert.ok(!('max_tokens' in h.sent[1]));
+        assert.equal(h.sent[1].reasoning_effort, 'high', 'the seat is checked at its own thinking level');
+        assert.deepEqual(h.sent[1].tools, h.sent[0].tools); assert.deepEqual(h.sent[1].messages, h.sent[0].messages);
+    }
+});
+
+test('a refused thinking level stays an error in the server\'s words, never a green check without it', async () => {
+    const refused = { status: 400, body: { error: { message: "Unsupported value: 'reasoning_effort' is not supported with this model.", param: 'reasoning_effort' } } };
+    const h = softHarness([NAME_400, refused, CALL], GATEWAY);
+    const r = await h.run();
+    assert.equal(r.ok, false); assert.equal(h.sent.length, 2); assert.match(r.detail, /reasoning_effort/);
+});
+
+test('an endpoint that refuses both names is not asked forever', async () => {
+    const h = softHarness([NAME_400], GATEWAY);
+    const r = await h.run();
+    assert.equal(r.ok, false); assert.equal(r.code, 'http'); assert.equal(h.sent.length, 2);
 });
 
 test('without the flag a refused tools array is not retried', async () => {

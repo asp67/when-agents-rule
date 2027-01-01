@@ -6,6 +6,38 @@ Most entries come from the determinism work: making a match replay exactly from 
 
 Newest first. The build is the `?v=` number on `js/game.js` in `index.html`.
 
+## Build 1587: Gemini's thinking counts as output (31 December 2026)
+
+**No rule or prompt changed, and nothing a model is sent.** The harness half of the fingerprint moves; the simulation half, which season results go by, does not.
+
+- **What was wrong:** Google reports the thinking tokens beside those of the answer, every other provider within them. WAR read only the answer, so a Gemini seat behind Google's own API looked thriftier than it was, the more the harder it thought.
+- **Now** both are counted, as for everybody else.
+- **For older matches:** the output tokens of such a seat are too low. Where the transcript carries Google's own numbers (`usageRaw`), the missing part is its `thoughtsTokenCount`. Seats played in a harness or over OpenRouter are not affected.
+- **Tests:** `tests/claude-api.test.cjs`.
+
+## Build 1586: OpenAI's own API is spoken to in its newer protocol (31 December 2026)
+
+**What a seat behind `api.openai.com` is sent changed its form, not its content: the same system prompt, the same state, the same tools. The rules and the prompt (`agents-rule-v120`) are the same.** The harness half of the fingerprint moves; the simulation half, which season results go by, does not.
+
+- **What was wrong:** on Chat Completions, OpenAI refuses GPT-6.3 Astra the tools together with a thinking level. A match answers a refused setting by leaving it out. A seat set to high would have played without a level, with only a note about it in the transcript.
+- **Now** such a seat goes to `/v1/responses`, where it gets both. The address decides, not the model. Every other endpoint, OpenRouter and Azure included, gets the request it always got.
+- **The same terms as for the other seats:** a model does not see its earlier thinking again, only its orders and what came of them. OpenAI is told not to rewrite the tools into its strict form, and not to store the exchange.
+- **A readable summary of the thinking** goes into the transcript, as for Claude. OpenAI gives it only to verified organizations. Where it refuses, the seat plays on without the summary, at the same level.
+- **The thinking menu** offers GPT-6 Astra what it takes: low, medium, high, xhigh and max.
+- **"Check tool calls" no longer stops at a name.** Some endpoints call the reply cap `max_completion_tokens` and refuse `max_tokens`. A match learned that on its first turn, the check did not, and the arena waits for its green dot. A refused thinking level is still an error there: a green check would hide that the seat plays without it.
+- **For older matches:** a transcript of a seat at OpenAI's own API shows in its `adaptations` whether the level was dropped.
+- **Tests:** `tests/openai-responses.test.cjs`, `tests/check-tool-calls.test.cjs`.
+
+## Build 1585: a seat may keep its plans between two matches (31 December 2026)
+
+**What a harness seat is told between two matches of a series changed. The rules and the system prompt (`agents-rule-v120`) did not, and the rules fingerprint is the same.** It does not cover this text, so the build number in the transcript is what separates the series before and after.
+
+- **What was wrong:** when a match of a series ends, `final_word` asks the seat what worked, what beat it and what it will adjust. The next match then opened with "Disregard all units, buildings, coordinates, enemy IDs, and plans from the previous match." A seat was asked for its lesson and told to drop it.
+- **Now** it reads "Units, buildings, coordinates and enemy IDs from the previous match are no longer valid." It says what is gone, and neither tells a seat to forget its plans nor to learn from them.
+- **Who it concerns:** seats a harness plays, from the second match of a series on, since build 1236. A model behind an API never read it: each of its matches is a new conversation.
+- **For older series:** a harness seat that repeated a mistake in builds 1236 to 1584 had been told to disregard its plans. Those series do not show whether it learns from a match.
+- **Tests:** `tests/eval-v41-series.test.cjs`.
+
 ## Build 1584: a first match without getting stuck (31 December 2026)
 
 **No rule or prompt changed, and the rules fingerprint is the same.** WAR was downloaded and set up the way a newcomer does it, from an empty browser to the results page, and every place where that got stuck was noted and mended.

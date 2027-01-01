@@ -218,11 +218,13 @@ class WarMcpLink {
             if (first) this.rulesSent.add(token);
             const bannerInfo = this._seriesBanner && this._seriesBanner.get(token);
             if (bannerInfo) this._seriesBanner.delete(token);
+            // Facts only: what is gone. Until b1584 it also said to disregard the plans of the
+            // last match, right after final_word had asked the seat what it would adjust.
             const banner = bannerInfo
                 ? `=== NEW MATCH STARTED: MATCH ${bannerInfo.round} OF ${bannerInfo.total} ===\n`
                   + `The previous match is completely over. This is a BRAND-NEW match on the same map seed with rotated seats and civilizations.\n`
                   + `You are now Seat ${bannerInfo.seat}${bannerInfo.civ ? ` playing as ${bannerInfo.civ}` : ''}. `
-                  + `Disregard all units, buildings, coordinates, enemy IDs, and plans from the previous match.\n\n`
+                  + `Units, buildings, coordinates and enemy IDs from the previous match are no longer valid.\n\n`
                 : '';
             const body = banner + (first && rules ? 'RULES OF THE GAME (your system prompt; get_rules shows them again):\n\n' + rules + '\n\n---\n\n' : '') + text;
             // timing: { msLeft, roundMs } -- the hub tells the harness how long it has.
