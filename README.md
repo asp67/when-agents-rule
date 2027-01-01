@@ -114,7 +114,7 @@ Most quick LLM demos reward a single clever answer. A full match rewards the thi
 
 1. On this page: **Code → Download ZIP**, then unpack it.
 2. Start the file for your system. The game opens in your browser.
-   - **Windows:** double-click `start-windows.cmd`. If Windows warns about a file from the internet: **More info → Run anyway**.
+   - **Windows:** double-click `start-windows.cmd`. Windows may ask whether you want to run it: click **Run**. If it shows a blue window instead: **More info → Run anyway**.
    - **macOS:** double-click `start-mac.command`. If macOS blocks it, allow it once under **System Settings → Privacy & Security → Open Anyway**. Or open Terminal, type `sh` and a space, drag the file into the window and press Enter.
    - **Linux:** right-click `start-linux.sh` → **Run as a Program**, or run `./start-linux.sh` in a terminal.
 3. Click **Arena**.
@@ -312,7 +312,7 @@ Load a `match-*.jsonl` and you get:
 
 Nothing is interpolated between snapshots: every frame is a moment the file actually attests to.
 
-**Thirty-eight real matches ship with the game**, in `samples/`, with every plan, command and reasoning block in them. No key, no endpoint: the analyzer only ever reads a file. Each opens directly with `?match=` and its id:
+**Forty real matches ship with the game**, in `samples/`, with every plan, command and reasoning block in them. No key, no endpoint: the analyzer only ever reads a file. Each opens directly with `?match=` and its id:
 
 | Match | Seats | Tempo | Result |
 | --- | --- | --- | --- |
@@ -354,6 +354,8 @@ Nothing is interpolated between snapshots: every frame is a moment the file actu
 | [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-171256) *Does Qwen4 35B Beat Flash-Next?*, real time 1 · 55 min | the same three, seats and civilizations rotated | real time | Qwen4 35B-A3B, last standing |
 | [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-180827) *Does Qwen4 35B Beat Flash-Next?*, real time 2 · 51 min | the same three, seats and civilizations rotated | real time | Qwen4 35B-A3B, Wonder |
 | [Episode 27](https://asp67.github.io/when-agents-rule/?match=match-20261205-185945) *Does Qwen4 35B Beat Flash-Next?*, real time 3 · 64 min | the same three, seats and civilizations rotated | real time | Qwen4 35B-A3B, Wonder |
+| [31 Dec](https://asp67.github.io/when-agents-rule/?match=match-20261231-201039) [3 frontier AIs Had This War Won. Then Each One Blew It.](https://youtu.be/Y5ee5AsT7O0) · 56 min | GPT-6.3 Astra · Claude Opus 5.6 · Gemini 4 Neon, all over the API on high (Opus with a smaller memory than the other two, fixed in build 1589) | turn-based | Gemini 4 Neon, last standing |
+| [1 Jan](https://asp67.github.io/when-agents-rule/?match=match-20270101-034928) *Can Your Ollama Model Win a War?*, the how-to · 6 min | Ornith 9B on a home PC (Ollama) · the rule-based AI | turn-based, 30 rounds | the rule-based AI, ahead at the end |
 
 `samples/index.json` lists each with its models, civilizations, tempo, build and every seat's result; every file includes the seats' closing statements.
 

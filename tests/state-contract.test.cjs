@@ -21,7 +21,9 @@ const ROOT = path.join(__dirname, '..');
 const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'game-state-schema.json'), 'utf8'));
 
 const sampleFiles = fs.readdirSync(path.join(ROOT, 'samples')).filter(f => f.endsWith('.jsonl')).sort();
-const newest = sampleFiles[sampleFiles.length - 1];
+// The newest match long enough to say something: the short how-to match (30 turns) is not it.
+const turnsOf = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, 'samples/index.json'), 'utf8')).matches.map(m => [m.file, m.turns]));
+const newest = sampleFiles.filter(f => turnsOf[f] >= 50).pop();
 
 function statesIn(absPath) {
   const out = [];

@@ -68,6 +68,7 @@ test('the ledger arrives at the harness\'s own counts on every shipped match tha
         const results = JSON.parse(text.split('\n').find(l => l.startsWith('{"type":"results"')));
         for (const s of p.seats) {
             const m = results.ranking.find(r => r.playerId === s.id).metrics, g = s.grounding, e = s.efficiency;
+            if (!m && results.ranking.find(r => r.playerId === s.id).isLLM === false) continue;   // the rule-based AI sends no requests: nothing to count
             assert.equal(e.missedRounds, m.roundsMissed || 0, file + ' ' + s.name + ': missed rounds');
             if (!g.judged) {
                 // Before build 1023 no outcome was written: nothing is judged, nothing is guessed.

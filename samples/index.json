@@ -1632,6 +1632,82 @@
    ],
    "bytes": 5288308,
    "default": false
+  },
+  {
+   "file": "2026-12-31_gpt6.3-astra-claude-opus5.6-gemini4-neon_56min.jsonl",
+   "matchId": "match-20261231-201039",
+   "date": 1798744240525,
+   "duration": "56:25",
+   "turns": 432,
+   "outcome": "last_standing",
+   "seed": "rmybvl6wf9lij",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v120",
+   "build": 1588,
+   "winner": "Google Gemini",
+   "players": [
+    {
+     "seat": 2,
+     "name": "Google Gemini",
+     "model": "gemini-4-neon",
+     "civ": "Yamato",
+     "power": 3548,
+     "winner": true
+    },
+    {
+     "seat": 1,
+     "name": "Anthropic Opus 5.6",
+     "model": "claude-opus-5-6",
+     "civ": "Greeks",
+     "power": 112,
+     "winner": false
+    },
+    {
+     "seat": 0,
+     "name": "GPT",
+     "model": "gpt-6.3-astra",
+     "civ": "Maya",
+     "power": 108,
+     "winner": false
+    }
+   ],
+   "bytes": 12654467,
+   "default": false
+  },
+  {
+   "file": "2027-01-01_ornith9b-rule-based_6min.jsonl",
+   "matchId": "match-20270101-034928",
+   "date": 1798771770500,
+   "duration": "6:19",
+   "turns": 30,
+   "outcome": "manual",
+   "seed": "rmyce9m2uq86j",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v120",
+   "build": 1591,
+   "winner": "Rule-based",
+   "players": [
+    {
+     "seat": 1,
+     "name": "Rule-based",
+     "model": "ki",
+     "civ": "Greeks",
+     "power": 1835,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "ornith:9b",
+     "model": "ornith:9b",
+     "civ": "Egyptians",
+     "power": 397,
+     "winner": false
+    }
+   ],
+   "bytes": 485532,
+   "default": false
   }
  ]
 }

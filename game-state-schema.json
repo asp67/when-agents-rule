@@ -197,8 +197,7 @@
       "description": "World geometry. The map is a square centered on (0,0); enemies can be anywhere inside bounds.",
       "required": [
         "size",
-        "bounds",
-        "yourSpawnArea"
+        "bounds"
       ],
       "properties": {
         "size": {
@@ -248,7 +247,7 @@
               "type": "null"
             }
           ],
-          "description": "Center of your buildings (your base)."
+          "description": "Center of your buildings (your base). Left out while none of them stands."
         },
         "yourBaseTiles": {
           "type": "object",

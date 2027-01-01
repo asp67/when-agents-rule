@@ -16,7 +16,9 @@ function page(elements = {}) {
 }
 const sample = () => {
     const dir = path.join(root, 'samples');
-    const name = fs.readdirSync(dir).filter(f => f.endsWith('.jsonl')).sort((a, b) => fs.statSync(path.join(dir, a)).size - fs.statSync(path.join(dir, b)).size)[0];
+    // The smallest file, but not the short how-to match (30 turns): it has too little to mark.
+    const turnsOf = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8')).matches.map(m => [m.file, m.turns]));
+    const name = fs.readdirSync(dir).filter(f => f.endsWith('.jsonl') && turnsOf[f] >= 50).sort((a, b) => fs.statSync(path.join(dir, a)).size - fs.statSync(path.join(dir, b)).size)[0];
     return { name, text: fs.readFileSync(path.join(dir, name), 'utf8') };
 };
 
