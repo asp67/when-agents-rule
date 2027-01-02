@@ -156,6 +156,6 @@ Measured calibration (`node tools/eval/anchors.cjs --minutes 10 --seeds 1`, buil
 | `safe-spam` | `100.0 %` | `100` | `0` | `0` | `0` | `4` | **`20.9`** |
 | `random-valid` | `33.3 %` | `3` | `25` | `42` | `29` | `4` | **`18.3`** |
 
-Zero-growth seats (`do-nothing`, `wait-only`, `plan-only`) sit at the floor (`0.7`); pure safe worker shuffling (`safe-spam`) gets `0` Macro and `0` Tactical (`20.9` WAR Score total); and uncoordinated random commands (`random-valid`) collapse on Grounding (`3`) for `18.3` WAR Score — below every seat of the shipped samples (`33.1 – 91.1` over the 120 seats of 40 matches; all but twelve are above `47.5`).
+Zero-growth seats (`do-nothing`, `wait-only`, `plan-only`) sit at the floor (`0.7`); pure safe worker shuffling (`safe-spam`) gets `0` Macro and `0` Tactical (`20.9` WAR Score total); and uncoordinated random commands (`random-valid`) collapse on Grounding (`3`) for `18.3` WAR Score — below every seat of the shipped samples (`33.1 – 91.1` over the 126 seats of 42 matches; all but twelve are above `47.5`).
 
 Until build 1271 the three idle seats and `safe-spam` showed Spatial `12` here (WAR Score `2.5` and `22.8`). That was the rule-based rival walking into their sight inside the ten minutes, which counts as a rival discovered. The rival now builds only what it has researched (see `docs/RULES-CHANGES.md`, build 1271) and on this map does not reach them in that time.

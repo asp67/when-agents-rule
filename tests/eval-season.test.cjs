@@ -165,7 +165,7 @@ test('samples/season.json is what the shipped matches give, on this build\'s sca
     assert.deepEqual([stored.kind, stored.scale, stored.entries.length], ['war-season-entries/1', WarEval.SCALE, files.length]);
     assert.deepEqual(stored.entries, fresh, 'run: node tools/eval/season.cjs samples --write samples/season.json');
     const t = WarSeason.table(stored.entries);
-    assert.deepEqual([t.matches, t.groups.length, t.alone.length, t.unrecorded.length], [40, 16, 18, 26]);
+    assert.deepEqual([t.matches, t.groups.length, t.alone.length, t.unrecorded.length], [42, 19, 18, 26]);
     // One model in the shipped matches is ahead of the others on the Index: Gemini 4 Carbon
     // (Antigravity), 3-0 over GPT-6.2 Sol and Claude Opus 5.5 in Episode 26. Nowhere else.
     const leads = t.groups.filter(g => g.leaders.index);

@@ -1634,6 +1634,48 @@
    "default": false
   },
   {
+   "file": "2026-12-31_claude-opus5.6-gemini4-neon-gpt6.3-astra_48min.jsonl",
+   "matchId": "match-20261231-190635",
+   "date": 1798740396436,
+   "duration": "48:05",
+   "turns": 385,
+   "outcome": "last_standing",
+   "seed": "rmybvl6wf9lij",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v120",
+   "build": 1587,
+   "winner": "Google Gemini",
+   "players": [
+    {
+     "seat": 1,
+     "name": "Google Gemini",
+     "model": "gemini-4-neon",
+     "civ": "Greeks",
+     "power": 2675,
+     "winner": true
+    },
+    {
+     "seat": 0,
+     "name": "Anthropic Opus 5.6",
+     "model": "claude-opus-5-6",
+     "civ": "Maya",
+     "power": 119,
+     "winner": false
+    },
+    {
+     "seat": 2,
+     "name": "GPT",
+     "model": "gpt-6.3-astra",
+     "civ": "Yamato",
+     "power": 103,
+     "winner": false
+    }
+   ],
+   "bytes": 11012004,
+   "default": false
+  },
+  {
    "file": "2026-12-31_gpt6.3-astra-claude-opus5.6-gemini4-neon_56min.jsonl",
    "matchId": "match-20261231-201039",
    "date": 1798744240525,
@@ -1673,6 +1715,48 @@
     }
    ],
    "bytes": 12654467,
+   "default": false
+  },
+  {
+   "file": "2026-12-31_gemini4-neon-gpt6.3-astra-claude-opus5.6_62min.jsonl",
+   "matchId": "match-20261231-210851",
+   "date": 1798747732402,
+   "duration": "61:41",
+   "turns": 500,
+   "outcome": "last_standing",
+   "seed": "rmybvl6wf9lij",
+   "difficulty": "easy",
+   "turnBased": true,
+   "promptVersion": "agents-rule-v120",
+   "build": 1588,
+   "winner": "Anthropic Opus 5.6",
+   "players": [
+    {
+     "seat": 2,
+     "name": "Anthropic Opus 5.6",
+     "model": "claude-opus-5-6",
+     "civ": "Yamato",
+     "power": 2654,
+     "winner": true
+    },
+    {
+     "seat": 1,
+     "name": "GPT",
+     "model": "gpt-6.3-astra",
+     "civ": "Greeks",
+     "power": 110,
+     "winner": false
+    },
+    {
+     "seat": 0,
+     "name": "Google Gemini",
+     "model": "gemini-4-neon",
+     "civ": "Maya",
+     "power": 108,
+     "winner": false
+    }
+   ],
+   "bytes": 14711812,
    "default": false
   },
   {
